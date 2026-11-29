@@ -520,6 +520,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(bob, '09d-answers');
   await bob.locator('.note', { hasText: chosen[0] }).getByRole('button', { name: '+ Salva nel mio archivio' }).click();
   await toast(bob, 'Salvato nel tuo archivio');
+  // "Visto": the answers leave the news.
+  await bob.getByRole('button', { name: /^(Visto|Visti tutti)/ }).click();
+  await bob.locator('.toast', { hasText: /segnat. come vist./ }).waitFor();
+  await bob.getByRole('button', { name: /^(Visto|Visti tutti)/ }).waitFor({ state: 'detached' });
   // Answers live under the request, not mixed into the memories opened to you.
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
@@ -528,6 +532,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: /Le tue richieste/ }).click();
   await bob.getByRole('button', { name: /Firenze, a maggio/ }).getByText('4 consigli').waitFor();
   assert.equal(await bob.locator('.note', { hasText: 'Da non perdere!' }).count(), 0);
+  assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
   await close(bob);
 });
 

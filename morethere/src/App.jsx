@@ -991,12 +991,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // A memory a friend opened to you (also used for answers to your requests).
   const receivedCard = (t, { grouped = false, compact = false } = {}) => { const it = t.item; const img = photoUrls[it?.image_path || t.item_image_path]; const url = it ? it.url : t.item_url; return <div className={'note' + (compact ? ' noteCard' : '') + (t.read_at ? '' : ' unread')} key={t.id}>{!grouped && <><strong className="noteFrom">{compact && <span className="av mini" aria-hidden="true">{face(t.sender)}</span>}Da {nameOf(t.sender)}</strong>{t.message && <p>{t.message}</p>}</>}{it ? <>{img && <Photo className="notephoto" url={img} alt={it.title} />}<span className="openedTitle">{it.title}</span>{!compact && it.note && <small className="openedNote">{it.note.slice(0, 160)}</small>}</> : <small>{t.item_title} · non è più disponibile</small>}
           {it && <div className="noteactions">{safeUrl(url || '') && <a className="textlink" href={url} target="_blank" rel="noopener noreferrer" onClick={() => api.markThoughtRead(t.id).then(refreshThoughts).catch(() => {})}>Apri <ExternalLink size={12} /></a>}{t.allow_save && <button className="textlink" disabled={busy} onClick={async () => { const r = await run(() => api.saveThought(t), 'Salvato nel tuo archivio'); if (r) { refreshArchive(); refreshThoughts(); } }}>+ Salva nel mio archivio</button>}{!t.read_at && <button className="textlink" onClick={() => api.markThoughtRead(t.id).then(refreshThoughts).catch(() => {})}>Segna come visto</button>}{t.allow_ai_export && <button className="textlink" onClick={() => exportShared([{ title: it.title, url: it.url, note: t.message ? `${it.note}\nDedication: ${t.message}` : it.note, category: it.category, collection: 'More for you', added_by_name: nameOf(t.sender) }], 'MORETHERE — SHARED CONTEXT', nameOf(t.sender))}>Trasferisci a AI</button>}</div>}</div>; };
-  // Opening your request marks its answers as seen.
-  useEffect(() => {
-    if (screen !== 'ask' || !openAskId) return;
-    const unseen = thoughts.received.filter(t => t.ask_id === openAskId && !t.read_at);
-    if (unseen.length) Promise.all(unseen.map(t => api.markThoughtRead(t.id))).then(refreshThoughts).catch(() => {});
-  }, [screen, openAskId, thoughts.received, api, refreshThoughts]);
+  // Answers stay new until you tap "Visto" on the request (your choice, not on opening).
 
   const friendShare = friendData?.share;
   const friendGroups = useMemo(() => {
@@ -1303,8 +1298,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const a = asks.mine.find(x => x.id === openAskId);
       if (!a) return <main><div className="empty">Questa richiesta non c'è più.</div></main>;
       const got = askAnswers(a.id);
+      const unseen = got.filter(t => !t.read_at);
+      const seeAll = async () => { await run(() => Promise.all(unseen.map(t => api.markThoughtRead(t.id))), unseen.length === 1 ? 'Consiglio segnato come visto' : 'Consigli segnati come visti'); refreshThoughts(); };
       return <main><h1 className="first">{a.title}</h1>{a.note && <p className="muted">{a.note}</p>}
         <div className="askedTo">{memberStack(a.recipients, 6)}<span>Chiesto a {a.recipients.map(nameOf).join(', ')}</span></div>
+        {unseen.length > 0 && <button className="pill dark wide seenAll" disabled={busy} onClick={seeAll}><Check size={18} /> {unseen.length === 1 ? 'Visto' : `Visti tutti · ${unseen.length} nuovi`}</button>}
         {a.recipients.map(r => { const mine = got.filter(t => t.sender_id === r.id); return <section key={r.id} className="block"><div className="blockHead askFrom"><span className="av small" aria-hidden="true">{face(r)}</span><h2>{nameOf(r)}</h2>{mine.length > 0 && <span className="count">{mine.length}</span>}</div>{mine.length ? <>{[...new Set(mine.map(t => t.message).filter(Boolean))].map(m => <p key={m} className="dedication">“{m}”</p>)}{mine.map(t => receivedCard(t, { grouped: true }))}</> : <div className="empty compact">Non ha ancora risposto.</div>}</section>; })}
         <button className="textlink danger" onClick={async () => { if (!window.confirm('Eliminare questa richiesta? I consigli ricevuti restano finché i tuoi amici non li tolgono.')) return; const r = await run(() => api.deleteAsk(a.id), 'Richiesta eliminata'); if (r) { await refreshAsks(); goBack(); } }}><Trash2 size={13} /> Elimina la richiesta</button></main>;
     })()}
