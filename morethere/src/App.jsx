@@ -1126,7 +1126,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <div className="quickActs">
         <button className="qa" aria-label="More of me: aggiungi un amico e scegli cosa vede" onClick={() => startMoreOfMe()}><span className="qaIcon" aria-hidden="true"><MoreOfMeIcon /></span><strong>Aggiungi amico</strong><small>More of me</small></button>
         <button className="qa" aria-label={`Chiedi consigli ai tuoi amici${asksToAnswer.length ? `, ${asksToAnswer.length} da rispondere` : ''}`} onClick={() => startAsk()}><span className="qaIcon" aria-hidden="true"><AskIcon /></span><strong>Chiedi consigli</strong><small>Dove vai?</small>{asksToAnswer.length > 0 && <span className="qaBadge" aria-hidden="true">{asksToAnswer.length}</span>}</button>
-        <button className="qa dark" aria-label="More of us: spazi condivisi" onClick={() => startMoreOfUs()}><span className="qaIcon" aria-hidden="true"><MoreOfUsIcon /></span><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `More of us · ${activeSpaces.length}` : 'More of us'}</small></button>
+        <button className="qa" aria-label="More of us: spazi condivisi" onClick={() => startMoreOfUs()}><span className="qaIcon" aria-hidden="true"><MoreOfUsIcon /></span><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `More of us · ${activeSpaces.length}` : 'More of us'}</small></button>
       </div>
       {/* 2. What needs you, in one place */}
       {social && (() => {
