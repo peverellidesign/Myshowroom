@@ -145,6 +145,47 @@ test('finding people by name: name and username only, with how they relate to yo
   assert.ok(ok(await alice.client.rpc('search_people', { p_query: 'x'.repeat(500) })).length === 0, 'long queries are cut, not refused');
 });
 
+test('sign-up: a username of your choice, name in parts, gender', async () => {
+  const anon = createClient(URL_, ANON, opts);
+  const wanted = `scelto.${run}`;
+  assert.equal(ok(await anon.rpc('handle_available', { p_handle: wanted })), true, 'anyone can check before signing up');
+  assert.equal(ok(await anon.rpc('handle_available', { p_handle: 'A!' })), false, 'invalid usernames are never available');
+  const email = `chosen.${run}@test.morethere.local`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password: `pw-${run}-Chosen!`, email_confirm: true,
+    user_metadata: { first_name: 'Maria', last_name: 'Rossi', gender: 'donna', handle: wanted } });
+  assert.ifError(error);
+  const p = ok(await admin.from('profiles').select('*').eq('id', data.user.id).single());
+  assert.equal(p.handle, wanted); assert.equal(p.display_name, 'Maria Rossi'); assert.equal(p.gender, 'donna');
+  assert.equal(ok(await anon.rpc('handle_available', { p_handle: wanted })), false, 'taken once used');
+  // The same username again never breaks a sign-up: another one is made up.
+  const { data: d2, error: e2 } = await admin.auth.admin.createUser({ email: `chosen2.${run}@test.morethere.local`, password: `pw-${run}-Chosen2!`, email_confirm: true,
+    user_metadata: { first_name: 'Mario', last_name: 'Rossi', gender: 'nonvalido', handle: wanted } });
+  assert.ifError(e2);
+  const p2 = ok(await admin.from('profiles').select('*').eq('id', d2.user.id).single());
+  assert.notEqual(p2.handle, wanted); assert.equal(p2.gender, '', 'unknown gender values are not stored');
+  await admin.auth.admin.deleteUser(data.user.id); await admin.auth.admin.deleteUser(d2.user.id);
+});
+
+test('gift ideas: wishes only for accepted friends, only with consent, photos included', async () => {
+  const { alice, bob, carol } = users;
+  // Bob and Alice are friends (connections test); Carol is not Bob's friend.
+  const path = `${bob.id}/${crypto.randomUUID()}.jpg`;
+  ok(await bob.client.storage.from('media').upload(path, new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' })));
+  const wish = ok(await bob.client.from('items').insert({ title: 'Bob wish', category: 'Foto', wish: true, image_path: path }).select('id').single());
+  ok(await bob.client.from('items').insert({ title: 'Bob private', category: 'Appunti' }));
+  assert.equal(ok(await alice.client.rpc('friend_wishes', { p_friend: bob.id })).length, 0, 'nothing before Bob agrees');
+  ok(await bob.client.from('profiles').update({ share_wishes: true }).eq('id', bob.id));
+  const seen = ok(await alice.client.rpc('friend_wishes', { p_friend: bob.id }));
+  assert.deepEqual(seen.map(w => w.title), ['Bob wish'], 'only wishes, not the rest of the archive');
+  assert.equal(ok(await alice.client.from('items').select('id').eq('owner_id', bob.id)).length, 0, 'the archive itself stays private');
+  assert.ok(!(await alice.client.storage.from('media').createSignedUrl(path, 60)).error, 'a friend can see the wish photo');
+  assert.equal(ok(await carol.client.rpc('friend_wishes', { p_friend: bob.id })).length, 0, 'not for people who are not friends');
+  assert.ok((await carol.client.storage.from('media').createSignedUrl(path, 60)).error, 'nor its photo');
+  ok(await bob.client.from('profiles').update({ share_wishes: false }).eq('id', bob.id));
+  assert.equal(ok(await alice.client.rpc('friend_wishes', { p_friend: bob.id })).length, 0, 'consent can be withdrawn');
+  ok(await bob.client.from('items').delete().eq('id', wish.id));
+});
+
 test('grants require a trusted connection and cannot be forged', async () => {
   const { alice, bob, carol } = users;
   denied(await alice.client.from('world_shares').insert({ grantee_id: carol.id, scope: 'all' }));

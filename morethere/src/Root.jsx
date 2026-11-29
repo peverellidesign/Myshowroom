@@ -52,7 +52,15 @@ const AUTH_ERRORS = [
   [/Password should be at least/i, 'La password deve avere almeno 8 caratteri.'],
   [/rate limit|too many/i, 'Troppi tentativi. Riprova tra qualche minuto.'],
   [/valid email|invalid format/i, 'Inserisci un indirizzo email valido.'],
+  [/^names$/, 'Scrivi nome e cognome.'],
+  [/^gender$/, 'Scegli un\'opzione per il sesso.'],
+  [/^handle_format$/, 'Il nome utente può avere da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso.'],
+  [/^handle_taken$/, 'Questo nome utente è già preso: scegline un altro.'],
 ];
+// A username suggestion from the name: "Maria Rossi" -> "maria.rossi".
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const suggestHandle = (first, last) => [fold(first), fold(last)].filter(Boolean).join('.').slice(0, 30);
+const HANDLE_RE = /^[a-z0-9_.]{3,30}$/;
 const authError = (e) => AUTH_ERRORS.find(([re]) => re.test(e?.message || ''))?.[1] || 'Accesso non riuscito. Riprova.';
 
 const LINK_ERROR = 'Il link non è più valido: è scaduto o è già stato usato. Chiedine uno nuovo qui sotto.';
@@ -61,7 +69,23 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   const [mode, setMode] = useState(recovery ? 'recover' : linkError ? 'reset' : hasInvite ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [first, setFirst] = useState('');
+  const [last, setLast] = useState('');
+  const [gender, setGender] = useState('');
+  const [handle, setHandle] = useState('');
+  const [handleTouched, setHandleTouched] = useState(false);
+  const [handleFree, setHandleFree] = useState(null); // null = not checked yet
+  // Until the person types their own, the username follows the name.
+  useEffect(() => { if (!handleTouched) setHandle(suggestHandle(first, last)); }, [first, last, handleTouched]);
+  useEffect(() => {
+    if (mode !== 'signup' || !HANDLE_RE.test(handle)) { setHandleFree(null); return undefined; }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const { data, error: err } = await supabase.rpc('handle_available', { p_handle: handle });
+      if (alive) setHandleFree(err ? null : data);
+    }, 300);
+    return () => { alive = false; clearTimeout(t); };
+  }, [handle, mode]);
   const [error, setError] = useState(linkError ? LINK_ERROR : '');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,10 +109,14 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (err) { if (/not confirmed/i.test(err.message)) setUnconfirmed(true); throw err; }
       } else if (mode === 'signup') {
-        if (!name.trim()) throw new Error('name');
+        if (!first.trim() || !last.trim()) throw new Error('names');
+        if (!gender) throw new Error('gender');
+        if (!HANDLE_RE.test(handle)) throw new Error('handle_format');
+        if (handleFree === false) throw new Error('handle_taken');
         if (password.length < 8) throw new Error('Password should be at least 8');
         const { data, error: err } = await supabase.auth.signUp({
-          email: email.trim(), password, options: { data: { display_name: name.trim() }, emailRedirectTo: returnUrl() },
+          email: email.trim(), password,
+          options: { data: { display_name: `${first.trim()} ${last.trim()}`, first_name: first.trim(), last_name: last.trim(), gender, handle }, emailRedirectTo: returnUrl() },
         });
         if (err) throw err;
         // An address that already has an account: Supabase sends nothing and
@@ -140,7 +168,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   const intro = mode === 'reset' ? 'Scrivi l\'email con cui ti sei registrato: ti mandiamo un link per scegliere una nuova password.'
     : mode === 'recover' ? 'Almeno 8 caratteri. Dopo entri subito.'
     : hasInvite ? (mode === 'signup' ? 'Qualcuno ti ha invitato nel suo Circle. Crea il tuo account: ci vuole un minuto.' : 'Qualcuno ti ha invitato nel suo Circle. Accedi per accettare.')
-    : 'Un luogo per raccogliere ciò che conta, scoprire attraverso le persone di cui ti fidi e trasformare ciò che sai in azione con l\'AI.';
+    : 'Un luogo per raccogliere ciò che conta e condividerlo con le persone di cui ti fidi.';
 
   return (
     <div className="app">
@@ -150,7 +178,15 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         <h1>{heading}</h1>
         <p className="muted">{intro}</p>
         <form className="panel authForm" onSubmit={submit} noValidate>
-          {mode === 'signup' && <><label htmlFor="a-name">COME TI CHIAMI?</label><input id="a-name" autoComplete="name" maxLength={60} value={name} onChange={e => setName(e.target.value)} /></>}
+          {mode === 'signup' && <>
+            <div className="nameRow"><div><label htmlFor="a-first">NOME</label><input id="a-first" autoComplete="given-name" autoCapitalize="words" maxLength={40} value={first} onChange={e => setFirst(e.target.value)} /></div>
+              <div><label htmlFor="a-last">COGNOME</label><input id="a-last" autoComplete="family-name" autoCapitalize="words" maxLength={40} value={last} onChange={e => setLast(e.target.value)} /></div></div>
+            <label id="a-gender-l">SESSO</label>
+            <div className="seg3" role="radiogroup" aria-labelledby="a-gender-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={gender === v} className={gender === v ? 'on' : ''} onClick={() => setGender(v)}>{l}</button>)}</div>
+            <label htmlFor="a-handle">NOME UTENTE</label>
+            <div className="handleField"><span aria-hidden="true">@</span><input id="a-handle" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={30} value={handle} onChange={e => { setHandleTouched(true); setHandle(e.target.value.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_.]/g, '')); }} /></div>
+            <small className={'handleHint' + (handleFree === false ? ' bad' : handleFree ? ' good' : '')} role="status">{!handle ? 'Con questo nome gli amici ti trovano.' : !HANDLE_RE.test(handle) ? 'Da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso.' : handleFree === false ? 'Già preso: prova un\'altra variante.' : handleFree ? '✓ Disponibile' : 'Controllo…'}</small>
+          </>}
           {mode !== 'recover' && <><label htmlFor="a-email">EMAIL</label><input id="a-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e => setEmail(e.target.value)} /></>}
           {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'NUOVA PASSWORD' : 'PASSWORD'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{(mode === 'signup' || mode === 'recover') && <small>Almeno 8 caratteri.</small>}</>}
           {error && <p className="formerror" role="alert">{error}</p>}

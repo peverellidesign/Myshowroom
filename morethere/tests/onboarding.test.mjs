@@ -54,7 +54,9 @@ test('an invite link opens straight on sign-up, and the invite waits after signi
   const c = await phone(); const page = await c.newPage();
   await page.goto(`${APP}/#invite=${token}`);
   await page.getByText('Ti stanno aspettando.').waitFor();
-  await page.getByLabel('COME TI CHIAMI?').fill('Dario');
+  await page.getByLabel('NOME', { exact: true }).fill('Dario');
+  await page.getByLabel('COGNOME').fill('Prova');
+  await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(mail('dario'));
   await page.getByLabel('PASSWORD').fill('Dario-pass-123');
   await page.getByRole('button', { name: 'Crea account' }).click();
@@ -74,7 +76,9 @@ test('the confirmation email opens in a new tab or another device and the invite
   await page.route('**/auth/v1/signup**', route => { redirect = new URL(route.request().url()).searchParams.get('redirect_to'); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '00000000-0000-0000-0000-000000000001', email, confirmation_sent_at: new Date().toISOString() }) }); });
   await page.route('**/auth/v1/resend**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await page.goto(`${APP}/#invite=${token}`);
-  await page.getByLabel('COME TI CHIAMI?').fill('Franco');
+  await page.getByLabel('NOME', { exact: true }).fill('Franco');
+  await page.getByLabel('COGNOME').fill('Prova');
+  await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(email);
   await page.getByLabel('PASSWORD').fill('Franco-pass-123');
   await page.getByRole('button', { name: 'Crea account' }).click();
@@ -102,7 +106,9 @@ test('signing up again with an address that already has an account says so', asy
   await page.route('**/auth/v1/signup**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '00000000-0000-0000-0000-000000000002', email, identities: [] }) }));
   await page.goto(APP);
   await page.getByRole('button', { name: 'Crea un account' }).click();
-  await page.getByLabel('COME TI CHIAMI?').fill('Hugo');
+  await page.getByLabel('NOME', { exact: true }).fill('Hugo');
+  await page.getByLabel('COGNOME').fill('Prova');
+  await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(email);
   await page.getByLabel('PASSWORD').fill('Hugo-pass-1234');
   await page.getByRole('button', { name: 'Crea account' }).click();

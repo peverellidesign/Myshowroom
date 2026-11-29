@@ -115,6 +115,7 @@ const toItem = (row, collectionsById) => ({
   collection: row.collection_id ? collectionsById[row.collection_id]?.name || '' : '',
   image_path: row.image_path || null,
   memory_date: row.memory_date || null,
+  wish: !!row.wish,
   created: Date.parse(row.created_at),
   position: row.position ?? -Date.parse(row.created_at),
 });
@@ -126,14 +127,16 @@ const BASE_COLS = 'id, owner_id, collection_id, title, url, note, category, crea
 let photosSupported = true;
 let datesSupported = true;
 let orderSupported = true; // items.position arrives with the eighth migration
-const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '');
+let wishSupported = true; // "Lo vorrei in regalo" arrives with the gift-ideas migration
+const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '');
 const missingColumn = (error, col) => error && error.code === '42703' && (error.message || '').includes(col);
 async function selectItems(build) {
   let res = await build(itemCols());
-  for (let k = 0; k < 3 && res.error?.code === '42703'; k++) {
+  for (let k = 0; k < 4 && res.error?.code === '42703'; k++) {
     if (missingColumn(res.error, 'image_path')) photosSupported = false;
     else if (missingColumn(res.error, 'memory_date')) datesSupported = false;
     else if (missingColumn(res.error, 'position')) orderSupported = false;
+    else if (missingColumn(res.error, 'wish')) wishSupported = false;
     else break;
     res = await build(itemCols());
   }
@@ -164,10 +167,15 @@ export function createRemoteApi(user) {
     async loadProfile() {
       return must(await supabase.from('profiles').select('*').eq('id', me).single());
     },
-    async updateProfile({ handle, display_name, subtitle }) {
-      return must(await supabase.from('profiles')
-        .update({ handle: handle.trim().toLowerCase().replace(/^@/, ''), display_name: display_name.trim(), subtitle: subtitle.trim() })
-        .eq('id', me).select().single());
+    async updateProfile({ handle, display_name, subtitle, first_name, last_name, gender }) {
+      const row = { handle: handle.trim().toLowerCase().replace(/^@/, ''), display_name: display_name.trim(), subtitle: subtitle.trim() };
+      if (first_name !== undefined) Object.assign(row, { first_name: first_name.trim(), last_name: (last_name || '').trim(), gender: gender || '' });
+      let res = await supabase.from('profiles').update(row).eq('id', me).select().single();
+      if (res.error?.code === 'PGRST204' && first_name !== undefined) { // database without the sign-up migration
+        delete row.first_name; delete row.last_name; delete row.gender;
+        res = await supabase.from('profiles').update(row).eq('id', me).select().single();
+      }
+      return must(res);
     },
 
     // ---- personal archive -----------------------------------------------
@@ -194,7 +202,7 @@ export function createRemoteApi(user) {
     async updateItem(id, patch) {
       const row = {};
       if ('collection_id' in patch) row.collection_id = patch.collection_id || null;
-      for (const k of ['title', 'note', 'url', 'category', 'image_path']) if (k in patch) row[k] = patch[k];
+      for (const k of ['title', 'note', 'url', 'category', 'image_path', 'wish']) if (k in patch) row[k] = patch[k];
       if ('memory_date' in patch && datesSupported) row.memory_date = patch.memory_date || null;
       if ('url' in row) row.url = row.url || null;
       must(await supabase.from('items').update(row).eq('id', id));
@@ -373,6 +381,15 @@ export function createRemoteApi(user) {
       const res = await supabase.rpc('search_people', { p_query: query });
       if (res.error?.code === 'PGRST202') return null; // database without the search migration
       return must(res);
+    },
+    // Idee regalo: a friend's wishes (only if they chose to show them), and your own consent.
+    async friendWishes(friendId) {
+      const res = await supabase.rpc('friend_wishes', { p_friend: friendId });
+      if (res.error?.code === 'PGRST202') return null; // database without the gift-ideas migration
+      return must(res);
+    },
+    async setShareWishes(on) {
+      return must(await supabase.from('profiles').update({ share_wishes: !!on }).eq('id', me).select().single());
     },
     async requestConnection(handle) {
       return must(await supabase.rpc('request_connection', { p_handle: handle }));
