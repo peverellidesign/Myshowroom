@@ -693,7 +693,7 @@ test('from a discovery straight into a shared space', async () => {
   await alice.locator('.item', { hasText: 'Onsen a Hakone' }).first().waitFor();
 });
 
-test('gift ideas: a wish, shown to friends only after consent', async () => {
+test('Regali: a wish, shown after consent, a birthday, and "Lo regalo io"', async () => {
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.goto(APP);
@@ -705,16 +705,26 @@ test('gift ideas: a wish, shown to friends only after consent', async () => {
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await bob.locator('.friendRow', { hasText: 'Alice' }).click();
-  await bob.getByRole('heading', { name: /Idee regalo per Alice/ }).waitFor();
-  await bob.getByText('Ancora nessun desiderio da Alice').waitFor();
-  // Alice chooses to show her wishes to friends.
-  await alice.getByRole('button', { name: 'Il mio profilo' }).click();
-  await alice.locator('.toggle', { hasText: 'Idee regalo' }).click();
+  await bob.getByRole('button', { name: /Idee regalo per Alice/ }).click();
+  await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
+  // Alice, in Regali: shows her list to friends and adds her birthday.
+  await alice.getByRole('button', { name: 'Regali', exact: true }).click();
+  await alice.getByRole('button', { name: /Privata · tocca per mostrarla/ }).click();
   await toast(alice, 'I tuoi amici ora vedono i tuoi desideri');
-  await bob.getByRole('button', { name: /^Indietro/ }).click();
-  await bob.locator('.friendRow', { hasText: 'Alice' }).click();
-  await bob.locator('.wishCard', { hasText: 'Kyoto inspiration' }).waitFor({ timeout: 10000 });
-  await shot(bob, '12a-gift-ideas');
+  const d = new Date(Date.now() + 5 * 86400000);
+  await alice.getByLabel('Il tuo compleanno').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  await alice.getByRole('button', { name: 'Salva', exact: true }).click();
+  await toast(alice, 'Compleanno salvato');
+  // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
+  await bob.getByRole('button', { name: 'Regali', exact: true }).click();
+  await bob.locator('.bdayCard', { hasText: 'Alice' }).getByText('Tra 5 giorni').waitFor({ timeout: 10000 });
+  await bob.getByRole('button', { name: /^Regalo per Alice Test: 1 desiderio/ }).waitFor({ timeout: 10000 });
+  await shot(bob, '12-gifts');
+  await bob.getByRole('button', { name: /^Regalo per Alice Test/ }).click();
+  await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Lo regalo io' }).click();
+  await toast(bob, 'Prenotato');
+  await bob.getByRole('button', { name: /Lo regali tu · annulla/ }).waitFor();
+  await shot(bob, '12a-gift-for-alice');
 });
 
 test('share to morethere from another app, and from morethere to other apps', async () => {
@@ -773,6 +783,9 @@ test('Trasferisci a AI: only a trip, with the question already written', async (
   await alice.goto(APP);
   // Trasferisci a AI lives with the discoveries (no tab of its own).
   assert.equal(await alice.locator('.tab', { hasText: 'AI' }).count(), 0);
+  // From a collection: Filtri → the collection → Trasferisci a AI.
+  await alice.getByRole('button', { name: 'Filtri' }).click();
+  await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Viaggi', exact: true }).click();
   await alice.getByRole('button', { name: 'Trasferisci a AI', exact: true }).click();
   await alice.getByRole('heading', { name: 'Cosa vuoi trasferire?' }).waitFor();
   await alice.getByRole('radio', { name: /Un luogo o un tema/ }).click();

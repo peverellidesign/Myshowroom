@@ -144,10 +144,12 @@ async function selectItems(build) {
 }
 
 let avatarsSupported = true; // profile photo column arrives with the fourth migration
+let giftsSupported = true; // birthday and share_wishes arrive with the gift migrations
 async function profilesById(ids) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return {};
-  let res = await supabase.from('profiles').select(avatarsSupported ? 'id, handle, display_name, subtitle, avatar_path' : 'id, handle, display_name, subtitle').in('id', unique);
+  let res = giftsSupported ? await supabase.from('profiles').select('id, handle, display_name, subtitle, avatar_path, birthday, share_wishes').in('id', unique) : { error: { code: '42703' } };
+  if (res.error?.code === '42703' && giftsSupported) { giftsSupported = false; res = await supabase.from('profiles').select(avatarsSupported ? 'id, handle, display_name, subtitle, avatar_path' : 'id, handle, display_name, subtitle').in('id', unique); }
   if (res.error?.code === '42703' && avatarsSupported) {
     avatarsSupported = false;
     res = await supabase.from('profiles').select('id, handle, display_name, subtitle').in('id', unique);
@@ -193,8 +195,9 @@ export function createRemoteApi(user) {
       if (!orderSupported) throw new Error('order-unsupported');
       must(await supabase.from('items').update({ position }).eq('id', id).eq('owner_id', me));
     },
-    async addItem({ title, url, note, category, collection_id, image_path, memory_date }) {
+    async addItem({ title, url, note, category, collection_id, image_path, memory_date, wish }) {
       const row = { title, url: url || null, note: note || '', category, collection_id: collection_id || null };
+      if (wish && wishSupported) row.wish = true;
       if (image_path) row.image_path = image_path;
       if (memory_date && datesSupported) row.memory_date = memory_date;
       return must(await supabase.from('items').insert(row).select(itemCols()).single());
@@ -387,6 +390,18 @@ export function createRemoteApi(user) {
       const res = await supabase.rpc('friend_wishes', { p_friend: friendId });
       if (res.error?.code === 'PGRST202') return null; // database without the gift-ideas migration
       return must(res);
+    },
+    // Who booked which of a friend's wishes ("Lo regalo io"): only what you may see.
+    async giftClaims(itemIds) {
+      if (!itemIds.length) return [];
+      const res = await supabase.from('gift_claims').select('item_id, claimer_id').in('item_id', itemIds);
+      if (res.error?.code === '42P01' || res.error?.code === 'PGRST205') return []; // database without the gifts migration
+      return must(res);
+    },
+    async claimGift(itemId) { must(await supabase.from('gift_claims').insert({ item_id: itemId, claimer_id: me })); },
+    async unclaimGift(itemId) { must(await supabase.from('gift_claims').delete().eq('item_id', itemId).eq('claimer_id', me)); },
+    async setBirthday(date) {
+      return must(await supabase.from('profiles').update({ birthday: date || null }).eq('id', me).select().single());
     },
     async setShareWishes(on) {
       return must(await supabase.from('profiles').update({ share_wishes: !!on }).eq('id', me).select().single());

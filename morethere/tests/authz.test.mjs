@@ -181,6 +181,16 @@ test('gift ideas: wishes only for accepted friends, only with consent, photos in
   assert.ok(!(await alice.client.storage.from('media').createSignedUrl(path, 60)).error, 'a friend can see the wish photo');
   assert.equal(ok(await carol.client.rpc('friend_wishes', { p_friend: bob.id })).length, 0, 'not for people who are not friends');
   assert.ok((await carol.client.storage.from('media').createSignedUrl(path, 60)).error, 'nor its photo');
+  // "Lo regalo io": a friend books it, other friends would see it booked, Bob never does.
+  ok(await alice.client.from('gift_claims').insert({ item_id: wish.id, claimer_id: alice.id }));
+  assert.equal(ok(await alice.client.from('gift_claims').select('item_id').eq('item_id', wish.id)).length, 1);
+  assert.equal(ok(await bob.client.from('gift_claims').select('item_id').eq('item_id', wish.id)).length, 0, 'the surprise stays');
+  denied(await carol.client.from('gift_claims').insert({ item_id: wish.id, claimer_id: carol.id }), 'only friends can book');
+  denied(await bob.client.from('gift_claims').insert({ item_id: wish.id, claimer_id: alice.id }), 'nobody books in someone else\'s name');
+  ok(await alice.client.from('gift_claims').delete().eq('item_id', wish.id));
+  // A birthday: friends see it.
+  ok(await bob.client.from('profiles').update({ birthday: '1990-03-12' }).eq('id', bob.id));
+  assert.equal(ok(await alice.client.from('profiles').select('birthday').eq('id', bob.id).single()).birthday, '1990-03-12');
   ok(await bob.client.from('profiles').update({ share_wishes: false }).eq('id', bob.id));
   assert.equal(ok(await alice.client.rpc('friend_wishes', { p_friend: bob.id })).length, 0, 'consent can be withdrawn');
   ok(await bob.client.from('items').delete().eq('id', wish.id));
