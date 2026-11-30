@@ -391,6 +391,21 @@ export function createRemoteApi(user) {
       if (res.error?.code === 'PGRST202') return null; // database without the gift-ideas migration
       return must(res);
     },
+    // Reactions (stickers) on discoveries you can see: yours and those of the people who reacted.
+    async loadReactions(itemIds) {
+      const ids = [...new Set(itemIds.filter(Boolean))];
+      const out = [];
+      for (let k = 0; k < ids.length; k += 120) {
+        const res = await supabase.from('reactions').select('item_id, user_id, kind, created_at').in('item_id', ids.slice(k, k + 120)).order('created_at', { ascending: false });
+        if (res.error?.code === '42P01' || res.error?.code === 'PGRST205') return []; // database without reactions
+        out.push(...must(res));
+      }
+      return out;
+    },
+    async react(itemId, kind, on) {
+      if (on) must(await supabase.from('reactions').upsert({ item_id: itemId, user_id: me, kind }, { onConflict: 'item_id,user_id,kind', ignoreDuplicates: true }));
+      else must(await supabase.from('reactions').delete().eq('item_id', itemId).eq('user_id', me).eq('kind', kind));
+    },
     // Who booked which of a friend's wishes ("Lo regalo io"): only what you may see.
     async giftClaims(itemIds) {
       if (!itemIds.length) return [];
@@ -631,7 +646,7 @@ export function createRemoteApi(user) {
     // re-read the affected area so state always matches what we may see.
     subscribe(onChange) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'reactions'];
       const channel = supabase.channel(`sync:${me}`);
       tables.forEach(table => {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));

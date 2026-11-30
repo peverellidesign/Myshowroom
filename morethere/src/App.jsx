@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
   FolderHeart, Send, Check, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight,
-  ShieldCheck, Download, LogOut, Share, Compass, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift,
+  ShieldCheck, Download, LogOut, Share, Compass, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
-import { interestReason, themesOf, sourceOf, themeLabel } from './lib/interests.js';
+import { interestReason, themesOf, sourceOf, themeLabel, THEMES } from './lib/interests.js';
 import { watermark } from './lib/watermark.js';
 import { DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -29,6 +29,9 @@ function Sortable({ id, children }) {
 // More of me: a friend steps into your collection. More for you: one memory,
 // sent to one friend (a paper plane). More of us: two worlds overlapping into a shared space.
 const MoreOfMeIcon = ({ size = 22 }) => <UserRoundPlus size={size} strokeWidth={1.5} />;
+// Stickers: how you feel about a discovery. Friends who can see it see your reaction.
+const STICKERS = [['adoro', '😍', 'Lo adoro'], ['mah', '🤔', 'Mah'], ['no', '👎', 'Non fa per me'], ['andare', '✈️', 'Ci voglio andare'], ['fame', '🤤', 'Che fame'], ['provare', '📌', 'Da provare']];
+const STICKER = Object.fromEntries(STICKERS.map(([k, e, l]) => [k, { e, l }]));
 const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
 // The tabs at the bottom: your world, your people, you.
 const ROOTS = ['home', 'circle', 'gifts', 'profile'];
@@ -115,6 +118,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
   const [syncTick, setSyncTick] = useState(0);
   const [friendWishes, setFriendWishes] = useState(null);
+  // Reactions on what is on screen (your discoveries, what friends opened to you or share with you).
+  const [reactions, setReactions] = useState([]);
+  const [reactTick, setReactTick] = useState(0);
+  const [reactSeen, setReactSeen] = useState(() => { try { return Number(localStorage.getItem('mt-react-seen')) || 0; } catch { return 0; } });
 
   // ---- ui ------------------------------------------------------------------
   const [screen, setScreenRaw] = useState('home');
@@ -261,12 +268,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       items: ['archive'], collections: ['archive'], connections: ['circle'], world_shares: ['circle'],
       world_share_collections: ['circle'], thoughts: ['thoughts'], worlds: ['worlds'], world_members: ['worlds', 'circle'],
       world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'],
+      reactions: ['reactions'], gift_claims: ['reactions'],
     };
     const flush = async () => {
       const todo = [...pending]; pending.clear();
       try {
         await Promise.all(todo.map(a => ({
           archive: refreshArchive, circle: refreshCircle, thoughts: refreshThoughts, worlds: refreshWorlds, profile: refreshProfile, asks: refreshAsks,
+          reactions: async () => setReactTick(t => t + 1),
         })[a]()));
       } catch (e) { console.error(e); }
       setSyncTick(t => t + 1);
@@ -797,7 +806,64 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [bdayDraft, setBdayDraft] = useState('');
   const saveBirthday = async (date) => { const p = await run(() => api.setBirthday(date), date ? 'Compleanno salvato' : 'Compleanno tolto'); if (p) setProfile(p); };
   // Tastes of a person from texts (wishes, shared discoveries).
+  // Tastes as numbers: a count per theme, from discoveries, reactions and what people wrote
+  // about themselves. Reactions weigh: 😍 ✈️ 🤤 📌 +1, 🤔 0, 👎 -1.
+  const REACT_W = { adoro: 1, andare: 1, fame: 1, provare: 1, mah: 0, no: -1 };
+  const textOf = id => { const i = items.find(x => x.id === id) || (friendData?.items || []).find(x => x.id === id) || thoughts.received.find(t => t.item?.id === id)?.item; return i ? `${i.title} ${ownWords(i.note)}` : ''; };
+  const tasteVector = ({ texts = [], userId = null, subtitle = '' }) => {
+    const v = {};
+    for (const t of texts) for (const th of themesOf(t)) v[th] = (v[th] || 0) + 1;
+    if (userId) for (const r of reactions.filter(x => x.user_id === userId)) for (const th of themesOf(textOf(r.item_id))) v[th] = (v[th] || 0) + (REACT_W[r.kind] ?? 0);
+    const declared = subtitle.split(/[·,|/•]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    for (const th of THEMES) if (declared.some(d => th.profile.includes(d))) v[th.id] = (v[th.id] || 0) + 2;
+    for (const k of Object.keys(v)) if (v[k] <= 0) delete v[k];
+    return v;
+  };
+  const topOf = (v, n = 4) => Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const affinity = (a, b) => { const ks = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0, na = 0, nb = 0; for (const k of ks) { const x = a[k] || 0, y = b[k] || 0; d += x * y; na += x * x; nb += y * y; } return na && nb ? Math.round((d / Math.sqrt(na * nb)) * 100) : null; };
+  const myTastes = useMemo(() => tasteVector({ texts: items.map(i => `${i.title} ${ownWords(i.note)}`), userId: api.me, subtitle: profile?.subtitle || '' }), [items, reactions, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const friendTastes = p => tasteVector({ texts: [...(wishesOf[p.id] || []), ...(friend?.id === p.id ? [...(friendWishes || []), ...(friendData?.items || [])] : [])].map(i => `${i.title} ${ownWords(i.note)}`), userId: p.id, subtitle: p.subtitle || '' });
   const tastesFrom = list => { const counts = {}; for (const i of list) for (const t of themesOf(`${i.title} ${ownWords(i.note)}`)) counts[t] = (counts[t] || 0) + 1; return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t); };
+
+  // ---- Reactions -----------------------------------------------------------------------
+  const reactIds = useMemo(() => [...new Set([
+    ...items.map(i => i.id),
+    ...thoughts.received.map(t => t.item?.id).filter(Boolean),
+    ...(friendData?.items || []).map(i => i.id),
+  ])].sort(), [items, thoughts.received, friendData]);
+  const reactKey = reactIds.join(',');
+  useEffect(() => {
+    if (!social || !api.loadReactions || !reactIds.length) return undefined;
+    let alive = true;
+    const t = setTimeout(() => api.loadReactions(reactIds).then(r => alive && setReactions(r)).catch(() => {}), 150);
+    return () => { alive = false; clearTimeout(t); };
+  }, [reactKey, reactTick, social, api]); // eslint-disable-line react-hooks/exhaustive-deps
+  const react = async (item, kind) => {
+    const on = !reactions.some(r => r.item_id === item.id && r.user_id === api.me && r.kind === kind);
+    setReactions(rs => (on ? [{ item_id: item.id, user_id: api.me, kind, created_at: new Date().toISOString() }, ...rs] : rs.filter(r => !(r.item_id === item.id && r.user_id === api.me && r.kind === kind))));
+    if (on) play('sent');
+    try { await api.react(item.id, kind, on); } catch (err) { toast(friendlyError(err)); setReactTick(t => t + 1); }
+  };
+  // Everyone who might react: you, your friends, people in your spaces.
+  const personById = id => (id === api.me ? profile : accepted.find(c => c.other.id === id)?.other || worlds.flatMap(w => w.others.map(m => m.profile)).find(p => p?.id === id) || null);
+  // The sticker row: yours to tap, and what the others felt.
+  const reactionBar = (item, { own = false } = {}) => {
+    if (!social || !item?.id) return null;
+    const mine = new Set(reactions.filter(r => r.item_id === item.id && r.user_id === api.me).map(r => r.kind));
+    const theirs = reactions.filter(r => r.item_id === item.id && r.user_id !== api.me);
+    return <div className="reactBar">
+      <div className="stickers" role="group" aria-label="Cosa ne pensi?">
+        {own && <button className={'sticker wishSticker' + (item.wish ? ' on' : '')} aria-pressed={!!item.wish} aria-label="🎁 Lo vorrei in regalo" onClick={() => toggleWish(item)}><span aria-hidden="true">🎁</span> Lo vorrei in regalo</button>}
+        {STICKERS.map(([k, e, l]) => <button key={k} className={'sticker' + (mine.has(k) ? ' on' : '')} aria-pressed={mine.has(k)} aria-label={`${e} ${l}`} title={l} onClick={() => react(item, k)}><span aria-hidden="true">{e}</span>{mine.has(k) && <span className="stickerLabel">{l}</span>}</button>)}
+      </div>
+      {own && item.wish && <small className="wishHint">{profile?.share_wishes ? '🎁 Nella tua lista dei desideri: i tuoi amici la vedono in More of you' : '🎁 Nella tua lista dei desideri. Solo tu la vedi: puoi mostrarla agli amici in More of you'}</small>}
+      {theirs.length > 0 && <div className="theirReacts">{theirs.slice(0, 6).map(r => <span key={`${r.user_id}-${r.kind}`} className="theirReact"><b>{firstName(personById(r.user_id)) || 'Un amico'}</b> {STICKER[r.kind]?.e} {STICKER[r.kind]?.l.toLowerCase()}</span>)}</div>}
+    </div>;
+  };
+  // News: reactions by friends to your discoveries since you last looked.
+  const myIds = useMemo(() => new Set(items.map(i => i.id)), [items]);
+  const newReacts = reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.parse(r.created_at) > reactSeen);
+  const seeReacts = () => { const now = Date.now(); setReactSeen(now); try { localStorage.setItem('mt-react-seen', String(now)); } catch { /* private mode */ } };
 
   const openFriend = async (person) => {
     setFriend(person); setFriendData(null); setScreen('friend');
@@ -1032,11 +1098,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const cover = (paths, cls = 'mosaic') => { const urls = (paths || []).map(x => photoUrls[x]).filter(Boolean).slice(0, 4); return <span className={`${cls} n${urls.length}`} aria-hidden="true">{urls.length ? urls.map(u => <img key={u} src={u} alt="" loading="lazy" />) : <FolderHeart size={22} />}</span>; };
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}>{cover(w.cover_path ? [w.cover_path] : w.covers)}<span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'More of us', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'Regali', gift: `Per ${firstName(friend)}` }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'More of us', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
   const receivedCard = (t, { grouped = false, compact = false } = {}) => { const it = t.item; const img = photoUrls[it?.image_path || t.item_image_path]; const url = it ? it.url : t.item_url; return <div className={'note' + (compact ? ' noteCard' : '') + (t.read_at ? '' : ' unread')} key={t.id}>{!grouped && <><strong className="noteFrom">{compact && <span className="av mini" aria-hidden="true">{face(t.sender)}</span>}Da {nameOf(t.sender)}</strong>{t.message && <p>{t.message}</p>}</>}{it ? <>{img && <Photo className="notephoto" url={img} alt={it.title} />}<span className="openedTitle">{it.title}</span>{!compact && it.note && <small className="openedNote">{it.note.slice(0, 160)}</small>}</> : <small>{t.item_title} · non è più disponibile</small>}
+          {it && reactionBar(it)}
           {it && <div className="noteactions">{safeUrl(url || '') && <a className="textlink" href={url} target="_blank" rel="noopener noreferrer" onClick={() => api.markThoughtRead(t.id).then(refreshThoughts).catch(() => {})}>Apri <ExternalLink size={12} /></a>}{t.allow_save && <button className="textlink" disabled={busy} onClick={async () => { const r = await run(() => api.saveThought(t), 'Salvato nel tuo archivio'); if (r) { refreshArchive(); refreshThoughts(); } }}>+ Salva nel mio archivio</button>}{!t.read_at && <button className="textlink" onClick={() => api.markThoughtRead(t.id).then(refreshThoughts).catch(() => {})}>Segna come visto</button>}{t.allow_ai_export && <button className="textlink" onClick={() => exportShared([{ title: it.title, url: it.url, note: t.message ? `${it.note}\nDedication: ${t.message}` : it.note, category: it.category, collection: 'More for you', added_by_name: nameOf(t.sender) }], 'MORETHERE — SHARED CONTEXT', nameOf(t.sender))}>Trasferisci a AI</button>}</div>}</div>; };
   // Answers stay new until you tap "Visto" on the request (your choice, not on opening).
 
@@ -1056,7 +1123,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   const isRoot = ROOTS.includes(screen);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'Regali', gift: 'Regalo' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1101,10 +1168,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     if (t === 'profile') setProfileDraft(draftFromProfile(profile));
     setTrail([]); screenRef.current = t; setScreenRaw(t); document.querySelector('.app > main')?.scrollTo(0, 0);
   };
+  const news = attention + (newReacts.length ? 1 : 0);
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <LayoutGrid size={23} strokeWidth={1.6} /> },
-    { id: 'circle', label: 'Circle', aria: attention ? `Apri Your Circle, ${attention} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: attention },
-    { id: 'gifts', label: 'Regali', aria: 'Regali', icon: <Gift size={23} strokeWidth={1.6} /> },
+    { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: news },
+    { id: 'gifts', label: 'More of you', aria: 'More of you', icon: <Sparkle size={23} strokeWidth={1.6} /> },
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -1125,19 +1193,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {/* 1. Three things you can do, side by side */}
       <div className="quickActs">
         <button className="qa" aria-label="More of me: aggiungi un amico e scegli cosa vede" onClick={() => startMoreOfMe()}><span className="qaIcon" aria-hidden="true"><MoreOfMeIcon /></span><strong>Aggiungi amico</strong><small>More of me</small></button>
-        <button className="qa" aria-label={`Chiedi consigli ai tuoi amici${asksToAnswer.length ? `, ${asksToAnswer.length} da rispondere` : ''}`} onClick={() => startAsk()}><span className="qaIcon" aria-hidden="true"><AskIcon /></span><strong>Chiedi consigli</strong><small>Dove vai?</small>{asksToAnswer.length > 0 && <span className="qaBadge" aria-hidden="true">{asksToAnswer.length}</span>}</button>
+        <button className="qa" aria-label={`Chiedi consigli ai tuoi amici${asksToAnswer.length ? `, ${asksToAnswer.length} da rispondere` : ''}`} onClick={() => setScreen('advice')}><span className="qaIcon" aria-hidden="true"><AskIcon /></span><strong>Chiedi consigli</strong><small>Dove vai?</small>{asksToAnswer.length > 0 && <span className="qaBadge" aria-hidden="true">{asksToAnswer.length}</span>}</button>
         <button className="qa" aria-label="More of us: spazi condivisi" onClick={() => startMoreOfUs()}><span className="qaIcon" aria-hidden="true"><MoreOfUsIcon /></span><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `More of us · ${activeSpaces.length}` : 'More of us'}</small></button>
       </div>
       {/* 2. What needs you, in one place */}
       {social && (() => {
         const toAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
         const unread = thoughts.received.filter(t => !t.ask_id && !t.read_at);
-        const n = incoming.length + toAnswer.length + unread.length + (asksNew > 0 ? 1 : 0);
+        const n = incoming.length + toAnswer.length + unread.length + (asksNew > 0 ? 1 : 0) + (newReacts.length ? 1 : 0);
         if (!n) return null;
         return <section className="block news"><div className="blockHead"><h2>Novità</h2><span className="count dark">{n}</span></div>
           {incoming.map(c => <div key={c.id} className="requestCard"><span className="av" aria-hidden="true">{face(c.other)}</span><span className="rq"><strong>{nameOf(c.other)} vuole aggiungerti</strong><small>@{c.other.handle}</small></span><button className="pill light small" disabled={busy} onClick={() => respond(c.id, true)}>Accetta</button><button className="iconbtn onDark" aria-label="Rifiuta" disabled={busy} onClick={() => respond(c.id, false)}><X size={18} /></button></div>)}
           {toAnswer.map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}
-          {asksNew > 0 && <button className="newsRow" onClick={() => { if (!asksOpen) toggleAsks(); setTimeout(() => document.querySelector('.asksFold')?.scrollIntoView({ behavior: 'smooth' }), 50); }}><span className="qaIcon small" aria-hidden="true"><AskIcon size={18} /></span><span className="frText"><strong>{asksNew} {asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'} per te</strong><small>Nelle tue richieste</small></span><ChevronRight size={18} className="frGo" /></button>}
+          {asksNew > 0 && <button className="newsRow" onClick={() => setScreen('advice')}><span className="qaIcon small" aria-hidden="true"><AskIcon size={18} /></span><span className="frText"><strong>{asksNew} {asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'} per te</strong><small>Nelle tue richieste</small></span><ChevronRight size={18} className="frGo" /></button>}
+          {newReacts.length > 0 && <div className="newsRow reactNews"><span className="qaIcon small" aria-hidden="true">{STICKER[newReacts[0].kind]?.e}</span><span className="frText"><strong>{newReacts.length === 1 ? `${firstName(personById(newReacts[0].user_id)) || 'Un amico'} ha reagito a una tua scoperta` : `${newReacts.length} reazioni alle tue scoperte`}</strong><small>{newReacts.slice(0, 3).map(r => `${firstName(personById(r.user_id)) || 'Un amico'} ${STICKER[r.kind]?.e} ${items.find(i => i.id === r.item_id)?.title || ''}`).join(' · ')}</small></span><button className="pill small outline" onClick={seeReacts}>Visto</button></div>}
           {unread.map(t => receivedCard(t, { compact: true }))}
         </section>;
       })()}
@@ -1167,17 +1236,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         </div>
           : <div className="empty compact">Ancora nessun amico.</div>}
       </section>}
-      {/* 4. Everything else, folded */}
-      {social && asks.mine.length > 0 && <section className="block asksFold"><button className="foldHead" aria-expanded={asksOpen} onClick={toggleAsks}><h2>Le tue richieste</h2><span className="count">{asks.mine.length}</span>{asksNew > 0 && <span className="foldNew">{asksNew} {asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'}</span>}<ChevronRight size={18} className={'foldChev' + (asksOpen ? ' open' : '')} /></button>{asksOpen && <div className="ix">{asks.mine.map(a => { const got = askAnswers(a.id); const fresh = got.filter(t => !t.read_at).length; const people = new Set(got.map(t => t.sender_id)).size; return <button key={a.id} className="ixr askRow" onClick={() => openAsk(a)}><span className="ixi" aria-hidden="true"><AskIcon size={20} /></span><span className="ixb"><span className="ixt small">{a.title}</span><span className="ixs">{got.length ? `${got.length} ${got.length === 1 ? 'consiglio' : 'consigli'}` : 'In attesa'}{fresh ? ` · ${fresh} ${fresh === 1 ? 'nuovo' : 'nuovi'}` : ''}</span></span><span className="ixgo" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.5} /></span></button>; })}</div>}</section>}
-      {social && (() => {
-        const answered = asks.incoming.filter(a => answeredBy(a.id).length);
-        const seen = thoughts.received.filter(t => !t.ask_id && t.read_at);
-        if (!answered.length && !seen.length) return null;
-        return <section className="block"><button className="foldHead" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}><h2>Già visti</h2><span className="count">{answered.length + seen.length}</span><ChevronRight size={18} className={'foldChev' + (moreOpen ? ' open' : '')} /></button>
-          {moreOpen && <>{answered.map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}{seen.map(t => receivedCard(t, { compact: true }))}</>}
-        </section>;
-      })()}
-      {(thoughts.sent.length > 0 || notes.length > 0) && <section className="block"><button className="sentToggle" aria-expanded={showSent} onClick={() => setShowSent(v => !v)}><span>Ricordi che hai aperto</span><span className="count">{thoughts.sent.length + notes.length}</span><ChevronRight size={18} className={showSent ? 'turned' : ''} /></button>{showSent && <div>{thoughts.sent.map(n => <div className="note" key={n.id}><strong>A {nameOf(n.recipient)}</strong><span className="openedTitle">{n.item?.title || n.item_title}</span><small>{n.allow_save ? 'Può guardare e salvare' : 'Può solo guardare'}{n.allow_ai_export ? ' · AI' : ''} · {n.read_at ? 'Visto' : 'Non ancora visto'} · {fmtDate(n.created_at)}</small>{n.message && <p className="dedication">“{n.message}”</p>}<div className="noteactions"><button className="textlink" onClick={async () => { if (!window.confirm(`Togliere a ${nameOf(n.recipient)} l'accesso a questo ricordo?`)) return; await run(() => api.deleteThought(n.id), 'Accesso tolto'); refreshThoughts(); }}>Togli</button></div></div>)}{notes.map(n => <div className="note" key={n.id}><strong>A {n.recipient}</strong><span className="openedTitle">{n.item?.title}</span><small>Condiviso fuori da morethere, con un messaggio</small></div>)}</div>}</section>}
       </main>}
     {screen === 'friend' && friend && <main><div className="personHero centered">{enlargeable(friend) ? <button className="faceBtn" aria-label={`Ingrandisci la foto di ${nameOf(friend)}`} onClick={() => enlarge(friend)}><span className="av big" aria-hidden="true">{face(friend)}</span></button> : <span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1><p className="muted">@{friend.handle}</p>{friend.subtitle && <p className="personSub">{friend.subtitle}</p>}
         {(() => { const inn = circle.sharesIn.find(x => x.owner_id === friend.id); const out = circle.sharesOut.find(x => x.grantee_id === friend.id); const sp = spacesWith(friend.id).length; const tags = [inn && (inn.scope === 'all' ? 'Ti condivide tutto' : 'Ti condivide alcune raccolte'), out && (out.scope === 'all' ? 'Vede tutto di te' : `Vede ${out.collection_ids.length} ${out.collection_ids.length === 1 ? 'tua raccolta' : 'tue raccolte'}`), sp > 0 && `${sp} ${sp === 1 ? 'spazio' : 'spazi'} insieme`].filter(Boolean); return tags.length > 0 && <div className="relTags">{tags.map(t => <span key={t} className="relTag">{t}</span>)}</div>; })()}</div>
@@ -1186,7 +1244,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <button className="actTile" aria-label={`More of me: ${mine ? 'cambia cosa vede' : 'condividi le tue raccolte con'} ${nameOf(friend)}`} onClick={() => startMoreOfMe(friend.id)}><span className="actTop"><span className="actIcon" aria-hidden="true"><MoreOfMeIcon /></span><span className="actEyebrow">More of me</span></span><span className="actTitle">{mine ? 'Cosa vede di te' : 'Condividi le tue raccolte'}</span><span className="actSub">{mine ? (mine.scope === 'all' ? 'Vede tutto · tocca per cambiare' : `Vede ${mine.collection_ids.length} ${mine.collection_ids.length === 1 ? 'raccolta' : 'raccolte'} · tocca per cambiare`) : `Scegli cosa può vedere ${firstName(friend)}`}</span></button>
           <button className="actTile dark" aria-label={`More of us: crea un nuovo spazio condiviso con ${nameOf(friend)}`} onClick={() => startMoreOfUs([friend.id])}><span className="actTop"><span className="actIcon" aria-hidden="true"><Plus size={20} /></span><span className="actEyebrow">More of us</span></span><span className="actTitle">Nuovo spazio condiviso</span><span className="actSub">Per un viaggio, una cena, un'idea con {firstName(friend)}</span></button>
         </div>
-        <button className="giftEntry" onClick={() => openGift(friend)}><span className="qaIcon small" aria-hidden="true"><Gift size={18} /></span><span className="frText"><strong>Idee regalo per {firstName(friend)}</strong><small>{friendWishes?.length ? `${friendWishes.length} ${friendWishes.length === 1 ? 'desiderio' : 'desideri'}` : 'Desideri, gusti e compleanno'}{friend.birthday ? ` · 🎂 ${fmtDay(friend.birthday)}` : ''}</small></span><ChevronRight size={18} className="frGo" /></button>
+        <button className="giftEntry" onClick={() => openGift(friend)}><span className="qaIcon small" aria-hidden="true"><Sparkle size={18} /></span><span className="frText"><strong>More of {firstName(friend)}</strong><small>{friendWishes?.length ? `Gusti, affinità e ${friendWishes.length} ${friendWishes.length === 1 ? 'desiderio' : 'desideri'}` : 'Gusti, affinità, desideri e compleanno'}{friend.birthday ? ` · 🎂 ${fmtDay(friend.birthday)}` : ''}</small></span><ChevronRight size={18} className="frGo" /></button>
+        {(() => {
+          const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
+          const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
+          if (!got.length && !sent.length) return null;
+          return <section className="block"><div className="blockHead"><h2>Ricordi tra voi</h2><span className="count">{got.length + sent.length}</span></div>
+            {got.map(t => receivedCard(t, { compact: true }))}
+            {thoughts.sent.map(n => <div className="note" key={n.id}><strong>A {nameOf(n.recipient)}</strong><span className="openedTitle">{n.item?.title || n.item_title}</span><small>{n.allow_save ? 'Può guardare e salvare' : 'Può solo guardare'}{n.allow_ai_export ? ' · AI' : ''} · {n.read_at ? 'Visto' : 'Non ancora visto'} · {fmtDate(n.created_at)}</small>{n.message && <p className="dedication">“{n.message}”</p>}<div className="noteactions"><button className="textlink" onClick={async () => { if (!window.confirm(`Togliere a ${nameOf(n.recipient)} l'accesso a questo ricordo?`)) return; await run(() => api.deleteThought(n.id), 'Accesso tolto'); refreshThoughts(); }}>Togli</button></div></div>)}
+          </section>;
+        })()}
         <section className="block"><div className="blockHead"><h2>I vostri spazi</h2>{sp.length > 0 && <span className="count">{sp.length}</span>}</div>{sp.length ? <div className="stack">{sp.map(spaceRow)}</div> : <div className="empty compact">Nessuno spazio insieme, per ora. Creane uno con <strong>More of us.</strong></div>}</section></>; })()}
       <section className="block"><h2>Cosa condivide con te</h2>
       {!friendData ? <div className="empty compact">Caricamento…</div> : !friendShare ? <div className="empty compact">{nameOf(friend)} non condivide ancora nulla con te.</div> : <>
@@ -1287,9 +1354,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     {screen === 'detail' && selected && <main><div className="eyebrow">{selected.category}{selected.memory_date && !edit ? <> · {fmtMemory(selected.memory_date)}</> : null}</div>
       {photoUrls[selected.image_path] && <Photo className="hero" url={photoUrls[selected.image_path]} alt={selected.title} />}
       {edit ? <div className="panel"><label htmlFor="e-title">TITOLO</label><input id="e-title" maxLength={300} autoFocus={!!edit.fresh} onFocus={e => edit.fresh && e.target.select()} value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} /><label htmlFor="e-url">LINK</label><input id="e-url" inputMode="url" autoCapitalize="none" placeholder="https://…" value={edit.url} onChange={e => setEdit({ ...edit, url: e.target.value })} /><label htmlFor="e-note">NOTA</label><textarea id="e-note" rows="5" maxLength={10000} placeholder={edit.fresh ? 'Dove eravate, con chi, cosa ricordi…' : ''} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /><label htmlFor="e-date">DATA DEL RICORDO</label><div className="dateRow"><input id="e-date" type="date" className={edit.memory_date ? '' : 'empty'} aria-describedby="e-date-hint" min="1800-01-01" max="2200-12-31" value={edit.memory_date || ''} onChange={e => setEdit({ ...edit, memory_date: e.target.value })} />{edit.memory_date ? <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: '' })}>Togli</button> : <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: todayIso() })}>Oggi</button>}</div><button className="pill dark wide" disabled={busy} onClick={saveEdit}><Check size={18} /> Salva</button><button className="pill outline wide" onClick={() => setEdit(null)}>Annulla</button></div>
-        : <><h1>{selected.title}</h1>{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{selected.note && <NoteView note={selected.note} />}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}
+        : <><h1>{selected.title}</h1>{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{reactionBar(selected, { own: true })}{selected.note && <NoteView note={selected.note} />}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}
           <div className="detailtools"><button className="textlink" onClick={() => setEdit({ title: selected.title, url: selected.url || '', note: selected.note || '', memory_date: selected.memory_date || '' })}><Pencil size={14} /> Modifica</button><button className="textlink" disabled={busy} onClick={() => pickPhoto(selected.id)}><ImagePlus size={14} /> {selected.image_path ? 'Cambia foto' : 'Aggiungi foto'}</button>{social && safeUrl(selected.url || '') && !selected.image_path && <button className="textlink" disabled={busy} onClick={async () => { setBusy(true); const ok = await enrichLink(selected); setBusy(false); toast(ok ? 'Anteprima aggiornata' : 'Questa pagina non offre un\'anteprima'); if (ok) refreshArchive(); }}><Link2 size={14} /> Aggiorna anteprima</button>}{safeUrl(selected.url || '') && <button className="textlink" disabled={digesting === selected.id} onClick={() => summarize(selected)}><ListChecks size={14} /> {digesting === selected.id ? 'Riassumo…' : 'In breve'}</button>}</div></>}
-      <div className="panel"><label htmlFor="col">RACCOLTA</label><select id="col" value={selected.collection || ''} onChange={async e => { const v = e.target.value; const id = collectionId(v); setItems(arr => arr.map(i => i.id === selected.id ? { ...i, collection: v, collection_id: id } : i)); setSelected({ ...selected, collection: v, collection_id: id }); try { await api.updateItem(selected.id, { collection_id: id, collection: v }); } catch (err) { toast(friendlyError(err)); refreshArchive(); } }}>{!selected.collection && <option value="">—</option>}{collections.map(c => <option key={c}>{c}</option>)}</select></div><div className="stack"><button className={'feature wishFeature' + (selected.wish ? ' on' : '')} aria-pressed={!!selected.wish} onClick={() => toggleWish(selected)}><span className="ixi" aria-hidden="true"><Gift size={20} /></span><span><strong>{selected.wish ? 'Nella tua lista dei desideri' : 'Lo vorrei in regalo'}</strong><small>{selected.wish ? (profile?.share_wishes ? 'I tuoi amici la vedono tra le idee regalo · tocca per togliere' : 'Solo tu la vedi: rendi visibile la tua lista in Regali') : 'Aggiungila alla tua lista dei desideri'}</small></span>{selected.wish ? <Check /> : <Plus />}</button><button className="feature mfyFeature" onClick={() => share(selected)}><span className="ixi" aria-hidden="true"><MoreForYouIcon /></span><span><strong>More for you.</strong><small>Manda questa scoperta a un amico, con una dedica</small></span><ChevronRight /></button>{social && <button className="feature mfyFeature" onClick={() => setToSpace(selected)}><span className="ixi" aria-hidden="true"><MoreOfUsIcon /></span><span><strong>More of us.</strong><small>Invia a uno spazio condiviso con un amico</small></span><ChevronRight /></button>}<button className="feature" onClick={() => exportAI([selected])}><MessageSquareShare /><span><strong>Trasferisci a AI</strong><small>Scegli Claude o ChatGPT: si apre con questa scoperta già scritta</small></span><ChevronRight /></button></div>{!edit && <button className="textlink danger deleteItem" onClick={async () => { if (!window.confirm(`Eliminare "${selected.title}"?`)) return; await removeItem(selected); goBack(); }}><Trash2 size={14} /> Elimina questa scoperta</button>}</main>}
+      <div className="panel"><label htmlFor="col">RACCOLTA</label><select id="col" value={selected.collection || ''} onChange={async e => { const v = e.target.value; const id = collectionId(v); setItems(arr => arr.map(i => i.id === selected.id ? { ...i, collection: v, collection_id: id } : i)); setSelected({ ...selected, collection: v, collection_id: id }); try { await api.updateItem(selected.id, { collection_id: id, collection: v }); } catch (err) { toast(friendlyError(err)); refreshArchive(); } }}>{!selected.collection && <option value="">—</option>}{collections.map(c => <option key={c}>{c}</option>)}</select></div><div className="stack"><button className="feature mfyFeature" onClick={() => share(selected)}><span className="ixi" aria-hidden="true"><MoreForYouIcon /></span><span><strong>More for you.</strong><small>Manda questa scoperta a un amico, con una dedica</small></span><ChevronRight /></button>{social && <button className="feature mfyFeature" onClick={() => setToSpace(selected)}><span className="ixi" aria-hidden="true"><MoreOfUsIcon /></span><span><strong>More of us.</strong><small>Invia a uno spazio condiviso con un amico</small></span><ChevronRight /></button>}<button className="feature" onClick={() => exportAI([selected])}><MessageSquareShare /><span><strong>Trasferisci a AI</strong><small>Scegli Claude o ChatGPT: si apre con questa scoperta già scritta</small></span><ChevronRight /></button></div>{!edit && <button className="textlink danger deleteItem" onClick={async () => { if (!window.confirm(`Eliminare "${selected.title}"?`)) return; await removeItem(selected); goBack(); }}><Trash2 size={14} /> Elimina questa scoperta</button>}</main>}
 
     {screen === 'askNew' && <main>
       {askDone ? doneView({ title: 'Chiesto.', text: `Quando i tuoi amici rispondono, trovi i loro posti e le loro foto in Your Circle, sotto “${askTitle.trim()}”.`, actions: <><button className="pill dark wide" onClick={() => { setOpenAskId(askDone); setScreen('ask', { replace: true }); }}>Apri la richiesta</button><button className="pill outline wide" onClick={() => setScreen('circle')}>Torna a Your Circle</button></> }) : <>
@@ -1399,26 +1466,50 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button className="pill outline wide" onClick={() => api.signOut()}><LogOut size={18} /> Esci</button>
       <button className="textlink danger" onClick={deleteAccount}>Elimina il mio account</button><div className="legalLinks"><a className="textlink privacyLink" href="/support.html" target="_blank" rel="noopener">Supporto e regole d'uso</a><a className="textlink privacyLink" href="/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></div></main>}
 
-    {screen === 'gifts' && <main className="giftsPage">
-      <p className="giftIntro">Regali che piacciono davvero: i desideri dei tuoi amici, i loro gusti e i compleanni in arrivo. Prenoti il tuo e nessuno regala due volte la stessa cosa.</p>
+    {screen === 'advice' && <main>
+      <p className="giftIntro">Dì dove vai o cosa cerchi: i tuoi amici ti rispondono con i loro posti. E rispondi a chi chiede a te.</p>
+      <button className="pill dark wide" onClick={() => startAsk()}><Plus size={18} /> Chiedi consigli</button>
+      {asks.incoming.length > 0 && <section className="block"><div className="blockHead"><h2>Ti chiedono</h2><span className="count">{asks.incoming.length}</span></div>{[...asks.incoming].sort((x, y) => answeredBy(x.id).length - answeredBy(y.id).length).map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}</section>}
+      <section className="block"><div className="blockHead"><h2>Le tue richieste</h2>{asks.mine.length > 0 && <span className="count">{asks.mine.length}</span>}</div>
+        {asks.mine.length ? <div className="ix">{asks.mine.map(a => { const got = askAnswers(a.id); const fresh = got.filter(t => !t.read_at).length; const people = new Set(got.map(t => t.sender_id)).size; return <button key={a.id} className="ixr askRow" onClick={() => openAsk(a)}><span className="ixi" aria-hidden="true"><AskIcon size={20} /></span><span className="ixb"><span className="ixt small">{a.title}</span><span className="ixs">{got.length ? `${got.length} ${got.length === 1 ? 'consiglio' : 'consigli'}` : 'In attesa'}{fresh ? ` · ${fresh} ${fresh === 1 ? 'nuovo' : 'nuovi'}` : ''}</span></span><span className="ixgo" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.5} /></span></button>; })}</div> : <div className="empty compact">Non hai ancora chiesto niente. Tocca «Chiedi consigli» qui sopra.</div>}</section>
+    </main>}
+
+    {screen === 'gifts' && <main className="giftsPage dash">
       {(() => {
         const friends = accepted.map(c => c.other);
         const upcoming = friends.filter(p => p.birthday).map(p => ({ p, n: daysUntil(p.birthday) })).sort((a, b) => a.n - b.n).slice(0, 8);
         const mine = items.filter(i => i.wish);
+        const top = topOf(myTastes, 5); const max = top[0]?.[1] || 1; const total = top.reduce((a, [, n]) => a + n, 0) || 1;
+        const myReacts = reactions.filter(r => r.user_id === api.me);
+        const fav = topOf(myReacts.reduce((m, r) => ({ ...m, [r.kind]: (m[r.kind] || 0) + 1 }), {}), 1)[0];
+        const people = friends.map(p => { const v = friendTastes(p); return { p, v, aff: affinity(myTastes, v), n: daysUntil(p.birthday), w: (wishesOf[p.id] || []).length }; })
+          .sort((a, b) => (b.aff ?? -1) - (a.aff ?? -1));
         return <>
+          <section className="block dashMe"><div className="blockHead"><h2>I tuoi gusti</h2></div>
+            <div className="statRow">
+              <div className="stat"><strong>{items.length}</strong><small>scoperte</small></div>
+              <div className="stat"><strong>{myReacts.length}</strong><small>reazioni</small></div>
+              <div className="stat"><strong>{friends.length}</strong><small>amici</small></div>
+              <div className="stat"><strong>{fav ? STICKER[fav[0]]?.e : '—'}</strong><small>{fav ? 'la più usata' : 'reazioni'}</small></div>
+            </div>
+            {top.length ? <div className="tasteBars">{top.map(([t, n]) => <div key={t} className="tasteBar"><span className="tbLabel">{themeLabel(t)}</span><span className="tbTrack"><i style={{ width: `${Math.max(8, Math.round((n / max) * 100))}%` }} /></span><span className="tbPct">{Math.round((n / total) * 100)}%</span></div>)}</div>
+              : <p className="hint">Salva qualche scoperta e reagisci con gli sticker: qui vedrai cosa ami davvero.</p>}
+          </section>
+          <section className="block"><div className="blockHead"><h2>Le tue persone</h2>{friends.length > 0 && <span className="count">{friends.length}</span>}</div>
+            {people.length ? <div className="personGrid">{people.map(({ p, v, aff, n, w }) => <button key={p.id} className="personCard" aria-label={`${nameOf(p)}${aff !== null ? `, affinità ${aff}%` : ''}`} onClick={() => openGift(p)}>
+              <span className="pcTop"><span className="av" aria-hidden="true">{face(p)}</span>{aff !== null && <span className="affinity"><strong>{aff}%</strong><small>affinità</small></span>}</span>
+              <strong className="pcName">{firstName(p)}</strong>
+              <span className="pcTastes">{topOf(v, 3).length ? topOf(v, 3).map(([t]) => themeLabel(t)).join(' · ') : 'Gusti da scoprire'}</span>
+              <span className="pcMeta">{w > 0 && <span>🎁 {w}</span>}{n !== null && n <= 30 && <span>🎂 {whenLabel(n).toLowerCase()}</span>}</span>
+            </button>)}</div> : <div className="empty compact">Aggiungi i tuoi amici dal Circle: qui scopri cosa amano.</div>}
+          </section>
           {upcoming.length > 0 && <section className="block"><div className="blockHead"><h2>Prossimi compleanni</h2></div>
             <div className="bdayRail">{upcoming.map(({ p, n }) => <button key={p.id} className={'bdayCard' + (n <= 7 ? ' soon' : '')} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{firstName(p)}</strong><small>{whenLabel(n)}</small><span className="bdayDate">{fmtDay(p.birthday)}</span></button>)}</div></section>}
-          <section className="block"><div className="blockHead"><h2>Per chi è il regalo?</h2></div>
-            {friends.length ? <div className="friendList">{friends.map(p => { const w = wishesOf[p.id] || []; const t = tastesFrom(w).map(themeLabel); const n = daysUntil(p.birthday);
-              const line = [w.length ? `${w.length} ${w.length === 1 ? 'desiderio' : 'desideri'}` : p.share_wishes === false ? 'Lista dei desideri privata' : 'Nessun desiderio, per ora', t.length ? `ama ${t.slice(0, 2).join(' e ').toLowerCase()}` : ''].filter(Boolean).join(' · ');
-              return <button key={p.id} className="friendRow" aria-label={`Regalo per ${nameOf(p)}: ${line}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{line}</small></span>{n !== null && n <= 30 && <span className="bdayTag">🎂 {whenLabel(n).toLowerCase()}</span>}<ChevronRight size={18} className="frGo" aria-hidden="true" /></button>; })}</div>
-              : <div className="empty compact">Aggiungi i tuoi amici dal Circle: qui vedrai i loro desideri.</div>}
-          </section>
-          <section className="block myWishes"><div className="blockHead"><h2>La mia lista dei desideri</h2></div>
+          <section className="block myWishes"><div className="blockHead"><h2>La mia lista dei desideri</h2>{mine.length > 0 && <span className="count">{mine.length}</span>}</div>
             <button className={'visPill' + (profile?.share_wishes ? ' on' : '')} aria-pressed={!!profile?.share_wishes} onClick={async () => { const p = await run(() => api.setShareWishes(!profile?.share_wishes), profile?.share_wishes ? 'Lista dei desideri ora privata' : 'I tuoi amici ora vedono i tuoi desideri'); if (p) setProfile(p); }}>{profile?.share_wishes ? <><Check size={15} /> Visibile ai tuoi amici</> : <>Privata · tocca per mostrarla agli amici</>}</button>
             <form className="composer" onSubmit={e => { e.preventDefault(); addWish(); }}><input aria-label="Aggiungi un desiderio" enterKeyHint="done" placeholder="Incolla il link di qualcosa che vorresti" value={wishDraft} onChange={e => setWishDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi alla lista" disabled={busy || !wishDraft.trim()}><Plus size={18} /></button></form>
             {mine.length ? <div className="wishGrid">{mine.map(w => <button key={w.id} className="wishCard" onClick={() => { setSelected(w); setEdit(null); setScreen('detail'); }}><span className="wishImg">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={22} />}</span><span className="wishTitle">{w.title}</span></button>)}</div>
-              : <p className="hint">Incolla un link qui sopra, oppure apri una scoperta e tocca «Lo vorrei in regalo».</p>}
+              : <p className="hint">Incolla un link qui sopra, oppure apri una scoperta e tocca 🎁 «Lo vorrei in regalo».</p>}
             {!profile?.birthday && <div className="bdayAsk"><span>🎂</span><div><strong>Quando è il tuo compleanno?</strong><small>Lo vedono i tuoi amici, così non se lo dimenticano.</small><div className="bdayAskRow"><input type="date" aria-label="Il tuo compleanno" value={bdayDraft} onChange={e => setBdayDraft(e.target.value)} /><button className="pill dark small" disabled={busy || !bdayDraft} onClick={() => saveBirthday(bdayDraft)}>Salva</button></div></div></div>}
           </section>
         </>;
@@ -1428,13 +1519,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     {screen === 'gift' && friend && <main className="giftsPage">
       {(() => {
         const first = firstName(friend); const n = daysUntil(friend.birthday);
-        const t = tastesFrom([...(friendWishes || []), ...(friendData?.items || [])]);
+        const fv = friendTastes(friend); const aff = affinity(myTastes, fv); const ftop = topOf(fv, 5); const fmax = ftop[0]?.[1] || 1;
+        const common = Object.keys(fv).filter(k => myTastes[k]).sort((a, b) => (fv[b] + myTastes[b]) - (fv[a] + myTastes[a])).slice(0, 2);
+        const t = ftop.map(([k]) => k);
+        const theirOnMine = reactions.filter(r => r.user_id === friend.id && myIds.has(r.item_id));
         const ideas = (friendData?.items || []).filter(i => !t.length || themesOf(`${i.title} ${ownWords(i.note)}`).some(x => t.includes(x))).slice(0, 6);
         const claimOf = id => claims.find(c => c.item_id === id);
         return <>
-          <div className="personHero centered">{<span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>Un regalo per {first}</h1>
+          <div className="personHero centered">{<span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1>
             {friend.birthday ? <p className="muted">🎂 Compie gli anni il {fmtDay(friend.birthday)} · {whenLabel(n).toLowerCase()}</p> : <p className="muted">@{friend.handle}</p>}
-            {t.length > 0 && <div className="relTags">{t.map(x => <span key={x} className="relTag">Ama {themeLabel(x).toLowerCase()}</span>)}</div>}</div>
+            {aff !== null && <div className="affHero"><strong>{aff}%</strong><span>di affinità con te{common.length ? ` · in comune: ${common.map(k => themeLabel(k).toLowerCase()).join(' e ')}` : ''}</span></div>}</div>
+          {ftop.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa ama {first}</h2></div><div className="tasteBars">{ftop.map(([k, v]) => <div key={k} className="tasteBar"><span className="tbLabel">{themeLabel(k)}</span><span className="tbTrack"><i style={{ width: `${Math.max(8, Math.round((v / fmax) * 100))}%` }} /></span>{myTastes[k] ? <span className="tbPct common">anche tu</span> : <span className="tbPct" />}</div>)}</div></section>}
+          {theirOnMine.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa pensa delle tue scoperte</h2><span className="count">{theirOnMine.length}</span></div>
+            <div className="opinionList">{theirOnMine.slice(0, 12).map(r => { const it = items.find(i => i.id === r.item_id); return <button key={`${r.item_id}-${r.kind}`} className="opinion" onClick={() => { if (it) { setSelected(it); setEdit(null); setScreen('detail'); } }}><span className="opEmoji" aria-hidden="true">{STICKER[r.kind]?.e}</span><span className="frText"><strong>{STICKER[r.kind]?.l}</strong><small>{it?.title}</small></span></button>; })}</div></section>}
           <section className="block"><div className="blockHead"><h2>I desideri di {first}</h2>{friendWishes?.length > 0 && <span className="count">{friendWishes.length}</span>}</div>
             {friendWishes === null ? <div className="empty compact">Caricamento…</div> : friendWishes.length ? <div className="giftList">{friendWishes.map(w => { const c = claimOf(w.id); const mineC = c?.claimer_id === api.me; const img = photoUrls[w.image_path];
               return <div key={w.id} className={'giftItem' + (c && !mineC ? ' taken' : '')}><span className="wishImg">{img ? <Photo url={img} /> : <Gift size={22} />}</span><div className="giftBody"><strong>{w.title}</strong>{safeUrl(w.url || '') && <a className="textlink" href={w.url} target="_blank" rel="noopener noreferrer">Vedi <ExternalLink size={12} /></a>}

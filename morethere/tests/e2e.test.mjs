@@ -455,7 +455,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   const bob = people.bob.page;
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /Chiedi consigli/ }).click();
+  // Chiedi consigli opens its own page: your requests, who asks you, and a new request.
+  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
+  await bob.getByRole('heading', { name: 'Le tue richieste' }).waitFor();
+  await bob.getByRole('button', { name: 'Chiedi consigli', exact: true }).click();
   // "Sono qui": the phone says where Bob is; the server turns it into a city.
   await ctx.bob.grantPermissions(['geolocation']);
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
@@ -527,9 +530,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // Answers live under the request, not mixed into the memories opened to you.
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByText('Le tue richieste').waitFor();
-  // Closed until opened, but new answers show on the closed line.
-  await bob.getByRole('button', { name: /Le tue richieste/ }).click();
+  assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
+  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
   await bob.getByRole('button', { name: /Firenze, a maggio/ }).getByText('4 consigli').waitFor();
   assert.equal(await bob.locator('.note', { hasText: 'Da non perdere!' }).count(), 0);
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
@@ -693,7 +695,7 @@ test('from a discovery straight into a shared space', async () => {
   await alice.locator('.item', { hasText: 'Onsen a Hakone' }).first().waitFor();
 });
 
-test('Regali: a wish, shown after consent, a birthday, and "Lo regalo io"', async () => {
+test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"', async () => {
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.goto(APP);
@@ -705,10 +707,10 @@ test('Regali: a wish, shown after consent, a birthday, and "Lo regalo io"', asyn
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await bob.locator('.friendRow', { hasText: 'Alice' }).click();
-  await bob.getByRole('button', { name: /Idee regalo per Alice/ }).click();
+  await bob.getByRole('button', { name: /More of Alice/ }).click();
   await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
   // Alice, in Regali: shows her list to friends and adds her birthday.
-  await alice.getByRole('button', { name: 'Regali', exact: true }).click();
+  await alice.getByRole('button', { name: 'More of you', exact: true }).click();
   await alice.getByRole('button', { name: /Privata · tocca per mostrarla/ }).click();
   await toast(alice, 'I tuoi amici ora vedono i tuoi desideri');
   const d = new Date(Date.now() + 5 * 86400000);
@@ -716,15 +718,29 @@ test('Regali: a wish, shown after consent, a birthday, and "Lo regalo io"', asyn
   await alice.getByRole('button', { name: 'Salva', exact: true }).click();
   await toast(alice, 'Compleanno salvato');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
-  await bob.getByRole('button', { name: 'Regali', exact: true }).click();
+  await bob.getByRole('button', { name: 'More of you', exact: true }).click();
   await bob.locator('.bdayCard', { hasText: 'Alice' }).getByText('Tra 5 giorni').waitFor({ timeout: 10000 });
-  await bob.getByRole('button', { name: /^Regalo per Alice Test: 1 desiderio/ }).waitFor({ timeout: 10000 });
-  await shot(bob, '12-gifts');
-  await bob.getByRole('button', { name: /^Regalo per Alice Test/ }).click();
+  await bob.locator('.personCard', { hasText: 'Alice' }).getByText('🎁 1').waitFor({ timeout: 10000 });
+  await shot(bob, '12-more-of-you');
+  await bob.locator('.personCard', { hasText: 'Alice' }).click();
   await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Lo regalo io' }).click();
   await toast(bob, 'Prenotato');
   await bob.getByRole('button', { name: /Lo regali tu · annulla/ }).waitFor();
   await shot(bob, '12a-gift-for-alice');
+  // Stickers: Bob tells Alice how he feels about the memory she opened to him.
+  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await bob.locator('.friendRow', { hasText: 'Alice' }).click();
+  const memory = bob.locator('.noteCard', { hasText: 'example.org' }).first();
+  await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).click();
+  await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).and(bob.locator('[aria-pressed="true"]')).waitFor();
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await alice.locator('.reactNews', { hasText: 'Bob ha reagito' }).waitFor({ timeout: 10000 });
+  await shot(alice, '12b-reaction-news');
+  await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
+  await alice.getByRole('button', { name: 'More of you', exact: true }).click();
+  await alice.locator('.personCard', { hasText: 'Bob' }).click();
+  await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();
+  await shot(alice, '12c-more-of-bob');
 });
 
 test('share to morethere from another app, and from morethere to other apps', async () => {

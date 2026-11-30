@@ -196,6 +196,23 @@ test('gift ideas: wishes only for accepted friends, only with consent, photos in
   ok(await bob.client.from('items').delete().eq('id', wish.id));
 });
 
+test('reactions: only who can see a discovery reacts, and sees the others\' reactions', async () => {
+  const { alice, bob, carol } = users;
+  // Alice and Bob are friends (connections test); Alice opens one memory to Bob.
+  const it = ok(await alice.client.from('items').insert({ title: 'Alice memory for reactions', category: 'Appunti' }).select('id').single());
+  ok(await alice.client.rpc('open_item_to', { p_recipient: bob.id, p_item: it.id, p_message: '', p_allow_save: false, p_allow_ai_export: false }));
+  ok(await bob.client.from('reactions').insert({ item_id: it.id, user_id: bob.id, kind: 'andare' }));
+  ok(await alice.client.from('reactions').insert({ item_id: it.id, user_id: alice.id, kind: 'adoro' }));
+  assert.deepEqual(ok(await alice.client.from('reactions').select('user_id, kind').eq('item_id', it.id).order('kind')).map(r => r.kind), ['adoro', 'andare'], 'the owner sees Bob\'s reaction');
+  assert.equal(ok(await bob.client.from('reactions').select('kind').eq('item_id', it.id)).length, 2, 'Bob sees reactions on what he can see');
+  denied(await carol.client.from('reactions').insert({ item_id: it.id, user_id: carol.id, kind: 'no' }), 'no reaction without access');
+  assert.equal(ok(await carol.client.from('reactions').select('kind').eq('item_id', it.id)).length, 0, 'nor seeing them');
+  denied(await bob.client.from('reactions').insert({ item_id: it.id, user_id: alice.id, kind: 'mah' }), 'nobody reacts in someone else\'s name');
+  denied(await bob.client.from('reactions').insert({ item_id: it.id, user_id: bob.id, kind: 'boh' }), 'only the known stickers');
+  ok(await bob.client.from('reactions').delete().eq('item_id', it.id).eq('user_id', bob.id));
+  ok(await alice.client.from('items').delete().eq('id', it.id));
+});
+
 test('grants require a trusted connection and cannot be forged', async () => {
   const { alice, bob, carol } = users;
   denied(await alice.client.from('world_shares').insert({ grantee_id: carol.id, scope: 'all' }));
