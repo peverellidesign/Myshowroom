@@ -118,6 +118,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
   const [syncTick, setSyncTick] = useState(0);
   const [friendWishes, setFriendWishes] = useState(null);
+  const [wishesOf, setWishesOf] = useState({});
+  const [friendItemsOf, setFriendItemsOf] = useState({});
+  const [joins, setJoins] = useState([]);
   // Reactions on what is on screen (your discoveries, what friends opened to you or share with you).
   const [reactions, setReactions] = useState([]);
   const [reactTick, setReactTick] = useState(0);
@@ -299,6 +302,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...items.map(i => i.image_path),
     ...(friendData?.items || []).map(i => i.image_path),
     ...(friendWishes || []).map(i => i.image_path),
+    ...Object.values(friendItemsOf).flat().map(i => i.image_path),
+    ...Object.values(wishesOf).flat().map(i => i.image_path),
     ...thoughts.received.map(t => t.item?.image_path || t.item_image_path),
     ...thoughts.sent.map(t => t.item_image_path),
     ...(worldData?.items || []).map(i => i.image_path),
@@ -310,7 +315,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...worlds.flatMap(w => [w.owner?.avatar_path, ...w.others.map(m => m.profile?.avatar_path)]),
     ...(worldData?.members || []).map(m => m.profile?.avatar_path),
     ...thoughts.received.map(t => t.sender?.avatar_path),
-  ].filter(Boolean), [items, friendData, friendWishes, thoughts, worldData, worlds, profile, friend, circle]);
+  ].filter(Boolean), [items, friendData, friendWishes, friendItemsOf, wishesOf, thoughts, worldData, worlds, profile, friend, circle]);
   useEffect(() => {
     if (!visiblePhotos.length || !api.photoUrls) return;
     let alive = true;
@@ -772,7 +777,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fmtDay = b => (b ? new Date(2000, Number(b.slice(5, 7)) - 1, Number(b.slice(8, 10))).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) : '');
   const whenLabel = n => (n === 0 ? 'Oggi!' : n === 1 ? 'Domani' : `Tra ${n} giorni`);
   // Wishes of every friend who shares them (for the Regali tab), and claims on the open friend's.
-  const [wishesOf, setWishesOf] = useState({});
+
   const [claims, setClaims] = useState([]);
   useEffect(() => {
     if (screen !== 'gifts' || !social) return undefined;
@@ -780,18 +785,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const sharing = accepted.map(c => c.other).filter(p => p.share_wishes !== false);
     Promise.all(sharing.map(p => api.friendWishes(p.id).then(w => [p.id, w || []]).catch(() => [p.id, []])))
       .then(pairs => alive && setWishesOf(Object.fromEntries(pairs)));
+    // What each friend shares with you, to find what you both want.
+    Promise.all(accepted.map(c => api.loadFriendWorld(c.other.id).then(d => [c.other.id, d?.items || []]).catch(() => [c.other.id, []])))
+      .then(pairs => alive && setFriendItemsOf(Object.fromEntries(pairs)));
     return () => { alive = false; };
   }, [screen, social, api, circle.connections, syncTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (screen !== 'gift' || !friendWishes?.length) { setClaims([]); return undefined; }
     let alive = true;
     api.giftClaims(friendWishes.map(w => w.id)).then(c => alive && setClaims(c)).catch(() => {});
+    api.giftJoins(friendWishes.map(w => w.id)).then(j => alive && setJoins(j)).catch(() => {});
     return () => { alive = false; };
   }, [screen, friendWishes, api, syncTick]);
   const openGift = person => { setFriend(person); setFriendData(null); setFriendWishes(null); setScreen('gift'); };
   const claim = async (w, on) => {
     const r = await run(() => (on ? api.claimGift(w.id) : api.unclaimGift(w.id)), on ? 'Prenotato: gli altri amici vedranno che è già preso' : 'Prenotazione tolta');
     if (r !== undefined) { setClaims(await api.giftClaims(friendWishes.map(x => x.id)).catch(() => claims)); if (on) play('sent'); }
+  };
+  const joinGift = async (w, on) => {
+    const r = await run(() => api.joinGift(w.id, on), on ? 'Partecipi al regalo di gruppo' : 'Non partecipi più');
+    if (r !== undefined) { setJoins(await api.giftJoins(friendWishes.map(x => x.id)).catch(() => joins)); if (on) play('sent'); }
   };
   const [wishDraft, setWishDraft] = useState('');
   const addWish = async () => {
@@ -823,6 +836,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const affinity = (a, b) => { const ks = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0, na = 0, nb = 0; for (const k of ks) { const x = a[k] || 0, y = b[k] || 0; d += x * y; na += x * x; nb += y * y; } return na && nb ? Math.round((d / Math.sqrt(na * nb)) * 100) : null; };
   const myTastes = useMemo(() => tasteVector({ texts: items.map(i => `${i.title} ${ownWords(i.note)}`), userId: api.me, subtitle: profile?.subtitle || '' }), [items, reactions, profile]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendTastes = p => tasteVector({ texts: [...(wishesOf[p.id] || []), ...(friend?.id === p.id ? [...(friendWishes || []), ...(friendData?.items || [])] : [])].map(i => `${i.title} ${ownWords(i.note)}`), userId: p.id, subtitle: p.subtitle || '' });
+  // Match: what you and a friend both want. Your discoveries they reacted to with 😍 ✈️ 🤤 📌,
+  // theirs you reacted to, and the same place or link saved by both.
+  const POSITIVE = ['adoro', 'andare', 'fame', 'provare'];
+  const keyOf = i => (safeUrl(i.url || '') ? i.url.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase() : `t:${(i.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}`);
+  const matchesWith = p => {
+    const first = firstName(p); const out = new Map();
+    const theirs = friendItemsOf[p.id] || (friend?.id === p.id ? friendData?.items : null) || [];
+    const posBy = (uid, id) => reactions.find(r => r.user_id === uid && r.item_id === id && POSITIVE.includes(r.kind));
+    for (const i of items) { const r = posBy(p.id, i.id); if (r) out.set(i.id, { item: i, mine: true, why: `${first} ${STICKER[r.kind].e} ${STICKER[r.kind].l.toLowerCase()}` }); }
+    for (const i of theirs) { const r = posBy(api.me, i.id); if (r && !out.has(i.id)) out.set(i.id, { item: i, mine: false, why: `Tu ${STICKER[r.kind].e} · l'ha salvato ${first}` }); }
+    const myKeys = new Map(items.map(i => [keyOf(i), i]));
+    for (const i of theirs) { const m = myKeys.get(keyOf(i)); if (m && !out.has(m.id)) out.set(m.id, { item: m, mine: true, why: "L'avete salvato entrambi" }); }
+    return [...out.values()];
+  };
   const tastesFrom = list => { const counts = {}; for (const i of list) for (const t of themesOf(`${i.title} ${ownWords(i.note)}`)) counts[t] = (counts[t] || 0) + 1; return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t); };
 
   // ---- Reactions -----------------------------------------------------------------------
@@ -830,7 +857,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...items.map(i => i.id),
     ...thoughts.received.map(t => t.item?.id).filter(Boolean),
     ...(friendData?.items || []).map(i => i.id),
-  ])].sort(), [items, thoughts.received, friendData]);
+    ...Object.values(friendItemsOf).flat().map(i => i.id),
+  ])].sort(), [items, thoughts.received, friendData, friendItemsOf]);
   const reactKey = reactIds.join(',');
   useEffect(() => {
     if (!social || !api.loadReactions || !reactIds.length) return undefined;
@@ -1474,37 +1502,29 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {asks.mine.length ? <div className="ix">{asks.mine.map(a => { const got = askAnswers(a.id); const fresh = got.filter(t => !t.read_at).length; const people = new Set(got.map(t => t.sender_id)).size; return <button key={a.id} className="ixr askRow" onClick={() => openAsk(a)}><span className="ixi" aria-hidden="true"><AskIcon size={20} /></span><span className="ixb"><span className="ixt small">{a.title}</span><span className="ixs">{got.length ? `${got.length} ${got.length === 1 ? 'consiglio' : 'consigli'}` : 'In attesa'}{fresh ? ` · ${fresh} ${fresh === 1 ? 'nuovo' : 'nuovi'}` : ''}</span></span><span className="ixgo" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.5} /></span></button>; })}</div> : <div className="empty compact">Non hai ancora chiesto niente. Tocca «Chiedi consigli» qui sopra.</div>}</section>
     </main>}
 
-    {screen === 'gifts' && <main className="giftsPage dash">
+    {screen === 'gifts' && <main className="giftsPage">
       {(() => {
         const friends = accepted.map(c => c.other);
-        const upcoming = friends.filter(p => p.birthday).map(p => ({ p, n: daysUntil(p.birthday) })).sort((a, b) => a.n - b.n).slice(0, 8);
         const mine = items.filter(i => i.wish);
-        const top = topOf(myTastes, 5); const max = top[0]?.[1] || 1; const total = top.reduce((a, [, n]) => a + n, 0) || 1;
-        const myReacts = reactions.filter(r => r.user_id === api.me);
-        const fav = topOf(myReacts.reduce((m, r) => ({ ...m, [r.kind]: (m[r.kind] || 0) + 1 }), {}), 1)[0];
-        const people = friends.map(p => { const v = friendTastes(p); return { p, v, aff: affinity(myTastes, v), n: daysUntil(p.birthday), w: (wishesOf[p.id] || []).length }; })
-          .sort((a, b) => (b.aff ?? -1) - (a.aff ?? -1));
+        const groups = friends.map(p => ({ p, m: matchesWith(p) })).filter(g => g.m.length).sort((a, b) => b.m.length - a.m.length);
+        const occasions = friends.map(p => ({ p, n: daysUntil(p.birthday), w: (wishesOf[p.id] || []).length })).filter(o => o.n !== null || o.w).sort((a, b) => (a.n ?? 999) - (b.n ?? 999));
         return <>
-          <section className="block dashMe"><div className="blockHead"><h2>I tuoi gusti</h2></div>
-            <div className="statRow">
-              <div className="stat"><strong>{items.length}</strong><small>scoperte</small></div>
-              <div className="stat"><strong>{myReacts.length}</strong><small>reazioni</small></div>
-              <div className="stat"><strong>{friends.length}</strong><small>amici</small></div>
-              <div className="stat"><strong>{fav ? STICKER[fav[0]]?.e : '—'}</strong><small>{fav ? 'la più usata' : 'reazioni'}</small></div>
-            </div>
-            {top.length ? <div className="tasteBars">{top.map(([t, n]) => <div key={t} className="tasteBar"><span className="tbLabel">{themeLabel(t)}</span><span className="tbTrack"><i style={{ width: `${Math.max(8, Math.round((n / max) * 100))}%` }} /></span><span className="tbPct">{Math.round((n / total) * 100)}%</span></div>)}</div>
-              : <p className="hint">Salva qualche scoperta e reagisci con gli sticker: qui vedrai cosa ami davvero.</p>}
+          <p className="giftIntro">Quello che sai dei tuoi amici, da usare: le cose che volete entrambi e le occasioni in arrivo.</p>
+          <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
+            {groups.length ? groups.map(({ p, m }) => <div key={p.id} className="matchGroup">
+              <button className="matchWho" onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.length} {m.length === 1 ? 'cosa che volete entrambi' : 'cose che volete entrambi'}</small></span><ChevronRight size={18} className="frGo" /></button>
+              <div className="matchRail">{m.map(({ item, mine: own, why }) => <div key={item.id} className="matchCard">
+                <span className="wishImg">{photoUrls[item.image_path] ? <Photo url={photoUrls[item.image_path]} /> : (item.url ? <Link2 size={20} /> : <PenLine size={20} />)}</span>
+                <strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>
+                {own ? <button className="pill dark small" onClick={() => startMoreForYou({ item, personId: p.id })}><Send size={14} /> Proponi a {firstName(p)}</button>
+                  : safeUrl(item.url || '') ? <a className="pill outline small" href={item.url} target="_blank" rel="noopener noreferrer">Apri <ExternalLink size={13} /></a> : null}
+              </div>)}</div>
+            </div>) : <div className="empty compact">Qui compaiono le cose che tu e un amico volete entrambi. Reagite con gli sticker (😍 ✈️ 🤤 📌) alle scoperte che vi mandate o condividete.</div>}
           </section>
-          <section className="block"><div className="blockHead"><h2>Le tue persone</h2>{friends.length > 0 && <span className="count">{friends.length}</span>}</div>
-            {people.length ? <div className="personGrid">{people.map(({ p, v, aff, n, w }) => <button key={p.id} className="personCard" aria-label={`${nameOf(p)}${aff !== null ? `, affinità ${aff}%` : ''}`} onClick={() => openGift(p)}>
-              <span className="pcTop"><span className="av" aria-hidden="true">{face(p)}</span>{aff !== null && <span className="affinity"><strong>{aff}%</strong><small>affinità</small></span>}</span>
-              <strong className="pcName">{firstName(p)}</strong>
-              <span className="pcTastes">{topOf(v, 3).length ? topOf(v, 3).map(([t]) => themeLabel(t)).join(' · ') : 'Gusti da scoprire'}</span>
-              <span className="pcMeta">{w > 0 && <span>🎁 {w}</span>}{n !== null && n <= 30 && <span>🎂 {whenLabel(n).toLowerCase()}</span>}</span>
-            </button>)}</div> : <div className="empty compact">Aggiungi i tuoi amici dal Circle: qui scopri cosa amano.</div>}
+          <section className="block"><div className="blockHead"><h2>Occasioni</h2></div>
+            {occasions.length ? <div className="friendList">{occasions.map(({ p, n, w }) => <button key={p.id} className="friendRow" aria-label={`Occasioni per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{[n !== null ? `🎂 ${whenLabel(n).toLowerCase()} · ${fmtDay(p.birthday)}` : '', w ? `🎁 ${w} ${w === 1 ? 'desiderio' : 'desideri'}` : ''].filter(Boolean).join(' · ')}</small></span>{n !== null && n <= 7 && <span className="bdayTag">Presto</span>}<ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
+              : <div className="empty compact">Quando i tuoi amici aggiungono il compleanno o la lista dei desideri, le occasioni compaiono qui.</div>}
           </section>
-          {upcoming.length > 0 && <section className="block"><div className="blockHead"><h2>Prossimi compleanni</h2></div>
-            <div className="bdayRail">{upcoming.map(({ p, n }) => <button key={p.id} className={'bdayCard' + (n <= 7 ? ' soon' : '')} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{firstName(p)}</strong><small>{whenLabel(n)}</small><span className="bdayDate">{fmtDay(p.birthday)}</span></button>)}</div></section>}
           <section className="block myWishes"><div className="blockHead"><h2>La mia lista dei desideri</h2>{mine.length > 0 && <span className="count">{mine.length}</span>}</div>
             <button className={'visPill' + (profile?.share_wishes ? ' on' : '')} aria-pressed={!!profile?.share_wishes} onClick={async () => { const p = await run(() => api.setShareWishes(!profile?.share_wishes), profile?.share_wishes ? 'Lista dei desideri ora privata' : 'I tuoi amici ora vedono i tuoi desideri'); if (p) setProfile(p); }}>{profile?.share_wishes ? <><Check size={15} /> Visibile ai tuoi amici</> : <>Privata · tocca per mostrarla agli amici</>}</button>
             <form className="composer" onSubmit={e => { e.preventDefault(); addWish(); }}><input aria-label="Aggiungi un desiderio" enterKeyHint="done" placeholder="Incolla il link di qualcosa che vorresti" value={wishDraft} onChange={e => setWishDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi alla lista" disabled={busy || !wishDraft.trim()}><Plus size={18} /></button></form>
@@ -1528,16 +1548,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         return <>
           <div className="personHero centered">{<span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1>
             {friend.birthday ? <p className="muted">🎂 Compie gli anni il {fmtDay(friend.birthday)} · {whenLabel(n).toLowerCase()}</p> : <p className="muted">@{friend.handle}</p>}
-            {aff !== null && <div className="affHero"><strong>{aff}%</strong><span>di affinità con te{common.length ? ` · in comune: ${common.map(k => themeLabel(k).toLowerCase()).join(' e ')}` : ''}</span></div>}</div>
-          {ftop.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa ama {first}</h2></div><div className="tasteBars">{ftop.map(([k, v]) => <div key={k} className="tasteBar"><span className="tbLabel">{themeLabel(k)}</span><span className="tbTrack"><i style={{ width: `${Math.max(8, Math.round((v / fmax) * 100))}%` }} /></span>{myTastes[k] ? <span className="tbPct common">anche tu</span> : <span className="tbPct" />}</div>)}</div></section>}
+            {ftop.length > 0 && <div className="relTags">{ftop.slice(0, 4).map(([k]) => <span key={k} className={'relTag' + (myTastes[k] ? ' shared' : '')}>{myTastes[k] ? '✓ ' : ''}Ama {themeLabel(k).toLowerCase()}</span>)}</div>}</div>
           {theirOnMine.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa pensa delle tue scoperte</h2><span className="count">{theirOnMine.length}</span></div>
             <div className="opinionList">{theirOnMine.slice(0, 12).map(r => { const it = items.find(i => i.id === r.item_id); return <button key={`${r.item_id}-${r.kind}`} className="opinion" onClick={() => { if (it) { setSelected(it); setEdit(null); setScreen('detail'); } }}><span className="opEmoji" aria-hidden="true">{STICKER[r.kind]?.e}</span><span className="frText"><strong>{STICKER[r.kind]?.l}</strong><small>{it?.title}</small></span></button>; })}</div></section>}
+          {(() => { const m = matchesWith(friend); return m.length > 0 && <section className="block"><div className="blockHead"><h2>Volete entrambi</h2><span className="count">{m.length}</span></div>
+            <div className="matchRail">{m.map(({ item, mine: own, why }) => <div key={item.id} className="matchCard"><span className="wishImg">{photoUrls[item.image_path] ? <Photo url={photoUrls[item.image_path]} /> : (item.url ? <Link2 size={20} /> : <PenLine size={20} />)}</span><strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>{own && <button className="pill dark small" onClick={() => startMoreForYou({ item, personId: friend.id })}><Send size={14} /> Proponi</button>}</div>)}</div></section>; })()}
           <section className="block"><div className="blockHead"><h2>I desideri di {first}</h2>{friendWishes?.length > 0 && <span className="count">{friendWishes.length}</span>}</div>
             {friendWishes === null ? <div className="empty compact">Caricamento…</div> : friendWishes.length ? <div className="giftList">{friendWishes.map(w => { const c = claimOf(w.id); const mineC = c?.claimer_id === api.me; const img = photoUrls[w.image_path];
               return <div key={w.id} className={'giftItem' + (c && !mineC ? ' taken' : '')}><span className="wishImg">{img ? <Photo url={img} /> : <Gift size={22} />}</span><div className="giftBody"><strong>{w.title}</strong>{safeUrl(w.url || '') && <a className="textlink" href={w.url} target="_blank" rel="noopener noreferrer">Vedi <ExternalLink size={12} /></a>}
-                {mineC ? <button className="pill small claimed" disabled={busy} onClick={() => claim(w, false)}><Check size={15} /> Lo regali tu · annulla</button>
-                  : c ? <span className="takenNote">Già preso da un amico</span>
-                  : <button className="pill dark small" disabled={busy} onClick={() => claim(w, true)}><Gift size={15} /> Lo regalo io</button>}</div></div>; })}</div>
+                {(() => { const js = joins.filter(j => j.item_id === w.id); const inIt = js.some(j => j.user_id === api.me); const names = js.filter(j => j.user_id !== api.me).map(j => firstName(personById(j.user_id)) || 'un amico');
+                  return mineC ? <><button className="pill small claimed" disabled={busy} onClick={() => claim(w, false)}><Check size={15} /> Lo regali tu · annulla</button>{names.length > 0 && <small className="joinNote">Regalo di gruppo con {names.join(', ')}</small>}</>
+                    : c ? <><span className="takenNote">Già preso da un amico{js.length ? ` · ${js.length + 1} partecipano` : ''}</span><button className={'pill small ' + (inIt ? 'claimed' : 'outline')} disabled={busy} onClick={() => joinGift(w, !inIt)}>{inIt ? <><Check size={15} /> Partecipi · annulla</> : <><UsersRound size={15} /> Partecipo anch'io</>}</button></>
+                    : <button className="pill dark small" disabled={busy} onClick={() => claim(w, true)}><Gift size={15} /> Lo regalo io</button>; })()}</div></div>; })}</div>
               : <div className="empty compact">{first} non ha ancora desideri visibili. Quando ne aggiunge e sceglie di mostrarli, li trovi qui.</div>}
             <p className="hint">{first} non vede chi ha prenotato cosa: la sorpresa resta.</p>
           </section>

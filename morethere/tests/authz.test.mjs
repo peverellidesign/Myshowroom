@@ -187,6 +187,12 @@ test('gift ideas: wishes only for accepted friends, only with consent, photos in
   assert.equal(ok(await bob.client.from('gift_claims').select('item_id').eq('item_id', wish.id)).length, 0, 'the surprise stays');
   denied(await carol.client.from('gift_claims').insert({ item_id: wish.id, claimer_id: carol.id }), 'only friends can book');
   denied(await bob.client.from('gift_claims').insert({ item_id: wish.id, claimer_id: alice.id }), 'nobody books in someone else\'s name');
+  // Regalo di gruppo: Dave? not a friend. Alice joins her own booking is pointless, so a second friend is needed:
+  // here we check only that the owner never sees the joins and strangers cannot join.
+  ok(await alice.client.from('gift_joins').insert({ item_id: wish.id, user_id: alice.id }));
+  assert.equal(ok(await bob.client.from('gift_joins').select('user_id').eq('item_id', wish.id)).length, 0, 'the group gift stays a surprise');
+  denied(await carol.client.from('gift_joins').insert({ item_id: wish.id, user_id: carol.id }), 'only friends can join');
+  ok(await alice.client.from('gift_joins').delete().eq('item_id', wish.id).eq('user_id', alice.id));
   ok(await alice.client.from('gift_claims').delete().eq('item_id', wish.id));
   // A birthday: friends see it.
   ok(await bob.client.from('profiles').update({ birthday: '1990-03-12' }).eq('id', bob.id));

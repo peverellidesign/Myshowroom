@@ -413,6 +413,16 @@ export function createRemoteApi(user) {
       if (res.error?.code === '42P01' || res.error?.code === 'PGRST205') return []; // database without the gifts migration
       return must(res);
     },
+    async giftJoins(itemIds) {
+      if (!itemIds.length) return [];
+      const res = await supabase.from('gift_joins').select('item_id, user_id').in('item_id', itemIds);
+      if (res.error?.code === '42P01' || res.error?.code === 'PGRST205') return [];
+      return must(res);
+    },
+    async joinGift(itemId, on) {
+      if (on) must(await supabase.from('gift_joins').insert({ item_id: itemId, user_id: me }));
+      else must(await supabase.from('gift_joins').delete().eq('item_id', itemId).eq('user_id', me));
+    },
     async claimGift(itemId) { must(await supabase.from('gift_claims').insert({ item_id: itemId, claimer_id: me })); },
     async unclaimGift(itemId) { must(await supabase.from('gift_claims').delete().eq('item_id', itemId).eq('claimer_id', me)); },
     async setBirthday(date) {

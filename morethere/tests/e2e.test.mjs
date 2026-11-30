@@ -719,10 +719,10 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await toast(alice, 'Compleanno salvato');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
   await bob.getByRole('button', { name: 'More of you', exact: true }).click();
-  await bob.locator('.bdayCard', { hasText: 'Alice' }).getByText('Tra 5 giorni').waitFor({ timeout: 10000 });
-  await bob.locator('.personCard', { hasText: 'Alice' }).getByText('🎁 1').waitFor({ timeout: 10000 });
+  const occasion = bob.getByRole('button', { name: 'Occasioni per Alice Test' });
+  await occasion.getByText(/tra 5 giorni.*🎁 1 desiderio/).waitFor({ timeout: 10000 });
   await shot(bob, '12-more-of-you');
-  await bob.locator('.personCard', { hasText: 'Alice' }).click();
+  await occasion.click();
   await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Lo regalo io' }).click();
   await toast(bob, 'Prenotato');
   await bob.getByRole('button', { name: /Lo regali tu · annulla/ }).waitFor();
@@ -737,8 +737,13 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.locator('.reactNews', { hasText: 'Bob ha reagito' }).waitFor({ timeout: 10000 });
   await shot(alice, '12b-reaction-news');
   await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
+  // Match: Alice's discovery that Bob wants too, with a way to propose it to him.
   await alice.getByRole('button', { name: 'More of you', exact: true }).click();
-  await alice.locator('.personCard', { hasText: 'Bob' }).click();
+  const match = alice.locator('.matchCard', { hasText: 'example.org' });
+  await match.getByText('Bob ✈️ ci voglio andare').waitFor({ timeout: 10000 });
+  await match.getByRole('button', { name: /Proponi a Bob/ }).waitFor();
+  await shot(alice, '12d-match');
+  await alice.getByRole('button', { name: /Tu e Bob/ }).click();
   await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();
   await shot(alice, '12c-more-of-bob');
 });
