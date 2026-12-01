@@ -1126,7 +1126,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const cover = (paths, cls = 'mosaic') => { const urls = (paths || []).map(x => photoUrls[x]).filter(Boolean).slice(0, 4); return <span className={`${cls} n${urls.length}`} aria-hidden="true">{urls.length ? urls.map(u => <img key={u} src={u} alt="" loading="lazy" />) : <FolderHeart size={22} />}</span>; };
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}>{cover(w.cover_path ? [w.cover_path] : w.covers)}<span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'More of us', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli' }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'More of us', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'I miei desideri' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -1151,7 +1151,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   const isRoot = ROOTS.includes(screen);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'Desideri' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1525,15 +1525,29 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {occasions.length ? <div className="friendList">{occasions.map(({ p, n, w }) => <button key={p.id} className="friendRow" aria-label={`Occasioni per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{[n !== null ? `🎂 ${whenLabel(n).toLowerCase()} · ${fmtDay(p.birthday)}` : '', w ? `🎁 ${w} ${w === 1 ? 'desiderio' : 'desideri'}` : ''].filter(Boolean).join(' · ')}</small></span>{n !== null && n <= 7 && <span className="bdayTag">Presto</span>}<ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
               : <div className="empty compact">Quando i tuoi amici aggiungono il compleanno o la lista dei desideri, le occasioni compaiono qui.</div>}
           </section>
-          <section className="block myWishes"><div className="blockHead"><h2>La mia lista dei desideri</h2>{mine.length > 0 && <span className="count">{mine.length}</span>}</div>
-            <button className={'visPill' + (profile?.share_wishes ? ' on' : '')} aria-pressed={!!profile?.share_wishes} onClick={async () => { const p = await run(() => api.setShareWishes(!profile?.share_wishes), profile?.share_wishes ? 'Lista dei desideri ora privata' : 'I tuoi amici ora vedono i tuoi desideri'); if (p) setProfile(p); }}>{profile?.share_wishes ? <><Check size={15} /> Visibile ai tuoi amici</> : <>Privata · tocca per mostrarla agli amici</>}</button>
-            <form className="composer" onSubmit={e => { e.preventDefault(); addWish(); }}><input aria-label="Aggiungi un desiderio" enterKeyHint="done" placeholder="Incolla il link di qualcosa che vorresti" value={wishDraft} onChange={e => setWishDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi alla lista" disabled={busy || !wishDraft.trim()}><Plus size={18} /></button></form>
-            {mine.length ? <div className="wishGrid">{mine.map(w => <button key={w.id} className="wishCard" onClick={() => { setSelected(w); setEdit(null); setScreen('detail'); }}><span className="wishImg">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={22} />}</span><span className="wishTitle">{w.title}</span></button>)}</div>
-              : <p className="hint">Incolla un link qui sopra, oppure apri una scoperta e tocca 🎁 «Lo vorrei in regalo».</p>}
-            {!profile?.birthday && <div className="bdayAsk"><span>🎂</span><div><strong>Quando è il tuo compleanno?</strong><small>Lo vedono i tuoi amici, così non se lo dimenticano.</small><div className="bdayAskRow"><input type="date" aria-label="Il tuo compleanno" value={bdayDraft} onChange={e => setBdayDraft(e.target.value)} /><button className="pill dark small" disabled={busy || !bdayDraft} onClick={() => saveBirthday(bdayDraft)}>Salva</button></div></div></div>}
+          <section className="block"><div className="blockHead"><h2>Tu</h2></div>
+            <button className="wishEntry" onClick={() => setScreen('wishes')}>
+              <span className="wishStack" aria-hidden="true">{mine.length ? mine.slice(0, 3).map(w => <span key={w.id} className="wsThumb">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={16} />}</span>) : <span className="wsThumb"><Gift size={18} /></span>}</span>
+              <span className="frText"><strong>La tua lista dei desideri</strong><small>{mine.length ? `${mine.length} ${mine.length === 1 ? 'desiderio' : 'desideri'}` : 'Ancora vuota'} · {profile?.share_wishes ? 'visibile ai tuoi amici' : 'privata'}{profile?.birthday ? ` · 🎂 ${fmtDay(profile.birthday)}` : ''}</small></span>
+              <ChevronRight size={18} className="frGo" aria-hidden="true" />
+            </button>
           </section>
         </>;
       })()}
+    </main>}
+
+    {screen === 'wishes' && <main className="giftsPage">
+      {(() => { const mine = items.filter(i => i.wish); return <>
+        <p className="giftIntro">Le cose che vorresti. Se la rendi visibile, i tuoi amici la trovano in More of you e possono organizzarsi per regalartele, senza che tu sappia chi.</p>
+        <div className="panel"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Lista dei desideri ora privata'); if (p) setProfile(p); }} label="Visibile ai tuoi amici" hint={profile?.share_wishes ? 'La vedono gli amici del tuo Circle.' : 'Ora la vedi solo tu.'} />
+          <div className="bdayLine"><span>🎂 Compleanno</span><input type="date" aria-label="Il tuo compleanno" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div></div>
+        <form className="composer" onSubmit={e => { e.preventDefault(); addWish(); }}><input aria-label="Aggiungi un desiderio" enterKeyHint="done" placeholder="Incolla il link di qualcosa che vorresti" value={wishDraft} onChange={e => setWishDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi alla lista" disabled={busy || !wishDraft.trim()}><Plus size={18} /></button></form>
+        {mine.length ? <div className="wishRows">{mine.map(w => <div key={w.id} className="wishRow">
+          <button className="wishOpen" onClick={() => { setSelected(w); setEdit(null); setScreen('detail'); }}><span className="wishImg">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={20} />}</span><span className="frText"><strong>{w.title}</strong><small>{w.url ? hostOf(w.url) : w.category}</small></span></button>
+          <button className="iconbtn" aria-label={`Togli ${w.title} dalla lista`} onClick={() => toggleWish(w)}><X size={18} /></button>
+        </div>)}</div>
+          : <div className="empty compact">La lista è vuota. Incolla qui sopra il link di qualcosa che vorresti, oppure apri una scoperta e tocca 🎁 «Lo vorrei in regalo».</div>}
+      </>; })()}
     </main>}
 
     {screen === 'gift' && friend && <main className="giftsPage">

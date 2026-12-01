@@ -988,3 +988,16 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .joinNote{font-size:12px;color:#2e7d4f}
 .relTag.shared{background:#eaf4ee;color:#2e7d4f}
 @media(max-width:380px){.matchRail{margin:0 -16px;padding:0 16px 6px}}
+/* More of you: your wish list as one row, and its own page */
+.wishEntry{display:flex;align-items:center;gap:14px;width:100%;border:1px solid #ececec;border-radius:18px;background:#fff;padding:12px 14px;min-height:72px;text-align:left}
+.wishStack{display:flex;flex-shrink:0}
+.wsThumb{width:40px;height:40px;border-radius:12px;overflow:hidden;background:#f3f2ef;display:grid;place-items:center;color:#999;border:2px solid #fff}
+.wsThumb+.wsThumb{margin-left:-14px}
+.wsThumb img{width:100%;height:100%;object-fit:cover}
+.bdayLine{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #f0f0f0;padding-top:12px;font-size:15px}
+.bdayLine input{max-width:170px;min-height:42px!important;padding:8px 10px!important}
+.wishRows{display:grid;gap:8px;margin-top:4px}
+.wishRow{display:flex;align-items:center;gap:6px;border:1px solid #ececec;border-radius:16px;background:#fff;padding:8px 6px 8px 8px}
+.wishOpen{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left}
+.wishRow .wishImg{width:60px;height:60px;border-radius:12px;flex-shrink:0}
+.wishRow .iconbtn{width:44px;height:44px;border:0;background:none;color:#999;display:grid;place-items:center;flex-shrink:0}

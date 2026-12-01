@@ -711,12 +711,15 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
   // Alice, in Regali: shows her list to friends and adds her birthday.
   await alice.getByRole('button', { name: 'More of you', exact: true }).click();
-  await alice.getByRole('button', { name: /Privata · tocca per mostrarla/ }).click();
+  // Her list is one row in More of you; its own page holds the switch and the birthday.
+  await alice.getByRole('button', { name: /La tua lista dei desideri.*privata/ }).click();
+  await alice.locator('.wishRow', { hasText: 'Kyoto inspiration' }).waitFor();
+  await alice.locator('.toggle', { hasText: 'Visibile ai tuoi amici' }).click();
   await toast(alice, 'I tuoi amici ora vedono i tuoi desideri');
   const d = new Date(Date.now() + 5 * 86400000);
   await alice.getByLabel('Il tuo compleanno').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-  await alice.getByRole('button', { name: 'Salva', exact: true }).click();
   await toast(alice, 'Compleanno salvato');
+  await shot(alice, '12e-my-wishes');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
   await bob.getByRole('button', { name: 'More of you', exact: true }).click();
   const occasion = bob.getByRole('button', { name: 'Occasioni per Alice Test' });
