@@ -14,7 +14,9 @@ Builder.
 
 ## Features
 
-- **Navigation built for iPhone**: a bottom tab bar (Scoperte, Circle, AI, Profilo), large titles on the four sections, a back chevron and edge swipe everywhere else, and guided flows that hide the tab bar and close with ✕.
+- **More of you**: Match (what you and each friend both want, from saves and stickers, with *Proponi*), Occasioni (birthdays and wishes, *Lo regalo io*, group gifts), and your wish list on its own page.
+- **Stickers** under discoveries (Lo adoro, Mah, Non fa per me, Ci voglio andare, Che fame, Da provare, Lo vorrei in regalo), seen by whoever can see the discovery.
+- **Navigation built for iPhone**: a bottom tab bar (Scoperte, Circle, More of you, Profilo), large titles on the four sections, a back chevron and edge swipe everywhere else, and guided flows that hide the tab bar and close with ✕.
 
 | Feature | What it does | Enforced on the server by |
 |---|---|---|
