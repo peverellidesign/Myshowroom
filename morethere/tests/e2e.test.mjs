@@ -701,25 +701,23 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.goto(APP);
   await alice.locator('.item', { hasText: 'Kyoto inspiration' }).first().locator('.itemtitle').click();
   await alice.getByRole('button', { name: /Lo vorrei in regalo/ }).click();
-  await toast(alice, 'Aggiunta alla tua lista dei desideri');
-  await alice.getByText('Solo tu la vedi').waitFor();
+  await toast(alice, 'Segnato: ti piacerebbe in regalo');
+  await alice.getByText('Per farlo sapere ai tuoi amici').waitFor();
   // Bob does not see it yet.
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await bob.locator('.friendRow', { hasText: 'Alice' }).click();
   await bob.getByRole('button', { name: /More of Alice/ }).click();
   await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
-  // Alice, in Regali: shows her list to friends and adds her birthday.
   await alice.getByRole('button', { name: 'More of you', exact: true }).click();
-  // Her list is one row in More of you; its own page holds the switch and the birthday.
-  await alice.getByRole('button', { name: /La tua lista dei desideri.*privata/ }).click();
-  await alice.locator('.wishRow', { hasText: 'Kyoto inspiration' }).waitFor();
-  await alice.locator('.toggle', { hasText: 'Visibile ai tuoi amici' }).click();
+  // No wish-list section: the sticker under the post is enough. Consent and birthday live in the Profile.
+  assert.equal(await alice.getByText('La tua lista dei desideri').count(), 0);
+  await alice.getByRole('button', { name: 'Il mio profilo' }).click();
+  await alice.locator('.toggle', { hasText: 'Idee regalo' }).click();
   await toast(alice, 'I tuoi amici ora vedono i tuoi desideri');
   const d = new Date(Date.now() + 5 * 86400000);
-  await alice.getByLabel('Il tuo compleanno').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  await alice.getByLabel('COMPLEANNO').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   await toast(alice, 'Compleanno salvato');
-  await shot(alice, '12e-my-wishes');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
   await bob.getByRole('button', { name: 'More of you', exact: true }).click();
   const occasion = bob.getByRole('button', { name: 'Occasioni per Alice Test' });

@@ -645,7 +645,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...themeCounts.map(([id, n]) => ({ key: `tema:${id}`, label: themeLabel(id), n, aria: `Tema: ${themeLabel(id)}` })),
     ...sourceCounts.map(([id, n]) => ({ key: `fonte:${id}`, label: SOURCE_LABEL[id] || id, n, aria: `Fonte: ${SOURCE_LABEL[id] || id}`, source: true })),
     ...collections.map(c => ({ key: c, label: c, collection: true, n: items.filter(i => i.collection === c).length })),
-    ...(items.some(i => i.wish) ? [{ key: 'desideri', label: 'Desideri', aria: 'Lista dei desideri', n: items.filter(i => i.wish).length, wishes: true }] : []),
   ];
   // On a phone: "Tutti", the three themes you have most, and "Filtri" for everything else.
   const quickChips = [chips[0], ...chips.filter(c => c.key.startsWith('tema:')).slice(0, 3)];
@@ -763,7 +762,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const wish = !item.wish;
     setItems(arr => arr.map(i => (i.id === item.id ? { ...i, wish } : i)));
     setSelected(sel => (sel?.id === item.id ? { ...sel, wish } : sel));
-    try { await api.updateItem(item.id, { wish }); toast(wish ? 'Aggiunta alla tua lista dei desideri' : 'Tolta dalla lista dei desideri'); }
+    try { await api.updateItem(item.id, { wish }); toast(wish ? 'Segnato: ti piacerebbe in regalo' : 'Tolto «Lo vorrei in regalo»'); }
     catch (err) { toast(friendlyError(err)); refreshArchive(); }
   };
   // ---- Regali ------------------------------------------------------------------------
@@ -884,7 +883,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {own && <button className={'sticker wishSticker' + (item.wish ? ' on' : '')} aria-pressed={!!item.wish} aria-label="🎁 Lo vorrei in regalo" onClick={() => toggleWish(item)}><span aria-hidden="true">🎁</span> Lo vorrei in regalo</button>}
         {STICKERS.map(([k, e, l]) => <button key={k} className={'sticker' + (mine.has(k) ? ' on' : '')} aria-pressed={mine.has(k)} aria-label={`${e} ${l}`} title={l} onClick={() => react(item, k)}><span aria-hidden="true">{e}</span>{mine.has(k) && <span className="stickerLabel">{l}</span>}</button>)}
       </div>
-      {own && item.wish && <small className="wishHint">{profile?.share_wishes ? '🎁 Nella tua lista dei desideri: i tuoi amici la vedono in More of you' : '🎁 Nella tua lista dei desideri. Solo tu la vedi: puoi mostrarla agli amici in More of you'}</small>}
+      {own && item.wish && <small className="wishHint">{profile?.share_wishes ? '🎁 I tuoi amici sanno che ti piacerebbe in regalo' : '🎁 Segnato. Per farlo sapere ai tuoi amici attiva «Idee regalo» nel Profilo'}</small>}
       {theirs.length > 0 && <div className="theirReacts">{theirs.slice(0, 6).map(r => <span key={`${r.user_id}-${r.kind}`} className="theirReact"><b>{firstName(personById(r.user_id)) || 'Un amico'}</b> {STICKER[r.kind]?.e} {STICKER[r.kind]?.l.toLowerCase()}</span>)}</div>}
     </div>;
   };
@@ -1488,7 +1487,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <div className="panel"><div className="nameRow"><div><label htmlFor="pn">NOME</label><input id="pn" maxLength={40} autoComplete="given-name" value={profileDraft.first_name} onChange={e => setProfileDraft({ ...profileDraft, first_name: e.target.value })} /></div><div><label htmlFor="pl">COGNOME</label><input id="pl" maxLength={40} autoComplete="family-name" value={profileDraft.last_name} onChange={e => setProfileDraft({ ...profileDraft, last_name: e.target.value })} /></div></div><label id="pg-l">SESSO</label><div className="seg3" role="radiogroup" aria-labelledby="pg-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={profileDraft.gender === v} className={profileDraft.gender === v ? 'on' : ''} onClick={() => setProfileDraft({ ...profileDraft, gender: v })}>{l}</button>)}</div><label htmlFor="ph">NOME UTENTE</label><input id="ph" maxLength={31} autoCapitalize="none" autoCorrect="off" value={profileDraft.handle} onChange={e => setProfileDraft({ ...profileDraft, handle: e.target.value })} /><label htmlFor="ps">DI COSA TI OCCUPI</label><input id="ps" maxLength={120} placeholder="Travel · Food · Architecture" value={profileDraft.subtitle} onChange={e => setProfileDraft({ ...profileDraft, subtitle: e.target.value })} /><button className="pill dark wide" disabled={busy || !profileDirty} onClick={saveProfile}><Check size={18} /> {profileDirty ? 'Salva' : 'Salvato'}</button></div>
       <p className="hint">Nome e nome utente servono agli amici per trovarti quando ti cercano. La descrizione la vedono solo le persone del tuo Circle e degli spazi condivisi.</p>
       <div className="panel"><label htmlFor="pb">COMPLEANNO</label><input id="pb" type="date" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /><small>Lo vedono i tuoi amici, nella sezione Regali.</small></div>
-      <div className="panel"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Lista dei desideri nascosta agli amici'); if (p) setProfile(p); }} label="Idee regalo" hint="I tuoi amici vedono la tua lista dei desideri (le scoperte segnate «Lo vorrei in regalo»), per farti regali che ti piacciono davvero." /></div>
+      <div className="panel"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} label="Idee regalo" hint="I tuoi amici vedono le scoperte che hai segnato 🎁 «Lo vorrei in regalo», per farti regali che ti piacciono davvero." /></div>
       <div className="panel"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} label="Suoni" hint="Quando mandi una richiesta d'amicizia, quando viene accettata o quando qualcuno vuole aggiungerti." /></div>
       <div className="stack"><button className="feature" disabled={busy} onClick={downloadData}><Download /><span><strong>Esporta i miei dati</strong><small>Scarica tutto in formato JSON</small></span><ChevronRight /></button></div>
       <button className="pill outline wide" onClick={() => api.signOut()}><LogOut size={18} /> Esci</button>
@@ -1525,29 +1524,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {occasions.length ? <div className="friendList">{occasions.map(({ p, n, w }) => <button key={p.id} className="friendRow" aria-label={`Occasioni per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{[n !== null ? `🎂 ${whenLabel(n).toLowerCase()} · ${fmtDay(p.birthday)}` : '', w ? `🎁 ${w} ${w === 1 ? 'desiderio' : 'desideri'}` : ''].filter(Boolean).join(' · ')}</small></span>{n !== null && n <= 7 && <span className="bdayTag">Presto</span>}<ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
               : <div className="empty compact">Quando i tuoi amici aggiungono il compleanno o la lista dei desideri, le occasioni compaiono qui.</div>}
           </section>
-          <section className="block"><div className="blockHead"><h2>Tu</h2></div>
-            <button className="wishEntry" onClick={() => setScreen('wishes')}>
-              <span className="wishStack" aria-hidden="true">{mine.length ? mine.slice(0, 3).map(w => <span key={w.id} className="wsThumb">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={16} />}</span>) : <span className="wsThumb"><Gift size={18} /></span>}</span>
-              <span className="frText"><strong>La tua lista dei desideri</strong><small>{mine.length ? `${mine.length} ${mine.length === 1 ? 'desiderio' : 'desideri'}` : 'Ancora vuota'} · {profile?.share_wishes ? 'visibile ai tuoi amici' : 'privata'}{profile?.birthday ? ` · 🎂 ${fmtDay(profile.birthday)}` : ''}</small></span>
-              <ChevronRight size={18} className="frGo" aria-hidden="true" />
-            </button>
-          </section>
         </>;
       })()}
-    </main>}
-
-    {screen === 'wishes' && <main className="giftsPage">
-      {(() => { const mine = items.filter(i => i.wish); return <>
-        <p className="giftIntro">Le cose che vorresti. Se la rendi visibile, i tuoi amici la trovano in More of you e possono organizzarsi per regalartele, senza che tu sappia chi.</p>
-        <div className="panel"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Lista dei desideri ora privata'); if (p) setProfile(p); }} label="Visibile ai tuoi amici" hint={profile?.share_wishes ? 'La vedono gli amici del tuo Circle.' : 'Ora la vedi solo tu.'} />
-          <div className="bdayLine"><span>🎂 Compleanno</span><input type="date" aria-label="Il tuo compleanno" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div></div>
-        <form className="composer" onSubmit={e => { e.preventDefault(); addWish(); }}><input aria-label="Aggiungi un desiderio" enterKeyHint="done" placeholder="Incolla il link di qualcosa che vorresti" value={wishDraft} onChange={e => setWishDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi alla lista" disabled={busy || !wishDraft.trim()}><Plus size={18} /></button></form>
-        {mine.length ? <div className="wishRows">{mine.map(w => <div key={w.id} className="wishRow">
-          <button className="wishOpen" onClick={() => { setSelected(w); setEdit(null); setScreen('detail'); }}><span className="wishImg">{photoUrls[w.image_path] ? <Photo url={photoUrls[w.image_path]} /> : <Gift size={20} />}</span><span className="frText"><strong>{w.title}</strong><small>{w.url ? hostOf(w.url) : w.category}</small></span></button>
-          <button className="iconbtn" aria-label={`Togli ${w.title} dalla lista`} onClick={() => toggleWish(w)}><X size={18} /></button>
-        </div>)}</div>
-          : <div className="empty compact">La lista è vuota. Incolla qui sopra il link di qualcosa che vorresti, oppure apri una scoperta e tocca 🎁 «Lo vorrei in regalo».</div>}
-      </>; })()}
     </main>}
 
     {screen === 'gift' && friend && <main className="giftsPage">
@@ -1637,7 +1615,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     </div></div>}
     {showFilters && <div className="overlay" role="presentation" onClick={() => setShowFilters(false)}><div className="modal sheet filterSheet" role="dialog" aria-modal="true" aria-label="Filtri" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Filtri</h2><button className="close" aria-label="Chiudi" onClick={() => setShowFilters(false)}><X /></button></div>
-      {[['Temi', chips.filter(c => c.key.startsWith('tema:'))], ['Fonti', chips.filter(c => c.source)], ['Raccolte', chips.filter(c => c.collection)], ['Regali', chips.filter(c => c.wishes)]].map(([name, list]) => (list.length > 0 || name === 'Raccolte') && <section key={name} className="filterGroup"><div className="filterGroupHead">{name}</div><div className="filterWrap">
+      {[['Temi', chips.filter(c => c.key.startsWith('tema:'))], ['Fonti', chips.filter(c => c.source)], ['Raccolte', chips.filter(c => c.collection)]].map(([name, list]) => (list.length > 0 || name === 'Raccolte') && <section key={name} className="filterGroup"><div className="filterGroupHead">{name}</div><div className="filterWrap">
         {list.map(c => <button key={c.key} className={'chip ' + (filter === c.key ? 'active' : '') + (c.collection ? ' collection' : '')} aria-label={c.aria} aria-pressed={filter === c.key} onClick={() => { setFilter(c.key); setShowFilters(false); }}>{c.label}{c.n ? <span className="chipN" aria-hidden="true">{c.n}</span> : null}</button>)}
         {name === 'Raccolte' && <button className="chip" onClick={() => { setShowFilters(false); setShowAddCollection(true); }}><Plus size={15} /> Nuova raccolta</button>}
       </div></section>)}
