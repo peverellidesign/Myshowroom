@@ -720,7 +720,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const startMoreForYou = ({ item = null, personId = '' } = {}) => {
     setSelected(item); setMessage(''); setRecipient(''); setForSearch('');
     setRecipientId(personId || accepted[0]?.other.id || ''); setThoughtAi(false); setThoughtSave(false);
-    setForStep(item ? 2 : 1); setForDone(false); setScreen('thought');
+    // Discovery and friend already chosen (e.g. «Proponi a Beatrice»): straight to the dedication.
+    setForStep(item && personId ? 3 : item ? 2 : 1); setForDone(false); setScreen('thought');
   };
   const share = (item) => startMoreForYou({ item });
   const sendThought = async () => {
@@ -1456,7 +1457,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {selected && <div className="chosenItem">{photoUrls[selected.image_path] ? <Photo className="rowthumb" url={photoUrls[selected.image_path]} alt="" /> : <span className="chosenIcon">{selected.url ? <Link2 size={18} /> : <PenLine size={18} />}</span>}<span><strong>{selected.title}</strong><small>{selected.url || selected.note}</small></span><button className="textlink" onClick={() => setForStep(1)}>Cambia</button></div>}
             {social && peoplePicker([recipientId], id => (id === '__external' ? shareOut() : setRecipientId(id)), { external: true, add: false })}
             <p className="wizNote">Tocca <strong>Fuori app</strong> per mandarlo con WhatsApp, Instagram, Mail o qualsiasi altra app.</p></> })}
-          {forStep === 3 && wizard({ n: 3, total, question: 'Vuoi aggiungere una dedica?', hint: 'Due parole bastano. Puoi anche lasciarla vuota.', onBack: () => setForStep(2), onNext: sendThought, nextLabel: external ? 'Condividi con un\'altra app' : `Apri a ${who}`, children: <>
+          {forStep === 3 && wizard({ n: 3, total, question: 'Vuoi aggiungere una dedica?', hint: `«${selected?.title || 'La tua scoperta'}» per ${who}. Due parole bastano, o lasciala vuota.`, onBack: () => setForStep(2), onNext: sendThought, nextLabel: external ? 'Condividi con un\'altra app' : `Apri a ${who}`, children: <>
             <textarea id="msg" aria-label="LA TUA DEDICA" rows="4" maxLength={1000} placeholder="Ho visto questo e ho pensato subito a te..." value={message} onChange={e => setMessage(e.target.value)} />
             {!external && <div className="wizSwitches"><Toggle checked={thoughtSave} onChange={setThoughtSave} label={`${who} può salvarne una copia`} hint="Altrimenti lo vede nella tua raccolta, sempre aggiornato." /><Toggle checked={thoughtAi} onChange={setThoughtAi} label="Può usarlo con l'AI" hint="Per esempio per chiedere consigli a un assistente AI." /></div>}</> })}
         </>;

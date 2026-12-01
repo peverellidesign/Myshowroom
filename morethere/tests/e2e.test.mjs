@@ -742,8 +742,13 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.getByRole('button', { name: 'More of you', exact: true }).click();
   const match = alice.locator('.matchCard', { hasText: 'example.org' });
   await match.getByText('Bob ✈️ ci voglio andare').waitFor({ timeout: 10000 });
-  await match.getByRole('button', { name: /Proponi a Bob/ }).waitFor();
   await shot(alice, '12d-match');
+  // «Proponi a Bob» goes straight to the dedication for Bob, no list of friends.
+  await match.getByRole('button', { name: /Proponi a Bob/ }).click();
+  await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
+  await alice.getByText('per Bob. Due parole bastano').waitFor();
+  assert.equal(await alice.getByRole('heading', { name: 'A quale amico?' }).count(), 0);
+  await alice.getByRole('button', { name: 'Chiudi procedura' }).click();
   await alice.getByRole('button', { name: /Tu e Bob/ }).click();
   await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();
   await shot(alice, '12c-more-of-bob');
