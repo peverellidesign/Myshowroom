@@ -219,6 +219,26 @@ test('reactions: only who can see a discovery reacts, and sees the others\' reac
   ok(await alice.client.from('items').delete().eq('id', it.id));
 });
 
+test('files in shared spaces: members only, PDF/DWG/PNG only', async () => {
+  const { alice, bob, carol } = users;
+  // Alice and Bob are friends (connections test): a space with both.
+  const w = ok(await alice.client.from('worlds').insert({ name: `Cantiere ${run}` }).select().single());
+  ok(await alice.client.rpc('invite_to_world', { p_world: w.id, p_user: bob.id }));
+  ok(await bob.client.rpc('respond_world_invite', { p_world: w.id, p_accept: true }));
+  const path = `${alice.id}/${crypto.randomUUID()}.pdf`;
+  const pdf = new Blob([new TextEncoder().encode('%PDF-1.4\n%%EOF')], { type: 'application/pdf' });
+  ok(await alice.client.storage.from('files').upload(path, pdf, { contentType: 'application/pdf' }));
+  denied(await alice.client.storage.from('files').upload(`${alice.id}/${crypto.randomUUID()}.exe`, pdf), 'only PDF, DWG and PNG');
+  denied(await alice.client.storage.from('files').upload(`${bob.id}/${crypto.randomUUID()}.pdf`, pdf), 'only in your own folder');
+  ok(await alice.client.from('world_items').insert({ world_id: w.id, title: 'pianta.pdf', category: 'File', file_path: path, file_name: 'pianta.pdf', file_size: 14, file_kind: 'pdf' }));
+  denied(await bob.client.from('world_items').insert({ world_id: w.id, title: 'x', category: 'File', file_path: path, file_name: 'x.pdf', file_size: 14, file_kind: 'pdf' }), 'nobody shares someone else\'s file');
+  assert.ok(!(await bob.client.storage.from('files').createSignedUrl(path, 60)).error, 'a member can open it');
+  assert.ok((await carol.client.storage.from('files').createSignedUrl(path, 60)).error, 'not someone outside the space');
+  ok(await alice.client.from('worlds').delete().eq('id', w.id));
+  assert.ok((await bob.client.storage.from('files').createSignedUrl(path, 60)).error, 'gone with the space');
+  await alice.client.storage.from('files').remove([path]);
+});
+
 test('grants require a trusted connection and cannot be forged', async () => {
   const { alice, bob, carol } = users;
   denied(await alice.client.from('world_shares').insert({ grantee_id: carol.id, scope: 'all' }));

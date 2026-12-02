@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
   FolderHeart, Send, Check, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight,
-  ShieldCheck, Download, LogOut, Share, Compass, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle,
+  ShieldCheck, Download, LogOut, Share, Compass, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -186,6 +186,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceDraft, setSpaceDraft] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [spaceAddTab, setSpaceAddTab] = useState('mine');
+  // Files in spaces (PDF, DWG, PNG): signed links for the PNG previews on screen.
+  const spaceFile = useRef();
+  const [fileUrls, setFileUrls] = useState({});
+  const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const addFileToSpace = async file => {
+    const worldId = selected?.id;
+    const r = await run(() => api.addFileToWorld(worldId, file), 'File aggiunto allo spazio');
+    if (r) { reloadWorld(worldId); refreshWorlds(); }
+  };
+  const openFile = async (i, download = false) => {
+    // Open the tab inside the tap (iPhone), then point it at the signed link.
+    const win = window.open('', '_blank');
+    try { const u = await api.fileUrl(i.file_path, { download: download ? i.file_name : '' }); if (win?.location) win.location.href = u; else window.open(u, '_blank'); }
+    catch (err) { win?.close(); toast(friendlyError(err)); }
+  };
   // "Le tue richieste" in Your Circle: closed unless you open it (remembered on this device).
   const [asksOpen, setAsksOpen] = useState(() => { try { return localStorage.getItem('mt-asks') === '1'; } catch { return false; } });
   const toggleAsks = () => setAsksOpen(v => { try { localStorage.setItem('mt-asks', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
@@ -966,6 +981,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const openWorld = (w, opts) => { setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
   const reloadWorld = useCallback(async (id) => setWorldData(await api.loadWorld(id)), [api]);
   useEffect(() => {
+    const pngs = (worldData?.items || []).filter(i => i.file_kind === 'png' && !fileUrls[i.file_path]);
+    if (!pngs.length) return undefined;
+    let alive = true;
+    Promise.all(pngs.map(i => api.fileUrl(i.file_path).then(u => [i.file_path, u]).catch(() => null)))
+      .then(pairs => alive && setFileUrls(m => ({ ...m, ...Object.fromEntries(pairs.filter(Boolean)) })));
+    return () => { alive = false; };
+  }, [worldData, api]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (screen !== 'world' || !selected?.id || !social) return;
     reloadWorld(selected.id).catch(e => { toast(friendlyError(e)); goBack(); });
   }, [screen, selected?.id, social, syncTick, reloadWorld]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1337,7 +1360,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const ordered = spaceView === 'date' ? [...shown].sort((x, y) => when(y).localeCompare(when(x)) || String(y.created_at).localeCompare(String(x.created_at))) : shown;
             const groups = [];
             if (spaceView === 'date') for (const i of ordered) { const key = when(i).slice(0, 7); if (groups[groups.length - 1]?.key !== key) { const [y, m] = key.split('-').map(Number); const label = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); groups.push({ key, label: label.charAt(0).toUpperCase() + label.slice(1), items: [] }); } groups[groups.length - 1].items.push(i); }
-            const spaceCard = i => (<article className="item" key={i.id}><button className={'preview' + (photoUrls[i.image_path] ? ' hasphoto' : '')} aria-label={`Apri ${i.title}`} onClick={() => setSpaceItem(i)}>{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : <span>{i.url ? <Link2 size={26} /> : <PenLine size={26} />}</span>}</button><div className="itembody"><div className="eyebrow">{i.category}{i.memory_date ? <> · {fmtMemory(i.memory_date, true)}</> : null}</div><button className="itemtitle" onClick={() => setSpaceItem(i)}>{i.title}</button><small className="byline">{i.added_by === api.me ? 'Aggiunto da te' : 'Aggiunto da ' + nameOf(i.adder)}</small></div></article>);
+            const spaceCard = i => (<article className="item" key={i.id}><button className={'preview' + (photoUrls[i.image_path] || fileUrls[i.file_path] ? ' hasphoto' : '')} aria-label={`Apri ${i.title}`} onClick={() => setSpaceItem(i)}>{i.file_kind === 'png' && fileUrls[i.file_path] ? <Photo url={fileUrls[i.file_path]} /> : i.file_kind ? <span className={'fileTile ' + i.file_kind}><FileText size={26} /><b>{i.file_kind.toUpperCase()}</b></span> : photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : <span>{i.url ? <Link2 size={26} /> : <PenLine size={26} />}</span>}</button><div className="itembody"><div className="eyebrow">{i.file_kind ? <>File · {i.file_kind.toUpperCase()} · {fmtSize(i.file_size)}</> : i.category}{i.memory_date ? <> · {fmtMemory(i.memory_date, true)}</> : null}</div><button className="itemtitle" onClick={() => setSpaceItem(i)}>{i.title}</button><small className="byline">{i.added_by === api.me ? 'Aggiunto da te' : 'Aggiunto da ' + nameOf(i.adder)}</small></div></article>);
             return <>
               <div className="chips spaceChips"><button className={'chip ' + (spaceFilter === 'all' ? 'active' : '')} onClick={() => setSpaceFilter('all')}>Tutti <span className="chipN">{worldData.items.length}</span></button>{kinds.map(([k, label, n]) => <button key={k} className={'chip ' + (spaceFilter === 'kind:' + k ? 'active' : '')} onClick={() => setSpaceFilter('kind:' + k)}>{label} <span className="chipN">{n}</span></button>)}{adders.length > 1 && adders.map(([id, p]) => <button key={id} className={'chip ' + (spaceFilter === 'by:' + id ? 'active' : '')} onClick={() => setSpaceFilter('by:' + id)}>{id === api.me ? 'Da te' : 'Da ' + nameOf(p)}</button>)}{cats.length > 1 && cats.filter(c => !['Foto', 'Pagine', 'Appunti'].includes(c)).map(c => <button key={c} className={'chip ' + (spaceFilter === 'cat:' + c ? 'active' : '')} onClick={() => setSpaceFilter('cat:' + c)}>{c}</button>)}</div>
               <div className="sectionRow"><div className="sectionLabel">{shown.length} {shown.length === 1 ? 'scoperta' : 'scoperte'}</div><div className="viewToggle" role="group" aria-label="Ordina"><button className={spaceView === 'recent' ? 'on' : ''} aria-pressed={spaceView === 'recent'} onClick={() => setSpaceView('recent')}>Recenti</button><button className={spaceView === 'date' ? 'on' : ''} aria-pressed={spaceView === 'date'} onClick={() => setSpaceView('date')}>Per data</button></div></div>
@@ -1359,11 +1382,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {showSpaceAdd && <div className="overlay" role="presentation" onClick={() => setShowSpaceAdd(false)}><div className="modal sheet tall" role="dialog" aria-modal="true" aria-label="Aggiungi allo spazio" onClick={e => e.stopPropagation()}><div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Aggiungi a {worldData.world.name}</h2><button className="close" aria-label="Chiudi" onClick={() => setShowSpaceAdd(false)}><X /></button></div>
             <div className="addTabs" role="tablist" aria-label="Da dove">
               <button role="tab" aria-selected={spaceAddTab === 'mine'} className={spaceAddTab === 'mine' ? 'on' : ''} onClick={() => setSpaceAddTab('mine')}><LayoutGrid size={18} /><span><strong>Dalle mie scoperte</strong><small>Quello che hai già salvato</small></span></button>
-              <button role="tab" aria-selected={spaceAddTab === 'outside'} className={spaceAddTab === 'outside' ? 'on' : ''} onClick={() => setSpaceAddTab('outside')}><Link2 size={18} /><span><strong>Da fuori</strong><small>Link, foto o nota nuovi</small></span></button>
+              <button role="tab" aria-selected={spaceAddTab === 'outside'} className={spaceAddTab === 'outside' ? 'on' : ''} onClick={() => setSpaceAddTab('outside')}><Link2 size={18} /><span><strong>Da fuori</strong><small>Link, foto, file o note</small></span></button>
             </div>
             {spaceAddTab === 'outside' ? <section className="spaceOutside">
               <form className="composer" onSubmit={e => { e.preventDefault(); addOutsideToSpace(); }}><input aria-label="Incolla un link o scrivi una nota per lo spazio" enterKeyHint="send" autoCapitalize="sentences" placeholder="Incolla un link (TikTok, Instagram…) o scrivi" value={spaceDraft} onChange={e => setSpaceDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi allo spazio" disabled={busy || !spaceDraft.trim()}><ArrowUp size={18} /></button></form>
-              <button type="button" className="pill outline wide" disabled={busy} onClick={() => spacePhoto.current?.click()}><Camera size={18} /> Aggiungi una foto</button>
+              <div className="outsideBtns"><button type="button" className="pill outline" disabled={busy} onClick={() => spacePhoto.current?.click()}><Camera size={18} /> Una foto</button><button type="button" className="pill outline" disabled={busy} onClick={() => spaceFile.current?.click()}><FileText size={18} /> Un file</button></div>
+              <input ref={spaceFile} type="file" accept=".pdf,.dwg,.png,application/pdf,image/png,image/vnd.dwg,application/acad" hidden aria-hidden="true" data-testid="space-file-input" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFileToSpace(f); }} />
+              <small className="hint">File PDF, DWG (AutoCAD) o PNG, fino a 50 MB: li aprono e scaricano solo i membri dello spazio.</small>
               <input ref={spacePhoto} type="file" accept="image/*" hidden aria-hidden="true" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addOutsideToSpace(f); }} />
               <p className="hint">{busy ? 'Aggiungo…' : 'Link da TikTok, Instagram, Facebook, YouTube, Maps o qualsiasi sito. Finisce nello spazio e anche nella tua raccolta.'}</p>
             </section> : <>
@@ -1373,7 +1398,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </>}
             <button className="pill dark wide" onClick={() => setShowSpaceAdd(false)}>Fatto</button></div></div>}
 
-          {spaceItem && <div className="overlay" role="presentation" onClick={() => setSpaceItem(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={spaceItem.title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setSpaceItem(null)}><X /></button>{photoUrls[spaceItem.image_path] && <Photo className="hero" url={photoUrls[spaceItem.image_path]} alt={spaceItem.title} />}<div className="eyebrow">{spaceItem.category}{spaceItem.memory_date ? <> · {fmtMemory(spaceItem.memory_date)}</> : null}</div><h2>{spaceItem.title}</h2>{spaceItem.note && <p className="notebody">{spaceItem.note}</p>}{safeUrl(spaceItem.url || '') && <a className="outlink" href={spaceItem.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}<small className="byline">{spaceItem.added_by === api.me ? 'Aggiunto da te' : 'Aggiunto da ' + nameOf(spaceItem.adder)} · {fmtDate(spaceItem.created_at)}</small>{(spaceItem.added_by === api.me || isWorldOwner) && <button className="textlink danger" onClick={async () => { await run(() => api.removeWorldItem(spaceItem.id), 'Tolto dallo spazio'); setSpaceItem(null); reloadWorld(selected.id); refreshWorlds(); }}>Togli dallo spazio</button>}</div></div>}
+          {spaceItem && <div className="overlay" role="presentation" onClick={() => setSpaceItem(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={spaceItem.title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setSpaceItem(null)}><X /></button>{photoUrls[spaceItem.image_path] && <Photo className="hero" url={photoUrls[spaceItem.image_path]} alt={spaceItem.title} />}{spaceItem.file_kind === 'png' && fileUrls[spaceItem.file_path] && <Photo className="hero" url={fileUrls[spaceItem.file_path]} alt={spaceItem.title} />}<div className="eyebrow">{spaceItem.file_kind ? `File ${spaceItem.file_kind.toUpperCase()} · ${fmtSize(spaceItem.file_size)}` : spaceItem.category}{spaceItem.memory_date ? <> · {fmtMemory(spaceItem.memory_date)}</> : null}</div><h2>{spaceItem.title}</h2>{spaceItem.note && <p className="notebody">{spaceItem.note}</p>}{safeUrl(spaceItem.url || '') && <a className="outlink" href={spaceItem.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}{spaceItem.file_path && <div className="fileActions">{spaceItem.file_kind !== 'dwg' && <button className="pill outline" onClick={() => openFile(spaceItem)}><ExternalLink size={17} /> Apri</button>}<button className="pill dark" onClick={() => openFile(spaceItem, true)}><Download size={17} /> Scarica · {fmtSize(spaceItem.file_size)}</button></div>}{spaceItem.file_kind === 'dwg' && <small className="hint">I file DWG si aprono con AutoCAD o con un visualizzatore DWG dopo averli scaricati.</small>}<small className="byline">{spaceItem.added_by === api.me ? 'Aggiunto da te' : 'Aggiunto da ' + nameOf(spaceItem.adder)} · {fmtDate(spaceItem.created_at)}</small>{(spaceItem.added_by === api.me || isWorldOwner) && <button className="textlink danger" onClick={async () => { await run(() => api.removeWorldItem(spaceItem.id), 'Tolto dallo spazio'); setSpaceItem(null); reloadWorld(selected.id); refreshWorlds(); }}>Togli dallo spazio</button>}</div></div>}
 
           {renameSpace !== null && <div className="overlay" role="presentation" onClick={() => setRenameSpace(null)}><div className="modal" role="dialog" aria-modal="true" aria-label="Rinomina lo spazio" onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setRenameSpace(null)}><X /></button><h2>Rinomina lo spazio</h2><input aria-label="Nome dello spazio" maxLength={80} value={renameSpace} onChange={e => setRenameSpace(e.target.value)} /><button className="pill dark wide" disabled={busy || !renameSpace.trim()} onClick={async () => { const ok = await run(() => api.renameWorld(selected.id, renameSpace.trim()), 'Spazio rinominato'); if (ok !== undefined) { setRenameSpace(null); reloadWorld(selected.id); refreshWorlds(); } }}>Salva</button></div></div>}
         </>; })()}</main>}

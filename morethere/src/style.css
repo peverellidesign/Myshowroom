@@ -1002,3 +1002,11 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .wishRow .wishImg{width:60px;height:60px;border-radius:12px;flex-shrink:0}
 .wishRow .iconbtn{width:44px;height:44px;border:0;background:none;color:#999;display:grid;place-items:center;flex-shrink:0}
 .quickActs.two{grid-template-columns:1fr 1fr}
+/* Files in shared spaces */
+.outsideBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preview .fileTile{width:auto;height:auto;border:0;background:none;display:grid;justify-items:center;gap:6px;color:#252525}
+.preview .fileTile b{font-size:12px;letter-spacing:1px;background:#252525;color:#fff;border-radius:6px;padding:3px 8px}
+.preview .fileTile.pdf b{background:#b3261e}
+.preview .fileTile.dwg b{background:#1f5fae}
+.fileActions{display:grid;grid-template-columns:auto 1fr;gap:8px;margin:6px 0}
+.fileActions .pill.dark:only-child{grid-column:1 / -1}

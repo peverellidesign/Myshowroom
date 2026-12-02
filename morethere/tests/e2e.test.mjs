@@ -683,6 +683,14 @@ test('from a discovery straight into a shared space', async () => {
   await field.fill('https://www.tiktok.com/@tokyofood/video/7311111111111111111');
   await field.press('Enter');
   await toast(alice, 'Aggiunto al vostro spazio');
+  // A file for the whole space: a PDF (DWG and PNG work the same way).
+  await alice.getByTestId('space-file-input').setInputFiles({ name: 'pianta-ryokan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF') });
+  await toast(alice, 'File aggiunto allo spazio');
+  await bob.locator('.item', { hasText: 'pianta-ryokan.pdf' }).first().waitFor({ timeout: 10000 });
+  await bob.locator('.item', { hasText: 'pianta-ryokan.pdf' }).first().locator('.itemtitle').click();
+  await bob.getByRole('button', { name: /Scarica/ }).click();
+  await bob.waitForFunction(() => /\/storage\/v1\/object\/sign\/files\//.test(window.__opened || ''));
+  await bob.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
   await field.fill('Onsen a Hakone: prenotare con due mesi di anticipo');
   await add.getByRole('button', { name: 'Aggiungi allo spazio' }).click();
   await alice.locator('.toast', { hasText: 'Aggiunto al vostro spazio' }).last().waitFor();

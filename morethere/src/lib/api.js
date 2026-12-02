@@ -32,6 +32,8 @@ export function friendlyError(error) {
   if (/duplicate key.*collections_owner_name/.test(msg)) return 'Hai già una raccolta con questo nome.';
   if (/duplicate key.*profiles_handle/.test(msg)) return 'Questo nome utente è già in uso.';
   if (/profiles_handle_format/.test(msg)) return 'Nome utente: 3–30 caratteri, lettere minuscole, numeri, punto o trattino basso.';
+  if (msg === 'file_type') return 'Si possono allegare solo file PDF, DWG o PNG.';
+  if (msg === 'file_too_big' || /exceeded the maximum allowed size|Payload too large/i.test(msg)) return 'Il file è troppo grande: al massimo 50 MB.';
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'Connessione assente. Riprova.';
   return 'Qualcosa non ha funzionato. Riprova.';
 }
@@ -634,7 +636,33 @@ export function createRemoteApi(user) {
     async addItemToWorld(worldId, itemId) {
       return must(await supabase.rpc('add_item_to_world', { p_world: worldId, p_item: itemId }));
     },
-    async removeWorldItem(id) { must(await supabase.from('world_items').delete().eq('id', id)); },
+    async removeWorldItem(id) {
+      const row = (await supabase.from('world_items').select('file_path, added_by').eq('id', id).maybeSingle()).data;
+      must(await supabase.from('world_items').delete().eq('id', id));
+      // The file goes too when it was yours and no other space still holds it.
+      if (row?.file_path && row.added_by === me) {
+        const still = await supabase.from('world_items').select('id', { count: 'exact', head: true }).eq('file_path', row.file_path);
+        if (!still.count) await supabase.storage.from('files').remove([row.file_path]);
+      }
+    },
+    // Files in a shared space: PDF, DWG, PNG up to 50 MB, readable by the space's members only.
+    async addFileToWorld(worldId, file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (!['pdf', 'dwg', 'png'].includes(ext)) throw new Error('file_type');
+      if (file.size > 50 * 1024 * 1024) throw new Error('file_too_big');
+      const path = `${me}/${crypto.randomUUID()}.${ext}`;
+      const type = { pdf: 'application/pdf', png: 'image/png', dwg: 'image/vnd.dwg' }[ext];
+      must(await supabase.storage.from('files').upload(path, file, { contentType: type, cacheControl: '3600' }));
+      const name = file.name.slice(0, 255);
+      const res = await supabase.from('world_items').insert({ world_id: worldId, title: name.slice(0, 300), category: 'File', file_path: path, file_name: name, file_size: file.size, file_kind: ext }).select().single();
+      if (res.error) { await supabase.storage.from('files').remove([path]); }
+      return must(res);
+    },
+    async fileUrl(path, { download = '' } = {}) {
+      const { data, error } = await supabase.storage.from('files').createSignedUrl(path, 600, download ? { download } : undefined);
+      if (error) throw error;
+      return data.signedUrl;
+    },
 
     // ---- AI Context Builder (server-side consent checks) -----------------
     async aiExportWorld(worldId) { return must(await supabase.rpc('ai_export_world', { p_world: worldId })); },
