@@ -629,6 +629,13 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   // Alice's page for Bob lists both spaces.
   await alice.goto(APP);
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  // The spaces entry fans out the covers of the spaces.
+  await alice.locator('.door .fanTile img').first().waitFor({ timeout: 10000 });
+  await shot(alice, '09d-circle-with-spaces');
+  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
+  await shot(alice, '09e-spaces-list');
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(alice, 'Bob');
   await alice.getByRole('button', { name: /Japan 2027/ }).waitFor();
   await alice.getByRole('button', { name: /Ristoranti a Milano/ }).waitFor();

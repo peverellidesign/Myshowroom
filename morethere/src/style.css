@@ -1072,3 +1072,61 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .coverStack .av{border-radius:12px}
 .coverStack .av .faceImg{border-radius:10px}
 .frNew.countNew{min-width:22px;height:22px;font-size:12px;border-radius:11px;padding:0 6px}
+
+/* ── Circle, refined: soft cards, depth, fanned covers ── */
+.circlePage .quickActs .qa{border:0;background:linear-gradient(180deg,#fff 0%,#faf9f6 100%);box-shadow:0 0 0 1px #ecebe7,0 6px 20px -12px rgba(37,37,37,.25);min-height:124px;padding:14px;border-radius:22px;transition:transform .15s ease,box-shadow .15s ease}
+.circlePage .quickActs .qaIcon{width:42px;height:42px;background:#252525;color:#fff;margin-bottom:12px;box-shadow:0 6px 14px -6px rgba(37,37,37,.6)}
+.circlePage .quickActs .qa strong{font-size:15px}
+.circlePage .quickActs .qa small{font-size:12px;margin-top:1px}
+.circlePage .qa:active,.door:active,.spaceCard:active{transform:scale(.975)}
+.circlePage .block:has(.door){margin-bottom:12px}
+.door{border:0;background:#fff;box-shadow:0 0 0 1px #ecebe7,0 10px 28px -16px rgba(37,37,37,.3);border-radius:24px;padding:16px 16px 16px 14px;min-height:92px;gap:14px;transition:transform .15s ease}
+.doorArt{width:84px;height:58px;flex-shrink:0;display:grid;place-items:center}
+.doorEyebrow{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a29d93}
+.door .frText strong{font-size:17px;letter-spacing:-.3px}
+.door .faceStack .av{width:44px;height:44px;border:2.5px solid #fff;box-shadow:0 4px 10px -4px rgba(37,37,37,.35);font-size:16px}
+.door .faceStack .av+.av{margin-left:-14px}
+.door .faceStack .av.more{background:#252525;color:#fff;font-size:12px;font-weight:700}
+.door .frGo{width:30px;height:30px;padding:6px;border-radius:50%;background:#f4f3f0;color:#8a8a8a;box-sizing:border-box}
+/* fanned covers */
+.fan{position:relative;width:80px;height:58px;display:block}
+.fanTile{position:absolute;top:5px;width:42px;height:48px;border-radius:12px;overflow:hidden;border:2.5px solid #fff;background:#efe9df;box-shadow:0 6px 14px -6px rgba(37,37,37,.45);display:grid;place-items:center;font-size:19px;color:#6f675b;transition:transform .25s ease}
+.fanTile img{width:100%;height:100%;object-fit:cover;display:block}
+.fanTile b{font-size:17px;font-weight:700}
+.fanTile.t1{left:2px;transform:rotate(-10deg);background:#f1e6d8}
+.fanTile.t2{left:19px;top:1px;transform:rotate(0);z-index:2;background:#e3ece2}
+.fanTile.t3{left:36px;transform:rotate(10deg);z-index:1;background:#e4e8f1}
+.door:hover .fanTile.t1,.door:focus-visible .fanTile.t1{transform:rotate(-14deg) translateX(-3px)}
+.door:hover .fanTile.t3,.door:focus-visible .fanTile.t3{transform:rotate(14deg) translateX(3px)}
+.fan.big{width:150px;height:110px;margin:0 auto 14px}
+.fan.big .fanTile{width:78px;height:90px;border-radius:20px;font-size:34px;top:10px;border-width:3px}
+.fan.big .fanTile.t1{left:2px}.fan.big .fanTile.t2{left:36px;top:2px}.fan.big .fanTile.t3{left:70px}
+/* spaces page */
+.spacesEmpty{display:grid;justify-items:center;text-align:center;padding:26px 18px 30px;border-radius:24px;background:linear-gradient(180deg,#faf8f4,#f4f2ed)}
+.spacesEmpty strong{font-size:18px;letter-spacing:-.3px}
+.spacesEmpty small{color:#888;font-size:13.5px;line-height:1.5;max-width:270px;margin-top:6px}
+.spaceCard{border:0;box-shadow:0 0 0 1px #ecebe7,0 10px 28px -18px rgba(37,37,37,.35);border-radius:22px;transition:transform .15s ease}
+.spaceCard .mosaic{border-radius:16px}
+.inviteCard{border:0 !important;background:#252525 !important;color:#fff;border-radius:22px !important;box-shadow:0 12px 28px -16px rgba(37,37,37,.7)}
+.inviteCard small{color:#bdbdbd !important}
+.inviteCard .pill.dark{background:#fff;color:#252525}
+.inviteCard .iconbtn{color:#bdbdbd}
+.inviteFace{position:relative;width:46px;height:46px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#3a3a3a;overflow:visible}
+.inviteFace>.faceImg,.inviteFace>img{border-radius:50%}
+.inviteBadge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:#fff;color:#252525;display:grid;place-items:center;box-shadow:0 0 0 2px #252525}
+@media (prefers-reduced-motion:reduce){.door,.qa,.spaceCard,.fanTile{transition:none}}
+.inviteCard .inviteFace{flex:0 0 46px;width:46px;height:46px}
+.inviteCard .inviteFace .inviteBadge{flex:none}
+.fanTile.t1{justify-content:start;padding-left:3px}
+.fanTile.t3{justify-content:end;padding-right:3px}
+.fanTile.t1:has(img),.fanTile.t3:has(img){padding:0}
+.fan.big{width:170px}
+.fan.big .fanTile.t1{left:0;padding-left:6px}.fan.big .fanTile.t2{left:46px}.fan.big .fanTile.t3{left:92px;padding-right:6px}
+.fanTile.front{z-index:3}
+.mosaic.tint0{background:#f1e6d8;color:#7a6a55}
+.mosaic.tint1{background:#e3ece2;color:#56705a}
+.mosaic.tint2{background:#e4e8f1;color:#58627a}
+.mosaicLetter{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.fanTile.tint0{background:#f1e6d8;color:#7a6a55}
+.fanTile.tint1{background:#e3ece2;color:#56705a}
+.fanTile.tint2{background:#e4e8f1;color:#58627a}
