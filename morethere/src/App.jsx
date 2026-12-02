@@ -374,7 +374,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const askAnswers = id => thoughts.received.filter(t => t.ask_id === id);
   const asksNew = thoughts.received.filter(t => t.ask_id && !t.read_at && asks.mine.some(x => x.id === t.ask_id)).length;
   const asksToAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
-  const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
+  const attention = incoming.length + unread + asksToAnswer.length;
   const collectionId = name => collectionRows.find(c => c.name === name)?.id || null;
 
   // ---- archive actions (same behaviour as the prototype) -------------------------
@@ -1200,7 +1200,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <LayoutGrid size={23} strokeWidth={1.6} /> },
     { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: news },
-    { id: 'gifts', label: 'More of you', aria: 'More of you', icon: <Sparkle size={23} strokeWidth={1.6} /> },
+    { id: 'gifts', label: 'More of you', aria: worldInvites.length ? `More of you, ${worldInvites.length} inviti` : 'More of you', icon: <Sparkle size={23} strokeWidth={1.6} />, badge: worldInvites.length },
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -1219,10 +1219,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     {screen === 'circle' && <main className="circlePage">
       {!social && signInHint}
       {/* 1. Three things you can do, side by side */}
-      <div className="quickActs">
+      <div className="quickActs two">
         <button className="qa" aria-label="More of me: aggiungi un amico e scegli cosa vede" onClick={() => startMoreOfMe()}><span className="qaIcon" aria-hidden="true"><MoreOfMeIcon /></span><strong>Aggiungi amico</strong><small>More of me</small></button>
         <button className="qa" aria-label={`Chiedi consigli ai tuoi amici${asksToAnswer.length ? `, ${asksToAnswer.length} da rispondere` : ''}`} onClick={() => setScreen('advice')}><span className="qaIcon" aria-hidden="true"><AskIcon /></span><strong>Chiedi consigli</strong><small>Dove vai?</small>{asksToAnswer.length > 0 && <span className="qaBadge" aria-hidden="true">{asksToAnswer.length}</span>}</button>
-        <button className="qa" aria-label="More of us: spazi condivisi" onClick={() => startMoreOfUs()}><span className="qaIcon" aria-hidden="true"><MoreOfUsIcon /></span><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `More of us · ${activeSpaces.length}` : 'More of us'}</small></button>
       </div>
       {/* 2. What needs you, in one place */}
       {social && (() => {
@@ -1509,7 +1508,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const groups = friends.map(p => ({ p, m: matchesWith(p) })).filter(g => g.m.length).sort((a, b) => b.m.length - a.m.length);
         const occasions = friends.map(p => ({ p, n: daysUntil(p.birthday), w: (wishesOf[p.id] || []).length })).filter(o => o.n !== null || o.w).sort((a, b) => (a.n ?? 999) - (b.n ?? 999));
         return <>
-          <p className="giftIntro">Quello che sai dei tuoi amici, da usare: le cose che volete entrambi e le occasioni in arrivo.</p>
+          <p className="giftIntro">Quello che fai con le tue persone: gli spazi che riempite insieme, le cose che volete entrambi, le occasioni in arrivo.</p>
+          <section className="block"><div className="blockHead"><h2>Spazi condivisi</h2>{activeSpaces.length > 0 && <span className="count">{activeSpaces.length}</span>}</div>
+            {worldInvites.length > 0 && <><h3 className="subHead">Ti hanno invitato</h3><div className="people">{worldInvites.map(w => <div key={w.id} className="person"><div className="avatar"><FolderHeart size={20} /></div><span><strong>{w.name}</strong><small>Da {nameOf(w.owner)}</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
+            {activeSpaces.length ? <div className="stack">{activeSpaces.map(spaceRow)}</div> : <div className="empty compact">Uno spazio è una raccolta da riempire insieme: un viaggio, una cena, un progetto di lavoro, le foto di un cantiere.</div>}
+            <button className="pill outline wide newSpace" aria-label="More of us: nuovo spazio condiviso" onClick={() => { setSpaceMembers([]); setWorldName(''); setUsStep(1); setUsCreating(true); setScreen('worlds'); }}><Plus size={18} /> Nuovo spazio condiviso</button>
+          </section>
           <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
             {groups.length ? groups.map(({ p, m }) => <div key={p.id} className="matchGroup">
               <button className="matchWho" onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.length} {m.length === 1 ? 'cosa che volete entrambi' : 'cose che volete entrambi'}</small></span><ChevronRight size={18} className="frGo" /></button>

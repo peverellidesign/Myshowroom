@@ -592,8 +592,8 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await toast(alice, 'Lo spazio è pronto');
   await alice.getByRole('heading', { name: 'Ristoranti a Milano' }).waitFor();
 
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /More of us/ }).click();
+  // Shared spaces live in More of you.
+  await bob.getByRole('button', { name: /^More of you/ }).click();
   await bob.locator('.person', { hasText: 'Japan 2027' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Benvenuto nel vostro spazio');
   // Bob sees the cover Alice chose, on the space card.
@@ -667,14 +667,14 @@ test('from a discovery straight into a shared space', async () => {
   await sheet.getByRole('button', { name: 'Chiudi' }).click();
   // Bob sees it in the space.
   await bob.goto(APP);
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /More of us/ }).click();
+  // Shared spaces live in More of you.
+  await bob.getByRole('button', { name: /^More of you/ }).click();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Idea segreta' }).first().waitFor({ timeout: 10000 });
 
   // Straight into the space from outside the collection: a TikTok and a note.
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.getByRole('button', { name: /More of us/ }).click();
+  // Shared spaces live in More of you.
+  await alice.getByRole('button', { name: /^More of you/ }).click();
   await alice.getByRole('button', { name: /Japan 2027/ }).click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
