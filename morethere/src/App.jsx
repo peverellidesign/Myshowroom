@@ -10,7 +10,7 @@ import { play } from './lib/sound.js';
 import { interestReason, themesOf, sourceOf, themeLabel, THEMES } from './lib/interests.js';
 import { watermark } from './lib/watermark.js';
 import { DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { SortableContext, arrayMove, rectSortingStrategy, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 // One discovery that can be dragged to a new place in the grid.
@@ -632,23 +632,48 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Drag and drop: the moved discovery lands halfway between its new neighbours.
   const onDragEnd = async ({ active, over }) => {
     if (!over || active.id === over.id) return;
-    const from = sorted.findIndex(i => i.id === active.id), to = sorted.findIndex(i => i.id === over.id);
+    const a = sorted.find(i => i.id === active.id), b = sorted.find(i => i.id === over.id);
+    if (!a || !b || (a.collection || '') !== (b.collection || '')) return; // only within its own row
+    // Neighbours are taken in the same row, so the new place is exactly where it was dropped.
+    const rowItems = sorted.filter(i => (i.collection || '') === (a.collection || ''));
+    const from = rowItems.findIndex(i => i.id === active.id), to = rowItems.findIndex(i => i.id === over.id);
     if (from < 0 || to < 0) return;
-    const moved = arrayMove(sorted, from, to);
+    const moved = arrayMove(rowItems, from, to);
     const prev = moved[to - 1], next = moved[to + 1];
     const position = prev && next ? (posOf(prev) + posOf(next)) / 2 : prev ? posOf(prev) + 1000 : posOf(next) - 1000;
     const before = items;
     setItems(v => v.map(i => (i.id === active.id ? { ...i, position } : i)));
     try { await api.moveItem(active.id, position); } catch (e) { setItems(before); toast(e?.message === 'order-unsupported' ? 'Spostamento non ancora disponibile' : friendlyError(e)); }
   };
-  // Raccolte: one row per collection (in your order), only when nothing is filtered or searched.
-  const shelvesOn = filter === 'Tutti' && !search ? view === 'shelves' : (view === 'shelves' ? false : null);
+  // Every view is made of rows you scroll sideways, filtered or not:
+  //   Raccolte  one row per collection (inside one collection: one row per month), drag to order
+  //   Recenti   Oggi, Ieri, Questa settimana, Questo mese, then month by month, newest first
+  //   Per data  one row per month of the memory
+  const monthLabel = key => { const [y, m] = key.split('-').map(Number); const l = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); return l.charAt(0).toUpperCase() + l.slice(1); };
+  const byMonthOf = (list, when) => { const g = []; for (const i of list) { const key = when(i).slice(0, 7); if (g[g.length - 1]?.key !== key) g.push({ key, name: monthLabel(key), items: [] }); g[g.length - 1].items.push(i); } return g; };
+  const groupBy = view === 'shelves' && !collections.includes(filter) ? 'collection' : view === 'recent' ? 'period' : 'month';
   const shelves = useMemo(() => {
-    const rows = collections.map(c => ({ key: c, name: c, items: sorted.filter(i => i.collection === c) })).filter(r => r.items.length);
-    const loose = sorted.filter(i => !i.collection || !collections.includes(i.collection));
-    if (loose.length) rows.push({ key: '__none', name: 'Senza raccolta', items: loose });
-    return rows;
-  }, [sorted, collections]);
+    if (groupBy === 'collection') {
+      const rows = collections.map(c => ({ key: c, name: c, link: c, items: sorted.filter(i => i.collection === c) })).filter(r => r.items.length);
+      const loose = sorted.filter(i => !i.collection || !collections.includes(i.collection));
+      if (loose.length) rows.push({ key: '__none', name: 'Senza raccolta', items: loose });
+      return rows;
+    }
+    if (groupBy === 'period') {
+      const now = new Date(); const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const week = day - ((now.getDay() + 6) % 7) * 86400000; const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const recent = [...filtered].sort((a, b) => b.created - a.created);
+      const bucket = i => (i.created >= day ? ['oggi', 'Oggi'] : i.created >= day - 86400000 ? ['ieri', 'Ieri'] : i.created >= week ? ['sett', 'Questa settimana'] : i.created >= month ? ['mese', 'Questo mese'] : null);
+      const rows = [];
+      for (const i of recent) {
+        const b = bucket(i) || [new Date(i.created).toISOString().slice(0, 7), monthLabel(new Date(i.created).toISOString().slice(0, 7))];
+        if (rows[rows.length - 1]?.key !== b[0]) rows.push({ key: b[0], name: b[1], items: [] });
+        rows[rows.length - 1].items.push(i);
+      }
+      return rows;
+    }
+    return byMonthOf(view === 'date' ? sorted : [...sorted].sort((a, b) => whenOf(b).localeCompare(whenOf(a)) || b.created - a.created), whenOf);
+  }, [groupBy, sorted, filtered, collections, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const byMonth = useMemo(() => {
     if (view !== 'date') return [];
     const groups = [];
@@ -1249,7 +1274,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {entry.trim() && !entryUrl && <button className="saveNote" disabled={busy} onClick={add}><PenLine size={15} /> Salva “{entry.trim().length > 40 ? entry.trim().slice(0, 40) + '…' : entry.trim()}” come nota</button>}
       {entryUrl && <p className="hint omniHint">Tocca + per salvare il link nella tua raccolta.</p>}
       <div className="chips quick">{quickChips.map(c => <button key={c.key} className={'chip ' + (filter === c.key ? 'active' : '')} aria-label={c.aria} aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}>{c.label}{c.n ? <span className="chipN" aria-hidden="true">{c.n}</span> : null}</button>)}<button className={'chip filtersBtn' + (activeChip && !quickChips.some(c => c.key === filter) ? ' active' : '')} aria-haspopup="dialog" onClick={() => setShowFilters(true)}><SlidersHorizontal size={15} /> Filtri</button></div>
-      {activeChip && filter !== 'Tutti' && !quickChips.some(c => c.key === filter) && <div className="activeFilter"><button className="activePill" aria-label={`Togli il filtro ${activeChip.label}`} onClick={() => setFilter('Tutti')}>{activeChip.label}{activeChip.n ? ` · ${activeChip.n}` : ''} <X size={14} /></button></div>}{activeCollection && <div className="collectionTools"><button className="textlink" onClick={() => setCollectionDialog({ id: activeCollection.id, name: activeCollection.name })}><Pencil size={13} /> Rinomina</button><button className="textlink" onClick={() => startAI({ collection: activeCollection.name })}><MessageSquareShare size={13} /> Trasferisci a AI</button><button className="textlink danger" onClick={deleteCollection}><Trash2 size={13} /> Elimina raccolta</button></div>}<div className="sectionRow"><div className="sectionLabel">{activeCollection ? activeCollection.name : 'La tua raccolta'}</div><div className="viewToggle" role="group" aria-label="Ordina">{shelvesOn !== null && <button className={shelvesOn ? 'on' : ''} aria-pressed={shelvesOn} onClick={() => chooseView('shelves')}>Raccolte</button>}<button className={view === 'recent' || (view === 'shelves' && !shelvesOn) ? 'on' : ''} aria-pressed={view === 'recent'} onClick={() => chooseView('recent')}>Recenti</button><button className={view === 'date' ? 'on' : ''} aria-pressed={view === 'date'} onClick={() => chooseView('date')}>Per data</button></div></div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{shelvesOn ? shelves.map(sh => <section key={sh.key} className="shelf"><button className="shelfHead" onClick={() => sh.key !== '__none' && setFilter(sh.key)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span>{sh.key !== '__none' && <ChevronRight size={18} className="frGo" />}</button><div className="shelfRow">{sh.items.map(i => renderCard(i))}</div></section>) : view === 'date' ? byMonth.map(g => <section key={g.key} className="monthGroup"><h3 className="monthLabel">{g.label}</h3><div className="cards">{g.items.map(renderCard)}</div></section>) : <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}><SortableContext items={sorted.map(i => i.id)} strategy={rectSortingStrategy}><div className="cards">{sorted.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</div></SortableContext></DndContext>}{!shelvesOn && view !== 'date' && sorted.length > 1 && <p className="hint dragHint">Tieni premuta una scoperta e trascinala per cambiare l'ordine.</p>}{loaded && !filtered.length && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : 'Il tuo mondo comincia da una scoperta. Incolla un link qui sopra o scatta una foto.'}</div>}</main>}
+      {activeChip && filter !== 'Tutti' && !quickChips.some(c => c.key === filter) && <div className="activeFilter"><button className="activePill" aria-label={`Togli il filtro ${activeChip.label}`} onClick={() => setFilter('Tutti')}>{activeChip.label}{activeChip.n ? ` · ${activeChip.n}` : ''} <X size={14} /></button></div>}{activeCollection && <div className="collectionTools"><button className="textlink" onClick={() => setCollectionDialog({ id: activeCollection.id, name: activeCollection.name })}><Pencil size={13} /> Rinomina</button><button className="textlink" onClick={() => startAI({ collection: activeCollection.name })}><MessageSquareShare size={13} /> Trasferisci a AI</button><button className="textlink danger" onClick={deleteCollection}><Trash2 size={13} /> Elimina raccolta</button></div>}<div className="sectionRow"><div className="sectionLabel">{activeCollection ? activeCollection.name : 'La tua raccolta'}</div><div className="viewToggle" role="group" aria-label="Ordina"><button className={view === 'shelves' ? 'on' : ''} aria-pressed={view === 'shelves'} onClick={() => chooseView('shelves')}>Raccolte</button><button className={view === 'recent' ? 'on' : ''} aria-pressed={view === 'recent'} onClick={() => chooseView('recent')}>Recenti</button><button className={view === 'date' ? 'on' : ''} aria-pressed={view === 'date'} onClick={() => chooseView('date')}>Per data</button></div></div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className="shelf"><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span><span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span></button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{groupBy === 'collection' ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><div className="shelfRow cards">{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</div></SortableContext> : <div className="shelfRow cards">{sh.items.map(i => renderCard(i))}</div>}</section>)}</DndContext>}{groupBy === 'collection' && sorted.length > 1 && <p className="hint dragHint">Tieni premuta una scoperta e trascinala nella sua riga per cambiarne l'ordine.</p>}{loaded && !filtered.length && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : 'Il tuo mondo comincia da una scoperta. Incolla un link qui sopra o scatta una foto.'}</div>}</main>}
 
     {screen === 'circle' && <main className="circlePage">
       {!social && signInHint}

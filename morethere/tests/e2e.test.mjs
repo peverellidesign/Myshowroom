@@ -212,10 +212,11 @@ test('a new photo opens its memory in edit mode, dated from the camera', async (
   assert.match(await card.locator('.preview img').getAttribute('src'), /\/storage\/v1\/object\/sign\/media\//, 'served by a signed URL');
   // "Per data" groups memories by month, oldest month last.
   await page.getByRole('button', { name: 'Per data' }).click();
-  await page.locator('.monthLabel', { hasText: 'Agosto 2019' }).waitFor();
-  const labels = await page.locator('.monthLabel').allInnerTexts();
+  // Same rows as everywhere else: one per month.
+  await page.locator('.shelf h3', { hasText: 'Agosto 2019' }).waitFor();
+  const labels = await page.locator('.shelf h3').allInnerTexts();
   assert.equal(labels[labels.length - 1].toLowerCase(), 'agosto 2019');
-  assert.ok(await page.locator('.monthGroup', { hasText: 'Agosto 2019' }).getByText('Tramonto a Kyoto').isVisible());
+  assert.ok(await page.locator('.shelf', { hasText: 'Agosto 2019' }).getByText('Tramonto a Kyoto').isVisible());
   await shot(page, '05b-by-date');
   await page.getByRole('button', { name: 'Recenti' }).click();
   // A second photo, to share later.
@@ -268,13 +269,16 @@ test('drag and drop: your own order, kept on every device', async () => {
   await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
   await shot(page, '05c-filters');
   await page.getByRole('button', { name: 'Tutti', exact: true }).click();
-  const titles = () => page.locator('.cards .item .itemtitle').allInnerTexts();
+  // Your own order: in Raccolte, inside each collection's row.
+  await page.getByRole('button', { name: 'Raccolte', exact: true }).click();
+  const row = page.locator('.shelf').first();
+  const titles = () => row.locator('.item .itemtitle').allInnerTexts();
   const start = await titles();
   assert.ok(start.length >= 3, 'enough discoveries to reorder');
   await page.getByText("Tieni premuta una scoperta e trascinala").waitFor();
 
   // With the mouse: the second card goes first.
-  const cards = page.locator('.cards .item');
+  const cards = row.locator('.item');
   await cards.nth(0).scrollIntoViewIfNeeded();
   // Wait until photos have loaded, so the cards do not move while we drag.
   await page.waitForFunction(() => [...document.querySelectorAll('.cards img')].every(i => i.complete));
@@ -286,7 +290,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   for (let k = 1; k <= 12; k++) await page.mouse.move(from.x + 20 + (to.x - from.x) * k / 12, from.y + 10);
   await page.mouse.up();
   const moved = [start[1], start[0], ...start.slice(2)];
-  await page.waitForFunction(t => document.querySelector('.cards .item .itemtitle')?.innerText === t, moved[0]);
+  await page.waitForFunction(t => document.querySelector('.shelf .item .itemtitle')?.innerText === t, moved[0]);
   assert.deepEqual(await titles(), moved);
 
   // A tap is still a tap: it opens the discovery, it does not move it.
@@ -303,27 +307,27 @@ test('drag and drop: your own order, kept on every device', async () => {
   await p2.getByLabel('EMAIL').fill(people.alice.email);
   await p2.getByLabel('PASSWORD').fill(people.alice.password);
   await p2.getByRole('button', { name: 'Entra' }).click();
-  // A new device opens on Raccolte; the order is set in Recenti.
-  await p2.locator('.shelf').first().waitFor();
-  await p2.getByRole('button', { name: 'Recenti', exact: true }).click();
-  await p2.locator('.cards .item').first().waitFor();
-  await p2.locator('.cards .item').first().scrollIntoViewIfNeeded();
-  assert.deepEqual(await p2.locator('.cards .item .itemtitle').allInnerTexts(), moved, 'the order is saved');
-  const a = await p2.locator('.cards .item').nth(0).locator('.itembody').boundingBox();
-  const b = await p2.locator('.cards .item').nth(1).locator('.itembody').boundingBox();
+  // A new device opens on Raccolte, with the same order.
+  const row2 = p2.locator('.shelf').first();
+  await row2.locator('.item').first().waitFor();
+  await row2.locator('.item').first().scrollIntoViewIfNeeded();
+  assert.deepEqual(await row2.locator('.item .itemtitle').allInnerTexts(), moved, 'the order is saved');
+  const a = await row2.locator('.item').nth(0).locator('.itembody').boundingBox();
+  const b = await row2.locator('.item').nth(1).locator('.itembody').boundingBox();
   const cdp = await phone.newCDPSession(p2);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   await touch('touchStart', a.x + 20, a.y + 10);
   await p2.waitForTimeout(600); // long press
-  for (let k = 1; k <= 12; k++) await touch('touchMove', a.x + 20 + (b.x + b.width - 20 - a.x - 20) * k / 12, a.y + 10);
+  // Drop on the middle of the next card (in a sideways row the card's centre decides the place).
+  for (let k = 1; k <= 12; k++) await touch('touchMove', a.x + 20 + (b.x - a.x) * k / 12, a.y + 10);
   await touch('touchEnd');
   const swapped = [moved[1], moved[0], ...moved.slice(2)]; // back to the starting order
-  await p2.waitForFunction(t => document.querySelector('.cards .item .itemtitle')?.innerText === t, swapped[0]);
-  assert.deepEqual(await p2.locator('.cards .item .itemtitle').allInnerTexts(), swapped);
+  await p2.waitForFunction(t => document.querySelector('.shelf .item .itemtitle')?.innerText === t, swapped[0]);
+  assert.deepEqual(await row2.locator('.item .itemtitle').allInnerTexts(), swapped);
   await phone.close();
 
   await page.reload();
-  await page.locator('.cards .item').first().waitFor();
+  await row.locator('.item').first().waitFor();
   assert.deepEqual(await titles(), swapped, 'back on the first device, the new order is there');
 });
 
