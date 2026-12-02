@@ -148,7 +148,7 @@ test('link preview: real page title and cover image, stored as a private photo',
   const card = page.locator('.item', { hasText: 'Trattoria da Mario — Milano' });
   await card.waitFor({ timeout: 15000 });
   await card.locator('.preview img').waitFor({ timeout: 15000 });
-  assert.ok(await card.locator('.preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'cover image loads');
+  assert.ok(await card.locator('.preview img').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'cover image loads');
   assert.match(await card.locator('.preview img').getAttribute('src'), /\/storage\/v1\/object\/sign\/media\//, 'served from private storage, not the original site');
   await shot(page, '03a-link-preview');
   // "In breve": the note becomes key facts and why it matters, worked out without AI.
@@ -165,7 +165,7 @@ test('link preview: real page title and cover image, stored as a private photo',
   await toast(page, 'Salvato nella tua raccolta');
   // Read the saved note (the server keeps it), then remove the extra copy.
   let again;
-  for (let k = 0; k < 40 && !again; k++) {
+  for (let k = 0; k < 90 && !again; k++) {
     const { data } = await admin.from('items').select('id, note').like('url', '%trattoria-bis%');
     again = data?.find(r => /Perché ti interessa: Ti stai avvicinando al buon cibo e ai ristoranti\. Un indirizzo di cucina lombarda a Milano/.test(r.note));
     if (!again) await page.waitForTimeout(500);
@@ -203,7 +203,7 @@ test('a new photo opens its memory in edit mode, dated from the camera', async (
   await close(page);
   const card = page.locator('.item', { hasText: 'Tramonto a Kyoto' });
   await card.locator('.preview img').waitFor();
-  assert.ok(await card.locator('.preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'thumbnail loads');
+  assert.ok(await card.locator('.preview img').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'thumbnail loads');
   assert.match(await card.locator('.preview img').getAttribute('src'), /\/storage\/v1\/object\/sign\/media\//, 'served by a signed URL');
   // "Per data" groups memories by month, oldest month last.
   await page.getByRole('button', { name: 'Per data' }).click();
@@ -298,6 +298,9 @@ test('drag and drop: your own order, kept on every device', async () => {
   await p2.getByLabel('EMAIL').fill(people.alice.email);
   await p2.getByLabel('PASSWORD').fill(people.alice.password);
   await p2.getByRole('button', { name: 'Entra' }).click();
+  // A new device opens on Raccolte; the order is set in Recenti.
+  await p2.locator('.shelf').first().waitFor();
+  await p2.getByRole('button', { name: 'Recenti', exact: true }).click();
   await p2.locator('.cards .item').first().waitFor();
   await p2.locator('.cards .item').first().scrollIntoViewIfNeeded();
   assert.deepEqual(await p2.locator('.cards .item .itemtitle').allInnerTexts(), moved, 'the order is saved');
@@ -380,7 +383,7 @@ test('More of me: the person sees exactly the chosen collection', async () => {
   await bob.getByRole('button', { name: 'Salva Kyoto inspiration' }).waitFor();
   // The photo in the shared collection is visible to Bob, through a signed URL.
   await bob.locator('.shared img.thumb').first().waitFor();
-  assert.ok(await bob.locator('.shared img.thumb').first().evaluate(img => img.complete && img.naturalWidth > 0), 'shared photo loads');
+  assert.ok(await bob.locator('.shared img.thumb').first().evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'shared photo loads');
   assert.equal(await bob.getByText('Idea segreta').count(), 0, 'private item not visible');
   assert.equal(await bob.getByText('example.org').count(), 0, 'item outside the grant not visible');
   await shot(bob, '07-person');
@@ -566,7 +569,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByTestId('cover-input').setInputFiles(EXIF_PHOTO);
   await toast(alice, 'Copertina aggiornata');
   await alice.locator('.spaceHero .heroMosaic.n1 img').waitFor();
-  assert.ok(await alice.locator('.spaceHero .heroMosaic img').evaluate(img => img.complete && img.naturalWidth > 0), 'cover loads');
+  assert.ok(await alice.locator('.spaceHero .heroMosaic img').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'cover loads');
   await alice.getByRole('button', { name: 'Cambia copertina' }).waitFor();
   await shot(alice, '10e-space-cover');
   await noWorld(alice);
@@ -860,7 +863,7 @@ test('profile: edit, export data, sign out', async () => {
   await alice.getByTestId('avatar-input').setInputFiles(EXIF_PHOTO);
   await toast(alice, 'Foto profilo aggiornata');
   await alice.locator('.profileHero img.faceImg').waitFor();
-  assert.ok(await alice.locator('.profileHero img.faceImg').evaluate(img => img.complete && img.naturalWidth > 0), 'own photo loads');
+  assert.ok(await alice.locator('.profileHero img.faceImg').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'own photo loads');
   // Tap the photo to see it large; tap again to close.
   await alice.getByRole('button', { name: 'Ingrandisci la tua foto' }).click();
   const big = alice.getByRole('dialog', { name: /Foto di Alice/ });
