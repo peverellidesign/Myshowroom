@@ -1324,3 +1324,10 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .noteCard .sticker,.memList .sticker{padding:6px 0 5px;min-height:54px;border-radius:14px}
 .noteCard .sticker .stkL,.memList .sticker .stkL{font-size:9.5px;letter-spacing:-.1px}
 .noteCard .sticker .stkE,.memList .sticker .stkE{font-size:19px}
+/* Titles of discoveries: always two lines at most, and always the room for two,
+   so cards side by side stay aligned whatever the length of the title. */
+.item.disc .itemtitle,.shelfRow .item.disc .itemtitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3;height:calc(1.3em * 2);font-size:14.5px}
+.item.disc .itembody .eyebrow{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:1.4em}
+.matchCard .wishTitle,.giftItem .wishTitle{-webkit-line-clamp:2;line-height:1.3;height:calc(1.3em * 2)}
+.item.disc .itemtitle,.shelfRow .item.disc .itemtitle{display:block;height:auto;-webkit-line-clamp:unset;overflow:visible;width:100%}
+.item.disc .itemtitle .clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3;height:calc(1.3em * 2);text-align:left}
