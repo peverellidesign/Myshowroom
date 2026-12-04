@@ -745,8 +745,9 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');
-  await bob.getByRole('button', { name: /Idee regalo per Alice/ }).click();
+  await bob.getByRole('button', { name: /Insight su Alice/ }).click();
   await bob.getByRole('heading', { name: 'Idee regalo per Alice' }).waitFor();
+  await shot(bob, '11z-insight-alice');
   await bob.waitForTimeout(800);
   assert.equal(await bob.locator('.giftItem').count(), 0, 'no wish before consent');
   await alice.getByRole('button', { name: 'Discover', exact: true }).click();
