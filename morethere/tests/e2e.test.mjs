@@ -471,7 +471,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   // Chiedi consigli opens its own page: your requests, who asks you, and a new request.
   await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
-  await bob.getByRole('heading', { name: 'Le tue richieste' }).waitFor();
+  await bob.getByRole('heading', { name: 'Chat' }).waitFor();
   // "Sono qui": the phone says where Bob is; the server turns it into a city.
   await ctx.bob.grantPermissions(['geolocation']);
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
@@ -494,10 +494,9 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(bob, '09a-ask');
   await bob.getByRole('button', { name: 'Chiedi a Alice' }).click();
   await toast(bob, 'Chiesto a Alice');
-  await bob.getByRole('button', { name: /Firenze, a maggio/ }).waitFor();
-  await noWorld(bob);
+  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).waitFor();
 
-  // Alice gets the request live and answers with two of her memories.
+  // Alice gets the request live and answers in the chat, with her discoveries.
   await alice.goto(APP);
   await alice.getByPlaceholder('Cerca o incolla un link…').fill('Gelateria dei Neri, Firenze');
   await alice.getByRole('button', { name: 'Salva come nota', exact: true }).click();
@@ -509,49 +508,52 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.getByText('Bob è a Firenze').waitFor();
   await shot(alice, '09b-asked');
   await alice.getByRole('button', { name: 'Consiglia' }).click();
-  await alice.getByRole('heading', { name: 'Cosa consigli a Bob?' }).waitFor();
-  // Her places in Florence come first.
-  await alice.locator('.pickLabel', { hasText: 'I tuoi posti a Firenze' }).waitFor();
-  assert.equal(await alice.locator('.pickTile').first().getAttribute('aria-label'), 'Gelateria dei Neri, Firenze');
-  await alice.locator('.pickTile').first().click();
-  // Everything else is one tap away.
-  await alice.getByRole('button', { name: '+ Scegli tra tutte le tue scoperte' }).click();
-  const tiles = alice.locator('.pickTile');
-  await tiles.nth(1).click();
-  const chosen = await Promise.all([0, 1].map(k => tiles.nth(k).getAttribute('aria-label')));
-  // Like a chat: a TikTok she saved elsewhere, and a tip in her own words.
+  await alice.getByText('Bob ti chiede un consiglio').first().waitFor();
+  // Smart: her place in Florence is one tap away.
+  await alice.locator('.chatSuggest', { hasText: 'I tuoi posti a Firenze' }).waitFor();
+  await alice.getByRole('button', { name: 'Allega Gelateria dei Neri, Firenze' }).click();
+  // "+" opens her collections: she picks one more from there.
+  await alice.getByRole('button', { name: 'Allega dalle tue raccolte' }).click();
+  await alice.locator('.colRow').first().click();
+  await alice.locator('.attachSheet .pickTile[aria-checked="false"]').first().click();
+  await shot(alice, '09c0-attach');
+  await alice.getByRole('button', { name: /^Allega \d/ }).click();
+  const chosen = await alice.locator('.trayT').allTextContents();
+  assert.equal(chosen.length, 2);
+  await shot(alice, '09c-answer-pick');
   const say = alice.getByLabel('Scrivi un consiglio o incolla un link');
+  await say.fill('Da non perdere!');
+  await alice.getByRole('button', { name: 'Manda', exact: true }).click();
+  await alice.locator('.msg.me .bubble', { hasText: 'Da non perdere!' }).waitFor();
+  // Like a chat: a TikTok she saved elsewhere, and a tip in her own words.
   await say.fill('https://www.tiktok.com/@firenzefood/video/7300000000000000000');
   await say.press('Enter');
+  await alice.locator('.msg.me .chatCard').nth(2).waitFor();
   await say.fill('Al mercato di Sant\'Ambrogio il lampredotto è il migliore');
-  await alice.getByRole('button', { name: 'Aggiungi questo consiglio' }).click();
-  await alice.locator('.bubble', { hasText: 'TikTok' }).waitFor();
-  await alice.locator('.bubble', { hasText: 'lampredotto' }).waitFor();
-  await shot(alice, '09c-answer-pick');
-  await alice.getByLabel('IL TUO MESSAGGIO').fill('Da non perdere!');
-  await alice.getByRole('button', { name: 'Manda 4 consigli' }).click();
-  await toast(alice, 'Mandato a Bob');
+  await say.press('Enter');
+  await alice.locator('.msg.me .chatCard', { hasText: 'lampredotto' }).waitFor();
+  await shot(alice, '09c1-chat-alice');
   await noWorld(alice);
 
-  // Bob finds the answers under his request, live.
-  await bob.getByRole('button', { name: /Firenze, a maggio/ }).click();
-  await bob.getByRole('heading', { name: 'Firenze, a maggio' }).waitFor();
-  for (const t of [...chosen, 'lampredotto', 'tiktok']) await bob.locator('.note', { hasText: t }).first().waitFor({ timeout: 10000 });
-  await bob.getByText('Da non perdere!').first().waitFor();
+  // Bob finds the answers in the chat, live.
+  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).click();
+  for (const x of [...chosen, 'lampredotto', /tiktok/i]) await bob.locator('.msg.them .chatCard', { hasText: x }).first().waitFor({ timeout: 10000 });
+  await bob.locator('.msg.them .bubble', { hasText: 'Da non perdere!' }).waitFor();
   await shot(bob, '09d-answers');
-  await bob.locator('.note', { hasText: chosen[0] }).getByRole('button', { name: '+ Salva nel mio archivio' }).click();
+  await bob.locator('.chatCard', { hasText: chosen[0] }).click();
+  await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
   await toast(bob, 'Salvato nel tuo archivio');
+  await bob.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
   // "Visto": the answers leave the news.
-  await bob.getByRole('button', { name: /^(Visto|Visti tutti)/ }).click();
-  await bob.locator('.toast', { hasText: /segnat. come vist./ }).waitFor();
-  await bob.getByRole('button', { name: /^(Visto|Visti tutti)/ }).waitFor({ state: 'detached' });
-  // Answers live under the request, not mixed into the memories opened to you.
+  const seen = bob.getByRole('button', { name: /^(Visto|Visti tutti)/ });
+  if (await seen.count()) { await seen.click(); await seen.waitFor({ state: 'detached' }); }
+  // Answers live in the chat, not mixed into the memories opened to you.
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
   await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
-  await bob.getByRole('button', { name: /Firenze, a maggio/ }).getByText('4 consigli').waitFor();
-  assert.equal(await bob.locator('.note', { hasText: 'Da non perdere!' }).count(), 0);
+  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).getByText(/Alice:/).waitFor();
+  assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
   await close(bob);
 });
