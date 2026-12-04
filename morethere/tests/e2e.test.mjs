@@ -745,8 +745,10 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');
-  await bob.getByRole('button', { name: /More of Alice/ }).click();
-  await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
+  await bob.getByRole('button', { name: /Idee regalo per Alice/ }).click();
+  await bob.getByRole('heading', { name: 'Idee regalo per Alice' }).waitFor();
+  await bob.waitForTimeout(800);
+  assert.equal(await bob.locator('.giftItem').count(), 0, 'no wish before consent');
   await alice.getByRole('button', { name: 'Discover', exact: true }).click();
   // No wish-list section: the sticker under the post is enough. Consent and birthday live in the Profile.
   assert.equal(await alice.getByText('La tua lista dei desideri').count(), 0);
@@ -764,7 +766,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await occasion.click();
   await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Lo regalo io' }).click();
   await toast(bob, 'Prenotato');
-  await bob.getByRole('button', { name: /Lo regali tu · annulla/ }).waitFor();
+  await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Annulla' }).waitFor();
   await shot(bob, '12a-gift-for-alice');
   // Gift ideas for Alice, each with its reason (rules only, no AI).
   await bob.getByRole('heading', { name: 'Idee regalo per Alice' }).waitFor();

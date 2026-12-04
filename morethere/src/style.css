@@ -1341,3 +1341,30 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .ideaTag{justify-self:start;margin:2px 4px 0;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#8a5a2b;background:#f7ecdf;border-radius:999px;padding:3px 8px}
 .ideaCard .ideaWhy{font-size:12px;color:var(--text-2)}
 .ideaTag{white-space:nowrap}
+/* Match page: two faces, then a grid of what you both want */
+.matchHero{display:grid;justify-items:center;text-align:center;gap:4px;margin:6px 0 10px}
+.matchHero .faceStack .av{width:64px;height:64px;font-size:24px;border:3px solid #fff;box-shadow:0 8px 18px -10px rgba(36,32,28,.5)}
+.matchHero .faceStack .av+.av{margin-left:-16px}
+.matchHero h1{margin:10px 0 2px;font-size:26px}
+.matchHero .muted{font-size:14px;margin:0}
+.matchGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.matchGrid .matchCard{flex:none}
+.matchCard button.wishImg{border:0;padding:0;cursor:pointer}
+.ideaArt b{font-weight:700;color:#6f675b}
+/* Wishes inside gift ideas */
+.wishTag{color:#9a3b3b;background:#fbe9e4}
+.giftItem.matchCard .giftBody{display:grid;gap:6px;padding:0 4px;margin-top:auto}
+.giftItem.matchCard .giftBody .pill{width:100%;justify-content:center}
+.giftItem .seeLink{padding:0 4px;font-size:12px}
+/* Idea and wish cards: a column, the action always at the bottom, nothing clipped */
+.matchCard.ideaCard{display:flex;flex-direction:column;gap:6px}
+.matchCard.ideaCard .wishImg{flex:none}
+.ideaCard .ideaWhy{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.ideaCard .matchAct,.giftItem.matchCard .giftBody{margin-top:auto}
+.giftItem.matchCard .giftBody .pill.small{margin:0;width:100%;white-space:nowrap;padding:7px 8px}
+.ideaCard.taken{opacity:.72}
+.giftItem .undoLink{justify-self:center;align-self:center;font-size:12px;color:var(--muted);padding:2px 0}
+.matchCard.ideaCard{text-align:left;align-items:stretch}
+.matchCard.ideaCard .ideaTag,.giftItem .seeLink{align-self:flex-start}
+.giftItem .giftBody{justify-items:stretch}
+.giftItem .giftBody .pill.claimed{display:flex;justify-content:center;align-items:center;gap:6px}
