@@ -97,3 +97,18 @@ test('an idea that only repeats one of their wishes is left out', () => {
   assert.ok(!ideas.some(i => /caffettiera di design|moka di design/i.test(i.title)), ideas.map(i => i.title).join(' | '));
   assert.equal(new Set(ideas.map(i => i.title)).size, ideas.length, 'no repeated titles');
 });
+
+test('a word out of context does not make a facet, and a discovery must be about it in its title', () => {
+  // A real case: an article about a cat "tipico della sua razza" became a food idea.
+  const cat = { id: 'cat', title: 'Il destino Jax, il gatto Bengala comprato per la sua bellezza e abbandonato a sei mesi perché troppo vivace', note: '• Ma dietro l’aspetto irresistibile di Jax si nascondeva un carattere vivace, tipico della sua razza' };
+  assert.deepEqual(facetsOf(`${cat.title} ${cat.note}`), []);
+  assert.ok(facetsOf('Una trattoria tipica a Bologna').includes('cuisine:tradizionale'));
+  assert.ok(facetsOf('La cucina tipica della nonna').includes('cuisine:tradizionale'));
+  const signals = [
+    { kind: 'react', react: 'fame', emoji: '🤤', title: 'Osteria con cucina tradizionale', at: daysAgo(3) },
+    { kind: 'shared', title: 'Trattoria storica in centro', at: daysAgo(9) },
+  ];
+  const sneaky = { id: 'x', title: 'Report trimestrale', note: '• La sera una cena in trattoria' };
+  const ideas = giftIdeas({ signals, mine: [cat, sneaky], now: NOW });
+  assert.ok(!ideas.some(i => i.item), ideas.map(i => i.title).join(' | '));
+});

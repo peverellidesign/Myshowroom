@@ -45,9 +45,9 @@ const CUISINES = {
   gelato: [' gelat'],
   pizza: [' pizza', ' pizzeri'],
   cocktail: [' cocktail', ' mixolog', ' negroni', ' spritz', ' speakeasy'],
-  dolci: [' pasticceri', ' dolci', ' torta', ' croissant', ' brioche', ' cannol'],
-  tradizionale: [' trattori', ' osteri', ' tipic', ' tradizional', ' nonna'],
-  pesce: [' pesce', ' crudo', ' ostric', ' frutti di mare', ' sea food', ' seafood'],
+  dolci: [' pasticceri', '~ dolci', '~ torta', ' croissant', ' brioche', ' cannol'],
+  tradizionale: [' trattori', ' osteri', '~ tipic', '~ tradizional', '~ nonna'],
+  pesce: ['~ pesce', ' crudo', ' ostric', ' frutti di mare', ' seafood'],
   birra: [' birra', ' birre ', ' birrifici', ' craft beer', ' ipa '],
   cioccolato: [' cioccolat', ' cacao'],
   pasta: [' pasta fresca', ' tortellin', ' tagliatell', ' carbonara', ' cacio e pepe'],
@@ -55,17 +55,17 @@ const CUISINES = {
 const ACTIVITIES = {
   corsa: [' corsa', ' running', ' maratona', ' mezza maratona', ' runner'],
   yoga: [' yoga', ' pilates', ' meditazion'],
-  sci: [' sci ', ' sciare', ' skipass', ' neve', ' snowboard'],
+  sci: ['~ sci ', ' sciare', ' skipass', '~ neve', ' snowboard'],
   surf: [' surf', ' kitesurf', ' windsurf'],
   trekking: [' trekking', ' escursion', ' rifugi', ' sentier', ' hiking', ' montagna'],
   bici: [' bici', ' ciclism', ' gravel', ' bike'],
   fotografia: [' fotograf', ' leica', ' fujifilm', ' rullino', ' analogic', ' polaroid'],
-  cucinare: [' ricett', ' cucinare', ' impasto', ' lievito madre', ' coltell'],
-  lettura: [' libro', ' libri', ' romanzo', ' lettura', ' librer', ' saggio', ' autore', ' scrittric', ' scrittore'],
-  musica: [' concert', ' musica', ' vinile', ' vinili', ' festival', ' album', ' jazz', ' dj '],
-  cinema: [' cinema', ' film', ' regista'],
-  teatro: [' teatro', ' opera ', ' balletto', ' scala '],
-  piante: [' piante', ' pianta', ' giardin', ' fiori', ' orto '],
+  cucinare: [' ricett', ' cucinare', '~ impasto', ' lievito madre', '~ coltell'],
+  lettura: [' libro', ' libri', ' romanzo', '~ lettura', ' librer', '~ saggio', '~ autore', ' scrittric', ' scrittore'],
+  musica: [' concert', ' musica', ' vinile', ' vinili', '~ festival', '~ album', ' jazz', ' dj '],
+  cinema: [' cinema', '~ film', ' regista'],
+  teatro: [' teatro', '~ opera ', ' balletto', '~ scala '],
+  piante: [' piante', '~ pianta', ' giardin', '~ fiori', '~ orto '],
   benessere: [' terme', ' spa ', ' benessere', ' massagg', ' sauna'],
 };
 const ACT_LABEL = { corsa: 'la corsa', yoga: 'lo yoga', sci: 'lo sci', surf: 'il surf', trekking: 'la montagna', bici: 'la bici', fotografia: 'la fotografia', cucinare: 'cucinare', lettura: 'leggere', musica: 'la musica', cinema: 'il cinema', teatro: 'il teatro', piante: 'le piante', benessere: 'il benessere' };
@@ -84,13 +84,21 @@ const THEMES = {
   world: [' politica', ' geopolitic', ' attualita', ' elezion'],
 };
 
+// A weak word ("tipico", "torta", "film") counts only when the same text clearly speaks of that
+// world: "un carattere tipico della sua razza" is not food, "una trattoria tipica" is.
+const CONTEXT = {
+  cuisine: [' ristorant', ' trattori', ' osteri', ' cucina', ' piatt', ' ricett', ' mangi', ' cena', ' pranzo', ' menu', ' chef', ' assaggi', ' gust'],
+  act: [' sport', ' allena', ' lezion', ' corso', ' biglietti', ' spettacol', ' sala ', ' stagione', ' montagna', ' pista', ' leggere', ' casa ', ' terrazz', ' balcon'],
+};
+const matches = (t, ws, ctx) => { const strong = ws.filter(w => w[0] !== '~'); const weak = ws.filter(w => w[0] === '~').map(w => w.slice(1)); return strong.some(w => t.includes(w)) || (weak.some(w => t.includes(w)) && ctx.some(c => t.includes(c))); };
+
 /** Facets in a text: place:X, cuisine:x, act:x, theme:x. */
 export function facetsOf(text, extraThemes = []) {
   const t = fold(text); const out = new Set();
   for (const [w, name] of PLACES) if (t.includes(` ${w} `)) out.add(`place:${name}`);
   if (out.has('place:Lago di Como')) out.delete('place:Como');
-  for (const [k, ws] of Object.entries(CUISINES)) if (ws.some(w => t.includes(w))) out.add(`cuisine:${k}`);
-  for (const [k, ws] of Object.entries(ACTIVITIES)) if (ws.some(w => t.includes(w))) out.add(`act:${k}`);
+  for (const [k, ws] of Object.entries(CUISINES)) if (matches(t, ws, CONTEXT.cuisine)) out.add(`cuisine:${k}`);
+  for (const [k, ws] of Object.entries(ACTIVITIES)) if (matches(t, ws, CONTEXT.act)) out.add(`act:${k}`);
   for (const [k, ws] of Object.entries(THEMES)) if (ws.some(w => t.includes(w))) out.add(`theme:${k}`);
   for (const th of extraThemes) out.add(`theme:${th}`);
   // Eating says "food"; a coffee, a cocktail or a beer alone does not.
@@ -238,7 +246,10 @@ export function giftIdeas({ signals, mine = [], exclude = [], now = Date.now(), 
   const ex = new Set(exclude.map(x => fold(x).trim()));
   for (const it of mine) {
     if (ex.has(fold(it.url || it.title).trim()) || ex.has(fold(it.title).trim())) continue;
-    const all = facetsOf(`${it.title} ${it.note || ''}`, it.themes || []);
+    // What the discovery is about is in its title: a facet only in the summary is not enough.
+    const fromTitle = facetsOf(it.title, it.themes || []);
+    if (!fromTitle.some(f => has(f) > 0)) continue;
+    const all = [...new Set([...fromTitle, ...facetsOf(`${it.title} ${it.note || ''}`)])];
     const redundant = f => (f === 'theme:food' && all.some(x => x.startsWith('cuisine:'))) || (f === 'theme:travel' && all.some(x => x.startsWith('place:'))) || (f.startsWith('place:') && !profile.dest[f]);
     const fs = all.filter(f => has(f) > 0 && !redundant(f)).sort((a, b) => has(b) - has(a));
     if (!fs.length || (fs.length < 2 && has(fs[0]) < 0.7)) continue;
