@@ -343,7 +343,7 @@ test('More of me without anyone yet: add a person right there, by invite link', 
   await alice.getByRole('button', { name: /More of me/ }).click();
   // No dead end: the first step is offered in place.
   await alice.getByText('Prima aggiungi un amico: tocca Aggiungi.').waitFor();
-  await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
+  await alice.getByRole('button', { name: /Aggiungi un amico/ }).click();
   const sheet = alice.getByRole('dialog', { name: 'Aggiungi una persona' });
   // As in a social network: typing a name lists the people it matches.
   await sheet.getByPlaceholder('Cerca per nome o @nomeutente').fill('Bo');
@@ -375,8 +375,7 @@ test('More of me: the person sees exactly the chosen collection', async () => {
   await alice.getByRole('dialog', { name: 'Aggiungi una persona' }).getByRole('button', { name: 'Chiudi' }).click();
   // Alice's screen updates by realtime sync: Bob is now one of her people.
   // A guided flow, one question at a time.
-  await alice.getByRole('button', { name: 'Bob Test', exact: true }).click();
-  await alice.getByRole('button', { name: /Avanti/ }).click();
+  await alice.getByRole('button', { name: /^Bob Test: Non vede ancora/ }).click();
   await alice.getByRole('heading', { name: 'Cosa può vedere Bob?' }).waitFor();
   await alice.getByRole('checkbox', { name: /Viaggi/ }).click();
   // Two steps: who, then what they see and can do, on the same screen.
@@ -417,8 +416,9 @@ test('revoking access is immediate', async () => {
   const bob = people.bob.page;
   await alice.getByRole('button', { name: 'Torna a Your Circle' }).click();
   await alice.getByRole('button', { name: /More of me/ }).click();
-  await alice.getByText('Amici nella tua raccolta').waitFor();
-  await alice.getByRole('button', { name: 'Togli' }).first().click();
+  await shot(alice, '06b-more-of-me-list');
+  await alice.getByRole('button', { name: /^Bob Test: Vede Viaggi/ }).click();
+  await alice.getByRole('button', { name: 'Smetti di condividere con Bob' }).click();
   await toast(alice, 'Tolto dalla tua raccolta');
   await bob.reload();
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
