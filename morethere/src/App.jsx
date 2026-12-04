@@ -212,6 +212,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const toggleRail = () => setRailOpen(v => { try { localStorage.setItem('mt-rail', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
   const spacePhoto = useRef();
   const [spaceSearch, setSpaceSearch] = useState('');
+  const [memTab, setMemTab] = useState('got');
   const [spaceFilter, setSpaceFilter] = useState('all'); // 'all' | 'cat:<category>' | 'by:<user id>'
   const [spaceView, setSpaceView] = useState('recent');
   const [spaceItem, setSpaceItem] = useState(null);
@@ -1196,7 +1197,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', answer: 'Consiglia', ask: 'I tuoi consigli', ai: 'Trasferisci a AI', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -1221,7 +1222,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   const isRoot = ROOTS.includes(screen);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', ask: 'Consigli', gifts: 'More of you', gift: firstName(friend) || 'Amico', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1322,7 +1323,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </button></section>}
 
       </main>}
-    {screen === 'friend' && friend && <main><div className="personHero centered">{enlargeable(friend) ? <button className="faceBtn" aria-label={`Ingrandisci la foto di ${nameOf(friend)}`} onClick={() => enlarge(friend)}><span className="av big" aria-hidden="true">{face(friend)}</span></button> : <span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1><p className="muted">@{friend.handle}</p>{friend.subtitle && <p className="personSub">{friend.subtitle}</p>}
+    {screen === 'friend' && friend && <main><div className="personHero centered heroBand">{photoUrls[friend.avatar_path] && <span className="heroBg" aria-hidden="true" style={{ backgroundImage: `url(${photoUrls[friend.avatar_path]})` }} />}{enlargeable(friend) ? <button className="faceBtn" aria-label={`Ingrandisci la foto di ${nameOf(friend)}`} onClick={() => enlarge(friend)}><span className="av big" aria-hidden="true">{face(friend)}</span></button> : <span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1><p className="muted">@{friend.handle}</p>{friend.subtitle && <p className="personSub">{friend.subtitle}</p>}
         {(() => { const inn = circle.sharesIn.find(x => x.owner_id === friend.id); const out = circle.sharesOut.find(x => x.grantee_id === friend.id); const sp = spacesWith(friend.id).length; const tags = [inn && (inn.scope === 'all' ? 'Ti condivide tutto' : 'Ti condivide alcune raccolte'), out && (out.scope === 'all' ? 'Vede tutto di te' : `Vede ${out.collection_ids.length} ${out.collection_ids.length === 1 ? 'tua raccolta' : 'tue raccolte'}`), sp > 0 && `${sp} ${sp === 1 ? 'spazio' : 'spazi'} insieme`].filter(Boolean); return tags.length > 0 && <div className="relTags">{tags.map(t => <span key={t} className="relTag">{t}</span>)}</div>; })()}</div>
       {(() => { const mine = circle.sharesOut.find(x => x.grantee_id === friend.id); const sp = spacesWith(friend.id); return <>
         <div className="personActions">
@@ -1334,10 +1335,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
           const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
           if (!got.length && !sent.length) return null;
-          return <section className="block"><div className="blockHead"><h2>Ricordi tra voi</h2><span className="count">{got.length + sent.length}</span></div>
-            {got.map(t => receivedCard(t, { compact: true }))}
-            {thoughts.sent.map(n => <div className="note" key={n.id}><strong>A {nameOf(n.recipient)}</strong><span className="openedTitle">{n.item?.title || n.item_title}</span><small>{n.allow_save ? 'Può guardare e salvare' : 'Può solo guardare'}{n.allow_ai_export ? ' · AI' : ''} · {n.read_at ? 'Visto' : 'Non ancora visto'} · {fmtDate(n.created_at)}</small>{n.message && <p className="dedication">“{n.message}”</p>}<div className="noteactions"><button className="textlink" onClick={async () => { if (!window.confirm(`Togliere a ${nameOf(n.recipient)} l'accesso a questo ricordo?`)) return; await run(() => api.deleteThought(n.id), 'Accesso tolto'); refreshThoughts(); }}>Togli</button></div></div>)}
-          </section>;
+          const unread = got.filter(t => !t.read_at).length;
+          const tiles = [...got, ...sent].map(t => photoUrls[t.item?.image_path || t.item_image_path]).filter(Boolean);
+          return <section className="block"><button className="friendsEntry door" aria-label={`Ricordi tra voi: ${got.length + sent.length}`} onClick={() => { setMemTab(got.length ? 'got' : 'sent'); setScreen('memories'); }}>
+            <span className="doorArt" aria-hidden="true">{fan(tiles.length ? [...new Set(tiles)].slice(0, 3).map(u => ({ key: u, img: u })) : emojiTiles(['💌', '📍', '✨']))}</span>
+            <span className="frText"><em className="doorEyebrow">More for you</em><strong>Ricordi tra voi</strong><small>{[got.length && `${got.length} da ${firstName(friend)}`, sent.length && `${sent.length} da te`].filter(Boolean).join(' · ')}</small></span>
+            {unread > 0 && <span className="frNew countNew" aria-hidden="true">{unread}</span>}
+            <ChevronRight size={18} className="frGo" aria-hidden="true" />
+          </button></section>;
         })()}
         <section className="block"><div className="blockHead"><h2>I vostri spazi</h2>{sp.length > 0 && <span className="count">{sp.length}</span>}</div>{sp.length ? <div className="stack">{sp.map(spaceRow)}</div> : fanEmpty(FAN_IDEAS, 'Nessuno spazio insieme, per ora', 'Un viaggio, una cena, un progetto: creane uno con More of us.')}</section></>; })()}
       <section className="block"><h2>Cosa condivide con te</h2>
@@ -1348,6 +1353,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <p className="hint"><ShieldCheck size={13} className="inline" /> {friendShare.can_save ? 'Lettura e copia' : 'Solo lettura'} · {friendShare.allow_ai_export ? 'Uso con AI consentito' : 'Uso con AI non consentito'}. {nameOf(friend)} può modificare o revocare questo accesso in qualsiasi momento.</p></>}</section>
       <button className="textlink danger" onClick={async () => { if (!window.confirm(`Rimuovere ${nameOf(friend)} dal tuo Circle? Gli accessi tra voi verranno revocati.`)) return; await run(() => api.removeConnection(friend.id), 'Connessione rimossa'); await refreshCircle(); setScreen('circle', { replace: true }); }}>Rimuovi dal mio Circle</button><a className="textlink reportLink" href={`mailto:matteopeverelli97@gmail.com?subject=${encodeURIComponent(`morethere - Segnalazione @${friend.handle}`)}&body=${encodeURIComponent(`Vorrei segnalare l'utente @${friend.handle} (${nameOf(friend)}).\n\nMotivo:\n`)}`}>Segnala {nameOf(friend)}</a></main>}
 
+    {screen === 'memories' && friend && (() => {
+      const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
+      const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
+      return <main>
+        <div className="viewToggle tabs memSeg" role="tablist"><button role="tab" aria-selected={memTab === 'got'} className={memTab === 'got' ? 'on' : ''} onClick={() => setMemTab('got')}>Da {firstName(friend)} · {got.length}</button><button role="tab" aria-selected={memTab === 'sent'} className={memTab === 'sent' ? 'on' : ''} onClick={() => setMemTab('sent')}>Da te · {sent.length}</button></div>
+        {memTab === 'got' ? (got.length ? <div className="memList">{got.map(t => receivedCard(t, { compact: true }))}</div> : fanEmpty(['💌', '📍', '✨'], 'Ancora nessun ricordo', `Quando ${firstName(friend)} ti apre una scoperta, la trovi qui.`))
+          : sent.length ? <div className="memList">{sent.map(n => { const img = photoUrls[n.item?.image_path || n.item_image_path]; return <div className="memSent" key={n.id}><span className="memThumb">{img ? <img src={img} alt="" /> : <Send size={18} />}</span><span className="memText"><strong>{n.item?.title || n.item_title}</strong>{n.message && <span className="memMsg">“{n.message}”</span>}<small>{n.read_at ? 'Visto' : 'Non ancora visto'} · {fmtDate(n.created_at)} · {n.allow_save ? 'può salvarlo' : 'solo guardare'}{n.allow_ai_export ? ' · AI' : ''}</small></span><button className="textlink danger memOff" onClick={async () => { if (!window.confirm(`Togliere a ${nameOf(n.recipient)} l'accesso a questo ricordo?`)) return; await run(() => api.deleteThought(n.id), 'Accesso tolto'); refreshThoughts(); }}>Togli</button></div>; })}</div>
+          : fanEmpty(['💌', '📍', '✨'], `Non hai ancora mandato nulla a ${firstName(friend)}`, 'Apri una tua scoperta e tocca «More for you» per mandarla.')}
+      </main>;
+    })()}
     {screen === 'worlds' && <main>
       {!social && signInHint}
       {social && (usCreating ? <>

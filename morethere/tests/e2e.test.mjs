@@ -769,6 +769,9 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   // Stickers: Bob tells Alice how he feels about the memory she opened to him.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');
+  // Memories between you are one row on the friend's page, opening their own page.
+  await bob.getByRole('button', { name: /^Ricordi tra voi/ }).click();
+  await shot(bob, '12a1-memories');
   const memory = bob.locator('.noteCard', { hasText: 'example.org' }).first();
   await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).click();
   await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).and(bob.locator('[aria-pressed="true"]')).waitFor();
