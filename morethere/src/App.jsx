@@ -8,7 +8,7 @@ import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { interestReason, themesOf, sourceOf, themeLabel, THEMES } from './lib/interests.js';
-import { giftIdeas as engineIdeas } from './lib/gifts.js';
+import { giftIdeas as engineIdeas, facetsOf } from './lib/gifts.js';
 import { watermark } from './lib/watermark.js';
 import { DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -37,7 +37,19 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, '')
 // The tabs at the bottom: your world, your people, you.
 const ROOTS = ['home', 'circle', 'gifts', 'profile'];
 // Screens that are a flow of their own (a wizard): the tab bar steps aside.
-const FLOWS = ['thought', 'settings', 'askNew', 'answer', 'export'];
+// Chiedi consigli: quick chips that turn "Firenze" into a clear question.
+const ASK_INTENTS = [['eat', '🍝', 'Dove mangiare', 'a'], ['drink', '🍸', 'Un aperitivo', 'a'], ['coffee', '☕', 'Un buon caffè', 'a'], ['see', '🏛️', 'Cosa vedere', 'a'], ['sleep', '🛏️', 'Dove dormire', 'a'], ['gift', '🎁', 'Un regalo', 'per']];
+const fold = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ASK_STOP = new Set('adesso oggi domani stasera weekend settimana mese gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre dove cosa come posto posti qualcosa consigli consiglio vado andiamo vorrei cerco buono buona questo questa quello quella sono siamo fare vedere mangiare dormire'.split(' '));
+const keyWords = q => fold(q).split(/[^a-z0-9]+/).filter(w => w.length > 3 && !ASK_STOP.has(w));
+const askText = (what, text, place) => {
+  const t = text.trim(); const it = ASK_INTENTS.find(x => x[0] === what);
+  if (!it) return t || (place ? `A ${place}, adesso` : '');
+  const where = t || place;
+  if (!where) return it[2];
+  return /^(a|ad|in|per|da|vicino|al|alla|allo|ai|nel|nella|sul)\b/i.test(where) ? `${it[2]} ${where}` : `${it[2]} ${it[3]} ${where}`;
+};
+const FLOWS = ['thought', 'settings', 'answer', 'export'];
 const MoreForYouIcon = ({ size = 22 }) => <Send size={size} strokeWidth={1.5} />;
 const AskIcon = ({ size = 22 }) => <Signpost size={size} strokeWidth={1.5} />;
 const MoreOfUsIcon = ({ size = 22 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="9" cy="12" r="6.25" /><circle cx="15" cy="12" r="6.25" /></svg>;
@@ -217,9 +229,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceFilter, setSpaceFilter] = useState('all'); // 'all' | 'cat:<category>' | 'by:<user id>'
   const [spaceView, setSpaceView] = useState('recent');
   const [spaceItem, setSpaceItem] = useState(null);
-  // Chiedi consigli: your request (askNew), an answer to a friend (answer), the answers you got (ask).
-  const [askStep, setAskStep] = useState(1); const [askDone, setAskDone] = useState(null);
+  // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [ansMore, setAnsMore] = useState(false);
+  const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
   const [showFilters, setShowFilters] = useState(false);
@@ -836,7 +849,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   const [claims, setClaims] = useState([]);
   useEffect(() => {
-    if (screen !== 'gifts' || !social) return undefined;
+    if (!['gifts', 'advice'].includes(screen) || !social) return undefined;
     let alive = true;
     const sharing = accepted.map(c => c.other).filter(p => p.share_wishes !== false);
     Promise.all(sharing.map(p => api.friendWishes(p.id).then(w => [p.id, w || []]).catch(() => [p.id, []])))
@@ -1002,22 +1015,32 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   const startMoreOfMe = (personId = '') => { pickShareTarget(personId); setMeStep(personId ? 2 : 1); setMeDone(false); setScreen('settings'); };
   // ---- Chiedi consigli ----------------------------------------------------------
-  const startAsk = (personIds = []) => { setAskStep(1); setAskDone(null); setAskTitle(''); setAskNote(''); setAskPlace(''); setAskPeople(personIds); setScreen('askNew'); };
+  // One screen, like a message: what you look for, a quick chip, who (the smart default: the friends
+  // who know that place, otherwise everyone), send. No steps, no confirmation page.
+  const resetAsk = (personIds = []) => { setAskTitle(''); setAskNote(''); setAskPlace(''); setAskWhat(''); setAskMore(false); setAskPeople(personIds); setAskPicked(personIds.length > 0); };
+  const askQuestion = askText(askWhat, askTitle, askPlace);
+  const askSubject = (askTitle.trim() || askPlace).trim();
+  const knowsCount = p => { const ws = keyWords(askSubject); if (!ws.length) return 0; return [...(friendItemsOf[p.id] || []), ...(wishesOf[p.id] || [])].filter(i => { const t = fold(`${i.title} ${i.note || ''} ${i.url || ''}`); return ws.some(w => t.includes(w)); }).length; };
+  const askFriends = accepted.map(c => ({ p: c.other, k: knowsCount(c.other) })).sort((a, b) => b.k - a.k);
+  const askSmart = askFriends.some(f => f.k) ? askFriends.filter(f => f.k).map(f => f.p.id) : askFriends.map(f => f.p.id);
+  const askTo = askPicked ? askPeople : askSmart;
   // "Sono qui": read the position once and write the city; only the name is kept.
   const locateMe = async () => {
     setHereBusy(true);
     try {
       const w = await api.whereAmI();
       setAskPlace(w.place);
-      setAskTitle(t => (!t.trim() || /^A .+, adesso$/.test(t) ? `A ${w.place}, adesso` : t));
+      setAskTitle(t => (/^A .+, adesso$/.test(t) ? '' : t));
     } catch (e) { toast(friendlyError(e)); } finally { setHereBusy(false); }
   };
   const sendAsk = async () => {
-    const id = await run(() => api.createAsk({ title: askTitle.trim(), note: askNote.trim(), recipientIds: askPeople, place: askPlace }));
-    if (id) { setAskDone(id); refreshAsks(); }
+    if (!askQuestion || !askTo.length) return;
+    const names = askTo.map(id => firstName(personById(id)));
+    const id = await run(() => api.createAsk({ title: askQuestion, note: askNote.trim(), recipientIds: askTo, place: askPlace }), `Chiesto a ${names.length > 2 ? `${names.length} amici` : names.join(' e ')}`);
+    if (id) { resetAsk(); refreshAsks(); }
   };
   const openAsk = a => { setOpenAskId(a.id); setScreen('ask'); };
-  const startAnswer = a => { setAnswering(a); setAnsStep(1); setAnsItems([]); setAnsNew([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsMsg(''); setAnsDone(0); setAnsSearch(''); setScreen('answer'); };
+  const startAnswer = a => { setAnswering(a); setAnsMore(false); setAnsStep(1); setAnsItems([]); setAnsNew([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsMsg(''); setAnsDone(0); setAnsSearch(''); setScreen('answer'); };
   // Tips written or pasted in the chat (a TikTok, an Instagram post, a Maps link, a sentence):
   // each becomes a discovery of yours, so your friend sees it like the others.
   const addAnsDraft = () => {
@@ -1039,8 +1062,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       }
     } catch (err) { setBusy(false); toast(friendlyError(err)); return; }
     setBusy(false);
-    const n = await run(() => api.answerAsk({ askId: answering.id, itemIds: [...ansItems, ...made.map(m => m.id)], message: ansMsg.trim(), allowSave: ansSave, allowAi: ansAi }));
-    if (n) { setAnsDone(n); refreshThoughts(); }
+    const n = await run(() => api.answerAsk({ askId: answering.id, itemIds: [...ansItems, ...made.map(m => m.id)], message: ansMsg.trim(), allowSave: ansSave, allowAi: ansAi }), `Mandato a ${firstName(answering.owner)}`);
+    if (n) { refreshThoughts(); goBack(); }
     if (made.length) {
       await refreshArchive();
       // Real titles and covers for the links, in the background: your friend sees them update.
@@ -1498,43 +1521,40 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <div className="detailtools"><button className="textlink" onClick={() => setEdit({ title: selected.title, url: selected.url || '', note: selected.note || '', memory_date: selected.memory_date || '' })}><Pencil size={14} /> Modifica</button><button className="textlink" disabled={busy} onClick={() => pickPhoto(selected.id)}><ImagePlus size={14} /> {selected.image_path ? 'Cambia foto' : 'Aggiungi foto'}</button>{social && safeUrl(selected.url || '') && !selected.image_path && <button className="textlink" disabled={busy} onClick={async () => { setBusy(true); const ok = await enrichLink(selected); setBusy(false); toast(ok ? 'Anteprima aggiornata' : 'Questa pagina non offre un\'anteprima'); if (ok) refreshArchive(); }}><Link2 size={14} /> Aggiorna anteprima</button>}{safeUrl(selected.url || '') && <button className="textlink" disabled={digesting === selected.id} onClick={() => summarize(selected)}><ListChecks size={14} /> {digesting === selected.id ? 'Riassumo…' : 'In breve'}</button>}</div></>}
       <div className="panel"><label htmlFor="col">RACCOLTA</label><select id="col" value={selected.collection || ''} onChange={async e => { const v = e.target.value; const id = collectionId(v); setItems(arr => arr.map(i => i.id === selected.id ? { ...i, collection: v, collection_id: id } : i)); setSelected({ ...selected, collection: v, collection_id: id }); try { await api.updateItem(selected.id, { collection_id: id, collection: v }); } catch (err) { toast(friendlyError(err)); refreshArchive(); } }}>{!selected.collection && <option value="">—</option>}{collections.map(c => <option key={c}>{c}</option>)}</select></div><div className="stack"><button className="feature actRow" onClick={() => share(selected)}><span className="ixi" aria-hidden="true"><MoreForYouIcon /></span><span><strong>Manda a un amico</strong><small>Con una dedica, solo per quella persona</small></span><ChevronRight /></button>{social && <button className="feature actRow" onClick={() => setToSpace(selected)}><span className="ixi" aria-hidden="true"><MoreOfUsIcon /></span><span><strong>Aggiungi a uno spazio condiviso</strong><small>Un viaggio, una cena, un progetto con i tuoi amici</small></span><ChevronRight /></button>}<button className="feature actRow" onClick={() => exportAI([selected])}><span className="ixi" aria-hidden="true"><MessageSquareShare /></span><span><strong>Trasferisci a AI</strong><small>Scegli Claude o ChatGPT: si apre con questa scoperta già scritta</small></span><ChevronRight /></button></div>{!edit && <button className="textlink danger deleteItem" onClick={async () => { if (!window.confirm(`Eliminare "${selected.title}"?`)) return; await removeItem(selected); goBack(); }}><Trash2 size={14} /> Elimina questa scoperta</button>}</main>}
 
-    {screen === 'askNew' && <main>
-      {askDone ? doneView({ title: 'Chiesto.', text: `Quando i tuoi amici rispondono, trovi i loro posti e le loro foto in Your Circle, sotto “${askTitle.trim()}”.`, actions: <><button className="pill dark wide" onClick={() => { setOpenAskId(askDone); setScreen('ask', { replace: true }); }}>Apri la richiesta</button><button className="pill outline wide" onClick={() => setScreen('circle')}>Torna a Your Circle</button></> }) : <>
-        {askStep === 1 && wizard({ n: 1, total: 2, question: 'Dove vai, o cosa cerchi?', hint: 'Per esempio: Firenze, a maggio.', canNext: !!askTitle.trim(), onNext: () => setAskStep(2), children: <>
-          {social && <div className="hereRow"><button type="button" className={'hereBtn' + (askPlace ? ' on' : '')} disabled={hereBusy} onClick={locateMe}><MapPin size={17} /> {hereBusy ? 'Cerco dove sei…' : askPlace ? `Sei a ${askPlace}` : 'Sono qui'}</button>{askPlace ? <button type="button" className="textlink" onClick={() => { setAskPlace(''); setAskTitle(t => (/^A .+, adesso$/.test(t) ? '' : t)); }}>Togli</button> : <small>Legge la posizione una volta e scrive la città. Non la salviamo.</small>}</div>}
-          <input className="wizInput" aria-label="LA TUA RICHIESTA" maxLength={120} autoFocus placeholder="Firenze, a maggio" value={askTitle} onChange={e => setAskTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && askTitle.trim() && setAskStep(2)} />
-          <textarea aria-label="DETTAGLI" rows="3" maxLength={1000} placeholder="Cosa ti piacerebbe? Ristoranti, musei, posti tranquilli…" value={askNote} onChange={e => setAskNote(e.target.value)} /></> })}
-        {askStep === 2 && wizard({ n: 2, total: 2, question: 'A chi lo chiedi?', hint: accepted.length ? 'Solo loro vedranno la tua richiesta.' : 'Non hai ancora amici su morethere: aggiungine uno con More of me.', canNext: askPeople.length > 0, onBack: () => setAskStep(1), onNext: sendAsk, nextLabel: askPeople.length > 1 ? `Chiedi a ${askPeople.length} amici` : 'Chiedi', children: <>
-          {accepted.length ? <>{peoplePicker(askPeople, id => setAskPeople(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id])), { add: false })}{accepted.length > 1 && <button type="button" className="textlink" onClick={() => setAskPeople(askPeople.length === accepted.length ? [] : accepted.map(c => c.other.id))}>{askPeople.length === accepted.length ? 'Togli tutti' : 'Tutti i miei amici'}</button>}</> : <button type="button" className="pill outline wide" onClick={() => startMoreOfMe()}><MoreOfMeIcon size={18} /> Aggiungi un amico</button>}</> })}
-      </>}</main>}
 
     {screen === 'answer' && answering && <main>
       <div className="askCard quiet"><span className="av" aria-hidden="true">{face(answering.owner)}</span><span className="askBody"><small>{answering.place ? `${firstName(answering.owner)} è a ${answering.place}` : `${firstName(answering.owner)} chiede`}</small><strong>{answering.title}</strong>{answering.note && <span className="askNote">{answering.note}</span>}</span></div>
-      {ansDone ? doneView({ title: 'Fatto.', text: `${firstName(answering.owner)} ora vede ${ansDone} ${ansDone === 1 ? 'tuo consiglio' : 'tuoi consigli'}. Restano nella tua raccolta: puoi toglierli quando vuoi da Your Circle.`, actions: <button className="pill dark wide" onClick={() => setScreen('circle')}>Torna a Your Circle</button> }) : (() => {
+      {(() => {
         const q = ansSearch.trim().toLowerCase();
-        const pickable = items.filter(i => !q || [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q));
         const who = firstName(answering.owner); const n = ansItems.length + ansNew.length;
-        // Your places in the city your friend is in come first.
-        const fold = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        const at = answering.place ? fold(answering.place) : '';
-        const isHere = i => at && fold([i.title, i.note, i.url, i.collection].join(' ')).includes(at);
-        const here = pickable.filter(isHere); const rest = pickable.filter(i => !isHere(i));
+        // Smart: your discoveries about that place or that kind of thing come first, ready to tap.
+        const askT = `${answering.place || ''} ${answering.title} ${answering.note || ''}`;
+        const ws = keyWords(askT); const af = new Set(facetsOf(askT));
+        // When the request names a place, only things in that place count.
+        const placeFs = [...af].filter(f => f.startsWith('place:')); const placeWs = keyWords(answering.place || '');
+        const score = i => { const t = fold([i.title, i.note, i.url, i.collection].join(' ')); const fs = facetsOf(`${i.title} ${i.note || ''}`);
+          if ((placeFs.length || placeWs.length) && !placeFs.some(f => fs.includes(f)) && !placeWs.some(w => t.includes(w))) return 0;
+          let v = ws.filter(w => t.includes(w)).length * 2; for (const f of fs) if (af.has(f)) v += f.startsWith('place:') ? 3 : 1; return v; };
+        const ranked = items.map(i => ({ i, v: score(i) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).map(x => x.i).slice(0, 9);
+        const others = items.filter(i => !ranked.includes(i) && (!q || [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q)));
         const tile = i => { const on = ansItems.includes(i.id); return <button key={i.id} type="button" role="checkbox" aria-checked={on} aria-label={i.title} className={'pickTile' + (on ? ' added' : '')} onClick={() => setAnsItems(v => (on ? v.filter(x => x !== i.id) : [...v, i.id]))}><span className="ptImg">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.url ? <Link2 size={20} /> : <PenLine size={20} />)}{on && <span className="ptCheck"><Check size={14} /></span>}</span><span className="ptTitle">{i.title}</span></button>; };
         return <>
-          {ansStep === 1 && wizard({ n: 1, total: 2, question: `Cosa consigli a ${who}?`, hint: 'Scrivi o incolla i consigli qui sotto, oppure scegli dalle tue scoperte.', canNext: n > 0, onNext: () => setAnsStep(2), nextLabel: n ? `Avanti · ${n}` : 'Avanti', children: <>
-            <div className="ansChat">
-              {ansNew.map(t => { const src = t.url ? sourceOf({ url: t.url }) : null; return <div key={t.key} className="bubble"><span className="bubbleBody">{t.url ? <><small>{src?.label || hostOf(t.url)}</small><span className="bubbleLink">{t.url}</span></> : t.text}</span><button className="bubbleX" aria-label="Togli questo consiglio" onClick={() => setAnsNew(v => v.filter(x => x.key !== t.key))}><X size={14} /></button></div>; })}
-              <form className="composer" onSubmit={e => { e.preventDefault(); addAnsDraft(); }}><input aria-label="Scrivi un consiglio o incolla un link" enterKeyHint="send" placeholder="Incolla un TikTok, un post Instagram… o scrivi" value={ansDraft} onChange={e => setAnsDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi questo consiglio" disabled={!ansDraft.trim()}><ArrowUp size={18} /></button></form>
-              <p className="hint">Link da TikTok, Instagram, Facebook, YouTube, Google Maps o una frase: finiscono anche nella tua raccolta.</p>
-            </div>
-            <div className="pickLabel">Dalle tue scoperte</div>
-            <div className="search"><Search size={19} /><input aria-label="Cerca nel tuo archivio" placeholder="Cerca: Firenze, ristorante…" value={ansSearch} onChange={e => setAnsSearch(e.target.value)} /></div>
-            {here.length > 0 && <><div className="pickLabel"><MapPin size={13} /> A {answering.place}</div><div className="pickGrid">{here.map(tile)}</div>{rest.length > 0 && <div className="pickLabel">Tutto il resto</div>}</>}
-            <div className="pickGrid">{rest.map(tile)}</div>
-            {!pickable.length && <div className="empty compact">{items.length ? 'Nessun risultato.' : 'La tua raccolta è vuota: salva prima qualcosa dalla home.'}</div>}</> })}
-          {ansStep === 2 && wizard({ n: 2, total: 2, question: 'Vuoi aggiungere due parole?', hint: 'Puoi anche lasciarlo vuoto.', onBack: () => setAnsStep(1), onNext: sendAnswer, nextLabel: `Manda ${n} ${n === 1 ? 'consiglio' : 'consigli'}`, children: <>
-            <textarea aria-label="IL TUO MESSAGGIO" rows="4" maxLength={1000} placeholder="Da non perdere: chiedi del tavolo in giardino." value={ansMsg} onChange={e => setAnsMsg(e.target.value)} />
-            <div className="wizSwitches"><Toggle checked={ansSave} onChange={setAnsSave} label={`${who} può salvarne una copia`} hint="Altrimenti li vede nella tua raccolta, sempre aggiornati." /><Toggle checked={ansAi} onChange={setAnsAi} label="Può usarli con l'AI" hint="Per esempio per farsi preparare un itinerario." /></div></> })}
+          <h2 className="wizQ ansQ">Cosa consigli a {who}?</h2>
+          {ranked.length > 0 && <><div className="pickLabel"><Sparkle size={13} /> {answering.place ? `I tuoi posti a ${answering.place}` : 'Dalle tue scoperte, per questa richiesta'}</div><div className="pickGrid">{ranked.map(tile)}</div></>}
+          <div className="ansChat">
+            {ansNew.map(t => { const src = t.url ? sourceOf({ url: t.url }) : null; return <div key={t.key} className="bubble"><span className="bubbleBody">{t.url ? <><small>{src?.label || hostOf(t.url)}</small><span className="bubbleLink">{t.url}</span></> : t.text}</span><button className="bubbleX" aria-label="Togli questo consiglio" onClick={() => setAnsNew(v => v.filter(x => x.key !== t.key))}><X size={14} /></button></div>; })}
+            <form className="composer" onSubmit={e => { e.preventDefault(); addAnsDraft(); }}><input aria-label="Scrivi un consiglio o incolla un link" enterKeyHint="send" placeholder="Scrivi un posto o incolla un link" value={ansDraft} onChange={e => setAnsDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi questo consiglio" disabled={!ansDraft.trim()}><ArrowUp size={18} /></button></form>
+          </div>
+          {ansMore || !ranked.length ? <><div className="pickLabel">{ranked.length ? 'Tutte le tue scoperte' : 'Dalle tue scoperte'}</div>
+            {items.length > 6 && <div className="search"><Search size={19} /><input aria-label="Cerca nel tuo archivio" placeholder="Cerca: ristorante, museo…" value={ansSearch} onChange={e => setAnsSearch(e.target.value)} /></div>}
+            <div className="pickGrid">{others.map(tile)}</div>
+            {!others.length && !ranked.length && <div className="empty compact">{items.length ? 'Nessun risultato.' : 'Scrivi qui sopra o incolla un link: è il modo più veloce.'}</div>}</>
+            : others.length > 0 && <button type="button" className="textlink addMore" onClick={() => setAnsMore(true)}>+ Scegli tra tutte le tue scoperte</button>}
+          <div className="wizNav ansNav">
+            {n > 0 && <input className="ansMsg" aria-label="IL TUO MESSAGGIO" maxLength={1000} placeholder={`Due parole per ${who}? (facoltativo)`} value={ansMsg} onChange={e => setAnsMsg(e.target.value)} />}
+            <button type="button" className="pill dark wizNext" disabled={!n || busy} onClick={sendAnswer}>{n ? <><Send size={16} /> Manda {n} {n === 1 ? 'consiglio' : 'consigli'}</> : 'Tocca un posto o scrivi un consiglio'}</button>
+            {n > 0 && <details className="ansOpts"><summary>{ansSave ? `${who} può salvarli` : 'Solo da vedere'}{ansAi ? ' · AI' : ''}</summary><div className="wizSwitches"><Toggle checked={ansSave} onChange={setAnsSave} label={`${who} può salvarne una copia`} hint="Altrimenti li vede nella tua raccolta, sempre aggiornati." /><Toggle checked={ansAi} onChange={setAnsAi} label="Può usarli con l'AI" hint="Per esempio per farsi preparare un itinerario." /></div></details>}
+          </div>
         </>;
       })()}</main>}
 
@@ -1647,11 +1667,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     </main>}
 
     {screen === 'advice' && <main>
-      <p className="giftIntro">Dì dove vai o cosa cerchi: i tuoi amici ti rispondono con i loro posti. E rispondi a chi chiede a te.</p>
-      <button className="pill dark wide" onClick={() => startAsk()}><Plus size={18} /> Chiedi consigli</button>
+      <div className="askComposer">
+        <input ref={askInput} className="askField" aria-label="LA TUA RICHIESTA" maxLength={120} enterKeyHint="send" placeholder="Dove vai? Cosa cerchi?" value={askTitle} onChange={e => setAskTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendAsk()} />
+        <div className="askChips" role="group" aria-label="Suggerimenti">
+          {social && <button type="button" className={'askChip' + (askPlace ? ' on' : '')} disabled={hereBusy} onClick={() => (askPlace ? setAskPlace('') : locateMe())}><MapPin size={14} /> {hereBusy ? 'Cerco dove sei…' : askPlace ? `Sei a ${askPlace}` : 'Sono qui'}</button>}
+          {ASK_INTENTS.map(([k, e, l]) => <button key={k} type="button" className={'askChip' + (askWhat === k ? ' on' : '')} aria-pressed={askWhat === k} onClick={() => setAskWhat(w => (w === k ? '' : k))}><span aria-hidden="true">{e}</span> {l}</button>)}
+        </div>
+        {askQuestion ? <div className="askReady">
+          {askQuestion !== askTitle.trim() && <p className="askPreview"><small>Chiederai</small><strong>«{askQuestion}»</strong></p>}
+          {askMore ? <textarea aria-label="DETTAGLI" rows="2" maxLength={1000} autoFocus placeholder="Per esempio: in due, niente di caro, posti tranquilli" value={askNote} onChange={e => setAskNote(e.target.value)} /> : <button type="button" className="textlink addMore" onClick={() => setAskMore(true)}>+ Aggiungi un dettaglio</button>}
+          {accepted.length ? <div className="askTo">
+            <div className="askToHead"><span>A chi</span>{accepted.length > 1 && <button type="button" className="textlink" onClick={() => { setAskPicked(true); setAskPeople(askTo.length === accepted.length ? [] : accepted.map(c => c.other.id)); }}>{askTo.length === accepted.length ? 'Nessuno' : 'Tutti'}</button>}</div>
+            <div className="pickRow" role="group" aria-label="A chi lo chiedi">{askFriends.map(({ p, k }) => { const on = askTo.includes(p.id); return <button key={p.id} type="button" className={'pick' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => { setAskPicked(true); setAskPeople(on ? askTo.filter(x => x !== p.id) : [...askTo, p.id]); }}><span className="av" aria-hidden="true">{face(p)}{on && <span className="avCheck"><Check size={13} /></span>}</span><span className="pn">{firstName(p)}</span>{k > 0 && <span className="knows" aria-hidden="true">🧭 ci è stato</span>}</button>; })}</div>
+            {!askPicked && askFriends.some(f => f.k) && askFriends.some(f => !f.k) && <p className="hint">Abbiamo scelto chi ha già salvato qualcosa su «{askSubject}». Tocca per cambiare.</p>}
+          </div> : <button type="button" className="pill outline wide" onClick={() => startMoreOfMe()}><UserRoundPlus size={16} /> Prima aggiungi un amico</button>}
+          {accepted.length > 0 && <button type="button" className="pill dark wide askSend" disabled={busy || !askTo.length} onClick={sendAsk}><Send size={16} /> {askTo.length ? `Chiedi a ${askTo.length === 1 ? firstName(personById(askTo[0])) : `${askTo.length} amici`}` : 'Scegli a chi chiedere'}</button>}
+        </div> : <p className="askLead">Scrivi una città o un'idea, oppure tocca un suggerimento. I tuoi amici ti rispondono con i loro posti.</p>}
+      </div>
       {asks.incoming.length > 0 && <section className="block"><div className="blockHead"><h2>Ti chiedono</h2><span className="count">{asks.incoming.length}</span></div>{[...asks.incoming].sort((x, y) => answeredBy(x.id).length - answeredBy(y.id).length).map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}</section>}
       <section className="block"><div className="blockHead"><h2>Le tue richieste</h2>{asks.mine.length > 0 && <span className="count">{asks.mine.length}</span>}</div>
-        {asks.mine.length ? <div className="ix">{asks.mine.map(a => { const got = askAnswers(a.id); const fresh = got.filter(t => !t.read_at).length; const people = new Set(got.map(t => t.sender_id)).size; return <button key={a.id} className="ixr askRow" onClick={() => openAsk(a)}><span className="ixi" aria-hidden="true"><AskIcon size={20} /></span><span className="ixb"><span className="ixt small">{a.title}</span><span className="ixs">{got.length ? `${got.length} ${got.length === 1 ? 'consiglio' : 'consigli'}` : 'In attesa'}{fresh ? ` · ${fresh} ${fresh === 1 ? 'nuovo' : 'nuovi'}` : ''}</span></span><span className="ixgo" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.5} /></span></button>; })}</div> : fanEmpty(['🗺️', '🍜', '☕'], 'Non hai ancora chiesto niente', 'Dove vai? Chiedi ai tuoi amici i loro posti preferiti: tocca «Chiedi consigli» qui sopra.')}</section>
+        {asks.mine.length ? <div className="ix">{asks.mine.map(a => { const got = askAnswers(a.id); const fresh = got.filter(t => !t.read_at).length; const people = new Set(got.map(t => t.sender_id)).size; return <button key={a.id} className="ixr askRow" onClick={() => openAsk(a)}><span className="ixi" aria-hidden="true"><AskIcon size={20} /></span><span className="ixb"><span className="ixt small">{a.title}</span><span className="ixs">{got.length ? `${got.length} ${got.length === 1 ? 'consiglio' : 'consigli'}` : 'In attesa'}{fresh ? ` · ${fresh} ${fresh === 1 ? 'nuovo' : 'nuovi'}` : ''}</span></span><span className="ixgo" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.5} /></span></button>; })}</div> : fanEmpty(['🗺️', '🍜', '☕'], 'Non hai ancora chiesto niente', 'Scrivi qui sopra dove vai: i tuoi amici ti mandano i loro posti preferiti.')}</section>
     </main>}
 
     {screen === 'gifts' && <main className="giftsPage">

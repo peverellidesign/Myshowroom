@@ -1378,3 +1378,34 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .circlePage .door .frGo{position:absolute;right:16px;bottom:22px}
 .circlePage .door .frNew{position:absolute;top:18px;right:18px}
 .circlePage .block:has(.door){margin-bottom:14px}
+/* Chiedi consigli: one card, like writing a message */
+.askComposer{display:grid;gap:12px;padding:16px;border-radius:24px;background:linear-gradient(180deg,#fff,var(--sand-2));box-shadow:0 0 0 1px var(--line),0 12px 30px -20px rgba(36,32,28,.35)}
+.askField{width:100%;border:0;outline:0;background:transparent;font-size:22px;font-weight:700;letter-spacing:-.4px;color:var(--ink);padding:4px 2px}
+.askField::placeholder{color:var(--muted-3)}
+.askChips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+.askChips::-webkit-scrollbar{display:none}
+.askChip{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 13px;font-size:13.5px;font-weight:600;color:var(--text-2);white-space:nowrap;transition:transform .12s ease,background .15s ease}
+.askChip:active{transform:scale(.96)}
+.askChip.on{background:var(--ink-grad);color:#fff;border-color:transparent;box-shadow:var(--ink-shadow)}
+.askLead{margin:0;font-size:13.5px;color:var(--muted);line-height:1.5}
+.askReady{display:grid;gap:12px;animation:askIn .25s ease both}
+@keyframes askIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.askPreview{margin:0;display:grid;gap:2px;padding:12px 14px;border-radius:16px;background:var(--sand)}
+.askPreview small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.askPreview strong{font-size:16px;line-height:1.35}
+.askComposer textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;resize:none;outline:0;background:#fff}
+.textlink.addMore{padding:0;justify-self:start;font-size:13px;font-weight:600;color:var(--text-2)}
+.askToHead{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.askToHead .textlink{padding:0;font-size:13px;text-transform:none;letter-spacing:0}
+.askTo .pickRow{margin-top:8px}
+.pick .knows{font-size:10.5px;font-weight:700;color:#2e7d4f;background:#eaf4ee;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.askSend{margin-top:2px}
+.advicePage .askComposer,main .askComposer{margin-bottom:6px}
+/* Answer: one screen, the send bar always at hand */
+.ansQ{margin-top:4px}
+.ansNav{display:grid;gap:8px;margin-top:14px}
+.ansNav .wizNext{width:100%}
+.ansMsg{width:100%;border:1px solid var(--line);border-radius:999px;padding:12px 16px;font-size:15px;outline:0;background:var(--sand-2)}
+.ansOpts summary{font-size:12px;color:var(--muted);text-align:center;cursor:pointer;list-style:none}
+.ansOpts summary::-webkit-details-marker{display:none}
+.ansOpts[open] summary{margin-bottom:6px}

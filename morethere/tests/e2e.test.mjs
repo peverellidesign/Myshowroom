@@ -472,7 +472,6 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // Chiedi consigli opens its own page: your requests, who asks you, and a new request.
   await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
   await bob.getByRole('heading', { name: 'Le tue richieste' }).waitFor();
-  await bob.getByRole('button', { name: 'Chiedi consigli', exact: true }).click();
   // "Sono qui": the phone says where Bob is; the server turns it into a city.
   await ctx.bob.grantPermissions(['geolocation']);
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
@@ -482,16 +481,20 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
   assert.match(asked, /lat=43\.77.*lon=11\.25/);
-  assert.equal(await bob.getByLabel('LA TUA RICHIESTA').inputValue(), 'A Firenze, adesso');
+  await bob.locator('.askPreview', { hasText: 'A Firenze, adesso' }).waitFor();
+  // A chip turns the place into a clear question.
+  await bob.getByRole('button', { name: /Dove mangiare/ }).click();
+  await bob.locator('.askPreview', { hasText: 'Dove mangiare a Firenze' }).waitFor();
+  await bob.getByRole('button', { name: /Dove mangiare/ }).click();
   await bob.getByLabel('LA TUA RICHIESTA').fill('Firenze, a maggio');
+  await bob.getByRole('button', { name: '+ Aggiungi un dettaglio' }).click();
   await bob.getByLabel('DETTAGLI').fill('Ristoranti e posti tranquilli');
-  await bob.getByRole('button', { name: /Avanti/ }).click();
-  await bob.getByRole('heading', { name: 'A chi lo chiedi?' }).waitFor();
-  assert.equal(await bob.getByRole('button', { name: 'Aggiungi', exact: true }).count(), 0);
-  await bob.getByRole('button', { name: 'Alice Test', exact: true }).click();
+  // Smart default: the only friend is already chosen, one tap sends.
+  assert.equal(await bob.getByRole('button', { name: 'Alice Test', exact: true }).getAttribute('aria-pressed'), 'true');
   await shot(bob, '09a-ask');
-  await bob.getByRole('button', { name: 'Chiedi', exact: true }).click();
-  await bob.getByRole('heading', { name: 'Chiesto.' }).waitFor();
+  await bob.getByRole('button', { name: 'Chiedi a Alice' }).click();
+  await toast(bob, 'Chiesto a Alice');
+  await bob.getByRole('button', { name: /Firenze, a maggio/ }).waitFor();
   await noWorld(bob);
 
   // Alice gets the request live and answers with two of her memories.
@@ -508,10 +511,12 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.getByRole('button', { name: 'Consiglia' }).click();
   await alice.getByRole('heading', { name: 'Cosa consigli a Bob?' }).waitFor();
   // Her places in Florence come first.
-  await alice.locator('.pickLabel', { hasText: 'A Firenze' }).waitFor();
+  await alice.locator('.pickLabel', { hasText: 'I tuoi posti a Firenze' }).waitFor();
   assert.equal(await alice.locator('.pickTile').first().getAttribute('aria-label'), 'Gelateria dei Neri, Firenze');
+  await alice.locator('.pickTile').first().click();
+  // Everything else is one tap away.
+  await alice.getByRole('button', { name: '+ Scegli tra tutte le tue scoperte' }).click();
   const tiles = alice.locator('.pickTile');
-  await tiles.nth(0).click();
   await tiles.nth(1).click();
   const chosen = await Promise.all([0, 1].map(k => tiles.nth(k).getAttribute('aria-label')));
   // Like a chat: a TikTok she saved elsewhere, and a tip in her own words.
@@ -523,14 +528,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.bubble', { hasText: 'TikTok' }).waitFor();
   await alice.locator('.bubble', { hasText: 'lampredotto' }).waitFor();
   await shot(alice, '09c-answer-pick');
-  await alice.getByRole('button', { name: /Avanti · 4/ }).click();
   await alice.getByLabel('IL TUO MESSAGGIO').fill('Da non perdere!');
   await alice.getByRole('button', { name: 'Manda 4 consigli' }).click();
-  await alice.getByRole('heading', { name: 'Fatto.' }).waitFor();
+  await toast(alice, 'Mandato a Bob');
   await noWorld(alice);
 
   // Bob finds the answers under his request, live.
-  await bob.getByRole('button', { name: 'Apri la richiesta' }).click();
+  await bob.getByRole('button', { name: /Firenze, a maggio/ }).click();
   await bob.getByRole('heading', { name: 'Firenze, a maggio' }).waitFor();
   for (const t of [...chosen, 'lampredotto', 'tiktok']) await bob.locator('.note', { hasText: t }).first().waitFor({ timeout: 10000 });
   await bob.getByText('Da non perdere!').first().waitFor();
