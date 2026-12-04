@@ -1312,7 +1312,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       })()}
       {/* 3. Your friends */}
       {social && <section className="block"><button className="friendsEntry door" aria-label={`I tuoi amici: ${accepted.length}`} onClick={() => { setFriendSearch(''); setScreen('friends'); }}>
-        <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 3}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
+        <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, accepted.length > 3 ? 2 : 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 2}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
         <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''} · cerca e apri` : 'Ancora nessuno: tocca Aggiungi amico'}</small></span>
         {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />

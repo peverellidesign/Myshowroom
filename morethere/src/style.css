@@ -1231,3 +1231,27 @@ a.matchAct{padding-left:12px}
 .feature.actRow .ixi{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:grid;place-items:center;background:#f4f2ee;color:#252525;border:0}
 .feature.actRow strong{font-size:16px;font-weight:600;letter-spacing:-.2px}
 .feature.actRow>svg:last-child{color:#c2bdb4}
+
+/* Friends' faces: they slide out from one another when they appear, and open up when touched,
+   like the fanned covers of the spaces. */
+.door .faceStack .av{animation:faceIn .55s cubic-bezier(.34,1.56,.64,1) both;transition:margin .35s cubic-bezier(.34,1.56,.64,1),transform .35s cubic-bezier(.34,1.56,.64,1)}
+.door .faceStack .av:nth-child(1){--from:0px;z-index:4}
+.door .faceStack .av:nth-child(2){--from:-30px;z-index:3;animation-delay:.03s}
+.door .faceStack .av:nth-child(3){--from:-60px;z-index:2;animation-delay:.06s}
+.door .faceStack .av:nth-child(4){--from:-90px;z-index:1;animation-delay:.09s}
+@keyframes faceIn{from{transform:translateX(var(--from)) scale(.85);opacity:.6}}
+.door:hover .faceStack .av+.av,.door:active .faceStack .av+.av{margin-left:-8px}
+.door:hover .faceStack .av:nth-child(1),.door:active .faceStack .av:nth-child(1){transform:rotate(-6deg)}
+.door:hover .faceStack .av:nth-child(3),.door:active .faceStack .av:nth-child(3){transform:rotate(6deg)}
+.door:active .faceStack .av:nth-child(2){transform:translateY(-3px)}
+.door .faceStack .av:only-child{width:52px;height:52px;font-size:19px}
+/* the same on the faces in a space card */
+.scMeta .memberStack .mav{animation:faceIn .5s cubic-bezier(.34,1.56,.64,1) both;transition:margin .3s ease}
+.scMeta .memberStack .mav:nth-child(2){--from:-16px}.scMeta .memberStack .mav:nth-child(3){--from:-32px}.scMeta .memberStack .mav:nth-child(4){--from:-48px}
+.spaceCard:hover .scMeta .mav+.mav,.spaceCard:active .scMeta .mav+.mav{margin-left:-2px}
+@media (prefers-reduced-motion:reduce){.door .faceStack .av,.scMeta .memberStack .mav{animation:none;transition:none}}
+.door .doorArt{width:100px}
+.door .faceStack .av{width:42px;height:42px}
+.door .faceStack .av+.av{margin-left:-14px}
+.door:hover .faceStack .av+.av,.door:active .faceStack .av+.av{margin-left:-10px}
+.door .faceStack .av:only-child{width:52px;height:52px}
