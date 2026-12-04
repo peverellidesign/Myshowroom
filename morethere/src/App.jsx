@@ -1615,8 +1615,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               <div className="matchRail">{m.map(({ item, mine: own, why }) => <div key={item.id} className="matchCard">
                 <span className="wishImg">{photoUrls[item.image_path] ? <Photo url={photoUrls[item.image_path]} /> : (item.url ? <Link2 size={20} /> : <PenLine size={20} />)}</span>
                 <strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>
-                {own ? <button className="pill dark small" onClick={() => startMoreForYou({ item, personId: p.id })}><Send size={14} /> Proponi a {firstName(p)}</button>
-                  : safeUrl(item.url || '') ? <a className="pill outline small" href={item.url} target="_blank" rel="noopener noreferrer">Apri <ExternalLink size={13} /></a> : null}
+                {own ? <button className="matchAct" onClick={() => startMoreForYou({ item, personId: p.id })}><span className="av tiny" aria-hidden="true">{face(p)}</span><span>Proponi a {firstName(p)}</span><Send size={14} className="maGo" aria-hidden="true" /></button>
+                  : safeUrl(item.url || '') ? <a className="matchAct" href={item.url} target="_blank" rel="noopener noreferrer"><span>Apri</span><ExternalLink size={14} className="maGo" aria-hidden="true" /></a> : null}
               </div>)}</div>
             </div>) : fanEmpty(['😍', '✈️', '🤤'], 'Ancora nessun match', 'Qui compaiono le cose che tu e un amico volete entrambi. Reagite con gli sticker alle scoperte che vi mandate o condividete.')}
           </section>
