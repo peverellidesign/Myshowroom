@@ -8,6 +8,7 @@ import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { interestReason, themesOf, sourceOf, themeLabel, THEMES } from './lib/interests.js';
+import { giftIdeas as engineIdeas } from './lib/gifts.js';
 import { watermark } from './lib/watermark.js';
 import { DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -905,32 +906,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     for (const i of theirs) { const m = myKeys.get(keyOf(i)); if (m && !out.has(m.id)) out.set(m.id, { item: m, mine: true, why: "L'avete salvato entrambi" }); }
     return [...out.values()];
   };
-  // Gift ideas for a friend, without AI: plain rules on what they asked you, how they reacted
-  // to your discoveries, what they share with you and what they love. Each idea says why.
-  const GIFT_BY_THEME = { economy: ['📈', 'Un libro o un abbonamento a un giornale di economia'], tech: ['🎧', 'Un accessorio tech che ancora non ha'], sport: ['⚽', 'Biglietti per una partita o un evento sportivo'], design: ['🪑', 'Un oggetto di design per la casa'], travel: ['✈️', 'Un weekend fuori o la guida del prossimo viaggio'], food: ['🍝', 'Una cena in un posto che non ha ancora provato'], art: ['🖼️', 'Biglietti per una mostra o un bel libro d’arte'], fashion: ['👜', 'Un accessorio nello stile che ama'], world: ['📰', 'Un abbonamento a una rivista di attualità'] };
-  const IDEA_BY_KIND = { andare: 'Un biglietto o un weekend lì', fame: 'Una cena lì, insieme', provare: 'Da provare insieme', adoro: 'Qualcosa che lo ricordi' };
+  // Gift ideas for a friend: our own engine (src/lib/gifts.js), no AI. It reads every signal
+  // you have about them — the trips they asked you about, their stickers on your discoveries,
+  // what they share and send you, their wishes, how they describe themselves — and connects them.
   const giftIdeas = (p, shared = []) => {
-    const out = []; const seen = new Set(); const wished = new Set((p.id === friend?.id ? friendWishes || [] : wishesOf[p.id] || []).map(w => keyOf(w)));
-    const push = x => { if (seen.has(x.key) || (x.item && wished.has(keyOf(x.item)))) return; if (x.item && !x.emoji) { const th = themesOf(`${x.item.title} ${ownWords(x.item.note)}`)[0]; x.emoji = GIFT_BY_THEME[th]?.[0] || '🎁'; } seen.add(x.key); out.push(x); };
-    // 1. What they asked you for advice about: a place they are going to.
-    for (const a of asks.incoming.filter(a => (a.owner_id || a.owner?.id) === p.id).slice(0, 3)) {
-      if (a.place) {
-        const near = items.find(i => foldText(`${i.title} ${i.note || ''} ${i.url || ''}`).includes(foldText(a.place)));
-        if (near) push({ key: 'i' + near.id, item: near, title: near.title, sub: `Per il suo viaggio a ${a.place}`, why: `Ti ha chiesto consigli: «${a.title}»` });
-        push({ key: 'a' + a.id, emoji: '🗺️', title: `Un’esperienza a ${a.place}`, sub: 'Una visita guidata, un corso, una cena tipica', why: `Ti ha chiesto consigli: «${a.title}»` });
-      } else push({ key: 'a' + a.id, emoji: '💡', title: `Qualcosa per «${a.title}»`, sub: 'Quello che ti ha chiesto, come regalo', why: 'Dalla sua richiesta di consigli' });
-    }
-    // 2. Your discoveries they reacted to.
-    for (const r of reactions.filter(r => r.user_id === p.id && IDEA_BY_KIND[r.kind])) {
-      const it = items.find(i => i.id === r.item_id); if (!it) continue;
-      push({ key: 'i' + it.id, item: it, title: it.title, sub: IDEA_BY_KIND[r.kind], why: `Ha messo ${STICKER[r.kind].e} «${STICKER[r.kind].l}»` });
-    }
-    // 3. What they share with you, on the themes they love most.
-    const fv = friendTastes(p); const top = topOf(fv, 3).map(([k]) => k);
-    for (const it of shared.filter(i => themesOf(`${i.title} ${ownWords(i.note)}`).some(x => top.includes(x))).slice(0, 3)) push({ key: 's' + it.id, item: it, title: it.title, sub: 'Qualcosa di simile, o proprio questo', why: 'Tra le scoperte che ti condivide' });
-    // 4. What they love.
-    for (const k of top.slice(0, 2)) if (GIFT_BY_THEME[k]) push({ key: 't' + k, emoji: GIFT_BY_THEME[k][0], title: GIFT_BY_THEME[k][1], why: `Ama ${themeLabel(k).toLowerCase()}` });
-    return out.slice(0, 8);
+    const wishes = p.id === friend?.id ? friendWishes || [] : wishesOf[p.id] || [];
+    const sharedAll = [...shared, ...(friendItemsOf[p.id] || [])];
+    const signals = [
+      ...asks.incoming.filter(a => (a.owner_id || a.owner?.id) === p.id).map(a => ({ kind: 'ask', title: a.title, place: a.place, text: a.note || '', at: a.created_at })),
+      ...reactions.filter(r => r.user_id === p.id).map(r => { const it = items.find(i => i.id === r.item_id); return it && { kind: 'react', react: r.kind, emoji: STICKER[r.kind]?.e, title: it.title, text: ownWords(it.note), at: r.created_at }; }).filter(Boolean),
+      ...sharedAll.map(i => ({ kind: 'shared', title: i.title, text: ownWords(i.note), at: i.created_at })),
+      ...thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id).map(t => ({ kind: 'shared', title: t.item?.title || t.item_title || '', text: t.message || '', at: t.created_at })),
+      ...wishes.map(w => ({ kind: 'wish', title: w.title, text: ownWords(w.note), at: w.created_at })),
+      ...(p.subtitle ? [{ kind: 'profile', text: p.subtitle }] : []),
+    ];
+    const exclude = [...wishes, ...sharedAll].flatMap(i => [i.title, i.url].filter(Boolean));
+    return engineIdeas({ signals, mine: items.map(i => ({ id: i.id, title: i.title, note: ownWords(i.note), url: i.url, image_path: i.image_path })), exclude });
   };
   const tastesFrom = list => { const counts = {}; for (const i of list) for (const t of themesOf(`${i.title} ${ownWords(i.note)}`)) counts[t] = (counts[t] || 0) + 1; return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t); };
 
@@ -1688,9 +1679,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <section className="block"><div className="blockHead"><h2>Idee regalo per {first}</h2>{ideas.length > 0 && <span className="count">{ideas.length}</span>}</div>
             {ideas.length ? <><div className="matchRail">{ideas.map(x => { const img = x.item && photoUrls[x.item.image_path]; return <div key={x.key} className="matchCard ideaCard">
               <span className={'wishImg' + (img ? '' : ' ideaArt' + tintOf(x.title))}>{img ? <Photo url={img} /> : <b aria-hidden="true">{x.emoji || '🎁'}</b>}</span>
-              <strong className="wishTitle">{x.title}</strong>{x.sub && <small className="ideaSub">{x.sub}</small>}<small className="ideaWhy">{x.why}</small>
-              {x.item && safeUrl(x.item.url || '') && <a className="matchAct" href={x.item.url} target="_blank" rel="noopener noreferrer"><span>Apri</span><ExternalLink size={14} className="maGo" aria-hidden="true" /></a>}
-            </div>; })}</div><p className="hint">Da quello che {first} ti ha chiesto, dalle sue reazioni alle tue scoperte e da quello che ama. Lo vedi solo tu.</p></>
+              {x.surprise && <span className="ideaTag">✨ Due cose che ama</span>}<strong className="wishTitle">{x.title}</strong><small className="ideaWhy">{x.why.replace(/^./, c => c.toUpperCase())}</small>
+              {x.item ? <button className="matchAct" onClick={() => startMoreForYou({ item: items.find(i => i.id === x.item.id), personId: friend.id })}><span className="av tiny" aria-hidden="true">{face(friend)}</span><span>Proponi a {first}</span><Send size={14} className="maGo" aria-hidden="true" /></button> : null}
+            </div>; })}</div><p className="hint">Nascono da quello che {first} ti ha chiesto, dalle sue reazioni alle tue scoperte, da quello che salva e desidera. Le vedi solo tu.</p></>
               : fanEmpty(['💡', '🎁', '✨'], 'Ancora nessuna idea', `Le idee arrivano da quello che ${first} ti chiede, dalle sue reazioni alle tue scoperte e da quello che ti condivide.`)}
           </section>
           {theirOnMine.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa pensa delle tue scoperte</h2><span className="count">{theirOnMine.length}</span></div>
