@@ -747,7 +747,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await openFriendPage(bob, 'Alice');
   await bob.getByRole('button', { name: /More of Alice/ }).click();
   await bob.getByText('Alice non ha ancora desideri visibili').waitFor();
-  await alice.getByRole('button', { name: 'More of you', exact: true }).click();
+  await alice.getByRole('button', { name: 'Discover', exact: true }).click();
   // No wish-list section: the sticker under the post is enough. Consent and birthday live in the Profile.
   assert.equal(await alice.getByText('La tua lista dei desideri').count(), 0);
   await alice.getByRole('button', { name: 'Il mio profilo' }).click();
@@ -757,7 +757,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.getByLabel('COMPLEANNO').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   await toast(alice, 'Compleanno salvato');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
-  await bob.getByRole('button', { name: 'More of you', exact: true }).click();
+  await bob.getByRole('button', { name: 'Discover', exact: true }).click();
   const occasion = bob.getByRole('button', { name: 'Occasioni per Alice Test' });
   await occasion.getByText(/tra 5 giorni.*🎁 1 desiderio/).waitFor({ timeout: 10000 });
   await shot(bob, '12-more-of-you');
@@ -780,7 +780,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await shot(alice, '12b-reaction-news');
   await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
   // Match: Alice's discovery that Bob wants too, with a way to propose it to him.
-  await alice.getByRole('button', { name: 'More of you', exact: true }).click();
+  await alice.getByRole('button', { name: 'Discover', exact: true }).click();
   const match = alice.locator('.matchCard', { hasText: 'example.org' });
   await match.getByText('Bob ✈️ ci voglio andare').waitFor({ timeout: 10000 });
   await shot(alice, '12d-match');
