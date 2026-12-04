@@ -766,6 +766,10 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await toast(bob, 'Prenotato');
   await bob.getByRole('button', { name: /Lo regali tu · annulla/ }).waitFor();
   await shot(bob, '12a-gift-for-alice');
+  // Gift ideas for Alice, each with its reason (rules only, no AI).
+  await bob.getByRole('heading', { name: 'Idee regalo per Alice' }).waitFor();
+  assert.ok(await bob.locator('.ideaCard').count() > 0, 'at least one gift idea');
+  await bob.locator('.ideaWhy').first().waitFor();
   // Stickers: Bob tells Alice how he feels about the memory she opened to him.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');

@@ -1331,3 +1331,10 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .matchCard .wishTitle,.giftItem .wishTitle{-webkit-line-clamp:2;line-height:1.3;height:calc(1.3em * 2)}
 .item.disc .itemtitle,.shelfRow .item.disc .itemtitle{display:block;height:auto;-webkit-line-clamp:unset;overflow:visible;width:100%}
 .item.disc .itemtitle .clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3;height:calc(1.3em * 2);text-align:left}
+/* Gift ideas: the same cards as Match, an emoji on a soft colour when there is no picture */
+.ideaCard{flex-basis:176px}
+.ideaArt{background:#f1e6d8}.ideaArt.tint1{background:#e3ece2}.ideaArt.tint2{background:#e4e8f1}
+.ideaArt b{font-size:38px;line-height:1;filter:drop-shadow(0 6px 10px rgba(36,32,28,.18))}
+.ideaSub{font-size:12.5px;color:var(--text-2);padding:0 4px;line-height:1.35}
+.ideaWhy{font-size:11.5px;color:var(--muted);padding:0 4px;line-height:1.35}
+.giftsPage .friendRow .frText small{white-space:normal;line-height:1.4}
