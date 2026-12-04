@@ -108,3 +108,32 @@ test('"Sono qui": only the owner sets the city of a request, friends asked can r
   ok(await matteo.client.rpc('set_ask_place', { p_ask: id, p_place: 'x'.repeat(200) }));
   assert.equal(ok(await matteo.client.from('asks').select('place').eq('id', id).single()).place.length, 80, 'trimmed to 80');
 });
+
+test('chat messages: only the people in the conversation write and read them; they are not discoveries', async () => {
+  const { matteo, luca, sara, eva } = u;
+  const id = ok(await matteo.client.rpc('create_ask', { p_title: 'Lisbona', p_note: '', p_recipients: [luca.id] }));
+  const items = ok(await luca.client.from('items').select('id')).length;
+  ok(await luca.client.rpc('send_ask_message', { p_ask: id, p_body: 'Ciao!' }));
+  ok(await matteo.client.rpc('send_ask_message', { p_ask: id, p_body: 'Ciao Luca' }));
+  assert.equal(ok(await luca.client.from('items').select('id')).length, items, 'a message never becomes a discovery');
+  assert.deepEqual(ok(await matteo.client.from('ask_messages').select('body').eq('ask_id', id).order('created_at')).map(m => m.body), ['Ciao!', 'Ciao Luca']);
+  assert.equal(ok(await luca.client.from('ask_messages').select('id').eq('ask_id', id)).length, 2);
+  // Not asked: no reading, no writing.
+  for (const x of [sara, eva]) {
+    assert.equal(ok(await x.client.from('ask_messages').select('id').eq('ask_id', id)).length, 0);
+    denied(await x.client.rpc('send_ask_message', { p_ask: id, p_body: 'intruso' }));
+    denied(await x.client.rpc('mark_ask_read', { p_ask: id }));
+  }
+  denied(await luca.client.from('ask_messages').insert({ ask_id: id, sender_id: luca.id, body: 'diretto' }), 'only through the function');
+  denied(await luca.client.rpc('send_ask_message', { p_ask: id, p_body: '   ' }), 'empty message');
+  denied(await matteo.client.from('ask_messages').insert({ ask_id: id, sender_id: luca.id, body: 'a nome suo' }));
+  // Read marks are private.
+  ok(await luca.client.rpc('mark_ask_read', { p_ask: id }));
+  assert.equal(ok(await matteo.client.from('ask_reads').select('user_id').eq('ask_id', id)).every(r => r.user_id === matteo.id), true);
+  // You can delete only your own messages.
+  const mine = ok(await matteo.client.from('ask_messages').select('id').eq('sender_id', matteo.id).eq('ask_id', id));
+  await luca.client.from('ask_messages').delete().eq('id', mine[0].id);
+  assert.equal(ok(await matteo.client.from('ask_messages').select('id').eq('id', mine[0].id)).length, 1);
+  const anon = createClient(URL_, process.env.SUPABASE_ANON_KEY, opts);
+  const r = await anon.from('ask_messages').select('*'); assert.ok(r.error || r.data.length === 0);
+});

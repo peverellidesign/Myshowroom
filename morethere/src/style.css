@@ -1491,3 +1491,7 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .shareRow .av{border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--sand)}
 .shareRow .av img{border-radius:50%}
 .shareRow .avCheck{position:absolute;right:-3px;bottom:-3px}
+.bubble a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+.composer.newLink{display:flex;align-items:center;gap:8px;padding-left:14px}
+.composer.newLink>svg{color:var(--muted);flex:none}
+.composer.newLink input{flex:1;min-width:0}

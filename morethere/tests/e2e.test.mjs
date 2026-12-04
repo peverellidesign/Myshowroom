@@ -513,7 +513,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatSuggest', { hasText: 'I tuoi posti a Firenze' }).waitFor();
   await alice.getByRole('button', { name: 'Allega Gelateria dei Neri, Firenze' }).click();
   // "+" opens her collections: she picks one more from there.
-  await alice.getByRole('button', { name: 'Allega dalle tue raccolte' }).click();
+  await alice.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
   await alice.locator('.colRow').first().click();
   await alice.locator('.attachSheet .pickTile[aria-checked="false"]').first().click();
   await shot(alice, '09c0-attach');
@@ -521,24 +521,38 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   const chosen = await alice.locator('.trayT').allTextContents();
   assert.equal(chosen.length, 2);
   await shot(alice, '09c-answer-pick');
-  const say = alice.getByLabel('Scrivi un consiglio o incolla un link');
+  const say = alice.getByLabel('Scrivi un messaggio');
   await say.fill('Da non perdere!');
   await alice.getByRole('button', { name: 'Manda', exact: true }).click();
   await alice.locator('.msg.me .bubble', { hasText: 'Da non perdere!' }).waitFor();
-  // Like a chat: a TikTok she saved elsewhere, and a tip in her own words.
-  await say.fill('https://www.tiktok.com/@firenzefood/video/7300000000000000000');
-  await say.press('Enter');
+  await alice.locator('.msg.me .chatCard').nth(1).waitFor();
+  // A TikTok she found elsewhere becomes a discovery only if she chooses so, from the "+".
+  await alice.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
+  await alice.getByLabel('Una nuova scoperta da un link').fill('https://www.tiktok.com/@firenzefood/video/7300000000000000000');
+  await alice.getByRole('button', { name: 'Aggiungi il link' }).click();
+  await toast(alice, 'Salvato nella tua raccolta');
+  await alice.getByRole('button', { name: /^Allega 1/ }).click();
+  await alice.getByRole('button', { name: 'Manda', exact: true }).click();
   await alice.locator('.msg.me .chatCard').nth(2).waitFor();
+  // What she types is a message, never a discovery.
   await say.fill('Al mercato di Sant\'Ambrogio il lampredotto è il migliore');
   await say.press('Enter');
-  await alice.locator('.msg.me .chatCard', { hasText: 'lampredotto' }).waitFor();
+  await alice.locator('.msg.me .bubble', { hasText: 'lampredotto' }).waitFor();
+  assert.equal(await alice.locator('.msg.me .chatCard', { hasText: 'lampredotto' }).count(), 0, 'a message is not a discovery');
   await shot(alice, '09c1-chat-alice');
   await noWorld(alice);
 
   // Bob finds the answers in the chat, live.
   await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).click();
-  for (const x of [...chosen, 'lampredotto', /tiktok/i]) await bob.locator('.msg.them .chatCard', { hasText: x }).first().waitFor({ timeout: 10000 });
+  for (const x of [...chosen, /tiktok/i]) await bob.locator('.msg.them .chatCard', { hasText: x }).first().waitFor({ timeout: 10000 });
   await bob.locator('.msg.them .bubble', { hasText: 'Da non perdere!' }).waitFor();
+  await bob.locator('.msg.them .bubble', { hasText: 'lampredotto' }).waitFor();
+  // Bob can just chat back: "Ciao" is a message, in both chats, live.
+  await bob.getByLabel('Scrivi un messaggio').fill('Ciao Alice, grazie!');
+  await bob.getByLabel('Scrivi un messaggio').press('Enter');
+  await bob.locator('.msg.me .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor();
+  await alice.locator('.msg.them .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor({ timeout: 10000 });
+  assert.equal(await bob.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).count(), 0, 'who asks only chats');
   await shot(bob, '09d-answers');
   await bob.locator('.chatCard', { hasText: chosen[0] }).click();
   await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
@@ -552,7 +566,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
   await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
-  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).getByText(/Alice:/).waitFor();
+  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).getByText(/Tu: Ciao Alice/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
   await close(bob);

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight,
+  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
@@ -127,7 +127,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [circle, setCircle] = useState({ connections: [], sharesOut: [], sharesIn: [], invitations: [] });
   const [thoughts, setThoughts] = useState({ sent: [], received: [] });
   const [worlds, setWorlds] = useState([]);
-  const [asks, setAsks] = useState({ mine: [], incoming: [] }); // Chiedi consigli
+  const [asks, setAsks] = useState({ mine: [], incoming: [], messages: [], readAt: {} }); // Chiedi consigli
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
   const [syncTick, setSyncTick] = useState(0);
   const [friendWishes, setFriendWishes] = useState(null);
@@ -305,7 +305,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const areas = {
       items: ['archive'], collections: ['archive'], connections: ['circle'], world_shares: ['circle'],
       world_share_collections: ['circle'], thoughts: ['thoughts'], worlds: ['worlds'], world_members: ['worlds', 'circle'],
-      world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'],
+      world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'], ask_messages: ['asks'],
       reactions: ['reactions'], gift_claims: ['reactions'],
     };
     const flush = async () => {
@@ -408,8 +408,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const answeredBy = id => thoughts.sent.filter(t => t.ask_id === id);
   const askAnswers = id => thoughts.received.filter(t => t.ask_id === id);
   const asksNew = thoughts.received.filter(t => t.ask_id && !t.read_at && asks.mine.some(x => x.id === t.ask_id)).length;
+  // Chat messages written to you after you last opened that chat.
+  const unreadMsgs = id => (asks.messages || []).filter(m => m.ask_id === id && m.sender_id !== api.me && (!asks.readAt?.[id] || m.created_at > asks.readAt[id]));
+  const msgsNew = (asks.messages || []).filter(m => m.sender_id !== api.me && (!asks.readAt?.[m.ask_id] || m.created_at > asks.readAt[m.ask_id])).length;
   const asksToAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
-  const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
+  const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length + (msgsNew > 0 ? 1 : 0);
   const collectionId = name => collectionRows.find(c => c.name === name)?.id || null;
 
   // ---- archive actions (same behaviour as the prototype) -------------------------
@@ -1043,30 +1046,32 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Consigli is a chat: each request is a conversation, answered with your discoveries and collections.
   const openAsk = a => { setOpenAskId(a.id); setChatCardId(null); setScreen('thread'); };
   const startAnswer = a => { setAnswering(a); setOpenAskId(a.id); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setScreen('thread'); };
-  // One message: the discoveries you attached, plus what you typed. A link or a sentence on its own
-  // becomes a discovery of yours, so your friend sees it like the others.
+  // Two different things, like any chat: what you type is a message (it never becomes a discovery);
+  // discoveries go only from the "+" (your collections, or a new link you choose to save).
   const sendChat = async a => {
-    const raw = ansDraft.trim(); const url = raw ? safeUrl(raw) : '';
-    if (!raw && !ansItems.length) return;
-    const made = []; let message = '';
-    setBusy(true);
-    try {
-      if (url) {
-        const draft = { title: linkLabel(url), url, note: '', category: isVideoLink(url) ? 'Video' : 'Pagine', collection: 'Idee', collection_id: collectionId('Idee') };
-        made.push({ ...draft, id: (await api.addItem(draft)).id, image_path: null });
-      } else if (raw && !ansItems.length) {
-        const draft = { title: raw.slice(0, 70), url: '', note: raw, category: 'Appunti', collection: 'Idee', collection_id: collectionId('Idee') };
-        made.push({ ...draft, id: (await api.addItem(draft)).id, image_path: null });
-      } else message = raw;
-    } catch (err) { setBusy(false); toast(friendlyError(err)); return; }
-    setBusy(false);
-    const n = await run(() => api.answerAsk({ askId: a.id, itemIds: [...ansItems, ...made.map(m => m.id)].slice(0, 30), message, allowSave: ansSave, allowAi: ansAi }));
-    if (n) { setAnsItems([]); setAnsDraft(''); await refreshThoughts(); }
-    if (made.length) {
-      await refreshArchive();
-      for (const m of made.filter(x => x.url)) await enrichLink(m).catch(() => {});
-      refreshArchive();
+    const text = ansDraft.trim(); const ids = ansItems.slice(0, 30);
+    if (!text && !ids.length) return;
+    if (ids.length) {
+      const n = await run(() => api.answerAsk({ askId: a.id, itemIds: ids, message: '', allowSave: ansSave, allowAi: ansAi }));
+      if (!n) return;
+      setAnsItems([]); await refreshThoughts();
     }
+    if (text) {
+      const ok = await run(() => api.sendAskMessage(a.id, text));
+      if (!ok) return;
+      setAnsDraft(''); await refreshAsks();
+    }
+  };
+  // "+" → a link you want to send as a discovery: saved in your collection, then attached.
+  const [attachLink, setAttachLink] = useState('');
+  const attachNewLink = async () => {
+    const url = safeUrl(attachLink.trim()); if (!url) return toast('Incolla un link valido');
+    const draft = { title: linkLabel(url), url, note: '', category: isVideoLink(url) ? 'Video' : 'Pagine', collection: 'Idee', collection_id: collectionId('Idee') };
+    const saved = await run(() => api.addItem(draft), 'Salvato nella tua raccolta');
+    if (!saved) return;
+    setAttachLink(''); setAnsItems(v => [...v, saved.id]);
+    await refreshArchive();
+    enrichLink({ ...draft, id: saved.id, image_path: null }).then(refreshArchive).catch(() => {});
   };
   // Your discoveries that fit a request: same place first (only that place when one is named).
   const rankFor = a => {
@@ -1078,8 +1083,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       let v = ws.filter(w => t.includes(w)).length * 2; for (const f of fs) if (af.has(f)) v += f.startsWith('place:') ? 3 : 1; return v; };
     return items.map(i => ({ i, v: score(i) })).filter(x => x.v > 0).sort((x, y) => y.v - x.v).map(x => x.i).slice(0, 9);
   };
+  // Opening a chat marks its messages as read.
+  const unreadHere = screen === 'thread' && openAskId ? unreadMsgs(openAskId).length : 0;
+  useEffect(() => { if (screen === 'thread' && openAskId && unreadHere) api.markAskRead(openAskId).then(refreshAsks).catch(() => {}); }, [screen, openAskId, unreadHere]); // eslint-disable-line react-hooks/exhaustive-deps
   // A chat opens at the last message.
-  const threadLen = screen === 'thread' ? thoughts.received.filter(t => t.ask_id === openAskId).length + thoughts.sent.filter(t => t.ask_id === openAskId).length : 0;
+  const threadLen = screen === 'thread' ? thoughts.received.filter(t => t.ask_id === openAskId).length + thoughts.sent.filter(t => t.ask_id === openAskId).length + (asks.messages || []).filter(m => m.ask_id === openAskId).length : 0;
   useEffect(() => { if (screen !== 'thread') return; const m = document.querySelector('.app>main'); if (m) requestAnimationFrame(() => { m.scrollTop = m.scrollHeight; }); }, [screen, openAskId, threadLen]);
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
   const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds'); };
@@ -1365,12 +1373,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {social && (() => {
         const toAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
         const unread = thoughts.received.filter(t => !t.ask_id && !t.read_at);
-        const n = incoming.length + toAnswer.length + unread.length + (asksNew > 0 ? 1 : 0) + (newReacts.length ? 1 : 0);
+        const n = incoming.length + toAnswer.length + unread.length + (asksNew > 0 ? 1 : 0) + (msgsNew > 0 ? 1 : 0) + (newReacts.length ? 1 : 0);
         if (!n) return null;
         return <section className="block news"><div className="blockHead"><h2>Novità</h2><span className="count dark">{n}</span></div>
           {incoming.map(c => <div key={c.id} className="requestCard"><span className="av" aria-hidden="true">{face(c.other)}</span><span className="rq"><strong>{nameOf(c.other)} vuole aggiungerti</strong><small>@{c.other.handle}</small></span><button className="pill light small" disabled={busy} onClick={() => respond(c.id, true)}>Accetta</button><button className="iconbtn onDark" aria-label="Rifiuta" disabled={busy} onClick={() => respond(c.id, false)}><X size={18} /></button></div>)}
           {toAnswer.map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}
           {asksNew > 0 && <button className="newsRow" onClick={() => setScreen('advice')}><span className="qaIcon small" aria-hidden="true"><AskIcon size={18} /></span><span className="frText"><strong>{asksNew} {asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'} per te</strong><small>Nelle tue richieste</small></span><ChevronRight size={18} className="frGo" /></button>}
+          {msgsNew > 0 && <button className="newsRow" onClick={() => setScreen('advice')}><span className="qaIcon small" aria-hidden="true"><MessageCircle size={18} /></span><span className="frText"><strong>{msgsNew} {msgsNew === 1 ? 'nuovo messaggio' : 'nuovi messaggi'}</strong><small>Nelle chat dei consigli</small></span><ChevronRight size={18} className="frGo" /></button>}
           {newReacts.length > 0 && <div className="newsRow reactNews"><span className="qaIcon small" aria-hidden="true">{STICKER[newReacts[0].kind]?.e}</span><span className="frText"><strong>{newReacts.length === 1 ? `${firstName(personById(newReacts[0].user_id)) || 'Un amico'} ha reagito a una tua scoperta` : `${newReacts.length} reazioni alle tue scoperte`}</strong><small>{newReacts.slice(0, 3).map(r => `${firstName(personById(r.user_id)) || 'Un amico'} ${STICKER[r.kind]?.e} ${items.find(i => i.id === r.item_id)?.title || ''}`).join(' · ')}</small></span><button className="pill small outline" onClick={seeReacts}>Visto</button></div>}
           {unread.map(t => receivedCard(t, { compact: true }))}
         </section>;
@@ -1540,7 +1549,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const replies = (mine ? askAnswers(a.id) : answeredBy(a.id)).slice().sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
       // Discoveries sent together are one message.
       const msgs = [];
-      for (const t of replies) { const last = msgs[msgs.length - 1]; if (last && last.sender_id === t.sender_id && last.message === (t.message || '') && Math.abs(new Date(t.created_at) - new Date(last.at)) < 120000) last.ts.push(t); else msgs.push({ key: t.id, sender_id: t.sender_id, sender: t.sender, message: t.message || '', at: t.created_at, ts: [t] }); }
+      for (const t of replies) { const last = msgs[msgs.length - 1]; if (last && last.ts && last.sender_id === t.sender_id && last.message === (t.message || '') && Math.abs(new Date(t.created_at) - new Date(last.at)) < 120000) last.ts.push(t); else msgs.push({ key: t.id, sender_id: t.sender_id, sender: t.sender, message: t.message || '', at: t.created_at, ts: [t] }); }
+      const people = [profile, ...(mine ? a.recipients : [a.owner])];
+      for (const m of (asks.messages || []).filter(x => x.ask_id === a.id)) msgs.push({ key: m.id, sender_id: m.sender_id, sender: people.find(p => p?.id === m.sender_id), message: m.body, at: m.created_at, text: true });
+      msgs.sort((x, y) => new Date(x.at) - new Date(y.at));
+      // Links in a message are just links: tap to open.
+      const linkify = txt => txt.split(/(https?:\/\/[^\s]+)/g).map((part, k) => (/^https?:\/\//.test(part) && safeUrl(part) ? <a key={k} href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part));
       const unseen = mine ? replies.filter(t => !t.read_at) : [];
       const seeAll = async () => { await run(() => Promise.all(unseen.map(t => api.markThoughtRead(t.id))), unseen.length === 1 ? 'Consiglio segnato come visto' : 'Consigli segnati come visti'); refreshThoughts(); };
       const first = firstName(mine ? a.recipients[0] : a.owner);
@@ -1555,19 +1569,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       return <main className="chatPage">
         <div className="chatMeta">{mine ? <>{memberStack(a.recipients, 4)}<span>Chiesto a {a.recipients.map(firstName).join(', ')} · {fmtAgo(a.created_at)}</span></> : <span>{firstName(a.owner)} ti chiede un consiglio · {fmtAgo(a.created_at)}</span>}</div>
         <div className={'msg ' + (mine ? 'me' : 'them')}>{inc && <span className="av small" aria-hidden="true">{face(a.owner)}</span>}<div className="msgBody"><div className="bubble askBubble"><strong>{a.title}</strong>{a.note && <span>{a.note}</span>}{a.place && <small><MapPin size={12} className="inline" /> {mine ? 'Eri' : `${firstName(a.owner)} è`} a {a.place}</small>}</div></div></div>
-        {msgs.map(m => { const me = m.sender_id === api.me; return <div key={m.key} className={'msg ' + (me ? 'me' : 'them')}>{!me && <span className="av small" aria-hidden="true">{face(m.sender)}</span>}<div className="msgBody">{!me && <small className="msgWho">{firstName(m.sender)} · {fmtAgo(m.at)}</small>}<div className="chatRail">{m.ts.map(card)}</div>{m.message && <div className="bubble">{m.message}</div>}{me && <small className="msgWho">{m.ts.length} {m.ts.length === 1 ? 'scoperta' : 'scoperte'} · {fmtAgo(m.at)}</small>}</div></div>; })}
-        {!msgs.length && <p className="chatWait">{mine ? `In attesa delle risposte. Ti avvisiamo appena ${a.recipients.length === 1 ? first : 'qualcuno'} risponde.` : `Rispondi con le tue scoperte: tocca + per sceglierle dalle tue raccolte.`}</p>}
+        {msgs.map(m => { const me = m.sender_id === api.me; return <div key={m.key} className={'msg ' + (me ? 'me' : 'them')}>{!me && <span className="av small" aria-hidden="true">{face(m.sender)}</span>}<div className="msgBody">{!me && <small className="msgWho">{firstName(m.sender)} · {fmtAgo(m.at)}</small>}{m.ts && <div className="chatRail">{m.ts.map(card)}</div>}{m.message && <div className="bubble">{linkify(m.message)}</div>}{me && <small className="msgWho">{m.ts ? `${m.ts.length} ${m.ts.length === 1 ? 'scoperta' : 'scoperte'} · ` : ''}{fmtAgo(m.at)}</small>}</div></div>; })}
+        {!msgs.length && <p className="chatWait">{mine ? `In attesa delle risposte. Ti avvisiamo appena ${a.recipients.length === 1 ? first : 'qualcuno'} risponde.` : 'Scrivi un messaggio, o tocca + per mandare le tue scoperte.'}</p>}
         {mine && <div className="chatFoot">{unseen.length > 0 && <button className="pill dark wide seenAll" disabled={busy} onClick={seeAll}><Check size={18} /> {unseen.length === 1 ? 'Visto' : `Visti tutti · ${unseen.length} nuovi`}</button>}
           <button className="textlink danger" onClick={async () => { if (!window.confirm('Eliminare questa richiesta? I consigli ricevuti restano finché i tuoi amici non li tolgono.')) return; const r = await run(() => api.deleteAsk(a.id), 'Richiesta eliminata'); if (r) { await refreshAsks(); goBack(); } }}><Trash2 size={13} /> Elimina la richiesta</button></div>}
-        {inc && <div className="chatComposer">
+        <div className="chatComposer">
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
           {!ansItems.length && ranked.length > 0 && <div className="chatSuggest"><small><Sparkle size={12} className="inline" /> {a.place ? `I tuoi posti a ${a.place}` : 'Dalle tue scoperte'}</small><div className="suggestRow">{ranked.slice(0, 8).map(i => <button key={i.id} type="button" className="suggestChip" aria-label={`Allega ${i.title}`} onClick={() => setAnsItems(v => [...v, i.id])}>{thumb(i)}<span>{i.title}</span><Plus size={14} aria-hidden="true" /></button>)}</div></div>}
           <form className="composer chatBar" onSubmit={e => { e.preventDefault(); sendChat(a); }}>
-            <button type="button" className="attachBtn" aria-label="Allega dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>
-            <input aria-label="Scrivi un consiglio o incolla un link" enterKeyHint="send" placeholder={ansItems.length ? 'Aggiungi due parole…' : 'Scrivi o incolla un link'} value={ansDraft} onChange={e => setAnsDraft(e.target.value)} />
+            {inc && <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>}
+            <input aria-label="Scrivi un messaggio" enterKeyHint="send" placeholder="Scrivi un messaggio" value={ansDraft} onChange={e => setAnsDraft(e.target.value)} />
             <button type="submit" className="composerSend" aria-label="Manda" disabled={busy || (!ansDraft.trim() && !ansItems.length)}><ArrowUp size={18} /></button>
           </form>
-        </div>}
+        </div>
         {open && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={open.item?.title || open.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(open, { grouped: true })}</div></div>}
         {attachOpen && inc && <div className="overlay" role="presentation" onClick={() => setAttachOpen(false)}><div className="modal sheet tall attachSheet" role="dialog" aria-modal="true" aria-label="Allega dalle tue raccolte" onClick={e => e.stopPropagation()}>
           <div className="attachHead">{attachCol ? <button type="button" className="textlink backLink" onClick={() => setAttachCol(null)}><ChevronLeft size={16} /> Raccolte</button> : <strong>Allega</strong>}<button className="close" aria-label="Chiudi" onClick={() => setAttachOpen(false)}><X /></button></div>
@@ -1575,6 +1589,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             return <><h3 className="attachTitle">{c?.name}</h3><button type="button" className={'pill wide ' + (all ? 'outline' : 'dark')} onClick={() => setAnsItems(v => (all ? v.filter(id => !its.some(i => i.id === id)) : [...new Set([...v, ...its.slice(0, 30).map(i => i.id)])]))}>{all ? 'Togli tutta la raccolta' : `Tutta la raccolta · ${Math.min(its.length, 30)}`}</button><div className="pickGrid">{its.map(tile)}</div></>; })()
             : <>
               <div className="search"><Search size={19} /><input aria-label="Cerca nelle tue scoperte" placeholder="Cerca nelle tue scoperte" value={ansSearch} onChange={e => setAnsSearch(e.target.value)} /></div>
+              <form className="composer newLink" onSubmit={e => { e.preventDefault(); attachNewLink(); }}><Link2 size={17} aria-hidden="true" /><input aria-label="Una nuova scoperta da un link" autoCapitalize="none" placeholder="Nuova scoperta: incolla un link" value={attachLink} onChange={e => setAttachLink(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi il link" disabled={busy || !attachLink.trim()}><Plus size={17} /></button></form>
               {q ? <div className="pickGrid">{items.filter(i => [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q)).map(tile)}</div> : <>
                 {rankFor(a).length > 0 && <><div className="pickLabel"><Sparkle size={13} /> Per questa richiesta</div><div className="pickGrid">{rankFor(a).map(tile)}</div></>}
                 <div className="pickLabel">Le tue raccolte</div>
@@ -1712,16 +1727,25 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         </div> : <p className="askLead">Scrivi una città o un'idea, oppure tocca un suggerimento. I tuoi amici ti rispondono con i loro posti.</p>}
       </div>
       {(() => {
-        const lastOf = (ts, d) => ts.reduce((m, t) => (t.created_at > m ? t.created_at : m), d);
         const threads = [
-          ...asks.mine.map(a => { const got = askAnswers(a.id); const last = lastOf(got, a.created_at); const lt = got.find(t => t.created_at === last); return { a, mine: true, last, fresh: got.filter(t => !t.read_at).length, preview: lt ? `${firstName(lt.sender)}: ${lt.message || lt.item?.title || lt.item_title}` : `In attesa · chiesto a ${a.recipients.map(firstName).join(', ')}` }; }),
-          ...asks.incoming.map(a => { const given = answeredBy(a.id); return { a, mine: false, last: lastOf(given, a.created_at), fresh: given.length ? 0 : 1, preview: given.length ? `Tu: ${given.length} ${given.length === 1 ? 'scoperta' : 'scoperte'}` : `${firstName(a.owner)} ti chiede un consiglio` }; }),
-        ].sort((x, y) => (y.last > x.last ? 1 : -1));
+          ...asks.mine.map(a => ({ a, mine: true, ts: askAnswers(a.id), fresh: askAnswers(a.id).filter(t => !t.read_at).length, people: a.recipients })),
+          ...asks.incoming.map(a => ({ a, mine: false, ts: answeredBy(a.id), fresh: answeredBy(a.id).length || (asks.messages || []).some(m => m.ask_id === a.id && m.sender_id === api.me) ? 0 : 1, people: [a.owner] })),
+        ].map(x => {
+          // The last thing said: a message or some discoveries.
+          const ms = (asks.messages || []).filter(m => m.ask_id === x.a.id);
+          const lm = ms[ms.length - 1]; const lt = x.ts.reduce((m, t) => (!m || t.created_at > m.created_at ? t : m), null);
+          const who = id => (id === api.me ? 'Tu' : firstName(x.people.find(p => p?.id === id)));
+          const useMsg = lm && (!lt || lm.created_at > lt.created_at);
+          const last = useMsg ? lm.created_at : lt ? lt.created_at : x.a.created_at;
+          const preview = useMsg ? `${who(lm.sender_id)}: ${lm.body}` : lt ? `${who(lt.sender_id)}: ${x.ts.filter(t => t.sender_id === lt.sender_id).length > 1 ? `${x.ts.filter(t => t.sender_id === lt.sender_id).length} scoperte` : (lt.item?.title || lt.item_title)}` : x.mine ? `In attesa · chiesto a ${x.a.recipients.map(firstName).join(', ')}` : `${firstName(x.a.owner)} ti chiede un consiglio`;
+          return { ...x, last, preview, fresh: x.fresh + unreadMsgs(x.a.id).length };
+        }).sort((x, y) => (y.last > x.last ? 1 : -1));
+
         return <section className="block"><div className="blockHead"><h2>Chat</h2>{threads.length > 0 && <span className="count">{threads.length}</span>}</div>
           {threads.length ? <div className="chatList">{threads.map(({ a, mine, last, fresh, preview }) => <button key={a.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`${a.title}: ${preview}`} onClick={() => (mine ? openAsk(a) : startAnswer(a))}>
             <span className="chatAv" aria-hidden="true">{mine ? (a.recipients.length > 1 ? memberStack(a.recipients, 2) : <span className="av">{face(a.recipients[0])}</span>) : <span className="av">{face(a.owner)}</span>}</span>
             <span className="frText"><strong>{a.title}</strong><small>{preview}</small></span>
-            <span className="chatSide"><small>{fmtAgo(last)}</small>{fresh > 0 && <span className="frNew countNew">{mine ? fresh : 1}</span>}</span>
+            <span className="chatSide"><small>{fmtAgo(last)}</small>{fresh > 0 && <span className="frNew countNew">{fresh}</span>}</span>
           </button>)}</div> : fanEmpty(['🗺️', '🍜', '☕'], 'Nessuna chat, per ora', 'Scrivi qui sopra dove vai: i tuoi amici ti rispondono con le loro scoperte e le loro raccolte.')}
         </section>;
       })()}

@@ -516,14 +516,23 @@ export function createRemoteApi(user) {
         supabase.from('asks').select('*').eq('owner_id', me).order('created_at', { ascending: false }),
         supabase.from('ask_recipients').select('ask_id, user_id, owner_id'),
       ]);
-      if (mine.error?.code === '42P01' || mine.error?.code === 'PGRST205') return { mine: [], incoming: [] }; // before the ninth migration
+      if (mine.error?.code === '42P01' || mine.error?.code === 'PGRST205') return { mine: [], incoming: [], messages: [], readAt: {} }; // before the ninth migration
       const own = must(mine); const rows = must(rec);
       const incomingIds = rows.filter(r => r.user_id === me).map(r => r.ask_id);
       const incoming = incomingIds.length ? must(await supabase.from('asks').select('*').in('id', incomingIds).order('created_at', { ascending: false })) : [];
       const people = await profilesById([...rows.map(r => r.user_id), ...incoming.map(a => a.owner_id)]);
+      // The chat: plain messages and how far each of us has read (before the migration: none).
+      const ids = [...own.map(a => a.id), ...incoming.map(a => a.id)];
+      const [msgs, reads] = ids.length ? await Promise.all([
+        supabase.from('ask_messages').select('*').in('ask_id', ids).order('created_at', { ascending: true }),
+        supabase.from('ask_reads').select('ask_id, read_at').eq('user_id', me),
+      ]) : [{ data: [] }, { data: [] }];
+      const messages = msgs.error ? [] : (msgs.data || []);
+      const readAt = Object.fromEntries((reads.error ? [] : (reads.data || [])).map(r => [r.ask_id, r.read_at]));
       return {
         mine: own.map(a => ({ ...a, recipients: rows.filter(r => r.ask_id === a.id).map(r => people[r.user_id]).filter(Boolean) })),
         incoming: incoming.map(a => ({ ...a, owner: people[a.owner_id] })).filter(a => a.owner),
+        messages, readAt,
       };
     },
     async createAsk({ title, note, recipientIds, place }) {
@@ -543,6 +552,8 @@ export function createRemoteApi(user) {
     async answerAsk({ askId, itemIds, message, allowSave, allowAi }) {
       return must(await supabase.rpc('answer_ask', { p_ask: askId, p_items: itemIds, p_message: message || '', p_allow_save: !!allowSave, p_allow_ai_export: !!allowAi }));
     },
+    async sendAskMessage(askId, body) { return must(await supabase.rpc('send_ask_message', { p_ask: askId, p_body: body })); },
+    async markAskRead(askId) { const r = await supabase.rpc('mark_ask_read', { p_ask: askId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async deleteAsk(id) { must(await supabase.from('asks').delete().eq('id', id).eq('owner_id', me)); },
     async markThoughtRead(id) { must(await supabase.rpc('mark_thought_read', { p_thought: id })); },
     async saveThought(thought) {
@@ -684,7 +695,7 @@ export function createRemoteApi(user) {
     // re-read the affected area so state always matches what we may see.
     subscribe(onChange) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'reactions'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'reactions'];
       const channel = supabase.channel(`sync:${me}`);
       tables.forEach(table => {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));
