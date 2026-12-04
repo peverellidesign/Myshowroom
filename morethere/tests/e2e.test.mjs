@@ -33,6 +33,8 @@ let pageServer; let pageUrl;
 const shot = async (page, name) => {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
+  // Let entrance animations (the fanned cards) settle before the picture.
+  await page.waitForTimeout(700);
   // The app scrolls inside its frame: for a full-page picture, let the page grow for a moment.
   const full = !/sheet/.test(name);
   if (full) await page.addStyleTag({ content: 'html,body,#root,.app{height:auto!important;overflow:visible!important}.app>main{overflow:visible!important}', }).then(h => h.evaluate(n => n.setAttribute('data-shot', '1')));

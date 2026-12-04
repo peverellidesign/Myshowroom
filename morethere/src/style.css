@@ -1096,8 +1096,6 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .fanTile.t1{left:2px;transform:rotate(-10deg);background:#f1e6d8}
 .fanTile.t2{left:19px;top:1px;transform:rotate(0);z-index:2;background:#e3ece2}
 .fanTile.t3{left:36px;transform:rotate(10deg);z-index:1;background:#e4e8f1}
-.door:hover .fanTile.t1,.door:focus-visible .fanTile.t1{transform:rotate(-14deg) translateX(-3px)}
-.door:hover .fanTile.t3,.door:focus-visible .fanTile.t3{transform:rotate(14deg) translateX(3px)}
 .fan.big{width:150px;height:110px;margin:0 auto 14px}
 .fan.big .fanTile{width:78px;height:90px;border-radius:20px;font-size:34px;top:10px;border-width:3px}
 .fan.big .fanTile.t1{left:2px}.fan.big .fanTile.t2{left:36px;top:2px}.fan.big .fanTile.t3{left:70px}
@@ -1130,3 +1128,37 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .fanTile.tint0{background:#f1e6d8;color:#7a6a55}
 .fanTile.tint1{background:#e3ece2;color:#56705a}
 .fanTile.tint2{background:#e4e8f1;color:#58627a}
+
+/* ── The fanned-cards detail, everywhere ── */
+.fanTile{transform:rotate(var(--r,0deg)) translateX(var(--dx,0px));transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.fanTile.t1{--r:-10deg;--in:17px}
+.fanTile.t2{--r:0deg;--in:0px}
+.fanTile.t3{--r:10deg;--in:-17px}
+.fan .fanTile{animation:fanIn .55s cubic-bezier(.34,1.56,.64,1) both}
+.fan .fanTile.t2{animation-delay:.02s}.fan .fanTile.t3{animation-delay:.06s}
+@keyframes fanIn{from{transform:rotate(0deg) translateX(var(--in));opacity:.4}}
+/* spread: touched, hovered, or chosen */
+.door:hover .fanTile.t1,.door:active .fanTile.t1,.spaceCard:hover .fanTile.t1,.spaceCard:active .fanTile.t1,.opt.on .fanTile.t1,.fanEmpty:hover .fanTile.t1{--r:-15deg;--dx:-4px}
+.door:hover .fanTile.t3,.door:active .fanTile.t3,.spaceCard:hover .fanTile.t3,.spaceCard:active .fanTile.t3,.opt.on .fanTile.t3,.fanEmpty:hover .fanTile.t3{--r:15deg;--dx:4px}
+.door:active .fanTile.t2,.spaceCard:active .fanTile.t2,.opt.on .fanTile.t2{--dx:0px;transform:rotate(0deg) translateY(-3px)}
+.fanEmpty:active .fanTile.t1{--r:-16deg;--dx:-6px}.fanEmpty:active .fanTile.t3{--r:16deg;--dx:6px}
+.fanTile.emo{font-size:19px}
+/* empty states */
+.fanEmpty{margin:6px 0 10px}
+.fanEmpty .pill{margin-top:14px}
+/* space cards */
+.scArt{width:80px;height:58px;flex-shrink:0;display:grid;place-items:center}
+.spaceCard{padding:14px 14px 14px 12px}
+/* small fan inside a choice (More of me collections) */
+.opt .fan.mini{margin-left:auto;flex-shrink:0}
+.fan.mini{width:60px;height:42px}
+.fan.mini .fanTile{width:30px;height:34px;border-radius:9px;border-width:2px;font-size:13px;top:4px}
+.fan.mini .fanTile b{font-size:13px}
+.fan.mini .fanTile.t1{left:2px;--in:13px}.fan.mini .fanTile.t2{left:15px;top:2px}.fan.mini .fanTile.t3{left:28px;--in:-13px}
+@media (prefers-reduced-motion:reduce){.fan .fanTile{animation:none;transition:none}}
+.fan .fanTile{transform:rotate(var(--r,0deg)) translateX(var(--dx,0px))}
+.opt:has(.fan){align-items:center}
+.fan:not(.big):not(.mini) .fanTile.t2:only-child{width:54px;height:54px;left:13px;top:2px;border-radius:15px;--r:-4deg}
+.fan.mini .fanTile.t2:only-child{width:34px;height:34px;left:13px;--r:-4deg}
+.spaceCard:hover .fanTile.t2:only-child,.spaceCard:active .fanTile.t2:only-child,.opt.on .fanTile.t2:only-child{--r:3deg}
+@keyframes fanIn{from{transform:rotate(0deg) translateX(var(--in));opacity:.75}}
