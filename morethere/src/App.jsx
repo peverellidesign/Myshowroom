@@ -1029,14 +1029,25 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const askSmart = askFriends.some(f => f.k) ? askFriends.filter(f => f.k).map(f => f.p.id) : askFriends.map(f => f.p.id);
   const askTo = askPicked ? askPeople : askSmart;
   // "Sono qui": read the position once and write the city; only the name is kept.
-  const locateMe = async () => {
+  const locateMe = async ({ quiet = false } = {}) => {
     setHereBusy(true);
     try {
       const w = await api.whereAmI();
       setAskPlace(w.place);
       setAskTitle(t => (/^A .+, adesso$/.test(t) ? '' : t));
-    } catch (e) { toast(friendlyError(e)); } finally { setHereBusy(false); }
+    } catch (e) { if (!quiet) toast(friendlyError(e)); } finally { setHereBusy(false); }
   };
+  // By default Consigli knows where you are: the city is read once per visit (only the name,
+  // never stored). If you said no to the position, it stays off; tap "Sei a…" to remove it.
+  const autoLocated = useRef(false);
+  useEffect(() => {
+    if (screen !== 'advice' || !social || autoLocated.current || askPlace) return;
+    autoLocated.current = true;
+    (async () => {
+      try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (st?.state === 'denied') return; } catch { /* no Permissions API: just try */ }
+      locateMe({ quiet: true });
+    })();
+  }, [screen, social]); // eslint-disable-line react-hooks/exhaustive-deps
   const sendAsk = async () => {
     if (!askQuestion || !askTo.length) return;
     const names = askTo.map(id => firstName(personById(id)));

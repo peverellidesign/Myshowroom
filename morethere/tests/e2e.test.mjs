@@ -470,14 +470,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   // Chiedi consigli opens its own page: your requests, who asks you, and a new request.
-  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
-  await bob.getByRole('heading', { name: 'Chat' }).waitFor();
-  // "Sono qui": the phone says where Bob is; the server turns it into a city.
+  // By default Consigli knows where Bob is: the phone gives the position, the server the city.
   await ctx.bob.grantPermissions(['geolocation']);
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
   let asked = '';
   await bob.route('**/api/where**', route => { asked = route.request().url(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ place: 'Firenze', area: 'Toscana', country: 'Italia' }) }); });
-  await bob.getByRole('button', { name: 'Sono qui' }).click();
+  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
+  await bob.getByRole('heading', { name: 'Chat' }).waitFor();
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
   assert.match(asked, /lat=43\.77.*lon=11\.25/);
