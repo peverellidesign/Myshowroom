@@ -686,7 +686,7 @@ test('from a discovery straight into a shared space', async () => {
   const bob = people.bob.page;
   await close(alice);
   await alice.locator('.item', { hasText: 'Idea segreta' }).locator('.itemtitle').click();
-  await alice.getByRole('button', { name: /More of us\. Invia a uno spazio condiviso/ }).click();
+  await alice.getByRole('button', { name: /Aggiungi a uno spazio condiviso/ }).click();
   const sheet = alice.getByRole('dialog', { name: 'More of us' });
   await sheet.getByRole('button', { name: 'Aggiungi a Japan 2027' }).click();
   await toast(alice, 'Aggiunto a Japan 2027');
@@ -789,6 +789,12 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
   await alice.getByText('per Bob. Due parole bastano').waitFor();
   assert.equal(await alice.getByRole('heading', { name: 'A quale amico?' }).count(), 0);
+  // Back goes to where you came from (More of you), not to the steps that were skipped.
+  await alice.getByRole('button', { name: /^Indietro/ }).click();
+  await match.getByRole('button', { name: /Proponi a Bob/ }).waitFor();
+  assert.equal(await alice.getByRole('heading', { name: 'Quale scoperta vuoi mandare?' }).count(), 0);
+  await match.getByRole('button', { name: /Proponi a Bob/ }).click();
+  await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
   await alice.getByRole('button', { name: 'Chiudi procedura' }).click();
   await alice.getByRole('button', { name: /Tu e Bob/ }).click();
   await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();

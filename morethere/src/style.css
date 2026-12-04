@@ -1191,3 +1191,43 @@ a.matchAct{padding-left:12px}
 .memMsg{font-size:13px;color:#555;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .memText small{font-size:12px;color:#8a8a8a}
 .memOff{flex-shrink:0;font-size:13px}
+
+/* ── Discovery cards: picture first, no box, the send button on the picture ── */
+.item.disc{border:0;border-radius:0;overflow:visible;box-shadow:none;background:none}
+.cards .item.disc{background:none}
+.discMedia{position:relative}
+.item.disc .preview{border-radius:18px;overflow:hidden;background:#f3f1ec;box-shadow:0 10px 22px -16px rgba(37,37,37,.45);transition:transform .2s ease}
+.item.disc .preview:active{transform:scale(.97)}
+.item.disc .preview.hasphoto::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);pointer-events:none}
+.item.disc .itembody{padding:9px 3px 2px}
+.item.disc .itembody .eyebrow{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#a29d93;font-weight:600}
+.item.disc .itemtitle{margin-top:3px;font-size:14.5px;line-height:1.3;font-weight:650;-webkit-line-clamp:2}
+.shelfRow .item.disc{flex:0 0 150px}
+.shelfRow .item.disc .preview{height:150px}
+.shelfRow .item.disc .itembody{padding:9px 3px 2px}
+.discSend{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;color:#252525;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 12px -4px rgba(0,0,0,.35);transition:transform .15s ease}
+.discSend:active{transform:scale(.9);background:#252525;color:#fff}
+.item.dragging .discSend{opacity:0}
+/* placeholders: a link becomes its site's letter on a soft colour, a note looks like paper */
+.item.disc .preview.linkTile{background:#f1e6d8}
+.item.disc .preview.linkTile.tint1{background:#e3ece2}.item.disc .preview.linkTile.tint2{background:#e4e8f1}
+.item.disc .preview .phLink{display:grid;justify-items:center;gap:6px;color:#6f675b}
+.item.disc .preview.tint1 .phLink{color:#56705a}.item.disc .preview.tint2 .phLink{color:#58627a}
+.phLetter{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.7);display:grid;place-items:center;font-size:22px;font-weight:700}
+.item.disc .preview .phLink small{font-size:11.5px;font-weight:600;opacity:.8;max-width:120px}
+.item.disc .preview .phNote{background:linear-gradient(180deg,#fbf8f1,#f5f0e6);font-family:Georgia,"Times New Roman",serif;font-size:13.5px;color:#4d463b;padding:14px 13px}
+/* ── Stickers: one even row, emoji and a word for each ── */
+.stickers{display:grid;gap:6px}
+.stickers.n6{grid-template-columns:repeat(6,1fr)}
+.stickers.n7{grid-template-columns:repeat(7,1fr)}
+.sticker{display:grid;justify-items:center;align-content:center;gap:3px;min-width:0;min-height:58px;padding:7px 2px 6px;border-radius:16px;border:1px solid #ecebe7;background:#fff}
+.sticker .stkE{font-size:21px;line-height:1}
+.sticker .stkL{font-size:10.5px;font-weight:600;color:#8a8378;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sticker.on{background:#252525;border-color:#252525}
+.sticker.on .stkL{color:#fff}
+.sticker.on .stkE{transform:scale(1.08)}
+/* ── Detail actions: the same plain row for each, the icon says where it goes ── */
+.feature.actRow{border:0;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #ecebe7,0 10px 24px -20px rgba(37,37,37,.35);padding:14px 14px 14px 12px}
+.feature.actRow .ixi{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:grid;place-items:center;background:#f4f2ee;color:#252525;border:0}
+.feature.actRow strong{font-size:16px;font-weight:600;letter-spacing:-.2px}
+.feature.actRow>svg:last-child{color:#c2bdb4}
