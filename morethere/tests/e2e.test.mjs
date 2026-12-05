@@ -340,9 +340,9 @@ test('More of me without anyone yet: add a person right there, by invite link', 
 
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await noWorld(alice);
-  await alice.getByRole('button', { name: /More of me/ }).click();
-  // No dead end: the first step is offered in place.
-  await alice.getByText('Prima aggiungi un amico: tocca Aggiungi.').waitFor();
+  // Adding a friend lives in Amici.
+  await alice.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await alice.getByText('Ancora nessun amico').waitFor();
   await alice.getByRole('button', { name: /Aggiungi un amico/ }).click();
   const sheet = alice.getByRole('dialog', { name: 'Aggiungi una persona' });
   // As in a social network: typing a name lists the people it matches.
@@ -375,6 +375,7 @@ test('More of me: the person sees exactly the chosen collection', async () => {
   await alice.getByRole('dialog', { name: 'Aggiungi una persona' }).getByRole('button', { name: 'Chiudi' }).click();
   // Alice's screen updates by realtime sync: Bob is now one of her people.
   // A guided flow, one question at a time.
+  await alice.getByRole('button', { name: /Cosa vedono di te/ }).click();
   await alice.getByRole('button', { name: /^Bob Test: Non vede ancora/ }).click();
   await alice.getByRole('heading', { name: 'Cosa può vedere Bob?' }).waitFor();
   await alice.getByRole('checkbox', { name: /Viaggi/ }).click();
@@ -415,7 +416,8 @@ test('revoking access is immediate', async () => {
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.getByRole('button', { name: 'Torna a Your Circle' }).click();
-  await alice.getByRole('button', { name: /More of me/ }).click();
+  await alice.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await alice.getByRole('button', { name: /Cosa vedono di te/ }).click();
   await shot(alice, '06b-more-of-me-list');
   await alice.getByRole('button', { name: /^Bob Test: Vede Viaggi/ }).click();
   await alice.getByRole('button', { name: 'Smetti di condividere con Bob' }).click();
@@ -475,7 +477,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
   let asked = '';
   await bob.route('**/api/where**', route => { asked = route.request().url(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ place: 'Firenze', area: 'Toscana', country: 'Italia' }) }); });
-  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
+  await bob.getByRole('button', { name: /^Chat e consigli/ }).click();
   await bob.getByRole('heading', { name: 'Chat' }).waitFor();
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
@@ -563,7 +565,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
-  await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
+  await bob.getByRole('button', { name: /^Chat e consigli/ }).click();
   await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: Ciao Alice/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');

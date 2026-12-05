@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight,
+  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
@@ -1400,11 +1400,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
     {screen === 'circle' && <main className="circlePage">
       {!social && signInHint}
-      {/* 1. Three things you can do, side by side */}
-      <div className="quickActs two">
-        <button className="qa" aria-label="More of me: aggiungi un amico e scegli cosa vede" onClick={() => startMoreOfMe()}><span className="qaIcon" aria-hidden="true"><MoreOfMeIcon /></span><strong>Aggiungi amico</strong><small>More of me</small></button>
-        <button className="qa" aria-label={`Chiedi consigli ai tuoi amici${asksToAnswer.length ? `, ${asksToAnswer.length} da rispondere` : ''}`} onClick={() => setScreen('advice')}><span className="qaIcon" aria-hidden="true"><AskIcon /></span><strong>Chiedi consigli</strong><small>Dove vai?</small>{asksToAnswer.length > 0 && <span className="qaBadge" aria-hidden="true">{asksToAnswer.length}</span>}</button>
-      </div>
       {/* 2. What needs you, in one place */}
       {social && (() => {
         const toAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
@@ -1423,10 +1418,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {/* 3. Your friends */}
       {social && <section className="block"><button className="friendsEntry door" aria-label={`I tuoi amici: ${accepted.length}`} onClick={() => { setFriendSearch(''); setScreen('friends'); }}>
         <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, accepted.length > 3 ? 2 : 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 2}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
-        <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''} · cerca e apri` : 'Ancora nessuno: tocca Aggiungi amico'}</small></span>
+        <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''} · cerca e apri` : 'Ancora nessuno: aggiungi il primo'}</small></span>
         {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />
       </button></section>}
+      {social && (() => { const n = msgsNew + asksToAnswer.length + asksNew; const bits = [msgsNew && `${msgsNew} ${msgsNew === 1 ? 'nuovo messaggio' : 'nuovi messaggi'}`, asksToAnswer.length && `${asksToAnswer.length} ${asksToAnswer.length === 1 ? 'chiede' : 'chiedono'} un consiglio`, asksNew && `${asksNew} ${asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'}`].filter(Boolean);
+        return <section className="block"><button className="friendsEntry door chatDoor" aria-label={`Chat e consigli${n ? `, ${n} novità` : ''}`} onClick={() => setScreen('advice')}>
+          <span className="doorArt" aria-hidden="true"><span className="chatBubbles"><i>💬</i><i>📍</i></span></span>
+          <span className="frText"><em className="doorEyebrow">More for you</em><strong>Chat e consigli</strong><small>{bits.length ? bits.join(' · ') : 'Scrivi, manda scoperte, chiedi dove andare'}</small></span>
+          {n > 0 && <span className="frNew countNew" aria-hidden="true">{n}</span>}
+          <ChevronRight size={18} className="frGo" aria-hidden="true" />
+        </button></section>; })()}
       {social && <section className="block"><button className="friendsEntry door" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} onClick={() => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); }}>
         <span className="doorArt" aria-hidden="true">{spaceFan(activeSpaces)}</span>
         <span className="frText"><em className="doorEyebrow">More of us</em><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'} · cerca e apri` : worldInvites.length ? `${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'} da aprire` : 'Raccolte da riempire insieme: viaggi, cene, progetti'}</small></span>
@@ -1724,6 +1726,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     </main>}
 
     {screen === 'friends' && <main>
+      <div className="friendActs">
+        <button type="button" className="friendAct" onClick={() => setShowAddPerson(true)}><span className="faIcon" aria-hidden="true"><UserRoundPlus size={20} /></span><span><strong>Aggiungi un amico</strong><small>Per nome o invito</small></span></button>
+        <button type="button" className="friendAct" onClick={() => startMoreOfMe()}><span className="faIcon" aria-hidden="true"><Eye size={19} /></span><span><strong>Cosa vedono di te</strong><small>Scegli cosa condividi</small></span></button>
+      </div>
       <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>
       {accepted.length || outgoing.length ? <div className="friendList">
           {accepted.filter(c => friendMatch(c.other)).map(c => {
@@ -1747,8 +1753,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           })}
           {outgoing.filter(c => friendMatch(c.other)).map(c => <button key={c.id} className="friendRow pending" aria-label={`${nameOf(c.other)}, richiesta in attesa`} onClick={async () => { if (!window.confirm(`Annullare la richiesta a ${nameOf(c.other)}?`)) return; await run(() => api.removeConnection(c.other.id), 'Richiesta annullata'); refreshCircle(); }}><span className="av" aria-hidden="true">{face(c.other)}</span><span className="frText"><strong>{nameOf(c.other)}</strong><small>Invito in attesa · tocca per annullare</small></span></button>)}
         </div>
-          : fanEmpty(['👋', '🫶', '🥂'], 'Ancora nessun amico', 'Tocca «Aggiungi amico» nel Circle e scegli cosa può vedere di te.')}
-      {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi amico» nel Circle.</div>}
+          : fanEmpty(['👋', '🫶', '🥂'], 'Ancora nessun amico', 'Tocca «Aggiungi un amico» qui sopra: lo cerchi per nome o gli mandi un invito.')}
+      {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi un amico» qui sopra.</div>}
     </main>}
 
     {screen === 'advice' && <main>
