@@ -33,7 +33,21 @@ const MoreOfMeIcon = ({ size = 22 }) => <UserRoundPlus size={size} strokeWidth={
 // Stickers: how you feel about a discovery. Friends who can see it see your reaction.
 const STICKERS = [['adoro', '😍', 'Lo adoro', 'Adoro'], ['mah', '🤔', 'Mah', 'Mah'], ['no', '👎', 'Non fa per me', 'No'], ['andare', '✈️', 'Ci voglio andare', 'Ci vado'], ['fame', '🤤', 'Che fame', 'Fame'], ['provare', '📌', 'Da provare', 'Prova']];
 // Holidays everyone gives presents for, shown in Discover when they are close (days).
-const HOLIDAYS = [{ key: 'xmas', md: '12-25', name: 'Natale', emoji: '🎄', window: 45 }];
+// Fixed or computed each year. "gift": a present for each friend; "plan": something to do together.
+const nthWeekday = (y, m, wd, n) => { const d = new Date(y, m, 1); d.setDate(1 + ((wd - d.getDay() + 7) % 7) + (n - 1) * 7); return d; };
+const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31); return new Date(y, mo - 1, ((h + l - 7 * m + 114) % 31) + 1); };
+const HOLIDAYS = [
+  { key: 'valentine', at: y => new Date(y, 1, 14), name: 'San Valentino', emoji: '💌', kind: 'gift', window: 21, line: 'Un pensiero per le persone a cui tieni' },
+  { key: 'easter', at: easter, name: 'Pasqua', emoji: '🐣', kind: 'plan', window: 14, line: 'Una gita o un pranzo insieme' },
+  { key: 'friendship', at: y => nthWeekday(y, 7, 0, 1), name: "Giornata dell'amicizia", emoji: '🫶', kind: 'gift', window: 14, line: 'Ricorda ai tuoi amici che ci tieni' },
+  { key: 'halloween', at: y => new Date(y, 9, 31), name: 'Halloween', emoji: '🎃', kind: 'plan', window: 14, line: 'Una serata insieme, magari in maschera' },
+  { key: 'thanksgiving', at: y => nthWeekday(y, 10, 4, 4), name: 'Thanksgiving', emoji: '🦃', kind: 'plan', window: 14, line: 'Friendsgiving: una cena tra amici' },
+  { key: 'xmas', at: y => new Date(y, 11, 25), name: 'Natale', emoji: '🎄', kind: 'gift', window: 45, line: 'Un regalo per ogni amico, da ciò che desidera' },
+  { key: 'nye', at: y => new Date(y, 11, 31), name: 'Capodanno', emoji: '🥂', kind: 'plan', window: 21, line: 'Decidete insieme dove festeggiare' },
+];
+// The next time a holiday comes: days from today and its date as "YYYY-MM-DD".
+const nextHoliday = h => { const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let d = h.at(today.getFullYear()); if (d < today) d = h.at(today.getFullYear() + 1);
+  return { n: Math.round((d - today) / 86400000), date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }; };
 const STICKER = Object.fromEntries(STICKERS.map(([k, e, l]) => [k, { e, l }]));
 const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
 // The tabs at the bottom: your world, your people, you.
@@ -1806,17 +1820,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const wishN = p => (wishesOf[p.id] || []).length;
         const ideaN = Object.fromEntries(friends.map(p => [p.id, giftIdeas(p).length]));
         const giftBits = p => [wishN(p) ? `🎁 ${wishN(p)} ${wishN(p) === 1 ? 'desiderio' : 'desideri'}` : '', ideaN[p.id] ? `💡 ${ideaN[p.id]} ${ideaN[p.id] === 1 ? 'idea' : 'idee'}` : ''].filter(Boolean);
+        const matchN = Object.fromEntries(groups.map(g => [g.p.id, g.m.length]));
+        const byMatch = list => [...list].sort((a, b) => (matchN[b.id] || 0) - (matchN[a.id] || 0));
         const byGifts = list => [...list].sort((a, b) => (wishN(b) + ideaN[b.id]) - (wishN(a) + ideaN[a.id]));
         // The calendar of gifts: each friend's birthday, plus the holidays everyone gives presents for.
         const occasions = [
           ...friends.filter(p => p.birthday).map(p => ({ key: 'b' + p.id, kind: 'bday', n: daysUntil(p.birthday), date: p.birthday, emoji: '🎂', title: `Compleanno di ${firstName(p)}`, people: [p] })),
-          ...(friends.length ? HOLIDAYS.map(h => ({ key: h.key, kind: 'holiday', n: daysUntil(`2000-${h.md}`), date: `2000-${h.md}`, emoji: h.emoji, title: h.name, people: byGifts(friends), window: h.window })).filter(o => o.n <= o.window) : []),
+          ...(friends.length ? HOLIDAYS.map(h => ({ key: h.key, kind: 'holiday', plan: h.kind === 'plan', line: h.line, ...nextHoliday(h), emoji: h.emoji, title: h.name, people: h.kind === 'plan' ? byMatch(friends) : byGifts(friends), window: h.window })).filter(o => o.n <= o.window) : []),
         ].sort((a, b) => a.n - b.n);
         const hero = occasions[0]?.n <= 30 ? occasions[0] : null;
         const rest = occasions.filter(o => o !== hero);
         const dateTile = o => { const d = new Date(2000, Number(o.date.slice(5, 7)) - 1, Number(o.date.slice(8, 10))); return <span className="occDate" aria-hidden="true"><b>{d.getDate()}</b><small>{d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span>; };
-        const peopleChips = o => <div className="occPeople">{o.people.map(p => <button key={p.id} type="button" className="occPerson" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{firstName(p)}</strong><small>{giftBits(p).join(' · ') || 'Scopri cosa ama'}</small></span></button>)}</div>;
-        const inCalendar = new Set(occasions.filter(o => o.kind === 'holiday').length ? friends.map(p => p.id) : occasions.map(o => o.people[0].id));
+        const peopleChips = o => <div className="occPeople">{o.people.map(p => o.plan
+          ? <button key={p.id} type="button" className="occPerson" aria-label={`${matchN[p.id] ? 'Cose in comune con' : 'Scrivi a'} ${nameOf(p)}`} onClick={() => (matchN[p.id] ? openMatch(p) : openChat(p))}><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{firstName(p)}</strong><small>{matchN[p.id] ? `✨ ${matchN[p.id]} ${matchN[p.id] === 1 ? 'cosa in comune' : 'cose in comune'}` : '💬 Proponi qualcosa'}</small></span></button>
+          : <button key={p.id} type="button" className="occPerson" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{firstName(p)}</strong><small>{giftBits(p).join(' · ') || 'Scopri cosa ama'}</small></span></button>)}</div>;
+        const inCalendar = new Set(occasions.some(o => o.kind === 'holiday' && !o.plan) ? friends.map(p => p.id) : occasions.filter(o => o.kind === 'bday').map(o => o.people[0].id));
         const others = byGifts(friends.filter(p => !inCalendar.has(p.id) && (wishN(p) || ideaN[p.id])));
         return <>
           <p className="discLead">Le occasioni in arrivo, i regali giusti e le cose che volete fare insieme.</p>
@@ -1832,16 +1850,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 <span className="occTop">{dateTile(hero)}<span className="occWhen">{whenLabel(hero.n)}</span></span>
                 <span className="occEmoji" aria-hidden="true">{hero.emoji}</span>
                 <strong className="occTitle">{hero.title}</strong>
-                <small className="occMeta">Un regalo per ogni amico, da ciò che desidera</small>
+                <small className="occMeta">{hero.line}</small>
                 {peopleChips(hero)}
               </div>}
           </section>}
           {rest.length > 0 && <section className="block"><div className="blockHead"><h2>{hero ? 'Poi' : 'Prossime occasioni'}</h2></div>
             <div className="occList">{rest.map(o => o.kind === 'bday'
               ? <button key={o.key} type="button" className="occRow" aria-label={`Compleanno di ${nameOf(o.people[0])}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openGift(o.people[0])}>{dateTile(o)}<span className="frText"><strong>{o.title}</strong><small>{[whenLabel(o.n), ...giftBits(o.people[0])].join(' · ')}</small></span><span className="av" aria-hidden="true">{face(o.people[0])}</span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>
-              : <div key={o.key} className="occRow holiday">{dateTile(o)}<span className="frText"><strong>{o.emoji} {o.title}</strong><small>{whenLabel(o.n)} · un regalo per ogni amico</small></span>{peopleChips(o)}</div>)}</div>
+              : <div key={o.key} className="occRow holiday">{dateTile(o)}<span className="frText"><strong>{o.emoji} {o.title}</strong><small>{whenLabel(o.n)} · {o.line}</small></span>{peopleChips(o)}</div>)}</div>
           </section>}
-          {!occasions.length && <section className="block">{fanEmpty(['🎂', '🎁', '🎄'], 'Nessuna occasione in vista', 'Quando i tuoi amici aggiungono il compleanno, qui trovi il calendario dei regali. A Natale ci pensiamo noi.')}</section>}
+          {!occasions.length && <section className="block">{fanEmpty(['🎂', '🎁', '🎄'], 'Nessuna occasione in vista', 'Quando i tuoi amici aggiungono il compleanno, qui trovi il calendario dei regali. Natale e le altre feste le aggiungiamo noi.')}</section>}
           <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
             <p className="blockSub">Le cose che tu e un amico volete entrambi.</p>
             {groups.length ? groups.map(({ p, m }) => <div key={p.id} className="matchGroup">
@@ -1879,7 +1897,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const claimOf = id => claims.find(c => c.item_id === id);
         return <>
           <div className="personHero centered">{<span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1>
-            {(() => { const hol = HOLIDAYS.map(h => ({ h, k: daysUntil(`2000-${h.md}`) })).filter(x => x.k <= x.h.window); const bits = [friend.birthday ? `🎂 Compie gli anni il ${fmtDay(friend.birthday)} · ${whenLabel(n).toLowerCase()}` : '', ...hol.map(x => `${x.h.emoji} ${x.h.name} ${whenLabel(x.k).toLowerCase()}`)].filter(Boolean); return <p className="muted">{bits.length ? bits.join(' · ') : `@${friend.handle}`}</p>; })()}
+            {(() => { const hol = HOLIDAYS.filter(h => h.kind === 'gift').map(h => ({ h, k: nextHoliday(h).n })).filter(x => x.k <= x.h.window); const bits = [friend.birthday ? `🎂 Compie gli anni il ${fmtDay(friend.birthday)} · ${whenLabel(n).toLowerCase()}` : '', ...hol.map(x => `${x.h.emoji} ${x.h.name} ${whenLabel(x.k).toLowerCase()}`)].filter(Boolean); return <p className="muted">{bits.length ? bits.join(' · ') : `@${friend.handle}`}</p>; })()}
             {ftop.length > 0 && <div className="relTags">{ftop.slice(0, 4).map(([k]) => <span key={k} className={'relTag' + (myTastes[k] ? ' shared' : '')}>{myTastes[k] ? '✓ ' : ''}Ama {themeLabel(k).toLowerCase()}</span>)}</div>}</div>
           {screen === 'insight' && matchBoth(friend)}
           <section className="block"><div className="blockHead"><h2>Idee regalo per {first}</h2>{(ideas.length + (friendWishes?.length || 0)) > 0 && <span className="count">{ideas.length + (friendWishes?.length || 0)}</span>}</div>
