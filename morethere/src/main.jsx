@@ -2,7 +2,6 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Root from './Root.jsx';
 import '@fontsource-variable/bodoni-moda/opsz.css';
-import '@fontsource-variable/bodoni-moda/opsz-italic.css';
 import './style.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><Root /></React.StrictMode>);

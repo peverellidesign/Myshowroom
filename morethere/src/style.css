@@ -1593,8 +1593,7 @@ button,a,input,textarea,select,label{-webkit-tap-highlight-color:transparent}
 /* ---- Typography: one system ---- */
 h1,h2,h3{text-wrap:balance}
 p,small,.muted,.hint{text-wrap:pretty}
-.headTitle h1.brand,
-.authHead .brand,
+.headTitle h1.brand:not(.wordmark),
 main h1,
 .occTitle,
 .fanEmpty strong,.spacesEmpty strong{font-family:var(--serif);font-optical-sizing:auto;font-weight:600;letter-spacing:-.01em}
@@ -1603,8 +1602,8 @@ main h1{font-size:32px;line-height:1.1;font-weight:600}
 .personHero h1,.matchHero h1{font-size:30px}
 .occTitle{font-size:26px;line-height:1.12;font-weight:600}
 .fanEmpty strong,.spacesEmpty strong{font-size:22px;font-weight:600;letter-spacing:-.005em}
-/* the wordmark: lowercase italic, like a signature */
-.app .headTitle h1.brand.wordmark,.authHead .brand{font-style:italic;font-weight:600;letter-spacing:-.02em}
+/* the wordmark keeps its own sans */
+.headTitle h1.brand.wordmark{font-family:var(--sans);font-weight:700;font-size:30px;letter-spacing:-.7px}
 /* section titles stay in the sans: they are navigation, not display */
 .blockHead h2,main h2{font-family:var(--sans);font-weight:700;letter-spacing:-.02em}
 /* small caps labels: one rhythm everywhere */
@@ -1695,7 +1694,6 @@ button:disabled,.pill:disabled{opacity:.38;filter:saturate(.6)}
 .item.disc .preview .phLetter,.ideaArt b,.matchCard .wishImg b{font-family:var(--serif);font-optical-sizing:auto;font-weight:600;font-style:normal;letter-spacing:0}
 .item.disc .preview .phLetter{width:auto;height:auto;background:none;border:0;box-shadow:none;font-size:48px;line-height:1;color:inherit}
 .ideaArt b{font-size:56px;filter:none}
-.item.disc .preview .phNote{font-family:var(--serif);font-optical-sizing:auto;font-style:italic;font-size:15px;line-height:1.4}
 /* Fields that live inside a rounded container: the container shows the focus, not the bare input. */
 .omni input:focus-visible,.search input:focus-visible,.chatComposer input:focus-visible,.chatComposer textarea:focus-visible,.askComposer .askField:focus-visible{box-shadow:none}
 .search:focus-within,.chatComposer .chatField:focus-within{box-shadow:0 0 0 4px rgba(36,32,28,.08)}
