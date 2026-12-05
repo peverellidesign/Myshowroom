@@ -1348,6 +1348,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const memberIds = new Set((worldData?.members || []).map(m => m.user_id));
 
   const isRoot = ROOTS.includes(screen);
+  // The header shows its hairline only once the page slides under it.
+  const appRef = useRef(null);
+  useEffect(() => {
+    const el = appRef.current; if (!el) return undefined;
+    el.classList.remove('scrolled');
+    const on = e => { if (e.target?.tagName === 'MAIN') el.classList.toggle('scrolled', e.target.scrollTop > 4); };
+    el.addEventListener('scroll', on, true);
+    return () => el.removeEventListener('scroll', on, true);
+  }, [screen]);
   // The back button says where it goes, as on iPhone.
   const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
@@ -1402,8 +1411,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
-  return <div className={'app' + (FLOWS.includes(screen) ? ' inFlow' : '') + (typing ? ' typing' : '')}><header className={isRoot ? 'rootHead' : 'pushHead'}>{isRoot
-    ? <div className="headTitle"><h1 className="brand">{screen === 'home' ? 'morethere' : title}</h1>{screen === 'home' && <div className="subtitle">{loaded ? <>{items.length} {items.length === 1 ? 'scoperta' : 'scoperte'}</> : 'Sincronizzazione…'}</div>}</div>
+  return <div ref={appRef} className={'app' + (FLOWS.includes(screen) ? ' inFlow' : '') + (typing ? ' typing' : '') + (isRoot ? '' : ' push')}><header className={isRoot ? 'rootHead' : 'pushHead'}>{isRoot
+    ? <div className="headTitle"><h1 className={'brand' + (screen === 'home' ? ' wordmark' : '')}>{screen === 'home' ? 'morethere' : title}</h1>{screen === 'home' && <div className="subtitle">{loaded ? <>{items.length} {items.length === 1 ? 'scoperta' : 'scoperte'}</> : 'Sincronizzazione…'}</div>}</div>
     : <><button className="backBtn" aria-label={`Indietro · ${backLabel}`} onClick={stepBack}><ChevronLeft size={26} strokeWidth={1.8} /><span className="backLabel">{backLabel}</span></button><span className="pushTitle" aria-hidden="true">{title}</span></>}{FLOWS.includes(screen) && <button className="headClose" aria-label="Chiudi procedura" onClick={leaveFlow}><X size={20} /></button>}</header>
 
     {screen === 'home' && <main>

@@ -1290,7 +1290,7 @@ header{border-bottom-color:var(--line-soft)}
 .chip.active{color:#fff}
 .chipN{opacity:.65}
 /* Fields: warm sand, a soft halo when focused */
-.search,.omni{background:var(--sand)}
+.search{background:var(--sand)}
 .entry input:focus,.panel input:focus,.panel textarea:focus,.modal input:focus,.panel select:focus{border-color:var(--line-2);box-shadow:0 0 0 4px rgba(36,32,28,.06)}
 .square{background:var(--sand);border-color:var(--line)}
 /* Toggles and checks */
@@ -1564,3 +1564,139 @@ button.occRow:active{transform:scale(.985)}
 .askWhoPills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .askWhoPills .askChip{display:inline-flex;align-items:center;gap:5px}
 .askChip.ghost{background:none;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+
+/* =====================================================================
+   Design system — "Rinascimento" layer.
+   One shared set of rules on top of the identity we built: espresso ink,
+   sand, one terracotta accent. Display type is Bodoni (born in Parma):
+   high contrast, used only where the eye should rest — page titles,
+   heroes, empty states. Everything functional stays in the system sans.
+   ===================================================================== */
+:root{
+  --serif:"Bodoni Moda Variable","Bodoni 72",Didot,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Roboto,Arial,sans-serif;
+  /* motion: quick out, gentle settle */
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-in-out:cubic-bezier(.65,0,.35,1);
+  --dur-1:.14s;--dur-2:.24s;--dur-3:.38s;
+  /* depth: hairline, resting card, raised, floating */
+  --shadow-0:0 0 0 1px var(--line);
+  --shadow-1:0 0 0 1px var(--line),0 1px 2px rgba(36,32,28,.04),0 8px 22px -18px rgba(36,32,28,.45);
+  --shadow-2:0 0 0 1px var(--line),0 2px 4px rgba(36,32,28,.04),0 18px 36px -24px rgba(36,32,28,.5);
+  --shadow-3:0 24px 60px -24px rgba(36,32,28,.55);
+  --focus:0 0 0 2px #fff,0 0 0 4px var(--ink);
+}
+html{-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+button,a,input,textarea,select,label{-webkit-tap-highlight-color:transparent}
+::selection{background:var(--accent-soft);color:var(--ink)}
+
+/* ---- Typography: one system ---- */
+h1,h2,h3{text-wrap:balance}
+p,small,.muted,.hint{text-wrap:pretty}
+.headTitle h1.brand,
+.authHead .brand,
+main h1,
+.occTitle,
+.fanEmpty strong,.spacesEmpty strong{font-family:var(--serif);font-optical-sizing:auto;font-weight:600;letter-spacing:-.01em}
+.headTitle h1.brand{font-size:34px;line-height:1.05;letter-spacing:-.015em;font-weight:600}
+main h1{font-size:32px;line-height:1.1;font-weight:600}
+.personHero h1,.matchHero h1{font-size:30px}
+.occTitle{font-size:26px;line-height:1.12;font-weight:600}
+.fanEmpty strong,.spacesEmpty strong{font-size:22px;font-weight:600;letter-spacing:-.005em}
+/* the wordmark: lowercase italic, like a signature */
+.app .headTitle h1.brand.wordmark,.authHead .brand{font-style:italic;font-weight:600;letter-spacing:-.02em}
+/* section titles stay in the sans: they are navigation, not display */
+.blockHead h2,main h2{font-family:var(--sans);font-weight:700;letter-spacing:-.02em}
+/* small caps labels: one rhythm everywhere */
+.eyebrow,.doorEyebrow,.kpHead,.askToHead,.pickLabel,.askWhoLbl,label{letter-spacing:.12em}
+/* numbers line up */
+.count,.occDate b,.chatSide small,.countNew,.badge,.frNew,.occWhen,.subtitle{font-variant-numeric:tabular-nums}
+.count{min-width:26px;height:26px;padding:0 8px;border-radius:999px;display:inline-grid;place-items:center;font-size:12.5px;font-weight:700;background:var(--sand);color:var(--text-2)}
+
+/* ---- Header: quiet at rest, a hairline only once content slides under ---- */
+.app>header{border-bottom-color:transparent;transition:border-color var(--dur-2) ease,box-shadow var(--dur-2) ease}
+.app.scrolled>header{border-bottom-color:var(--line);box-shadow:0 10px 24px -22px rgba(36,32,28,.5)}
+.pushTitle{font-weight:700;letter-spacing:-.02em}
+
+/* ---- Focus: always visible on keyboard, never on touch ---- */
+:focus{outline:none}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:12px}
+.pill:focus-visible,.chip:focus-visible,.askChip:focus-visible,.tab:focus-visible{border-radius:999px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{box-shadow:0 0 0 4px rgba(36,32,28,.08);border-color:var(--ink-2)!important}
+.toggle input:focus-visible+i{outline:none;box-shadow:var(--focus)}
+
+/* ---- Inputs: calm sand at rest, white and lifted when in use ---- */
+input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select{transition:background-color var(--dur-2) ease,box-shadow var(--dur-2) ease,border-color var(--dur-2) ease}
+input::placeholder,textarea::placeholder{color:var(--muted-2);opacity:1}
+
+/* ---- Touch: everything tappable answers the finger ---- */
+.pill,.chip,.askChip,.door,.friendRow,.chatRow,.occRow,.occPerson,.friendAct,.matchAct,.tab,.round,.square,.iconbtn,.pick,.shareRow,.spaceRow,.colRow,.backBtn{transition:transform var(--dur-1) var(--ease-out),background-color var(--dur-2) ease,box-shadow var(--dur-2) ease,color var(--dur-2) ease,opacity var(--dur-2) ease}
+.pill:active:not(:disabled),.chip:active,.askChip:active,.round:active,.square:active:not(:disabled),.iconbtn:active,.pick:active{transform:scale(.96)}
+.door:active,.friendRow:active,.chatRow:active,.shareRow:active,.spaceRow:active:not(:disabled),.colRow:active{transform:scale(.985)}
+.backBtn:active{opacity:.55}
+@media(hover:hover){
+  .pill.dark:hover:not(:disabled){filter:brightness(1.12)}
+  .door:hover,.occRow:hover,.friendAct:hover,.occPerson:hover{box-shadow:var(--shadow-2)}
+  .chatRow:hover,.friendRow:hover,.shareRow:hover{background-color:var(--sand-2)}
+  .chip:hover,.askChip:hover:not(.on){border-color:var(--line-2)}
+}
+button:disabled,.pill:disabled{opacity:.38;filter:saturate(.6)}
+
+/* ---- Motion between screens: push slides in, sections cross-fade ---- */
+@keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pushIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.app>main{animation:screenIn var(--dur-3) var(--ease-out) both}
+.app.push>main{animation-name:pushIn}
+/* the tab you choose responds */
+@keyframes tabPop{0%{transform:scale(1)}40%{transform:scale(.86)}100%{transform:scale(1)}}
+.tab.on .tabIcon{animation:tabPop .32s var(--ease-out)}
+.tab{position:relative}
+.tab.on::before{content:"";position:absolute;top:0;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:0 0 2px 2px;background:var(--ink)}
+/* toasts arrive, they don't appear */
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.toast{animation:toastIn var(--dur-3) var(--ease-out) both;font-weight:600;letter-spacing:-.005em}
+/* sheets rise with the same curve */
+.modal.sheet{animation-timing-function:var(--ease-out)!important;animation-duration:var(--dur-3)!important}
+.overlay{animation:fadeIn var(--dur-2) ease both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+/* new things breathe once, then rest */
+@keyframes newDot{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.25)}100%{transform:scale(1);opacity:1}}
+.frNew,.countNew,.tab .badge{animation:newDot .5s var(--ease-out) both}
+
+/* ---- Cards share one depth system ---- */
+.door,.occRow,.friendAct,.matchCard,.askComposer,.shareList,.friendList>.friendRow{box-shadow:var(--shadow-1)}
+.occHero{box-shadow:var(--shadow-2)}
+
+/* ---- Empty states: an invitation, not a dead end ---- */
+.fanEmpty small,.spacesEmpty small{max-width:30ch;margin-inline:auto;line-height:1.5}
+
+/* ---- Tablet and desktop: a wider page, not a stretched phone ---- */
+@media(min-width:820px){
+  body{background:radial-gradient(1200px 600px at 50% -10%,#fbf8f3 0%,var(--sand) 60%)}
+  .app{max-width:720px;box-shadow:0 0 0 1px var(--line-soft),0 30px 80px -40px rgba(36,32,28,.35)}
+  .app>main{padding-left:40px;padding-right:40px}
+  .app>header,.app>header.rootHead,.app>header.pushHead{padding-left:40px;padding-right:40px}
+  .headTitle h1.brand{font-size:40px}
+  main h1{font-size:38px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .friendActs,.circlePage .doors{gap:14px}
+  .occHero{padding:22px 24px 26px}
+  .matchRail,.occPeople{margin-inline:-40px;padding-inline:40px}
+  .blockSub+.occPeople{margin:0 -40px;padding:2px 40px 4px}
+}
+@media(min-width:1200px){.app{max-width:780px}}
+
+/* ---- Reduced motion: keep the meaning, drop the movement ---- */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* Capolettera: when there is no photo, the initial is set like an illuminated letter. */
+.item.disc .preview .phLetter,.ideaArt b,.matchCard .wishImg b{font-family:var(--serif);font-optical-sizing:auto;font-weight:600;font-style:normal;letter-spacing:0}
+.item.disc .preview .phLetter{width:auto;height:auto;background:none;border:0;box-shadow:none;font-size:48px;line-height:1;color:inherit}
+.ideaArt b{font-size:56px;filter:none}
+.item.disc .preview .phNote{font-family:var(--serif);font-optical-sizing:auto;font-style:italic;font-size:15px;line-height:1.4}
+/* Fields that live inside a rounded container: the container shows the focus, not the bare input. */
+.omni input:focus-visible,.search input:focus-visible,.chatComposer input:focus-visible,.chatComposer textarea:focus-visible,.askComposer .askField:focus-visible{box-shadow:none}
+.search:focus-within,.chatComposer .chatField:focus-within{box-shadow:0 0 0 4px rgba(36,32,28,.08)}
+.omni input:focus{box-shadow:0 0 0 4px rgba(36,32,28,.07)}

@@ -164,7 +164,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
     </div>
   );
 
-  const heading = { signin: 'Bentornato nel tuo mondo.', signup: hasInvite ? 'Ti stanno aspettando.' : 'Il tuo mondo comincia qui.', reset: 'Reimposta la password.', recover: 'Scegli una nuova password.' }[mode];
+  const heading = { signin: 'Il tuo mondo ti aspetta.', signup: hasInvite ? 'Ti stanno aspettando.' : 'Il tuo mondo comincia qui.', reset: 'Reimposta la password.', recover: 'Scegli una nuova password.' }[mode];
   const intro = mode === 'reset' ? 'Scrivi l\'email con cui ti sei registrato: ti mandiamo un link per scegliere una nuova password.'
     : mode === 'recover' ? 'Almeno 8 caratteri. Dopo entri subito.'
     : hasInvite ? (mode === 'signup' ? 'Qualcuno ti ha invitato nel suo Circle. Crea il tuo account: ci vuole un minuto.' : 'Qualcuno ti ha invitato nel suo Circle. Accedi per accettare.')

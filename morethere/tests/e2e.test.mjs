@@ -88,7 +88,7 @@ before(async () => {
   pageUrl = `http://127.0.0.1:${pageServer.address().port}/trattoria`;
   browser = await playwright.chromium.launch();
   for (const n of Object.keys(people)) {
-    ctx[n] = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write'] });
+    ctx[n] = await browser.newContext({ viewport: { width: Number(process.env.VW || 390), height: Number(process.env.VH || 844) }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write'] });
     // Trasferisci a AI opens Claude or ChatGPT in a new window: record where, offline.
     await ctx[n].addInitScript(() => { window.open = u => { window.__opened = String(u); return {}; }; });
     people[n].page = await ctx[n].newPage();
@@ -106,7 +106,7 @@ after(async () => {
 test('sign-up auth screen is shown first and the archive is empty and private', async () => {
   const { page } = people.alice;
   await page.goto(APP);
-  await page.getByText('Bentornato nel tuo mondo.').waitFor();
+  await page.getByText('Il tuo mondo ti aspetta.').waitFor();
   await shot(page, '01-auth');
 });
 
@@ -969,5 +969,5 @@ test('profile: edit, export data, sign out', async () => {
   ]);
   assert.match(download.suggestedFilename(), /^morethere-.*\.json$/);
   await alice.getByRole('button', { name: 'Esci' }).click();
-  await alice.getByText('Bentornato nel tuo mondo.').waitFor();
+  await alice.getByText('Il tuo mondo ti aspetta.').waitFor();
 });
