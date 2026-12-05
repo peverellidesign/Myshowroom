@@ -1710,3 +1710,21 @@ button:disabled,.pill:disabled{opacity:.38;filter:saturate(.6)}
 .occHero .memberStack{margin-top:4px}
 .occHero.static{margin-bottom:28px}
 .occHero h1.occTitle{margin:6px 0 0}
+
+/* Chat page: the location stays outside the conversations, as one quiet bar. */
+.hereBar{display:flex;align-items:center;gap:12px;margin:0 0 22px;padding:12px 14px 12px 12px;border-radius:18px;background:#fff;box-shadow:var(--shadow-1)}
+.hereBar .frText{flex:1;min-width:0}
+.hereBar .frText strong,.hereNow{display:block;font-size:15px;font-weight:700;color:var(--ink)}
+.hereNow{border:0;background:none;padding:0;text-align:left;cursor:pointer}
+.hereBar .frText small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--muted);white-space:normal}
+.hereIcon{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--sand);color:var(--muted)}
+.hereBar.on .hereIcon{background:var(--accent-soft);color:var(--accent)}
+.hereOff{padding:8px 4px;font-size:13px;font-weight:600}
+/* Asking for advice, inside the chat */
+.askInChat{display:grid;gap:8px;padding:10px 2px 8px;animation:askIn var(--dur-2) var(--ease-out)}
+.askInChat>small{font-size:12px;font-weight:600;color:var(--text-2)}
+.askInChat .askChips{display:flex;gap:7px;overflow-x:auto;margin:0;padding:0 0 2px;scrollbar-width:none}
+.askInChat .askChips::-webkit-scrollbar{display:none}
+.askInChat .askPreview{margin:0}
+.chatBar .askBtn.on{background:var(--ink);color:#fff}
+.chatBar.asking{box-shadow:0 0 0 1.5px var(--ink)}

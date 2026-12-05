@@ -482,22 +482,22 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
   assert.match(asked, /lat=43\.77.*lon=11\.25/);
-  await bob.locator('.askPreview', { hasText: 'A Firenze, adesso' }).waitFor();
+  // The location stays on the Chat page; asking for advice happens inside the chat with a friend.
+  assert.equal(await bob.locator('.askComposer').count(), 0, 'no separate request form');
+  await bob.locator('.chatRow, .pick', { hasText: 'Alice' }).first().click();
+  await bob.getByRole('button', { name: 'Chiedi un consiglio' }).click();
   // A chip turns the place into a clear question.
   await bob.getByRole('button', { name: /Dove mangiare/ }).click();
   await bob.locator('.askPreview', { hasText: 'Dove mangiare a Firenze' }).waitFor();
   await bob.getByRole('button', { name: /Dove mangiare/ }).click();
-  await bob.getByLabel('LA TUA RICHIESTA').fill('Firenze, a maggio');
-  await bob.getByRole('button', { name: '+ Aggiungi un dettaglio' }).click();
-  await bob.getByLabel('DETTAGLI').fill('Ristoranti e posti tranquilli');
-  // Smart default: the only friend is already chosen, one tap sends.
-  await bob.locator('.askWho', { hasText: 'Alice' }).waitFor();
-  await bob.locator('.askWho').click();
-  assert.equal(await bob.getByRole('button', { name: 'Alice Test', exact: true }).getAttribute('aria-pressed'), 'true');
-  await bob.getByRole('button', { name: /Fatto/ }).click();
+  await bob.getByLabel('La tua richiesta').fill('Firenze, a maggio');
+  await bob.locator('.askPreview', { hasText: 'Firenze, a maggio' }).waitFor();
   await shot(bob, '09a-ask');
-  await bob.getByRole('button', { name: 'Chiedi a Alice' }).click();
+  await bob.getByRole('button', { name: 'Chiedi', exact: true }).click();
   await toast(bob, 'Chiesto a Alice');
+  await bob.locator('.askBubble', { hasText: 'Firenze, a maggio' }).waitFor();
+  assert.equal(await bob.getByLabel('Scrivi un messaggio').count(), 1, 'back to a normal message after asking');
+  await bob.getByRole('button', { name: /^Indietro/ }).click();
   await bob.locator('.chatRow', { hasText: 'Hai chiesto: Firenze, a maggio' }).waitFor();
 
   // Alice gets the request live and answers in the chat, with her discoveries.

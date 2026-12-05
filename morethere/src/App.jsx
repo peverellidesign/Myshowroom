@@ -249,7 +249,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
-  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [ansMore, setAnsMore] = useState(false);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -1092,11 +1092,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Consigli is a chat: each request is a conversation, answered with your discoveries and collections.
   // An open request from this friend you have not answered yet: discoveries you send answer it.
   const openRequestFrom = id => [...asks.incoming].filter(a => a.owner_id === id && !answeredBy(a.id).length).sort((x, y) => (y.created_at > x.created_at ? 1 : -1))[0] || null;
-  const openChat = p => { if (!p) return; setChatWith(p); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setReplyAsk(openRequestFrom(p.id)?.id || null); setScreen('chat'); };
+  const openChat = p => { if (!p) return; setChatWith(p); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setReplyAsk(openRequestFrom(p.id)?.id || null); setChatAsk(false); setAskWhat(''); setScreen('chat'); };
   const openAsk = a => openChat(a.recipients[0]);
   const startAnswer = a => openChat(a.owner);
   // Two different things, like any chat: what you type is a message (it never becomes a discovery);
   // discoveries go only from the "+" (your collections, or a new link you choose to save).
+  // A request for advice, asked inside the chat: the intent chip and the typed words make the
+  // question; the place comes from the location on the Chat page.
+  const chatAskQ = chatAsk ? askText(askWhat, ansDraft, askPlace) : '';
+  const sendChatAsk = async p => {
+    if (!chatAskQ) return;
+    const id = await run(() => api.createAsk({ title: chatAskQ, note: '', recipientIds: [p.id], place: askPlace }), `Chiesto a ${firstName(p)}`);
+    if (id) { setChatAsk(false); setAnsDraft(''); setAskWhat(''); refreshAsks(); }
+  };
   const sendChat = async p => {
     const text = ansDraft.trim(); const ids = ansItems.slice(0, 30);
     if (!text && !ids.length) return;
@@ -1385,7 +1393,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return () => el.removeEventListener('scroll', on, true);
   }, [screen]);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', occasion: 'Occasione', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', occasion: 'Occasione', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Chat', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1668,15 +1676,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <small className="msgWho">{when}</small></div></div>;
           return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}<small className="msgWho">{r.ts.length} {r.ts.length === 1 ? 'scoperta' : 'scoperte'} · {when}</small></div></div>;
         })}
-        {!rows.length && <p className="chatWait">Scrivi a {first}, o tocca + per mandare le tue scoperte.</p>}
+        {!rows.length && <p className="chatWait">Scrivi a {first}, tocca + per mandare le tue scoperte o il cartello per chiedere un consiglio.</p>}
         <div className="chatComposer">
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
           {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Signpost size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
-          {!ansItems.length && ranked.length > 0 && <div className="chatSuggest"><small><Sparkle size={12} className="inline" /> {reply.place ? `I tuoi posti a ${reply.place}` : `Per «${reply.title}»`}</small><div className="suggestRow">{ranked.slice(0, 8).map(i => <button key={i.id} type="button" className="suggestChip" aria-label={`Allega ${i.title}`} onClick={() => setAnsItems(v => [...v, i.id])}>{thumb(i)}<span>{i.title}</span><Plus size={14} aria-hidden="true" /></button>)}</div></div>}
-          <form className="composer chatBar" onSubmit={e => { e.preventDefault(); sendChat(p); }}>
-            <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>
-            <input aria-label="Scrivi un messaggio" enterKeyHint="send" placeholder="Scrivi un messaggio" value={ansDraft} onChange={e => setAnsDraft(e.target.value)} />
-            <button type="submit" className="composerSend" aria-label="Manda" disabled={busy || (!ansDraft.trim() && !ansItems.length)}><ArrowUp size={18} /></button>
+          {chatAsk && <div className="askInChat">
+            <small><Signpost size={12} className="inline" /> Chiedi un consiglio a {first}{askPlace ? ` · 📍 ${askPlace}` : ''}</small>
+            <div className="askChips" role="group" aria-label="Cosa cerchi">{ASK_INTENTS.map(([k, e, l]) => <button key={k} type="button" className={'askChip' + (askWhat === k ? ' on' : '')} aria-pressed={askWhat === k} onClick={() => setAskWhat(w => (w === k ? '' : k))}><span aria-hidden="true">{e}</span> {l}</button>)}</div>
+            {chatAskQ && <p className="askPreview"><small>Chiederai</small><strong>«{chatAskQ}»</strong></p>}
+          </div>}
+          {!chatAsk && !ansItems.length && ranked.length > 0 && <div className="chatSuggest"><small><Sparkle size={12} className="inline" /> {reply.place ? `I tuoi posti a ${reply.place}` : `Per «${reply.title}»`}</small><div className="suggestRow">{ranked.slice(0, 8).map(i => <button key={i.id} type="button" className="suggestChip" aria-label={`Allega ${i.title}`} onClick={() => setAnsItems(v => [...v, i.id])}>{thumb(i)}<span>{i.title}</span><Plus size={14} aria-hidden="true" /></button>)}</div></div>}
+          <form className={'composer chatBar' + (chatAsk ? ' asking' : '')} onSubmit={e => { e.preventDefault(); if (chatAsk) sendChatAsk(p); else sendChat(p); }}>
+            {!chatAsk && <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>}
+            <button type="button" className={'attachBtn askBtn' + (chatAsk ? ' on' : '')} aria-label={chatAsk ? 'Annulla la richiesta di consiglio' : 'Chiedi un consiglio'} aria-pressed={chatAsk} onClick={() => { setChatAsk(v => !v); setAskWhat(''); }}>{chatAsk ? <X size={18} /> : <Signpost size={18} />}</button>
+            <input aria-label={chatAsk ? 'La tua richiesta' : 'Scrivi un messaggio'} enterKeyHint="send" placeholder={chatAsk ? (askPlace ? `Cosa cerchi a ${askPlace}?` : 'Dove vai? Cosa cerchi?') : 'Scrivi un messaggio'} value={ansDraft} onChange={e => setAnsDraft(e.target.value)} />
+            <button type="submit" className="composerSend" aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} /></button>
           </form>
         </div>
         {openCard && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={openCard.item?.title || openCard.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(openCard, { grouped: true })}</div></div>}
@@ -1810,27 +1824,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     </main>}
 
     {screen === 'advice' && <main>
-      <div className="askComposer">
-        <input ref={askInput} className="askField" aria-label="LA TUA RICHIESTA" maxLength={120} enterKeyHint="send" placeholder="Dove vai? Cosa cerchi?" value={askTitle} onChange={e => setAskTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendAsk()} />
-        <div className="askChips" role="group" aria-label="Suggerimenti">
-          {social && <button type="button" className={'askChip' + (askPlace ? ' on' : '')} disabled={hereBusy} onClick={() => (askPlace ? setAskPlace('') : locateMe())}><MapPin size={14} /> {hereBusy ? 'Cerco dove sei…' : askPlace ? `Sei a ${askPlace}` : 'Sono qui'}</button>}
-          {ASK_INTENTS.map(([k, e, l]) => <button key={k} type="button" className={'askChip' + (askWhat === k ? ' on' : '')} aria-pressed={askWhat === k} onClick={() => setAskWhat(w => (w === k ? '' : k))}><span aria-hidden="true">{e}</span> {l}</button>)}
-        </div>
-        {askQuestion ? <div className="askReady">
-          {askQuestion !== askTitle.trim() && <p className="askPreview"><small>Chiederai</small><strong>«{askQuestion}»</strong></p>}
-          {askMore ? <textarea aria-label="DETTAGLI" rows="2" maxLength={1000} autoFocus placeholder="Per esempio: in due, niente di caro, posti tranquilli" value={askNote} onChange={e => setAskNote(e.target.value)} /> : <button type="button" className="textlink addMore" onClick={() => setAskMore(true)}>+ Aggiungi un dettaglio</button>}
-          {accepted.length ? <div className="askTo">
-            {(() => { const names = askTo.map(id => firstName(personById(id))).filter(Boolean); const label = !names.length ? 'Nessuno' : askTo.length === accepted.length && accepted.length > 2 ? 'Tutti i tuoi amici' : names.length > 3 ? `${names.slice(0, 2).join(', ')} e altri ${names.length - 2}` : names.join(', ').replace(/, ([^,]*)$/, ' e $1');
-              return <button type="button" className="askWho" aria-expanded={askWhoOpen} onClick={() => setAskWhoOpen(o => !o)}><span className="askWhoLbl">A chi</span><strong>{label}</strong><span className="askWhoGo">{askWhoOpen ? 'Fatto' : 'Cambia'}</span></button>; })()}
-            {askWhoOpen && <div className="askWhoPills" role="group" aria-label="A chi lo chiedi">
-              {accepted.length > 1 && <button type="button" className="askChip ghost" onClick={() => { setAskPicked(true); setAskPeople(askTo.length === accepted.length ? [] : accepted.map(c => c.other.id)); }}>{askTo.length === accepted.length ? 'Nessuno' : 'Tutti'}</button>}
-              {askFriends.map(({ p, k }) => { const on = askTo.includes(p.id); return <button key={p.id} type="button" className={'askChip' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => { setAskPicked(true); setAskPeople(on ? askTo.filter(x => x !== p.id) : [...askTo, p.id]); }}>{on && <Check size={14} aria-hidden="true" />}{firstName(p)}{k > 0 && <span className="knows" aria-hidden="true"> · 🧭</span>}</button>; })}
-            </div>}
-            {!askPicked && askFriends.some(f => f.k) && askFriends.some(f => !f.k) && <p className="hint">Abbiamo scelto chi ha già salvato qualcosa su «{askSubject}» (🧭).</p>}
-          </div> : <button type="button" className="pill outline wide" onClick={() => startMoreOfMe()}><UserRoundPlus size={16} /> Prima aggiungi un amico</button>}
-          {accepted.length > 0 && <button type="button" className="pill dark wide askSend" disabled={busy || !askTo.length} onClick={sendAsk}><Send size={16} /> {askTo.length ? `Chiedi a ${askTo.length === 1 ? firstName(personById(askTo[0])) : `${askTo.length} amici`}` : 'Scegli a chi chiedere'}</button>}
-        </div> : <p className="askLead">Scrivi una città o un'idea, oppure tocca un suggerimento. I tuoi amici ti rispondono con i loro posti.</p>}
-      </div>
+      {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
+        <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
+        <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
+          <small>{askPlace ? 'Dentro ogni chat puoi chiedere un consiglio: i tuoi amici vedono solo la città.' : 'Attivala per chiedere consigli su dove sei. Gli amici vedono solo la città.'}</small></span>
+        {askPlace ? <button type="button" className="textlink hereOff" onClick={() => setAskPlace('')}>Togli</button> : <button type="button" className="pill small dark" disabled={hereBusy} onClick={() => locateMe()}>Attiva</button>}
+      </div>}
       {(() => {
         const friends = accepted.map(c => c.other);
         const rows = friends.map(p => { const tl = chatTimeline(p.id); const x = tl[tl.length - 1]; if (!x) return null;
