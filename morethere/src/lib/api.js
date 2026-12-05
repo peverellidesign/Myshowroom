@@ -704,15 +704,28 @@ export function createRemoteApi(user) {
     // ---- synchronisation ----------------------------------------------------
     // Change events are filtered by RLS on the server; on any change we
     // re-read the affected area so state always matches what we may see.
-    subscribe(onChange) {
+    // Live changes from the database. The phone drops the socket in the background and networks
+    // come and go: every time the channel is (re)joined we tell the app, so it can catch up on
+    // what it missed; if the channel fails we rejoin with a growing pause.
+    subscribe(onChange, onLive = () => {}) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions'];
-      const channel = supabase.channel(`sync:${me}`);
-      tables.forEach(table => {
-        channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));
-      });
-      channel.subscribe();
-      return () => { supabase.removeChannel(channel); };
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims'];
+      let channel = null; let retry = null; let wait = 1000; let stopped = false;
+      const join = () => {
+        if (stopped) return;
+        channel = supabase.channel(`sync:${me}:${Date.now()}`);
+        tables.forEach(table => channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table)));
+        channel.subscribe(status => {
+          if (status === 'SUBSCRIBED') { wait = 1000; onLive(); }
+          else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) && !stopped) {
+            clearTimeout(retry);
+            retry = setTimeout(() => { const old = channel; channel = null; supabase.removeChannel(old).finally(join); }, wait);
+            wait = Math.min(wait * 2, 30000);
+          }
+        });
+      };
+      join();
+      return () => { stopped = true; clearTimeout(retry); if (channel) supabase.removeChannel(channel); };
     },
   };
 }

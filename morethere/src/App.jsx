@@ -249,7 +249,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
-  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [ansMore, setAnsMore] = useState(false);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -337,17 +337,23 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       } catch (e) { console.error(e); }
       setSyncTick(t => t + 1);
     };
+    const ALL = ['archive', 'circle', 'thoughts', 'worlds', 'profile', 'asks', 'chats', 'reactions'];
+    const catchUp = (list = ALL) => { list.forEach(a => pending.add(a)); clearTimeout(timer); timer = setTimeout(flush, 150); };
+    let joined = false;
     const unsubscribe = api.subscribe(table => {
       (areas[table] || []).forEach(a => pending.add(a));
       clearTimeout(timer);
       timer = setTimeout(flush, 250);
-    });
-    // Catch up after the tab was in the background or the device went offline.
-    const onVisible = () => { if (document.visibilityState === 'visible') { ['archive', 'circle', 'thoughts', 'worlds', 'asks'].forEach(a => pending.add(a)); flush(); } };
+    }, () => { if (joined) catchUp(); joined = true; }); // rejoined: fetch what happened while away
+    // Catch up after the app was in the background, the screen was off or the device went offline.
+    const onVisible = () => { if (document.visibilityState === 'visible') catchUp(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
-    return () => { unsubscribe(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); };
-  }, [api, refreshArchive, refreshCircle, refreshThoughts, refreshWorlds, refreshProfile, refreshAsks]);
+    window.addEventListener('pageshow', onVisible);
+    // Safety net: while the app is on screen, conversations are checked every 20 seconds anyway.
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') catchUp(['chats', 'asks', 'thoughts', 'circle']); }, 20000);
+    return () => { unsubscribe(); clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); window.removeEventListener('pageshow', onVisible); };
+  }, [api, refreshArchive, refreshCircle, refreshThoughts, refreshWorlds, refreshProfile, refreshAsks, refreshChats]);
 
   useEffect(() => writeNotes(notes), [notes]);
 
@@ -882,7 +888,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   const [claims, setClaims] = useState([]);
   useEffect(() => {
-    if (!['gifts', 'advice'].includes(screen) || !social) return undefined;
+    if (!['gifts', 'advice', 'occasion'].includes(screen) || !social) return undefined;
     let alive = true;
     const sharing = accepted.map(c => c.other).filter(p => p.share_wishes !== false);
     Promise.all(sharing.map(p => api.friendWishes(p.id).then(w => [p.id, w || []]).catch(() => [p.id, []])))
@@ -1324,7 +1330,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Discover', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat e consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Discover', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat e consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -1347,6 +1353,27 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const worldSourceIds = new Set((worldData?.items || []).map(i => i.source_item_id));
   const memberIds = new Set((worldData?.members || []).map(m => m.user_id));
 
+  // Discover's data, shared by the page and an occasion's own page.
+  const discoverData = () => {
+    const friends = accepted.map(c => c.other);
+    const groups = friends.map(p => ({ p, m: matchesWith(p) })).filter(g => g.m.length).sort((a, b) => b.m.length - a.m.length);
+    const matchN = Object.fromEntries(groups.map(g => [g.p.id, g.m.length]));
+    const wishN = p => (wishesOf[p.id] || []).length;
+    const ideaN = Object.fromEntries(friends.map(p => [p.id, giftIdeas(p).length]));
+    const giftBits = p => [wishN(p) ? `🎁 ${wishN(p)} ${wishN(p) === 1 ? 'desiderio' : 'desideri'}` : '', ideaN[p.id] ? `💡 ${ideaN[p.id]} ${ideaN[p.id] === 1 ? 'idea' : 'idee'}` : ''].filter(Boolean);
+    const byGifts = list => [...list].sort((a, b) => (wishN(b) + ideaN[b.id]) - (wishN(a) + ideaN[a.id]));
+    const byMatch = list => [...list].sort((a, b) => (matchN[b.id] || 0) - (matchN[a.id] || 0));
+    const occasions = [
+      ...friends.filter(p => p.birthday).map(p => ({ key: 'b' + p.id, kind: 'bday', n: daysUntil(p.birthday), date: p.birthday, emoji: '🎂', title: `Compleanno di ${firstName(p)}`, people: [p] })),
+      ...(friends.length ? HOLIDAYS.map(h => ({ key: h.key, kind: 'holiday', plan: h.kind === 'plan', line: h.line, ...nextHoliday(h), emoji: h.emoji, title: h.name, people: h.kind === 'plan' ? byMatch(friends) : byGifts(friends), window: h.window })).filter(o => o.n <= o.window) : []),
+    ].sort((a, b) => a.n - b.n);
+    const inCalendar = new Set(occasions.some(o => o.kind === 'holiday' && !o.plan) ? friends.map(p => p.id) : occasions.filter(o => o.kind === 'bday').map(o => o.people[0].id));
+    const others = byGifts(friends.filter(p => !inCalendar.has(p.id) && (wishN(p) || ideaN[p.id])));
+    return { friends, groups, matchN, giftBits, occasions, others };
+  };
+  const dateTile = o => { const d = new Date(2000, Number(o.date.slice(5, 7)) - 1, Number(o.date.slice(8, 10))); return <span className="occDate" aria-hidden="true"><b>{d.getDate()}</b><small>{d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span>; };
+  const openOccasion = key => { setOccKey(key); setScreen('occasion'); };
+
   const isRoot = ROOTS.includes(screen);
   // The header shows its hairline only once the page slides under it.
   const appRef = useRef(null);
@@ -1358,7 +1385,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return () => el.removeEventListener('scroll', on, true);
   }, [screen]);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', occasion: 'Occasione', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Consigli', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1824,67 +1851,64 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
     {screen === 'gifts' && <main className="giftsPage discoverPage">
       {(() => {
-        const friends = accepted.map(c => c.other);
-        const groups = friends.map(p => ({ p, m: matchesWith(p) })).filter(g => g.m.length).sort((a, b) => b.m.length - a.m.length);
-        const wishN = p => (wishesOf[p.id] || []).length;
-        const ideaN = Object.fromEntries(friends.map(p => [p.id, giftIdeas(p).length]));
-        const giftBits = p => [wishN(p) ? `🎁 ${wishN(p)} ${wishN(p) === 1 ? 'desiderio' : 'desideri'}` : '', ideaN[p.id] ? `💡 ${ideaN[p.id]} ${ideaN[p.id] === 1 ? 'idea' : 'idee'}` : ''].filter(Boolean);
-        const matchN = Object.fromEntries(groups.map(g => [g.p.id, g.m.length]));
-        const byMatch = list => [...list].sort((a, b) => (matchN[b.id] || 0) - (matchN[a.id] || 0));
-        const byGifts = list => [...list].sort((a, b) => (wishN(b) + ideaN[b.id]) - (wishN(a) + ideaN[a.id]));
-        // The calendar of gifts: each friend's birthday, plus the holidays everyone gives presents for.
-        const occasions = [
-          ...friends.filter(p => p.birthday).map(p => ({ key: 'b' + p.id, kind: 'bday', n: daysUntil(p.birthday), date: p.birthday, emoji: '🎂', title: `Compleanno di ${firstName(p)}`, people: [p] })),
-          ...(friends.length ? HOLIDAYS.map(h => ({ key: h.key, kind: 'holiday', plan: h.kind === 'plan', line: h.line, ...nextHoliday(h), emoji: h.emoji, title: h.name, people: h.kind === 'plan' ? byMatch(friends) : byGifts(friends), window: h.window })).filter(o => o.n <= o.window) : []),
-        ].sort((a, b) => a.n - b.n);
+        const { friends, occasions, groups, others, giftBits } = discoverData();
         const hero = occasions[0]?.n <= 30 ? occasions[0] : null;
         const rest = occasions.filter(o => o !== hero);
-        const dateTile = o => { const d = new Date(2000, Number(o.date.slice(5, 7)) - 1, Number(o.date.slice(8, 10))); return <span className="occDate" aria-hidden="true"><b>{d.getDate()}</b><small>{d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span>; };
-        const peopleChips = o => <div className="occPeople">{o.people.map(p => o.plan
-          ? <button key={p.id} type="button" className="occPerson" aria-label={`${matchN[p.id] ? 'Cose in comune con' : 'Scrivi a'} ${nameOf(p)}`} onClick={() => (matchN[p.id] ? openMatch(p) : openChat(p))}><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{firstName(p)}</strong><small>{matchN[p.id] ? `✨ ${matchN[p.id]} ${matchN[p.id] === 1 ? 'cosa in comune' : 'cose in comune'}` : '💬 Proponi qualcosa'}</small></span></button>
-          : <button key={p.id} type="button" className="occPerson" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{firstName(p)}</strong><small>{giftBits(p).join(' · ') || 'Scopri cosa ama'}</small></span></button>)}</div>;
-        const inCalendar = new Set(occasions.some(o => o.kind === 'holiday' && !o.plan) ? friends.map(p => p.id) : occasions.filter(o => o.kind === 'bday').map(o => o.people[0].id));
-        const others = byGifts(friends.filter(p => !inCalendar.has(p.id) && (wishN(p) || ideaN[p.id])));
+        const openOcc = o => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key));
+        const occLine = o => (o.kind === 'bday' ? [whenLabel(o.n), ...giftBits(o.people[0])].join(' · ') : `${whenLabel(o.n)} · ${o.line}`);
+        if (!friends.length) return fanEmpty(['🎂', '🎁', '🎄'], 'Discover si accende con gli amici', 'Aggiungi i tuoi amici: qui troverai i loro compleanni, le feste in arrivo, i regali giusti e le cose che volete fare insieme.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>);
         return <>
-          <p className="discLead">Le occasioni in arrivo, i regali giusti e le cose che volete fare insieme.</p>
-          {hero && <section className="block">{hero.kind === 'bday'
-            ? <button type="button" className="occHero" aria-label={`${hero.title.replace(firstName(hero.people[0]), nameOf(hero.people[0]))}, ${whenLabel(hero.n).toLowerCase()}`} onClick={() => openGift(hero.people[0])}>
-                <span className="occTop">{dateTile(hero)}<span className="occWhen">{whenLabel(hero.n)}</span></span>
-                <span className="occFace" aria-hidden="true">{face(hero.people[0])}<i>{hero.emoji}</i></span>
-                <strong className="occTitle">{hero.title}</strong>
-                <small className="occMeta">{giftBits(hero.people[0]).join(' · ') || 'Scopri cosa ama'}</small>
-                <span className="occCta">Scegli il regalo<ChevronRight size={16} aria-hidden="true" /></span>
-              </button>
-            : <div className="occHero">
-                <span className="occTop">{dateTile(hero)}<span className="occWhen">{whenLabel(hero.n)}</span></span>
-                <span className="occEmoji" aria-hidden="true">{hero.emoji}</span>
-                <strong className="occTitle">{hero.title}</strong>
-                <small className="occMeta">{hero.line}</small>
-                {peopleChips(hero)}
-              </div>}
+          {hero && <section className="block">
+            <button type="button" className="occHero" aria-label={`${hero.kind === 'bday' ? `Compleanno di ${nameOf(hero.people[0])}` : hero.title}, ${whenLabel(hero.n).toLowerCase()}`} onClick={() => openOcc(hero)}>
+              <span className="occTop">{dateTile(hero)}<span className="occWhen">{whenLabel(hero.n)}</span></span>
+              {hero.kind === 'bday' ? <span className="occFace" aria-hidden="true">{face(hero.people[0])}<i>{hero.emoji}</i></span> : <span className="occEmoji" aria-hidden="true">{hero.emoji}</span>}
+              <strong className="occTitle">{hero.title}</strong>
+              <small className="occMeta">{hero.kind === 'bday' ? giftBits(hero.people[0]).join(' · ') || 'Scopri cosa ama' : hero.line}</small>
+              {hero.kind !== 'bday' && memberStack(hero.people, 5)}
+              <span className="occCta">{hero.kind === 'bday' ? 'Scegli il regalo' : hero.plan ? 'Organizza' : 'Scegli i regali'}<ChevronRight size={16} aria-hidden="true" /></span>
+            </button>
           </section>}
-          {rest.length > 0 && <section className="block"><div className="blockHead"><h2>{hero ? 'Poi' : 'Prossime occasioni'}</h2></div>
-            <div className="occList">{rest.map(o => o.kind === 'bday'
-              ? <button key={o.key} type="button" className="occRow" aria-label={`Compleanno di ${nameOf(o.people[0])}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openGift(o.people[0])}>{dateTile(o)}<span className="frText"><strong>{o.title}</strong><small>{[whenLabel(o.n), ...giftBits(o.people[0])].join(' · ')}</small></span><span className="av" aria-hidden="true">{face(o.people[0])}</span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>
-              : <div key={o.key} className="occRow holiday">{dateTile(o)}<span className="frText"><strong>{o.emoji} {o.title}</strong><small>{whenLabel(o.n)} · {o.line}</small></span>{peopleChips(o)}</div>)}</div>
-          </section>}
-          {!occasions.length && <section className="block">{fanEmpty(['🎂', '🎁', '🎄'], 'Nessuna occasione in vista', 'Quando i tuoi amici aggiungono il compleanno, qui trovi il calendario dei regali. Natale e le altre feste le aggiungiamo noi.')}</section>}
+          <section className="block"><div className="blockHead"><h2>In calendario</h2>{rest.length > 0 && <span className="count">{rest.length}</span>}</div>
+            {rest.length ? <div className="occList">{rest.map(o => <button key={o.key} type="button" className="occRow" aria-label={`${o.kind === 'bday' ? `Compleanno di ${nameOf(o.people[0])}` : o.title}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openOcc(o)}>
+              {dateTile(o)}<span className="frText"><strong>{o.kind === 'bday' ? o.title : `${o.emoji} ${o.title}`}</strong><small>{occLine(o)}</small></span>
+              {o.kind === 'bday' ? <span className="av" aria-hidden="true">{face(o.people[0])}</span> : memberStack(o.people, 3)}
+              <ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
+              : <p className="blockEmpty">{hero ? 'Nient\'altro nei prossimi mesi.' : 'Nessuna data in vista. Quando i tuoi amici aggiungono il compleanno nel Profilo, compare qui.'}</p>}
+          </section>
           <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
             <p className="blockSub">Le cose che tu e un amico volete entrambi.</p>
-            {groups.length ? groups.map(({ p, m }) => <div key={p.id} className="matchGroup">
-              <button className="matchWho" onClick={() => openMatch(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.length} {m.length === 1 ? 'cosa in comune' : 'cose in comune'}</small></span><ChevronRight size={18} className="frGo" /></button>
-              <div className="matchRail">{m.map(({ item, mine: own, why }) => { const img = photoUrls[item.image_path]; return <div key={item.id} className="matchCard">
-                <span className={'wishImg' + (img ? '' : ' ideaArt' + tintOf(item.title))}>{img ? <Photo url={img} /> : <b aria-hidden="true">{(item.title || '?').trim().charAt(0).toUpperCase()}</b>}</span>
-                <strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>
-                {own ? <button className="matchAct" onClick={() => startMoreForYou({ item, personId: p.id })}><span className="av tiny" aria-hidden="true">{face(p)}</span><span>Proponi a {firstName(p)}</span><Send size={14} className="maGo" aria-hidden="true" /></button>
-                  : safeUrl(item.url || '') ? <a className="matchAct" href={item.url} target="_blank" rel="noopener noreferrer"><span>Apri</span><ExternalLink size={14} className="maGo" aria-hidden="true" /></a> : null}
-              </div>; })}</div>
-            </div>) : fanEmpty(['😍', '✈️', '🤤'], 'Ancora nessun match', 'Reagite con gli sticker alle scoperte che vi mandate: quando lo volete entrambi, compare qui.')}
+            {groups.length ? <div className="occList">{groups.map(({ p, m }) => <button key={p.id} type="button" className="occRow" aria-label={`Tu e ${nameOf(p)}: ${m.length} ${m.length === 1 ? 'cosa' : 'cose'} in comune`} onClick={() => openMatch(p)}>
+              <span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.slice(0, 2).map(x => x.item.title).join(' · ')}{m.length > 2 ? ` e altre ${m.length - 2}` : ''}</small></span>
+              <span className="occCount">{m.length}</span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
+              : <p className="blockEmpty">Reagite con gli sticker alle scoperte che vi mandate: quando una cosa piace a entrambi, compare qui.</p>}
           </section>
-          {others.length > 0 && <section className="block"><div className="blockHead"><h2>Idee regalo</h2></div>
+          {others.length > 0 && <section className="block"><div className="blockHead"><h2>Idee regalo</h2><span className="count">{others.length}</span></div>
             <p className="blockSub">Per gli amici senza una data in calendario.</p>
-            {peopleChips({ people: others })}
+            <div className="occList">{others.map(p => <button key={p.id} type="button" className="occRow" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}>
+              <span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{giftBits(p).join(' · ')}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
           </section>}
+        </>;
+      })()}
+    </main>}
+
+    {screen === 'occasion' && <main className="giftsPage discoverPage">
+      {(() => {
+        const { occasions, matchN, giftBits } = discoverData();
+        const o = occasions.find(x => x.key === occKey);
+        if (!o) return fanEmpty(['🎁', '🎉', '🫶'], 'Questa festa è passata', 'Torna su Discover per vedere le prossime occasioni.');
+        return <>
+          <div className="occHero static">
+            <span className="occTop">{dateTile(o)}<span className="occWhen">{whenLabel(o.n)}</span></span>
+            <span className="occEmoji" aria-hidden="true">{o.emoji}</span>
+            <h1 className="occTitle">{o.title}</h1>
+            <small className="occMeta">{o.line}</small>
+          </div>
+          <section className="block"><div className="blockHead"><h2>{o.plan ? 'Con chi' : 'Per chi'}</h2><span className="count">{o.people.length}</span></div>
+            <p className="blockSub">{o.plan ? 'Parti dalle cose che volete entrambi, o scrivi per proporre qualcosa.' : 'Ognuno con i suoi desideri e le idee pensate per lui o per lei.'}</p>
+            <div className="occList">{o.people.map(p => o.plan
+              ? <button key={p.id} type="button" className="occRow" aria-label={`${matchN[p.id] ? 'Cose in comune con' : 'Scrivi a'} ${nameOf(p)}`} onClick={() => (matchN[p.id] ? openMatch(p) : openChat(p))}><span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{matchN[p.id] ? `✨ ${matchN[p.id]} ${matchN[p.id] === 1 ? 'cosa in comune' : 'cose in comune'}` : '💬 Proponi qualcosa'}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>
+              : <button key={p.id} type="button" className="occRow" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{giftBits(p).join(' · ') || 'Scopri cosa ama'}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
+          </section>
         </>;
       })()}
     </main>}

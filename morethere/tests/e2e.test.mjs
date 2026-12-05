@@ -811,6 +811,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
   // Match: Alice's discovery that Bob wants too, with a way to propose it to him.
   await alice.getByRole('button', { name: 'Discover', exact: true }).click();
+  await alice.getByRole('button', { name: /^Tu e Bob Test: 1 cosa in comune/ }).click();
   const match = alice.locator('.matchCard', { hasText: 'example.org' });
   await match.getByText('Bob ✈️ ci voglio andare').waitFor({ timeout: 10000 });
   await shot(alice, '12d-match');
@@ -826,7 +827,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await match.getByRole('button', { name: /Proponi a Bob/ }).click();
   await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
   await alice.getByRole('button', { name: 'Chiudi procedura' }).click();
-  await alice.getByRole('button', { name: /Tu e Bob/ }).click();
+  // Closing the flow returns to the match page it started from.
   await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();
   await shot(alice, '12c-more-of-bob');
 });

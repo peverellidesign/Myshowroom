@@ -1698,3 +1698,15 @@ button:disabled,.pill:disabled{opacity:.38;filter:saturate(.6)}
 .omni input:focus-visible,.search input:focus-visible,.chatComposer input:focus-visible,.chatComposer textarea:focus-visible,.askComposer .askField:focus-visible{box-shadow:none}
 .search:focus-within,.chatComposer .chatField:focus-within{box-shadow:0 0 0 4px rgba(36,32,28,.08)}
 .omni input:focus{box-shadow:0 0 0 4px rgba(36,32,28,.07)}
+
+/* Discover, ordered: one hero, then plain rows of the same shape in every section. */
+.discoverPage .block{margin-bottom:26px}
+.discoverPage .blockHead{margin-bottom:12px}
+.occRow>.av.lg,.occRow .av.lg{width:46px;height:46px;font-size:17px}
+.occRow .memberStack{flex:none}
+.occCount{flex:none;min-width:28px;height:28px;padding:0 9px;border-radius:999px;display:grid;place-items:center;background:var(--sand);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.occRow .frGo{color:var(--muted-3);flex:none}
+.blockEmpty{margin:0;padding:16px 18px;border-radius:18px;background:var(--sand-2);color:var(--muted);font-size:14px;line-height:1.5}
+.occHero .memberStack{margin-top:4px}
+.occHero.static{margin-bottom:28px}
+.occHero h1.occTitle{margin:6px 0 0}
