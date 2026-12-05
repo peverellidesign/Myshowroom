@@ -781,8 +781,8 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await toast(alice, 'Compleanno salvato');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
   await bob.getByRole('button', { name: 'Discover', exact: true }).click();
-  const occasion = bob.getByRole('button', { name: 'Occasioni per Alice Test' });
-  await occasion.getByText(/tra 5 giorni.*🎁 1 desiderio/).waitFor({ timeout: 10000 });
+  const occasion = bob.getByRole('button', { name: /^Compleanno di Alice Test, tra 5 giorni/ });
+  await occasion.getByText(/🎁 1 desiderio/).waitFor({ timeout: 10000 });
   await shot(bob, '12-more-of-you');
   await occasion.click();
   await bob.locator('.giftItem', { hasText: 'Kyoto inspiration' }).getByRole('button', { name: 'Lo regalo io' }).click();
