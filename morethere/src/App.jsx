@@ -235,7 +235,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
-  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [ansMore, setAnsMore] = useState(false);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -1770,9 +1770,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {askQuestion !== askTitle.trim() && <p className="askPreview"><small>Chiederai</small><strong>«{askQuestion}»</strong></p>}
           {askMore ? <textarea aria-label="DETTAGLI" rows="2" maxLength={1000} autoFocus placeholder="Per esempio: in due, niente di caro, posti tranquilli" value={askNote} onChange={e => setAskNote(e.target.value)} /> : <button type="button" className="textlink addMore" onClick={() => setAskMore(true)}>+ Aggiungi un dettaglio</button>}
           {accepted.length ? <div className="askTo">
-            <div className="askToHead"><span>A chi</span>{accepted.length > 1 && <button type="button" className="textlink" onClick={() => { setAskPicked(true); setAskPeople(askTo.length === accepted.length ? [] : accepted.map(c => c.other.id)); }}>{askTo.length === accepted.length ? 'Nessuno' : 'Tutti'}</button>}</div>
-            <div className="pickRow" role="group" aria-label="A chi lo chiedi">{askFriends.map(({ p, k }) => { const on = askTo.includes(p.id); return <button key={p.id} type="button" className={'pick' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => { setAskPicked(true); setAskPeople(on ? askTo.filter(x => x !== p.id) : [...askTo, p.id]); }}><span className="av" aria-hidden="true">{face(p)}{on && <span className="avCheck"><Check size={13} /></span>}</span><span className="pn">{firstName(p)}</span>{k > 0 && <span className="knows" aria-hidden="true">🧭 ci è stato</span>}</button>; })}</div>
-            {!askPicked && askFriends.some(f => f.k) && askFriends.some(f => !f.k) && <p className="hint">Abbiamo scelto chi ha già salvato qualcosa su «{askSubject}». Tocca per cambiare.</p>}
+            {(() => { const names = askTo.map(id => firstName(personById(id))).filter(Boolean); const label = !names.length ? 'Nessuno' : askTo.length === accepted.length && accepted.length > 2 ? 'Tutti i tuoi amici' : names.length > 3 ? `${names.slice(0, 2).join(', ')} e altri ${names.length - 2}` : names.join(', ').replace(/, ([^,]*)$/, ' e $1');
+              return <button type="button" className="askWho" aria-expanded={askWhoOpen} onClick={() => setAskWhoOpen(o => !o)}><span className="askWhoLbl">A chi</span><strong>{label}</strong><span className="askWhoGo">{askWhoOpen ? 'Fatto' : 'Cambia'}</span></button>; })()}
+            {askWhoOpen && <div className="askWhoPills" role="group" aria-label="A chi lo chiedi">
+              {accepted.length > 1 && <button type="button" className="askChip ghost" onClick={() => { setAskPicked(true); setAskPeople(askTo.length === accepted.length ? [] : accepted.map(c => c.other.id)); }}>{askTo.length === accepted.length ? 'Nessuno' : 'Tutti'}</button>}
+              {askFriends.map(({ p, k }) => { const on = askTo.includes(p.id); return <button key={p.id} type="button" className={'askChip' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => { setAskPicked(true); setAskPeople(on ? askTo.filter(x => x !== p.id) : [...askTo, p.id]); }}>{on && <Check size={14} aria-hidden="true" />}{firstName(p)}{k > 0 && <span className="knows" aria-hidden="true"> · 🧭</span>}</button>; })}
+            </div>}
+            {!askPicked && askFriends.some(f => f.k) && askFriends.some(f => !f.k) && <p className="hint">Abbiamo scelto chi ha già salvato qualcosa su «{askSubject}» (🧭).</p>}
           </div> : <button type="button" className="pill outline wide" onClick={() => startMoreOfMe()}><UserRoundPlus size={16} /> Prima aggiungi un amico</button>}
           {accepted.length > 0 && <button type="button" className="pill dark wide askSend" disabled={busy || !askTo.length} onClick={sendAsk}><Send size={16} /> {askTo.length ? `Chiedi a ${askTo.length === 1 ? firstName(personById(askTo[0])) : `${askTo.length} amici`}` : 'Scegli a chi chiedere'}</button>}
         </div> : <p className="askLead">Scrivi una città o un'idea, oppure tocca un suggerimento. I tuoi amici ti rispondono con i loro posti.</p>}

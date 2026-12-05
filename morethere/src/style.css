@@ -1555,3 +1555,12 @@ button.occRow:active{transform:scale(.985)}
 .occRow.holiday{flex-wrap:wrap}
 .occRow.holiday .occPeople{width:calc(100% + 26px);margin:4px -14px 0 -12px;padding:2px 14px 2px 12px}
 @media(max-width:380px){.blockSub+.occPeople{margin:0 -17px;padding:2px 17px 4px}}
+
+/* "A chi": one line with names (no faces: the chat list below already shows them). */
+.askWho{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:0;border-radius:14px;background:#fff;padding:10px 14px;box-shadow:0 0 0 1px var(--line);text-align:left}
+.askWhoLbl{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);flex:none}
+.askWho strong{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.askWhoGo{flex:none;font-size:13px;font-weight:600;color:var(--text-2)}
+.askWhoPills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.askWhoPills .askChip{display:inline-flex;align-items:center;gap:5px}
+.askChip.ghost{background:none;border-color:transparent;text-decoration:underline;text-underline-offset:3px}

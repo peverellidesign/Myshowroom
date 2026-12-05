@@ -491,7 +491,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: '+ Aggiungi un dettaglio' }).click();
   await bob.getByLabel('DETTAGLI').fill('Ristoranti e posti tranquilli');
   // Smart default: the only friend is already chosen, one tap sends.
+  await bob.locator('.askWho', { hasText: 'Alice' }).waitFor();
+  await bob.locator('.askWho').click();
   assert.equal(await bob.getByRole('button', { name: 'Alice Test', exact: true }).getAttribute('aria-pressed'), 'true');
+  await bob.getByRole('button', { name: /Fatto/ }).click();
   await shot(bob, '09a-ask');
   await bob.getByRole('button', { name: 'Chiedi a Alice' }).click();
   await toast(bob, 'Chiesto a Alice');
