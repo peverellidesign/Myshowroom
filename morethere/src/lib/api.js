@@ -552,6 +552,17 @@ export function createRemoteApi(user) {
     async answerAsk({ askId, itemIds, message, allowSave, allowAi }) {
       return must(await supabase.rpc('answer_ask', { p_ask: askId, p_items: itemIds, p_message: message || '', p_allow_save: !!allowSave, p_allow_ai_export: !!allowAi }));
     },
+    // ---- Chat: one per friend ----------------------------------------------------
+    async loadChats() {
+      const [msgs, reads] = await Promise.all([
+        supabase.from('direct_messages').select('*').order('created_at', { ascending: true }).limit(3000),
+        supabase.from('chat_reads').select('other_id, read_at').eq('user_id', me),
+      ]);
+      if (msgs.error) return { messages: [], readAt: {} }; // before the migration
+      return { messages: msgs.data || [], readAt: Object.fromEntries((reads.data || []).map(r => [r.other_id, r.read_at])) };
+    },
+    async sendDirectMessage(to, body) { return must(await supabase.rpc('send_direct_message', { p_to: to, p_body: body })); },
+    async markChatRead(other) { const r = await supabase.rpc('mark_chat_read', { p_other: other }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async sendAskMessage(askId, body) { return must(await supabase.rpc('send_ask_message', { p_ask: askId, p_body: body })); },
     async markAskRead(askId) { const r = await supabase.rpc('mark_ask_read', { p_ask: askId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async deleteAsk(id) { must(await supabase.from('asks').delete().eq('id', id).eq('owner_id', me)); },
@@ -695,7 +706,7 @@ export function createRemoteApi(user) {
     // re-read the affected area so state always matches what we may see.
     subscribe(onChange) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'reactions'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions'];
       const channel = supabase.channel(`sync:${me}`);
       tables.forEach(table => {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));

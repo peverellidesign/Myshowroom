@@ -137,3 +137,24 @@ test('chat messages: only the people in the conversation write and read them; th
   const anon = createClient(URL_, process.env.SUPABASE_ANON_KEY, opts);
   const r = await anon.from('ask_messages').select('*'); assert.ok(r.error || r.data.length === 0);
 });
+
+test('one chat per friend: only friends write, only the two read; a message is never a discovery', async () => {
+  const { matteo, luca, sara, eva } = u;
+  const items = ok(await luca.client.from('items').select('id')).length;
+  ok(await matteo.client.rpc('send_direct_message', { p_to: luca.id, p_body: 'Ciao Luca!' }));
+  ok(await luca.client.rpc('send_direct_message', { p_to: matteo.id, p_body: 'Ciao!' }));
+  assert.equal(ok(await luca.client.from('items').select('id')).length, items);
+  const pair = c => c.from('direct_messages').select('body').or(`and(sender_id.eq.${matteo.id},recipient_id.eq.${luca.id}),and(sender_id.eq.${luca.id},recipient_id.eq.${matteo.id})`);
+  assert.equal(ok(await pair(matteo.client)).length, 2);
+  assert.equal(ok(await pair(luca.client)).length, 2);
+  assert.equal(ok(await pair(sara.client)).length, 0, 'Sara does not read their chat');
+  denied(await matteo.client.rpc('send_direct_message', { p_to: eva.id, p_body: 'ciao' }), 'Eva is not his friend');
+  denied(await matteo.client.rpc('send_direct_message', { p_to: matteo.id, p_body: 'io' }), 'not to yourself');
+  denied(await matteo.client.rpc('send_direct_message', { p_to: luca.id, p_body: '  ' }), 'empty');
+  denied(await matteo.client.from('direct_messages').insert({ sender_id: matteo.id, recipient_id: luca.id, body: 'diretto' }), 'only through the function');
+  denied(await matteo.client.from('direct_messages').insert({ sender_id: luca.id, recipient_id: matteo.id, body: 'a nome suo' }));
+  ok(await luca.client.rpc('mark_chat_read', { p_other: matteo.id }));
+  assert.ok(ok(await matteo.client.from('chat_reads').select('user_id')).every(r => r.user_id === matteo.id), 'read marks are private');
+  const anon = createClient(URL_, process.env.SUPABASE_ANON_KEY, opts);
+  const r = await anon.from('direct_messages').select('*'); assert.ok(r.error || r.data.length === 0);
+});

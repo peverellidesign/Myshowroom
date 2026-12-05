@@ -1495,3 +1495,16 @@ a{color:var(--ink);text-decoration-color:var(--line-2);text-underline-offset:3px
 .composer.newLink{display:flex;align-items:center;gap:8px;padding-left:14px}
 .composer.newLink>svg{color:var(--muted);flex:none}
 .composer.newLink input{flex:1;min-width:0}
+/* One chat per friend */
+.chatWho{border:0;background:none;width:100%;cursor:pointer}
+.chatWho .av.small{width:24px;height:24px;font-size:11px}
+.answerAsk{justify-self:start;margin-top:2px}
+.replyTo{justify-self:start;display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--line-2);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--text-2)}
+.replyTo.on{border-style:solid;background:#eaf4ee;color:#2e7d4f;border-color:transparent}
+.chatBubbles{position:relative;width:64px;height:50px;display:block}
+.chatBubbles i{position:absolute;font-style:normal;width:40px;height:34px;border-radius:14px;display:grid;place-items:center;font-size:18px;box-shadow:0 6px 14px -8px rgba(36,32,28,.45)}
+.chatBubbles i:first-child{left:0;top:2px;background:var(--sand);border-bottom-left-radius:4px}
+.chatBubbles i:last-child{right:0;bottom:0;background:var(--ink-grad);border-bottom-right-radius:4px}
+.chatDoor .frText small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatAv .av{border-radius:50%;display:grid;place-items:center;overflow:hidden;font-weight:700}
+.chatAv .av img{width:100%;height:100%;object-fit:cover;border-radius:50%}

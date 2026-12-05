@@ -493,7 +493,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(bob, '09a-ask');
   await bob.getByRole('button', { name: 'Chiedi a Alice' }).click();
   await toast(bob, 'Chiesto a Alice');
-  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).waitFor();
+  await bob.locator('.chatRow', { hasText: 'Hai chiesto: Firenze, a maggio' }).waitFor();
 
   // Alice gets the request live and answers in the chat, with her discoveries.
   await alice.goto(APP);
@@ -542,7 +542,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await noWorld(alice);
 
   // Bob finds the answers in the chat, live.
-  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).click();
+  await bob.locator('.chatRow', { hasText: 'Alice Test' }).click();
   for (const x of [...chosen, /tiktok/i]) await bob.locator('.msg.them .chatCard', { hasText: x }).first().waitFor({ timeout: 10000 });
   await bob.locator('.msg.them .bubble', { hasText: 'Da non perdere!' }).waitFor();
   await bob.locator('.msg.them .bubble', { hasText: 'lampredotto' }).waitFor();
@@ -551,7 +551,6 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByLabel('Scrivi un messaggio').press('Enter');
   await bob.locator('.msg.me .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor();
   await alice.locator('.msg.them .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor({ timeout: 10000 });
-  assert.equal(await bob.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).count(), 0, 'who asks only chats');
   await shot(bob, '09d-answers');
   await bob.locator('.chatCard', { hasText: chosen[0] }).click();
   await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
@@ -565,7 +564,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
   await bob.getByRole('button', { name: /Chiedi consigli ai tuoi amici/ }).click();
-  await bob.locator('.chatRow', { hasText: 'Firenze, a maggio' }).getByText(/Tu: Ciao Alice/).waitFor();
+  await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: Ciao Alice/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
   await close(bob);
