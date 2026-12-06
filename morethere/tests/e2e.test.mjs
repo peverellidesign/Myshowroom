@@ -48,6 +48,8 @@ const openFriendPage = async (page, name) => {
   await page.getByRole('button', { name: /^I tuoi amici/ }).click();
   await page.locator('.friendRow', { hasText: name }).first().click();
 };
+// Your Circle → Occasioni e regali (no longer a tab of its own).
+const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('button', { name: /^Occasioni e regali/ }).click(); };
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 10000 });
 const close = async page => {
   const exit = page.getByRole('button', { name: 'Chiudi procedura', exact: true });
@@ -434,26 +436,22 @@ test('More for you arrives in real time', async () => {
   const bob = people.bob.page;
   await close(alice);
   await alice.locator('.item', { hasText: 'example.org' }).getByRole('button', { name: /^More for you/ }).click();
-  await alice.getByRole('heading', { name: 'A quale amico?' }).waitFor();
-  // Only friends and other apps here: adding people happens in Your Circle.
-  assert.equal(await alice.getByRole('button', { name: 'Aggiungi', exact: true }).count(), 0);
+  // One sheet: who, an optional message, send. Only friends and other apps here.
+  const sheet = alice.getByRole('dialog', { name: /^Manda «/ });
+  await sheet.waitFor();
+  assert.equal(await sheet.getByRole('button', { name: 'Aggiungi', exact: true }).count(), 0);
   await shot(alice, '07b-more-for-you-friend');
-  await alice.getByRole('button', { name: 'Bob Test', exact: true }).click();
-  assert.equal(await alice.getByRole('button', { name: 'Bob Test', exact: true }).getAttribute('aria-pressed'), 'true');
-  await alice.getByRole('button', { name: /Avanti/ }).click();
-  // Opening a memory is a permission: Alice decides what Bob can do with it, next to the dedication.
-  await alice.getByLabel('LA TUA DEDICA').fill('Ci andiamo insieme?');
+  await sheet.getByRole('button', { name: 'Bob Test', exact: true }).click();
+  assert.equal(await sheet.getByRole('button', { name: 'Bob Test', exact: true }).getAttribute('aria-pressed'), 'true');
+  await sheet.getByLabel('Messaggio').fill('Ci andiamo insieme?');
+  // Permissions are one tap away, off by default.
+  await sheet.getByRole('button', { name: /Permessi: solo da vedere/ }).click();
   await turnOn(alice, 'Bob può salvarne una copia');
-  // The chevron at the top goes back one step, and forward again.
-  await alice.getByRole('button', { name: /^Indietro/ }).click();
-  await alice.getByRole('heading', { name: 'A quale amico?' }).waitFor();
-  await alice.getByRole('button', { name: /Avanti/ }).click();
-  await alice.getByLabel('LA TUA DEDICA').waitFor();
   await shot(alice, '08-more-for-you');
   await noWorld(alice);
-  await alice.getByRole('button', { name: 'Apri a Bob' }).click();
-  await alice.getByRole('heading', { name: 'Fatto.' }).waitFor();
-  await alice.getByText('Resta nella tua raccolta').waitFor();
+  await sheet.getByRole('button', { name: 'Manda a Bob' }).click();
+  await toast(alice, 'Mandato a Bob');
+  await sheet.waitFor({ state: 'detached' });
   // Bob has not reloaded: the badge comes from realtime sync.
   await bob.locator('.tab .badge').waitFor({ timeout: 10000 });
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
@@ -773,7 +771,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await shot(bob, '11z-insight-alice');
   await bob.waitForTimeout(800);
   assert.equal(await bob.locator('.giftItem').count(), 0, 'no wish before consent');
-  await alice.getByRole('button', { name: 'Discover', exact: true }).click();
+  await openOccasions(alice);
   // No wish-list section: the sticker under the post is enough. Consent and birthday live in the Profile.
   assert.equal(await alice.getByText('La tua lista dei desideri').count(), 0);
   await alice.getByRole('button', { name: 'Il mio profilo' }).click();
@@ -783,7 +781,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await alice.getByLabel('COMPLEANNO').fill(`1990-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   await toast(alice, 'Compleanno salvato');
   // Bob, in Regali: Alice's birthday is coming, her wish is there, he books it.
-  await bob.getByRole('button', { name: 'Discover', exact: true }).click();
+  await openOccasions(bob);
   const occasion = bob.getByRole('button', { name: /^Compleanno di Alice Test, tra 5 giorni/ });
   await occasion.getByText(/🎁 1 desiderio/).waitFor({ timeout: 10000 });
   await shot(bob, '12-more-of-you');
@@ -810,23 +808,17 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await shot(alice, '12b-reaction-news');
   await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
   // Match: Alice's discovery that Bob wants too, with a way to propose it to him.
-  await alice.getByRole('button', { name: 'Discover', exact: true }).click();
+  await openOccasions(alice);
   await alice.getByRole('button', { name: /^Tu e Bob Test: 1 cosa in comune/ }).click();
   const match = alice.locator('.matchCard', { hasText: 'example.org' });
   await match.getByText('Bob ✈️ ci voglio andare').waitFor({ timeout: 10000 });
   await shot(alice, '12d-match');
-  // «Proponi a Bob» goes straight to the dedication for Bob, no list of friends.
+  // «Proponi a Bob» opens the send sheet with Bob already chosen: one tap sends.
   await match.getByRole('button', { name: /Proponi a Bob/ }).click();
-  await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
-  await alice.getByText('per Bob. Due parole bastano').waitFor();
-  assert.equal(await alice.getByRole('heading', { name: 'A quale amico?' }).count(), 0);
-  // Back goes to where you came from (More of you), not to the steps that were skipped.
-  await alice.getByRole('button', { name: /^Indietro/ }).click();
-  await match.getByRole('button', { name: /Proponi a Bob/ }).waitFor();
-  assert.equal(await alice.getByRole('heading', { name: 'Quale scoperta vuoi mandare?' }).count(), 0);
-  await match.getByRole('button', { name: /Proponi a Bob/ }).click();
-  await alice.getByRole('heading', { name: 'Vuoi aggiungere una dedica?' }).waitFor();
-  await alice.getByRole('button', { name: 'Chiudi procedura' }).click();
+  const propose = alice.getByRole('dialog', { name: /^Manda «/ });
+  assert.equal(await propose.getByRole('button', { name: 'Bob Test', exact: true }).getAttribute('aria-pressed'), 'true');
+  await propose.getByRole('button', { name: 'Manda a Bob' }).waitFor();
+  await propose.getByRole('button', { name: 'Chiudi' }).click();
   // Closing the flow returns to the match page it started from.
   await alice.locator('.opinion', { hasText: 'Ci voglio andare' }).waitFor();
   await shot(alice, '12c-more-of-bob');
@@ -856,7 +848,7 @@ test('share to morethere from another app, and from morethere to other apps', as
   await alice.locator('.item', { hasText: 'example.org' }).first().getByRole('button', { name: /^More for you/ }).click();
   // One tap on "Fuori app" opens the phone's share sheet.
   await alice.getByRole('button', { name: 'Fuori app', exact: true }).click();
-  await alice.getByRole('heading', { name: 'Condiviso.' }).waitFor();
+  await toast(alice, "Condiviso con un'altra app");
   const shared = await alice.evaluate(() => window.__shared);
   assert.equal(shared.length, 1);
   assert.match(shared[0].text, /example\.org\/da-instagram/);
@@ -867,10 +859,10 @@ test('share to morethere from another app, and from morethere to other apps', as
   const card = alice.locator('.item', { hasText: 'Trattoria da Mario' }).first();
   const original = await card.locator('.preview img').getAttribute('src');
   await card.getByRole('button', { name: /^More for you/ }).click();
-  await alice.waitForFunction(() => document.querySelector('.chosenItem'));
+  await alice.waitForFunction(() => document.querySelector('.sendSheet'));
   await alice.waitForTimeout(1500); // the marked copy is prepared in the background
   await alice.getByRole('button', { name: 'Fuori app', exact: true }).click();
-  await alice.getByRole('heading', { name: 'Condiviso.' }).waitFor();
+  await toast(alice, "Condiviso con un'altra app");
   const marks = await alice.evaluate(async (src) => {
     // Brightness in the bottom-right corner, where the mark goes, before and after.
     const corner = async blob => { const b = await createImageBitmap(blob); const c = new OffscreenCanvas(b.width, b.height); const x = c.getContext('2d'); x.drawImage(b, 0, 0); const w = Math.round(b.width * 0.35), h = Math.round(b.height * 0.08); const d = x.getImageData(b.width - w, b.height - h, w, h).data; let white = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) white++; return white; };

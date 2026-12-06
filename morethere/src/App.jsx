@@ -32,7 +32,7 @@ function Sortable({ id, children }) {
 const MoreOfMeIcon = ({ size = 22 }) => <UserRoundPlus size={size} strokeWidth={1.5} />;
 // Stickers: how you feel about a discovery. Friends who can see it see your reaction.
 const STICKERS = [['adoro', '😍', 'Lo adoro', 'Adoro'], ['mah', '🤔', 'Mah', 'Mah'], ['no', '👎', 'Non fa per me', 'No'], ['andare', '✈️', 'Ci voglio andare', 'Ci vado'], ['fame', '🤤', 'Che fame', 'Fame'], ['provare', '📌', 'Da provare', 'Prova']];
-// Holidays everyone gives presents for, shown in Discover when they are close (days).
+// Holidays everyone gives presents for, shown in Occasioni e regali when they are close (days).
 // Fixed or computed each year. "gift": a present for each friend; "plan": something to do together.
 const nthWeekday = (y, m, wd, n) => { const d = new Date(y, m, 1); d.setDate(1 + ((wd - d.getDay() + 7) % 7) + (n - 1) * 7); return d; };
 const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31); return new Date(y, mo - 1, ((h + l - 7 * m + 114) % 31) + 1); };
@@ -51,7 +51,7 @@ const nextHoliday = h => { const now = new Date(); const today = new Date(now.ge
 const STICKER = Object.fromEntries(STICKERS.map(([k, e, l]) => [k, { e, l }]));
 const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
 // The tabs at the bottom: your world, your people, you.
-const ROOTS = ['home', 'circle', 'gifts', 'profile'];
+const ROOTS = ['home', 'circle', 'profile'];
 // Screens that are a flow of their own (a wizard): the tab bar steps aside.
 // Chiedi consigli: quick chips that turn "Firenze" into a clear question.
 const ASK_INTENTS = [['eat', '🍝', 'Dove mangiare', 'a'], ['drink', '🍸', 'Un aperitivo', 'a'], ['coffee', '☕', 'Un buon caffè', 'a'], ['see', '🏛️', 'Cosa vedere', 'a'], ['sleep', '🛏️', 'Dove dormire', 'a'], ['gift', '🎁', 'Un regalo', 'per']];
@@ -249,7 +249,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
-  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [ansMore, setAnsMore] = useState(false);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -557,13 +557,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   useEffect(() => {
     setExtFile(null);
-    const url = screen === 'thought' ? photoUrls[selected?.image_path] : null;
+    const url = screen === 'thought' || sendItem ? photoUrls[selected?.image_path] : null;
     if (!url) return;
     let alive = true;
     // The copy that travels outside carries the morethere mark.
     fetch(url).then(r => r.blob()).then(b => watermark(b).catch(() => b)).then(b => alive && setExtFile(new File([b], 'morethere.jpg', { type: b.type || 'image/jpeg' }))).catch(() => {});
     return () => { alive = false; };
-  }, [screen, selected?.image_path, photoUrls]);
+  }, [screen, selected?.image_path, photoUrls, sendItem]);
 
   // Something shared to morethere from another app (Instagram, browser, photos…).
   const handledShare = useRef(false);
@@ -824,6 +824,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   // ---- thought of you ---------------------------------------------------------
   const startMoreForYou = ({ item = null, personId = '' } = {}) => {
+    // A discovery in hand: one sheet — who, an optional message, send.
+    if (item) { setSelected(item); setMessage(''); setThoughtAi(false); setThoughtSave(false); setSendOpts(false); setSendTo(personId ? [personId] : []); setSendItem(item); return; }
     setSelected(item); setMessage(''); setRecipient(''); setForSearch('');
     setRecipientId(personId || accepted[0]?.other.id || ''); setThoughtAi(false); setThoughtSave(false);
     // Discovery and friend already chosen (e.g. «Proponi a Beatrice»): straight to the dedication.
@@ -841,6 +843,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     }
     return shareOut();
   };
+  const sendNow = async () => {
+    if (!sendItem || !sendTo.length) return;
+    const names = sendTo.map(id => firstName(personById(id)));
+    const ok = await run(async () => { for (const id of sendTo) await api.sendThought({ recipientId: id, itemId: sendItem.id, message: message.trim(), allowAi: thoughtAi, allowSave: thoughtSave }); return true; }, `Mandato a ${names.length > 2 ? `${names.length} amici` : names.join(' e ')}`);
+    if (ok) { setSendItem(null); setSendTo([]); setMessage(''); play('sent'); refreshThoughts(); }
+  };
   // Outside morethere: hand it to the phone's share sheet (WhatsApp, Instagram, Mail…).
   // Called directly from the tap, so the phone allows the share sheet to open.
   const shareOut = async () => {
@@ -856,7 +864,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       try { await navigator.clipboard.writeText(text); toast('Testo copiato: incollalo nell\'app che preferisci'); } catch { return toast('Condivisione non riuscita'); }
     }
     setNotes(v => [{ id: crypto.randomUUID(), recipient: recipient.trim() || 'Fuori da morethere', message: message.trim(), item: { title: selected.title, url: selected.url, note: selected.note }, created: Date.now() }, ...v]);
-    setForDone('out');
+    if (sendItem) { setSendItem(null); toast('Condiviso con un\'altra app'); } else setForDone('out');
   };
 
   // ---- their worlds -------------------------------------------------------------
@@ -1338,7 +1346,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Discover', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat e consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat e consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -1393,7 +1401,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return () => el.removeEventListener('scroll', on, true);
   }, [screen]);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Discover', occasion: 'Occasione', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Chat', wishes: 'Desideri', friends: 'Amici' };
+  const NAMES = { home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Occasioni', occasion: 'Occasione', match: 'Match', insight: 'Insight', gift: 'Regali', advice: 'Chat', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -1442,7 +1450,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
     { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: news },
-    { id: 'gifts', label: 'Discover', aria: 'Discover', icon: <Compass size={23} strokeWidth={1.6} /> },
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -1495,6 +1502,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {worldInvites.length > 0 && <span className="frNew countNew" aria-hidden="true">{worldInvites.length}</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />
       </button></section>}
+      {social && accepted.length > 0 && (() => { const { occasions, groups } = discoverData(); const next = occasions[0]; const soon = occasions.filter(o => o.n <= 7).length;
+        const line = next ? `${next.emoji} ${next.kind === 'bday' ? firstName(next.people[0]) : next.title} ${whenLabel(next.n).toLowerCase()}${occasions.length > 1 ? ` · altre ${occasions.length - 1}` : ''}` : groups.length ? `${groups.length} ${groups.length === 1 ? 'match' : 'match'} con i tuoi amici` : 'Compleanni, feste e idee regalo';
+        return <section className="block"><button className="friendsEntry door" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} onClick={() => setScreen('gifts')}>
+          <span className="doorArt" aria-hidden="true">{fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '')}</span>
+          <span className="frText"><em className="doorEyebrow">For them</em><strong>Occasioni e regali</strong><small>{line}</small></span>
+          {soon > 0 && <span className="frNew countNew" aria-hidden="true">{soon}</span>}
+          <ChevronRight size={18} className="frGo" aria-hidden="true" />
+        </button></section>; })()}
 
       </main>}
     {screen === 'friend' && friend && <main><div className="personHero centered heroBand">{photoUrls[friend.avatar_path] && <span className="heroBg" aria-hidden="true" style={{ backgroundImage: `url(${photoUrls[friend.avatar_path]})` }} />}{enlargeable(friend) ? <button className="faceBtn" aria-label={`Ingrandisci la foto di ${nameOf(friend)}`} onClick={() => enlarge(friend)}><span className="av big" aria-hidden="true">{face(friend)}</span></button> : <span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1><p className="muted">@{friend.handle}</p>{friend.subtitle && <p className="personSub">{friend.subtitle}</p>}
@@ -1507,7 +1522,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {(() => { const nm = matchesWith(friend).length; const nw = friendWishes?.length || 0; const bits = [nm && `${nm} ${nm === 1 ? 'cosa' : 'cose'} in comune`, nw && `${nw} ${nw === 1 ? 'desiderio' : 'desideri'}`, friend.birthday && `🎂 ${fmtDay(friend.birthday)}`].filter(Boolean);
           return <section className="block"><button className="friendsEntry door" aria-label={`Insight su ${firstName(friend)}`} onClick={() => openInsight(friend)}>
             <span className="doorArt" aria-hidden="true">{fan(emojiTiles(['😍', '🧭', '🎁']))}</span>
-            <span className="frText"><em className="doorEyebrow">Discover</em><strong>Insight su {firstName(friend)}</strong><small>{bits.length ? bits.join(' · ') : 'In comune e idee regalo'}</small></span>
+            <span className="frText"><em className="doorEyebrow">Insight</em><strong>Insight su {firstName(friend)}</strong><small>{bits.length ? bits.join(' · ') : 'In comune e idee regalo'}</small></span>
             <ChevronRight size={18} className="frGo" aria-hidden="true" />
           </button></section>; })()}
         {(() => { const tl = chatTimeline(friend.id); const x = tl[tl.length - 1]; const n = chatUnread(friend.id);
@@ -1855,7 +1870,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const rest = occasions.filter(o => o !== hero);
         const openOcc = o => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key));
         const occLine = o => (o.kind === 'bday' ? [whenLabel(o.n), ...giftBits(o.people[0])].join(' · ') : `${whenLabel(o.n)} · ${o.line}`);
-        if (!friends.length) return fanEmpty(['🎂', '🎁', '🎄'], 'Discover si accende con gli amici', 'Aggiungi i tuoi amici: qui troverai i loro compleanni, le feste in arrivo, i regali giusti e le cose che volete fare insieme.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>);
+        if (!friends.length) return fanEmpty(['🎂', '🎁', '🎄'], 'Le occasioni arrivano con gli amici', 'Aggiungi i tuoi amici: qui troverai i loro compleanni, le feste in arrivo, i regali giusti e le cose che volete fare insieme.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>);
         return <>
           {hero && <section className="block">
             <button type="button" className="occHero" aria-label={`${hero.kind === 'bday' ? `Compleanno di ${nameOf(hero.people[0])}` : hero.title}, ${whenLabel(hero.n).toLowerCase()}`} onClick={() => openOcc(hero)}>
@@ -1894,7 +1909,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {(() => {
         const { occasions, matchN, giftBits } = discoverData();
         const o = occasions.find(x => x.key === occKey);
-        if (!o) return fanEmpty(['🎁', '🎉', '🫶'], 'Questa festa è passata', 'Torna su Discover per vedere le prossime occasioni.');
+        if (!o) return fanEmpty(['🎁', '🎉', '🫶'], 'Questa festa è passata', 'Torna a Occasioni e regali per vedere le prossime.');
         return <>
           <div className="occHero static">
             <span className="occTop">{dateTile(o)}<span className="occWhen">{whenLabel(o.n)}</span></span>
@@ -2015,6 +2030,28 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     {invite && <div className="overlay" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-label="Invito"><UserRoundCheck size={28} />{invite.invalid ? <><h2>Invito non disponibile</h2><p className="muted">Questo link non è valido, è scaduto o è già stato usato. Chiedi un nuovo invito.</p><button className="pill dark wide" onClick={() => { setInvite(null); onInviteHandled?.(); }}>Ok</button></> : <><h2>{invite.inviter_name} ti invita nel suo Circle</h2><p className="muted">Accettando diventerete connessi. Nessuno dei due vedrà nulla dell'altro finché non sceglierete di condividerlo.</p><button className="pill dark wide" disabled={busy} onClick={acceptInvite}>Accetta</button><button className="pill outline wide" onClick={() => { setInvite(null); onInviteHandled?.(); }}>Non ora</button></>}</div></div>}
 
     {!FLOWS.includes(screen) && <nav className="tabbar" aria-label="Sezioni">{tabs.map(t => <button key={t.id} className={'tab' + (tab === t.id ? ' on' : '')} aria-label={t.aria} aria-current={tab === t.id ? 'page' : undefined} onClick={() => goTab(t.id)}><span className="tabIcon">{t.icon}{t.badge > 0 && <span className="badge">{t.badge}</span>}</span><span className="tabLabel">{t.label}</span></button>)}</nav>}
+    {sendItem && (() => {
+      const it = sendItem; const kw = keyWords(`${it.title} ${it.note || ''}`);
+      // Smart order: friends who saved or wish for something alike first, then the ones you talk to most recently.
+      const fits = p => { if (!kw.length) return 0; return [...(friendItemsOf[p.id] || []), ...(wishesOf[p.id] || [])].filter(i => { const t = fold(`${i.title} ${i.note || ''}`); return kw.some(w => t.includes(w)); }).length; };
+      const lastAt = p => chatTimeline(p.id).slice(-1)[0]?.at || '';
+      const people = accepted.map(c => c.other).map(p => ({ p, f: fits(p), at: lastAt(p) })).sort((a, b) => (b.f - a.f) || (b.at > a.at ? 1 : b.at < a.at ? -1 : 0));
+      const one = sendTo.length === 1 ? firstName(personById(sendTo[0])) : '';
+      return <div className="overlay" role="presentation" onClick={() => setSendItem(null)}><div className="modal sheet sendSheet" role="dialog" aria-modal="true" aria-label={`Manda «${it.title}»`} onClick={e => e.stopPropagation()}>
+        <div className="sendHead"><span className="sendThumb">{photoUrls[it.image_path] ? <Photo url={photoUrls[it.image_path]} /> : (it.url ? <Link2 size={18} /> : <PenLine size={18} />)}</span><span className="frText"><strong>{it.title}</strong><small>{it.url ? hostOf(it.url).replace(/^www\./, '') : 'Una tua scoperta'}</small></span><button className="close" aria-label="Chiudi" onClick={() => setSendItem(null)}><X /></button></div>
+        {social && accepted.length ? <div className="pickRow sendPeople" role="group" aria-label="A chi">
+          {people.map(({ p, f }) => { const on = sendTo.includes(p.id); return <button key={p.id} type="button" className={'pick' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => setSendTo(v => (on ? v.filter(x => x !== p.id) : [...v, p.id]))}><span className="av" aria-hidden="true">{face(p)}{on && <span className="avCheck"><Check size={13} /></span>}</span><span className="pn">{firstName(p)}</span>{f > 0 && <span className="knows" aria-hidden="true">✨ fa per lui/lei</span>}</button>; })}
+          <button type="button" className="pick" aria-label="Fuori app" onClick={shareOut}><span className="av" aria-hidden="true"><Share size={17} /></span><span className="pn">Altre app</span></button>
+        </div> : <p className="hint">Non hai ancora amici su morethere: puoi mandarlo con un'altra app.</p>}
+        {social && accepted.length > 0 && <>
+          <input className="sendMsg" aria-label="Messaggio" maxLength={1000} placeholder={one ? `Due parole per ${one}? (facoltativo)` : 'Aggiungi un messaggio (facoltativo)'} value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendNow()} />
+          {sendOpts ? <div className="wizSwitches"><Toggle checked={thoughtSave} onChange={setThoughtSave} label={one ? `${one} può salvarne una copia` : 'Possono salvarne una copia'} /><Toggle checked={thoughtAi} onChange={setThoughtAi} label={one ? "Può usarlo con l'AI" : "Possono usarlo con l'AI"} /></div>
+            : <button type="button" className="textlink sendMore" onClick={() => setSendOpts(true)}>Permessi: {thoughtSave ? 'può salvarne una copia' : 'solo da vedere'}{thoughtAi ? ' · con l\'AI' : ''} · Cambia</button>}
+          <button type="button" className="pill dark wide" disabled={busy || !sendTo.length} onClick={sendNow}><Send size={16} /> {sendTo.length ? `Manda a ${sendTo.length > 2 ? `${sendTo.length} amici` : sendTo.map(id => firstName(personById(id))).join(' e ')}` : 'Scegli a chi mandarlo'}</button>
+        </>}
+        {(!social || !accepted.length) && <button type="button" className="pill dark wide" onClick={shareOut}><Share size={16} /> Manda con un'altra app</button>}
+      </div></div>;
+    })()}
     {notice && <div className="toast" role="status"><Check size={17} />{notice}</div>}
   </div>;
 }

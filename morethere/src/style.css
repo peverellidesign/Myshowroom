@@ -1728,3 +1728,30 @@ button:disabled,.pill:disabled{opacity:.38;filter:saturate(.6)}
 .askInChat .askPreview{margin:0}
 .chatBar .askBtn.on{background:var(--ink);color:#fff}
 .chatBar.asking{box-shadow:0 0 0 1.5px var(--ink)}
+
+/* Titles speak with the logo's voice: the same sans, bold, tight. (Replaces the Bodoni trial.) */
+:root{--serif:var(--sans)}
+.headTitle h1.brand,main h1,.occTitle,.fanEmpty strong,.spacesEmpty strong,.heroTitle h1{font-family:var(--sans);font-weight:700;letter-spacing:-.025em;font-style:normal}
+.headTitle h1.brand{font-size:30px;line-height:1.1}
+main h1{font-size:28px;line-height:1.15}
+.personHero h1,.matchHero h1{font-size:26px}
+.occTitle{font-size:22px;line-height:1.2}
+.fanEmpty strong,.spacesEmpty strong{font-size:19px;letter-spacing:-.02em}
+.item.disc .preview .phLetter,.ideaArt b,.matchCard .wishImg b{font-family:var(--sans);font-weight:700}
+.item.disc .preview .phLetter{font-size:40px;letter-spacing:-.02em}
+.ideaArt b{font-size:44px}
+@media(min-width:820px){.headTitle h1.brand{font-size:34px}main h1{font-size:32px}}
+
+/* One-step send */
+.sendSheet{gap:14px}
+.sendHead{display:flex;align-items:center;gap:12px}
+.sendHead .frText{flex:1;min-width:0}
+.sendHead .frText strong{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sendHead .frText small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.sendHead .close{align-self:flex-start}
+.sendThumb{flex:none;width:52px;height:52px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:var(--sand);color:var(--muted)}
+.sendThumb img{width:100%;height:100%;object-fit:cover}
+.sendPeople{margin:2px -25px 0;padding:4px 25px 6px}
+.sendMsg{width:100%;border:1px solid var(--line);border-radius:16px;background:var(--sand-2);padding:14px 15px;font-size:16px;outline:none}
+.sendMsg:focus{background:#fff;border-color:var(--ink-2);box-shadow:0 0 0 4px rgba(36,32,28,.07)}
+.sendMore{padding:2px 2px;font-size:13px;color:var(--muted)}
