@@ -1825,3 +1825,36 @@ main h1{font-size:28px;line-height:1.15}
 .toggle.withIcon>span:not(.setIco){flex:1;min-width:0}
 .setRow input[type=date]{max-width:150px}
 .idBand{background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.18) 14px 28px),radial-gradient(120% 160% at 50% 0%,#f9e7dd 0%,#efcdbb 100%)}
+
+/* =====================================================================
+   Scoperte that surprise: «Te lo ricordi?» resurfaces one discovery a day,
+   collections get their own colour, link previews stop being beige.
+   ===================================================================== */
+.rediscover{position:relative;display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:stretch;margin:4px 0 22px;padding:10px;border-radius:26px;background:linear-gradient(135deg,#fff 0%,var(--hs) 100%);box-shadow:0 0 0 1px color-mix(in srgb,var(--h2) 60%,var(--line)),0 18px 36px -24px color-mix(in srgb,var(--hi) 60%,transparent);animation:rdIn .5s var(--ease-out) both}
+@keyframes rdIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.rdMedia{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;min-height:150px;background:radial-gradient(120% 140% at 50% 0%,var(--h1),var(--h2))}
+.rdMedia img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rdMedia::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.rdArt{position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.2) 14px 28px)}
+.rdArt b{font-size:54px;font-weight:700;letter-spacing:-.03em;color:var(--hi);opacity:.85}
+.rdBody{display:flex;flex-direction:column;min-width:0;padding:4px 2px 2px}
+.rdEyebrow{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--hi)}
+.rdTitle{margin:6px 0 4px;border:0;background:none;padding:0;text-align:left;font-size:19px;font-weight:700;letter-spacing:-.025em;line-height:1.2;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rdMeta{font-size:12.5px;color:var(--muted);line-height:1.35}
+.rdActs{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:12px}
+.rdActs .pill.small{min-height:38px;padding:0 14px;font-size:12.5px;flex:1}
+.rdNext{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--h1);color:var(--hi);transition:transform var(--dur-2) var(--ease-out)}
+.rdNext:active{transform:rotate(-120deg) scale(.92)}
+@media(max-width:360px){.rediscover{grid-template-columns:112px 1fr}}
+/* link previews: a colour of the palette per site */
+.item.disc .preview.linkTile[class*=hue]{background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.18) 14px 28px),radial-gradient(120% 140% at 50% 0%,var(--h1) 0%,var(--h2) 100%)}
+.item.disc .preview.linkTile[class*=hue] .phLink{color:var(--hi)}
+.item.disc .preview.linkTile[class*=hue] .phLetter{color:var(--hi)}
+/* collections: a colour dot before the name */
+.shelfDot{flex:none;width:10px;height:10px;border-radius:50%;background:linear-gradient(160deg,var(--h2),var(--hi));box-shadow:0 0 0 3px var(--h1);margin-right:2px}
+.shelfTitle{align-items:center}
+/* cards lift a little and the photo breathes when you touch them */
+.item.disc .preview{transition:transform var(--dur-3) var(--ease-out),box-shadow var(--dur-2) ease}
+.item.disc:active .preview{transform:scale(.97)}
+@media(hover:hover){.item.disc:hover .preview{transform:translateY(-3px);box-shadow:0 18px 30px -20px rgba(36,32,28,.45)}}
+.rdActs .pill.small{white-space:nowrap}
