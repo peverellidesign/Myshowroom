@@ -1759,3 +1759,26 @@ main h1{font-size:28px;line-height:1.15}
 .newChatBtn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--ink-grad);color:#fff;font-size:13.5px;font-weight:700;box-shadow:var(--ink-shadow)}
 .newChatSheet{gap:14px}
 .newChatSheet .friendList{display:grid;gap:8px;max-height:52vh;overflow-y:auto}
+
+/* =====================================================================
+   Circle with character: each door has its own colour, taken from
+   Italian materials — Siena terracotta, della Robbia blue, sage, ochre —
+   and the art panel carries the faint bands of Siena's striped marble.
+   The same colour follows the door's world (friend page, chat, spaces).
+   ===================================================================== */
+.hueTerra{--h1:#f9ebe3;--h2:#efcfbf;--hi:#a24a33;--hs:#fdf5f1}
+.hueSky{--h1:#eaf1f8;--h2:#cfdced;--hi:#3a5d8a;--hs:#f5f8fc}
+.hueSage{--h1:#edf2e6;--h2:#d3e0c8;--hi:#4f6d47;--hs:#f6f9f3}
+.hueOchre{--h1:#faf2de;--h2:#efdcb0;--hi:#8a6215;--hs:#fdf9ef}
+.door[class*=hue]{background:linear-gradient(180deg,#fff 55%,var(--hs) 100%);box-shadow:0 0 0 1px color-mix(in srgb,var(--h2) 55%,var(--line)),0 14px 30px -20px color-mix(in srgb,var(--hi) 55%,transparent)}
+.door[class*=hue] .doorEyebrow{color:var(--hi)}
+.door[class*=hue] .frGo{background:var(--h1);color:var(--hi);border-radius:50%}
+.circlePage .door[class*=hue] .doorArt,.door[class*=hue] .doorArt{position:relative;overflow:hidden;background:
+  repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.22) 14px 28px),
+  radial-gradient(120% 140% at 50% 0%,var(--h1) 0%,var(--h2) 100%)}
+.door[class*=hue] .doorArt::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -18px 30px -24px color-mix(in srgb,var(--hi) 60%,transparent);pointer-events:none}
+.door[class*=hue] .doorArt>*{position:relative;z-index:1}
+.door[class*=hue]:hover{box-shadow:0 0 0 1px var(--h2),0 18px 36px -20px color-mix(in srgb,var(--hi) 60%,transparent)}
+/* friend faces and tiles stand out on colour */
+.hueTerra .doorArt .faceStack .av,.hueTerra .doorArt .av{box-shadow:0 0 0 4px rgba(255,255,255,.85),0 12px 24px -12px rgba(120,50,30,.5)}
+.circlePage .door .frText strong{letter-spacing:-.025em}
