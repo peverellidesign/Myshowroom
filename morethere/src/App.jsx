@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye,
+  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
@@ -249,7 +249,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
-  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [ansMore, setAnsMore] = useState(false);
+  const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [newChatOpen, setNewChatOpen] = useState(false); const [newChatQ, setNewChatQ] = useState(''); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -1852,13 +1852,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
           return { p, last: x.at, preview, fresh: chatUnread(p.id) }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
-        return <section className="block"><div className="blockHead"><h2>Chat</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}</div>
+        return <section className="block"><div className="blockHead"><h2>Chat</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
           {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
             <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
             <span className="chatSide"><small>{fmtAgo(last)}</small>{fresh > 0 && <span className="frNew countNew">{fresh}</span>}</span>
-          </button>)}</div> : !friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.')}
-          {quiet.length > 0 && <><div className="pickLabel">Scrivi a</div><div className="pickRow" role="group" aria-label="Inizia una chat">{quiet.map(p => <button key={p.id} type="button" className="pick" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}</span><span className="pn">{firstName(p)}</span></button>)}</div></>}
+          </button>)}</div> : fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', friends.length ? 'Tocca «Nuova chat» per scrivere a un amico e mandargli le tue scoperte.' : 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', friends.length ? <button type="button" className="pill dark" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} /> Nuova chat</button> : <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
+          {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
+            return <div className="overlay" role="presentation" onClick={() => setNewChatOpen(false)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Nuova chat" onClick={e => e.stopPropagation()}>
+              <div className="sheetHead"><h2>Nuova chat</h2><button className="close" aria-label="Chiudi" onClick={() => setNewChatOpen(false)}><X /></button></div>
+              <div className="search"><Search size={19} /><input aria-label="Cerca un amico" placeholder="Cerca un amico" value={newChatQ} onChange={e => setNewChatQ(e.target.value)} /></div>
+              <div className="friendList">{list.map(p => { const has = rows.some(r => r.p.id === p.id); return <button key={p.id} type="button" className="friendRow" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => { setNewChatOpen(false); openChat(p); }}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{has ? 'Continua la chat' : 'Inizia a scrivere'}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>; })}</div>
+              {!list.length && <div className="empty compact">Nessun amico con questo nome.</div>}
+              <button type="button" className="pill outline wide" onClick={() => { setNewChatOpen(false); setShowAddPerson(true); }}><UserRoundPlus size={16} /> Aggiungi un amico</button>
+            </div></div>; })()}
         </section>;
       })()}
     </main>}

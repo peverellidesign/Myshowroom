@@ -482,7 +482,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   assert.match(asked, /lat=43\.77.*lon=11\.25/);
   // The location stays on the Chat page; asking for advice happens inside the chat with a friend.
   assert.equal(await bob.locator('.askComposer').count(), 0, 'no separate request form');
-  await bob.locator('.chatRow, .pick', { hasText: 'Alice' }).first().click();
+  // «Nuova chat» lists every friend, whether you already talk or not.
+  await bob.getByRole('button', { name: 'Nuova chat' }).first().click();
+  await bob.getByRole('dialog', { name: 'Nuova chat' }).getByLabel('Cerca un amico').fill('ali');
+  await bob.getByRole('button', { name: 'Scrivi a Alice Test' }).click();
   await bob.getByRole('button', { name: 'Chiedi un consiglio' }).click();
   // A chip turns the place into a clear question.
   await bob.getByRole('button', { name: /Dove mangiare/ }).click();
