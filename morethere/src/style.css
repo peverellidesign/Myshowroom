@@ -1782,3 +1782,46 @@ main h1{font-size:28px;line-height:1.15}
 /* friend faces and tiles stand out on colour */
 .hueTerra .doorArt .faceStack .av,.hueTerra .doorArt .av{box-shadow:0 0 0 4px rgba(255,255,255,.85),0 12px 24px -12px rgba(120,50,30,.5)}
 .circlePage .door .frText strong{letter-spacing:-.025em}
+
+/* =====================================================================
+   Profile: a personal card. A terracotta band with Siena's bands, the
+   face overlapping it, name and a line about you, three numbers that
+   take you where they count. Settings below, each with its colour tile.
+   ===================================================================== */
+.profilePage .idCard{position:relative;display:grid;justify-items:center;text-align:center;margin:4px 0 22px;padding:0 18px 18px;border-radius:28px;background:linear-gradient(180deg,#fff 0%,#fdf8f5 100%);box-shadow:0 0 0 1px #f0e2da,0 18px 40px -26px rgba(162,74,51,.45);overflow:hidden}
+.idBand{position:absolute;left:0;right:0;top:0;height:96px;background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.22) 14px 28px),radial-gradient(120% 160% at 50% 0%,#f6dccf 0%,#e8bfa9 100%)}
+.idBand::after{content:"";position:absolute;inset:auto 0 0 0;height:30px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.35))}
+.idCard .profileHero{position:relative;margin:44px 0 10px;justify-content:center}
+.idCard .profileHero .av.big{width:104px;height:104px;font-size:38px;box-shadow:0 0 0 5px #fff,0 16px 30px -14px rgba(120,50,30,.55)}
+.idCard .avatarBadge{right:2px;bottom:2px;width:32px;height:32px;box-shadow:0 0 0 3px #fff}
+.idCard h1.idName{margin:2px 0 2px;font-size:26px;letter-spacing:-.025em}
+.idHandle{margin:0;font-size:14px;color:var(--muted)}
+.idBio{margin:10px 0 0;max-width:32ch;font-size:15px;line-height:1.45;color:var(--text-2)}
+.idBioAdd{margin:10px 0 0;border:0;background:none;padding:6px 8px;font-size:14px;font-weight:600;color:#a24a33}
+.idStats{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:18px 0 16px;padding:12px 0;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.idStats button{display:grid;gap:1px;justify-items:center;border:0;background:none;padding:4px 0;min-height:48px;position:relative}
+.idStats button+button::before{content:"";position:absolute;left:0;top:18%;bottom:18%;width:1px;background:var(--line)}
+.idStats b{font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.idStats small{font-size:12px;color:var(--muted)}
+.idStats button:active{transform:scale(.96)}
+.idCard .pill.wide{margin-top:0}
+.photoPanel{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.photoPanel .setLabel{display:grid;gap:2px}
+.photoPanel .setLabel strong{font-size:15px}
+.photoPanel .avatarLinks{display:flex;align-items:center;gap:6px;flex:none}
+/* settings: iOS-like colour tiles from the same palette */
+.setIco{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:17px;background:linear-gradient(160deg,var(--h1),var(--h2));color:var(--hi);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.setLabel.withIcon{display:flex;align-items:center;gap:12px}
+.setLabel.withIcon>span{display:grid;gap:2px;font-weight:600}
+.setLabel.withIcon small{font-weight:400}
+.toggle.withIcon{display:flex;align-items:center;gap:12px}
+.toggle.withIcon>span{flex:1;min-width:0}
+.setGroup{border:0;box-shadow:var(--shadow-1);border-radius:22px}
+.setHead{padding:16px 16px 6px}
+.setRow+.setRow::before{left:60px}
+.setRow input[type=date]{border:1px solid var(--line);background:var(--sand-2);font-weight:600}
+.setRow.danger{color:#9a3b3b;font-weight:500;font-size:14px}
+.toggle.withIcon>.setIco{flex:none}
+.toggle.withIcon>span:not(.setIco){flex:1;min-width:0}
+.setRow input[type=date]{max-width:150px}
+.idBand{background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.18) 14px 28px),radial-gradient(120% 160% at 50% 0%,#f9e7dd 0%,#efcdbb 100%)}

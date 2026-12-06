@@ -91,10 +91,10 @@ const fmtMemory = (iso, short = false) => {
 };
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 
-function Toggle({ checked, onChange, label, hint }) {
+function Toggle({ checked, onChange, label, hint, icon }) {
   return (
-    <label className="toggle">
-      <span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+    <label className={'toggle' + (icon ? ' withIcon' : '')}>
+      {icon}<span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
       <i aria-hidden="true" />
     </label>
@@ -1282,7 +1282,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     if (!profileDraft.first_name.trim()) return toast('Scrivi il tuo nome');
     const display_name = `${profileDraft.first_name.trim()} ${profileDraft.last_name.trim()}`.trim();
     const p = await run(() => api.updateProfile({ ...profileDraft, display_name }), 'Profilo aggiornato');
-    if (p) setProfile(p);
+    if (p) { setProfile(p); setEditOpen(false); }
   };
   const downloadData = async () => {
     const data = await run(() => api.exportMyData());
@@ -1782,23 +1782,34 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         : <div className="panel"><label>ACCESSO</label><div className="choices"><button className={shareMode === 'item' ? 'chosen' : ''} onClick={() => setShareMode('item')}>Alcune raccolte</button><button className={shareMode === 'all' ? 'chosen' : ''} onClick={() => setShareMode('all')}>Tutto il mio archivio</button></div>{signInHint}<button className="pill dark wide" onClick={copyInvite}><Copy size={18} /> Copia riepilogo</button></div>}</main>}
 
     {screen === 'profile' && profileDraft && <main className="profilePage">
-      <div className="profileHero"><span className="avatarEdit">{enlargeable(profile) ? <button className="faceBtn" aria-label="Ingrandisci la tua foto" onClick={() => enlarge(profile)}><span className="av big" aria-hidden="true">{face(profile)}</span></button> : <button className="faceBtn" aria-label="Aggiungi una foto profilo" disabled={busy} onClick={() => avatarInput.current?.click()}><span className="av big" aria-hidden="true">{face(profile)}</span></button>}<button className="avatarBadge" aria-label={profile?.avatar_path ? 'Cambia foto profilo' : 'Aggiungi una foto profilo'} disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={15} /></button></span><input ref={avatarInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="avatar-input" onChange={onAvatarChosen} />
-        <div><h1>{profile?.display_name}</h1><p className="muted">@{profile?.handle}</p><div className="avatarLinks"><button className="textlink" disabled={busy} onClick={() => avatarInput.current?.click()}>{profile?.avatar_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>{profile?.avatar_path && <button className="textlink danger" disabled={busy} onClick={removeAvatar}>Togli</button>}</div></div></div>
-      <p className="hint">La tua foto la vedono solo le persone del tuo Circle e chi condivide uno spazio con te.</p>
-      <button className={'pill wide ' + (editOpen ? 'dark' : 'outline')} aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}><Pencil size={16} /> {editOpen ? 'Chiudi modifica' : 'Modifica profilo'}</button>
+      <section className="idCard">
+        <div className="idBand" aria-hidden="true" />
+        <div className="profileHero"><span className="avatarEdit">{enlargeable(profile) ? <button className="faceBtn" aria-label="Ingrandisci la tua foto" onClick={() => enlarge(profile)}><span className="av big" aria-hidden="true">{face(profile)}</span></button> : <button className="faceBtn" aria-label="Aggiungi una foto profilo" disabled={busy} onClick={() => avatarInput.current?.click()}><span className="av big" aria-hidden="true">{face(profile)}</span></button>}<button className="avatarBadge" aria-label={profile?.avatar_path ? 'Cambia foto profilo' : 'Aggiungi una foto profilo'} disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={15} /></button></span><input ref={avatarInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="avatar-input" onChange={onAvatarChosen} />
+        </div>
+        <h1 className="idName">{profile?.display_name}</h1>
+        <p className="idHandle">@{profile?.handle}</p>
+        {profile?.subtitle ? <p className="idBio">{profile.subtitle}</p> : <button type="button" className="idBioAdd" onClick={() => setEditOpen(true)}>+ Aggiungi due parole su di te</button>}
+        <div className="idStats">
+          <button type="button" onClick={() => goTab('home')}><b>{items.length}</b><small>{items.length === 1 ? 'scoperta' : 'scoperte'}</small></button>
+          <button type="button" onClick={() => { setFriendSearch(''); setScreen('friends'); }}><b>{accepted.length}</b><small>{accepted.length === 1 ? 'amico' : 'amici'}</small></button>
+          <button type="button" onClick={() => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); }}><b>{activeSpaces.length}</b><small>{activeSpaces.length === 1 ? 'spazio' : 'spazi'}</small></button>
+        </div>
+        <button className={'pill wide ' + (editOpen ? 'dark' : 'outline')} aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}><Pencil size={16} /> {editOpen ? 'Chiudi modifica' : 'Modifica profilo'}</button>
+      </section>
       {editOpen && <>
+      <div className="panel photoPanel"><span className="setLabel"><strong>Foto profilo</strong><small>La vedono solo le persone del tuo Circle e chi condivide uno spazio con te.</small></span><div className="avatarLinks"><button type="button" className="pill small outline" disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={14} /> {profile?.avatar_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>{profile?.avatar_path && <button type="button" className="textlink danger" disabled={busy} onClick={removeAvatar}>Togli</button>}</div></div>
       <div className="panel"><div className="nameRow"><div><label htmlFor="pn">NOME</label><input id="pn" maxLength={40} autoComplete="given-name" value={profileDraft.first_name} onChange={e => setProfileDraft({ ...profileDraft, first_name: e.target.value })} /></div><div><label htmlFor="pl">COGNOME</label><input id="pl" maxLength={40} autoComplete="family-name" value={profileDraft.last_name} onChange={e => setProfileDraft({ ...profileDraft, last_name: e.target.value })} /></div></div><label id="pg-l">SESSO</label><div className="seg3" role="radiogroup" aria-labelledby="pg-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={profileDraft.gender === v} className={profileDraft.gender === v ? 'on' : ''} onClick={() => setProfileDraft({ ...profileDraft, gender: v })}>{l}</button>)}</div><label htmlFor="ph">NOME UTENTE</label><input id="ph" maxLength={31} autoCapitalize="none" autoCorrect="off" value={profileDraft.handle} onChange={e => setProfileDraft({ ...profileDraft, handle: e.target.value })} /><label htmlFor="ps">DI COSA TI OCCUPI</label><input id="ps" maxLength={120} placeholder="Travel · Food · Architecture" value={profileDraft.subtitle} onChange={e => setProfileDraft({ ...profileDraft, subtitle: e.target.value })} /><button className="pill dark wide" disabled={busy || !profileDirty} onClick={saveProfile}><Check size={18} /> {profileDirty ? 'Salva' : 'Salvato'}</button></div>
       <p className="hint">Nome e nome utente servono agli amici per trovarti quando ti cercano. La descrizione la vedono solo le persone del tuo Circle e degli spazi condivisi.</p>
       </>}
       <div className="setGroup"><div className="setHead">Preferenze</div>
-        <div className="setRow"><span className="setLabel">🎂 Compleanno<small>Lo vedono i tuoi amici</small></span><input id="pb" type="date" aria-label="COMPLEANNO" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div>
-        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} label="Idee regalo" hint="I tuoi amici vedono le scoperte che hai segnato 🎁 «Lo vorrei in regalo», per farti regali che ti piacciono davvero." /></div>
-        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} label="Suoni" hint="Quando mandi una richiesta d'amicizia, quando viene accettata o quando qualcuno vuole aggiungerti." /></div>
+        <div className="setRow"><span className="setLabel withIcon"><i className="setIco hueOchre" aria-hidden="true">🎂</i><span>Compleanno<small>Lo vedono i tuoi amici</small></span></span><input id="pb" type="date" aria-label="COMPLEANNO" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div>
+        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true">🎁</span>} label="Idee regalo" hint="I tuoi amici vedono le scoperte che hai segnato 🎁 «Lo vorrei in regalo», per farti regali che ti piacciono davvero." /></div>
+        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true">🔔</span>} label="Suoni" hint="Quando mandi una richiesta d'amicizia, quando viene accettata o quando qualcuno vuole aggiungerti." /></div>
       </div>
       <div className="setGroup"><div className="setHead">I tuoi dati</div>
-        <button className="setRow" disabled={busy} onClick={downloadData}><span className="setLabel"><Download size={18} /> Esporta i miei dati<small>Tutto in un file JSON</small></span><ChevronRight size={18} className="frGo" /></button>
-        <a className="setRow" href="/support.html" target="_blank" rel="noopener"><span className="setLabel"><ShieldCheck size={18} /> Supporto e regole d'uso</span><ChevronRight size={18} className="frGo" /></a>
-        <a className="setRow" href="/privacy.html" target="_blank" rel="noopener"><span className="setLabel"><KeyRound size={18} /> Informativa sulla privacy</span><ChevronRight size={18} className="frGo" /></a>
+        <button className="setRow" disabled={busy} onClick={downloadData}><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><Download size={17} /></i><span>Esporta i miei dati<small>Tutto in un file JSON</small></span></span><ChevronRight size={18} className="frGo" /></button>
+        <a className="setRow" href="/support.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><ShieldCheck size={17} /></i><span>Supporto e regole d'uso</span></span><ChevronRight size={18} className="frGo" /></a>
+        <a className="setRow" href="/privacy.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><KeyRound size={17} /></i><span>Informativa sulla privacy</span></span><ChevronRight size={18} className="frGo" /></a>
       </div>
       <div className="setGroup">
         <button className="setRow center" onClick={() => api.signOut()}><LogOut size={18} /> Esci</button>
