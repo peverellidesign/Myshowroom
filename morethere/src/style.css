@@ -1927,3 +1927,39 @@ main h1{font-size:28px;line-height:1.15}
 .homePage .sectionRow{gap:10px}
 .homePage .sectionRow .sectionLabel{white-space:nowrap}
 .homePage .viewToggle button{white-space:nowrap;padding:8px 11px}
+
+/* =====================================================================
+   Scoperte, ritocco: one warm surface from the header down, a floating
+   search, soft chips, bigger cards in every view.
+   ===================================================================== */
+.app:has(>main.homePage){background:radial-gradient(130% 420px at 0% 0%,#fbefe4 0%,rgba(255,255,255,0) 72%),radial-gradient(100% 380px at 100% 60px,#eaf1f8 0%,rgba(255,255,255,0) 70%),#fff}
+.app:has(>main.homePage)>header.rootHead{background:rgba(253,248,243,.72)}
+.app:has(>main.homePage)>main.homePage{background:none}
+.homePage .shelf::after{display:none}
+/* the search floats */
+.homePage .omni{margin:2px 0 10px;gap:10px}
+.homePage .omni input{background:rgba(255,255,255,.92);border:0;border-radius:20px;padding:16px 42px 16px 46px;box-shadow:0 14px 30px -20px rgba(70,50,30,.45),0 0 0 1px rgba(60,45,30,.07)}
+.homePage .omni input:focus{background:#fff;box-shadow:0 16px 34px -18px rgba(70,50,30,.5),0 0 0 2px rgba(36,32,28,.14)}
+.homePage .omniIcon{left:17px}
+.homePage .omni .square{min-width:54px;height:54px;border:0;border-radius:50%;background:var(--ink);color:#fff;box-shadow:0 12px 24px -12px rgba(36,32,28,.7);transition:transform var(--dur-1) var(--ease-out)}
+.homePage .omni .square:active{transform:scale(.92)}
+.homePage .omniClear{right:72px}
+/* soft chips */
+.homePage .chips.quick{padding:8px 0 20px;gap:8px}
+.homePage .chip{border:0;background:rgba(255,255,255,.9);box-shadow:0 8px 18px -14px rgba(70,50,30,.5),0 0 0 1px rgba(60,45,30,.08);padding:11px 16px;font-weight:600}
+.homePage .chip.active{background:var(--ink);color:#fff;box-shadow:0 10px 20px -12px rgba(36,32,28,.8)}
+/* shelf heads */
+.homePage .shelfMore{padding:7px 12px;border-radius:20px;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(60,45,30,.08);font-size:12.5px;font-weight:600}
+.homePage .shelf+.shelf{margin-top:18px}
+/* the grid views (Recenti, Per data) get the same cards */
+.homePage .cards:not(.shelfRow){gap:20px 14px}
+.homePage .cards:not(.shelfRow) .item.disc .preview{height:auto;aspect-ratio:4/5;border-radius:24px;box-shadow:0 22px 30px -24px rgba(36,30,24,.55),0 0 0 1px rgba(36,30,24,.04)}
+.homePage .cards:not(.shelfRow) .discMedia{animation:cardIn .5s var(--ease-out) both}
+/* photos: a hint of depth on top */
+.homePage .item.disc .preview.hasphoto::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 30%,rgba(0,0,0,0) 70%,rgba(0,0,0,.18));pointer-events:none}
+.homePage .item.disc .preview{position:relative}
+.homePage .discSend{z-index:2}
+/* small print */
+.homePage .item.disc .itembody .eyebrow{color:#aaa397;letter-spacing:.09em;font-size:10px}
+.homePage .dragHint{font-size:11.5px;color:#a8a296;margin-top:6px}
+.app:has(>main.homePage):not(.scrolled)>header.rootHead{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
