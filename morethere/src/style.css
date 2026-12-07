@@ -2035,7 +2035,6 @@ label{font-size:14px;font-weight:600;color:var(--ink)}
 .item.disc .itembody .eyebrow,.homePage .item.disc .itembody .eyebrow{font-size:13px;font-weight:400;color:var(--muted)}
 .homePage .sectionRow .sectionLabel{font-size:18px;font-weight:700;color:var(--ink)}
 .setHead{font-size:15px;font-weight:700;color:var(--ink)}
-.doorEyebrow,.door .doorEyebrow,.door[class*=hue] .doorEyebrow{font-size:13px;font-weight:600;color:var(--muted)}
 h2,h3,.blockHead h2,.shelfTitle h3,.homePage .shelfTitle h3{font-weight:700;letter-spacing:-.02em}
 main h1{letter-spacing:-.03em}
 
@@ -2077,13 +2076,10 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .homePage .item.disc .preview.hasphoto::before{content:none}
 .homePage .item.disc .itembody{padding:8px 2px 0}
 .homePage .item.disc .itemtitle{font-size:15px;font-weight:600;letter-spacing:-.01em;margin-top:2px}
-.item.disc .preview.linkTile[class*=hue],.homePage .item.disc .preview.linkTile[class*=hue]{background:var(--h1)}
 .item.disc .preview.linkTile .phLetter,.homePage .item.disc .preview.linkTile .phLetter{font-size:54px;font-weight:700;color:var(--hi);opacity:1}
-.item.disc .preview.noteTile{background:var(--h1)}
 .item.disc .preview.noteTile::before{content:none}
 .item.disc .preview.noteTile .phNote{color:var(--ink);font-weight:500;font-size:14.5px;line-height:1.4;padding:16px 14px}
 .discSend,.homePage .discSend{background:#fff;color:#222;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.shelfDot{display:none}
 .homePage .shelfMore{background:none;box-shadow:none;padding:6px 0;color:#222;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .homePage .shelfTitle .count{color:var(--muted)}
 .homePage .shelfRow .discMedia,.homePage .cards:not(.shelfRow) .discMedia{animation:none}
@@ -2095,8 +2091,6 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .rdCover .rdEyebrow{color:rgba(255,255,255,.92)}
 .rdEyebrow svg{display:none}
 .rdCover .rdMedia img{animation:none}
-.rdPlain .rdMedia{background:var(--h1)}
-.rdPlain .rdArt{background:none}
 .rdPlain .rdArt b{color:var(--h2);background:none;-webkit-background-clip:border-box;background-clip:border-box;animation:none;opacity:1}
 .rdCover .rdActs .pill.small{background:#fff;color:#222;box-shadow:none}
 .rdPlain .rdActs .pill.small{background:#222;color:#fff;box-shadow:none}
@@ -2105,11 +2099,6 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .rediscover{animation:none}
 
 /* ---- Circle: doors with a flat colour picture ---- */
-.door,.door[class*=hue]{background:#fff;box-shadow:0 0 0 1px var(--line);border-radius:18px}
-.door[class*=hue]:hover{box-shadow:0 0 0 1px var(--line-2),0 6px 20px rgba(0,0,0,.06)}
-.circlePage .door[class*=hue] .doorArt,.door[class*=hue] .doorArt{background:var(--h1);border-radius:12px}
-.door[class*=hue] .doorArt::after{content:none}
-.door .frGo,.door[class*=hue] .frGo{background:#f2f2f2;color:#222}
 
 /* ---- Chat: black for you, grey for them ---- */
 .msg.me .bubble{background:#222;box-shadow:none}
@@ -2118,13 +2107,9 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .composer{border-color:var(--line-2)}
 
 /* ---- Profile: one flat band of colour ---- */
-.idBand,.profilePage .idBand{background:#fbe9e1}
-.idBand::after{content:none}
 .profilePage .idCard{background:#fff;box-shadow:0 0 0 1px var(--line);border-radius:20px}
 .idCard .profileHero .av.big{box-shadow:0 0 0 5px #fff}
 .idBioAdd{color:#222;text-decoration:underline;text-underline-offset:3px}
-.personHero.heroBand{background:#f7f7f7}
-.heroBand::after{content:none}
 
 /* ---- initials: clear tints, not beige ---- */
 .ini{background:hsl(var(--h) 60% 92%);color:hsl(var(--h) 45% 32%)}
@@ -2133,3 +2118,28 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .tabbar .tab.on,.tabbar .tab.on .tabLabel{color:#222}
 .tabbar .tab:not(.on){color:#8a8a8a}
 .tabbar .tab.on::before{display:none}
+
+/* =====================================================================
+   Contrade: morethere's own mark. Like Siena's contrade, every friend,
+   collection and space has its colour and its banded flag. The bands
+   (soft white stripes over a flat tint) appear wherever something is
+   yours or someone's: Circle's doors, link and note tiles, the memory
+   of the day, initials, the flag before each collection.
+   ===================================================================== */
+:root{--bands:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.24) 14px 28px)}
+.door[class*=hue] .doorEyebrow{font-size:13px;font-weight:700;color:var(--hi)}
+/* notes: the same banded tint as links, text in ink */
+.item.disc .preview.noteTile,.homePage .item.disc .preview.noteTile{background:var(--bands),var(--h1)}
+/* the memory of the day without a photo: bands and a quiet initial */
+.rdPlain .rdMedia{background:var(--h1)}
+.rdPlain .rdArt{background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 18px,rgba(255,255,255,.3) 18px 36px)}
+.rdPlain .rdArt b{color:color-mix(in srgb,var(--hi) 30%,var(--h1))}
+/* initials: each person's colour, banded like a contrada flag */
+.ini{background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 12.5%,rgba(255,255,255,.34) 12.5% 25%),hsl(var(--h) 58% 88%);color:hsl(var(--h) 48% 28%)}
+/* each collection is introduced by its little flag */
+.shelfDot{display:inline-block;width:16px;height:12px;border-radius:3px;background:repeating-linear-gradient(180deg,var(--h2) 0 3px,var(--hi) 3px 6px);box-shadow:none;margin-right:2px}
+/* Chat: where you are, on the sky contrada */
+.hereBar{--h1:#e5eef9;--h2:#bfd4ee;--hi:#2c5b94;background:var(--bands),var(--h1);box-shadow:0 0 0 1px color-mix(in srgb,var(--h2) 60%,transparent)}
+.hereBar .hereIcon{background:#fff;color:var(--hi)}
+.hereBar .textlink,.hereBar .hereOff{color:var(--hi)}
+.hereBar.on .hereIcon,.hereBar .hereIcon{background:#fff;color:var(--hi)}
