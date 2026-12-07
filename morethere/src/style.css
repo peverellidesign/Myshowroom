@@ -2214,3 +2214,42 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .chatPage .chatComposer{box-sizing:border-box;max-width:100%}
 .chatPage .composer.chatBar{box-sizing:border-box;width:100%;max-width:100%}
 .chatPage{overflow-x:clip}
+
+/* ---- Chat, seconda mano: the details that make it feel finished ---- */
+/* the person at the top of the thread, as in Messages */
+.chatPage .chatWho{flex-direction:column;gap:6px;margin:4px auto 18px;padding:6px 12px;border-radius:16px}
+.chatPage .chatWho .av.small{width:64px;height:64px;font-size:24px}
+.chatPage .chatWho span:last-child{font-size:12.5px;color:var(--lapis);font-weight:500}
+.chatPage .chatWho:active{background:var(--g1)}
+/* messages in a row read as one group: tighter, one time stamp at the end */
+.chatPage{gap:14px}
+.chatPage .msg.me:has(+ .msg.me),.chatPage .msg.them:has(+ .msg.them){margin-bottom:-11px}
+.chatPage .msg.me:has(+ .msg.me) .msgBody>.msgWho:last-child,.chatPage .msg.them:has(+ .msg.them) .msgBody>.msgWho:last-child{display:none}
+.chatPage .msg .bubble{border-radius:20px!important}
+.chatPage .msg.me:not(:has(+ .msg.me)) .msgBody>.bubble:last-of-type{border-bottom-right-radius:6px!important}
+.chatPage .msg.them:not(:has(+ .msg.them)) .msgBody>.bubble:last-of-type{border-bottom-left-radius:6px!important}
+.chatPage .msg.me .bubble{background:linear-gradient(180deg,#2457ad,var(--lapis))}
+.chatPage .msgWho{padding:0 6px}
+/* a new bubble arrives with a small lift, only the latest */
+.chatPage .msg:last-of-type .bubble{animation:bubbleIn .32s var(--ease-out) both}
+@keyframes bubbleIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+/* discoveries in the thread: framed like small works on a white wall */
+.chatPage .chatCard{width:132px}
+.chatPage .chatCard .ccImg{height:132px;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 22px -14px rgba(0,0,0,.3)}
+.chatPage .chatCard.fresh .ccImg{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--lapis)}
+.chatPage .chatCard .ccTitle{text-align:left;color:var(--ink)}
+/* the request for advice: a gold-edged card */
+.chatPage .bubble.askBubble strong{font-size:16.5px;font-weight:700}
+/* composer floats on a soft frosted strip */
+.chatPage .chatComposer{background:rgba(255,255,255,.82);border-top:0;box-shadow:0 -1px 0 rgba(0,0,0,.04)}
+.chatPage .chatBar .composerSend:not(:disabled){transition:transform var(--dur-1) var(--ease-out)}
+.chatPage .chatBar .composerSend:not(:disabled):active{transform:scale(.88)}
+.chatPage .chatWait{color:var(--g2);text-align:center;font-size:14px;line-height:1.5;margin:30px 20px}
+/* list: a lapis dot for what is new, softer rows */
+.chatsPage .chatAv{position:relative}
+.chatsPage .chatRow.unread .chatAv::after{content:"";position:absolute;left:-2px;top:-1px;width:13px;height:13px;border-radius:50%;background:var(--lapis);box-shadow:0 0 0 2.5px #fff}
+.chatsPage .chatRow .frText small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.3}
+.chatsPage .chatRow{padding:12px 4px;margin:0 -4px;border-radius:14px}
+.chatsPage .chatRow+.chatRow::before{left:73px}
+@media(prefers-reduced-motion:reduce){.chatPage .msg:last-of-type .bubble{animation:none}}
+.chatPage .chatWho .av.small,.chatPage .chatWho .av.small .ini{font-size:26px;font-weight:700}
