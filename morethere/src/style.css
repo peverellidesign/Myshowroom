@@ -2143,3 +2143,17 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .hereBar .hereIcon{background:#fff;color:var(--hi)}
 .hereBar .textlink,.hereBar .hereOff{color:var(--hi)}
 .hereBar.on .hereIcon,.hereBar .hereIcon{background:#fff;color:var(--hi)}
+/* square discoveries, and they come alive as you scroll a row sideways */
+.homePage .shelfRow .item.disc{flex-basis:160px}
+.homePage .shelfRow .item.disc .preview{height:auto;aspect-ratio:1/1}
+.homePage .cards:not(.shelfRow) .item.disc .preview{height:auto;aspect-ratio:1/1}
+.homePage .shelfRow .discMedia,.homePage .cards:not(.shelfRow) .discMedia{animation:cardIn .55s var(--ease-out) both}
+.homePage .shelfRow .item.disc:nth-child(2) .discMedia{animation-delay:.06s}
+.homePage .shelfRow .item.disc:nth-child(3) .discMedia{animation-delay:.12s}
+.homePage .shelfRow .item.disc:nth-child(4) .discMedia{animation-delay:.18s}
+@keyframes cardIn{from{opacity:0;transform:translateX(22px) scale(.94)}to{opacity:1;transform:none}}
+@supports (animation-timeline:view()){
+  .homePage .shelfRow .item.disc .preview{animation:rowFlow linear both;animation-timeline:view(inline);animation-range:entry 0% exit 100%}
+  @keyframes rowFlow{0%{transform:scale(.86) rotate(2deg);opacity:.55}22%,78%{transform:none;opacity:1}100%{transform:scale(.86) rotate(-2deg);opacity:.55}}
+}
+@media(prefers-reduced-motion:reduce){.homePage .shelfRow .item.disc .preview{animation:none}}

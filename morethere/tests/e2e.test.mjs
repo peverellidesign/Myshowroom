@@ -288,7 +288,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   await page.waitForFunction(() => [...document.querySelectorAll('.cards img')].every(i => i.complete));
   await page.waitForTimeout(300);
   // …and the cards have finished sliding in.
-  await page.waitForFunction(() => document.getAnimations().every(x => x.playState !== 'running' || x.effect?.getTiming().iterations === Infinity));
+  await page.waitForFunction(() => document.getAnimations().every(x => x.playState !== 'running' || x.effect?.getTiming().iterations === Infinity || !(x.timeline instanceof DocumentTimeline)));
   const from = await cards.nth(1).locator('.itembody').boundingBox();
   const to = await cards.nth(0).locator('.itembody').boundingBox();
   await page.mouse.move(from.x + 20, from.y + 10);
