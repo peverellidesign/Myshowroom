@@ -1867,7 +1867,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi un amico» qui sopra.</div>}
     </main>}
 
-    {screen === 'advice' && <main>
+    {screen === 'advice' && <main className="chatsPage">
       {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
         <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
         <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
@@ -1881,7 +1881,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
           return { p, last: x.at, preview, fresh: chatUnread(p.id) }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
-        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
+        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{friends.length > 0 && <button type="button" className="newChatBtn" aria-label="Nuova chat" title="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={21} strokeWidth={1.7} aria-hidden="true" /></button>}</div>
           {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
             <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
