@@ -208,7 +208,7 @@ test('a new photo opens its memory in edit mode, dated from the camera', async (
   await page.getByRole('button', { name: 'Salva' }).click();
   await toast(page, 'Modifiche salvate');
   await page.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
-  await page.getByText('Foto · 15 agosto 2019').waitFor();
+  await page.getByText('Foto, 15 agosto 2019').waitFor();
   await close(page);
   const card = page.locator('.item', { hasText: 'Tramonto a Kyoto' });
   await card.locator('.preview img').waitFor();

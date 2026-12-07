@@ -1,48 +1,28 @@
-// morethere's own marks: drawn for this app, not taken from an icon set.
-// A discovery is a stamp; sending one gives it a postmark.
+// morethere's own tab marks, drawn for this app. Outline at rest, filled when the tab is open.
 import React from 'react';
 
-const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' };
+const s = { stroke: 'currentColor', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' };
 
-// Scoperte: a perforated stamp with its picture.
-export const StampMark = ({ size = 24 }) => (
+// Scoperte: two cards of a collection, one behind the other.
+export const CollectionMark = ({ on = false, size = 25 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 3.5h14v17H5z" {...line} strokeDasharray="1.6 2.1" />
-    <path d="M8.5 7.5h7v7.5h-7z" fill="currentColor" opacity=".9" />
-    <path d="M8.5 17.5h7" {...line} />
+    <rect x="8.5" y="2.8" width="12" height="14.5" rx="3.2" fill="none" {...s} />
+    <rect x="3.5" y="6.7" width="12" height="14.5" rx="3.2" fill={on ? 'currentColor' : '#fff'} {...s} />
   </svg>
 );
 
-// Circle: two rings that overlap, the people you share with.
-export const RingsMark = ({ size = 24 }) => (
+// Circle: two rings, as in the morethere mark.
+export const RingsMark = ({ on = false, size = 25 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="9" cy="12" r="5.2" {...line} />
-    <circle cx="15" cy="12" r="5.2" {...line} />
+    {on && <path d="M12 7.6a5.4 5.4 0 0 1 0 8.8a5.4 5.4 0 0 1 0-8.8Z" fill="currentColor" />}
+    <circle cx="8.6" cy="12" r="5.6" fill="none" {...s} />
+    <circle cx="15.4" cy="12" r="5.6" fill="none" {...s} />
   </svg>
 );
 
-// Chat: an envelope with its flap.
-export const EnvelopeMark = ({ size = 24 }) => (
+// Chat: a soft bubble with its tail.
+export const BubbleMark = ({ on = false, size = 25 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M3.5 6.5h17v11h-17z" {...line} />
-    <path d="m3.8 7 8.2 6 8.2-6" {...line} />
+    <path d="M12 3.6c4.9 0 8.6 3.3 8.6 7.6s-3.7 7.6-8.6 7.6c-1 0-2-.1-2.9-.4L4.4 20.2l1.3-3.9C4.2 14.9 3.4 13.1 3.4 11.2c0-4.3 3.7-7.6 8.6-7.6Z" fill={on ? 'currentColor' : 'none'} {...s} />
   </svg>
 );
-
-// The postmark: two rings with a place and a date, and the wavy cancel lines.
-export function Postmark({ top = '', bottom = '', className = '' }) {
-  return (
-    <svg className={'postmark ' + className} viewBox="0 0 150 110" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="2.6">
-        <circle cx="48" cy="55" r="40" />
-        <circle cx="48" cy="55" r="30" />
-        <path d="M92 37q8-6 16 0t16 0t16 0M92 49q8-6 16 0t16 0t16 0M92 61q8-6 16 0t16 0t16 0M92 73q8-6 16 0t16 0t16 0" />
-      </g>
-      <text x="48" y="52" textAnchor="middle" fontSize={top.length > 8 ? 9.5 : 12} fontWeight="800" fill="currentColor" letterSpacing=".5">{top.toUpperCase().slice(0, 12)}</text>
-      <text x="48" y="68" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="currentColor">{bottom}</text>
-    </svg>
-  );
-}
-
-// "15.08.19" from a date or timestamp.
-export const pmDate = d => { const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : `${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}.${String(x.getFullYear()).slice(2)}`; };
