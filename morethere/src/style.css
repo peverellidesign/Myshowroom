@@ -1963,3 +1963,45 @@ main h1{font-size:28px;line-height:1.15}
 .homePage .item.disc .itembody .eyebrow{color:#aaa397;letter-spacing:.09em;font-size:10px}
 .homePage .dragHint{font-size:11.5px;color:#a8a296;margin-top:6px}
 .app:has(>main.homePage):not(.scrolled)>header.rootHead{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* =====================================================================
+   Scoperte «senza tempo»: less ornament, more measure. One radius family,
+   hairlines instead of heavy shadows, balanced titles, a whisper of paper.
+   ===================================================================== */
+.app:has(>main.homePage)::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.05;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .2 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.app:has(>main.homePage)>main,.app:has(>main.homePage)>header{position:relative;z-index:1}
+.app:has(>main.homePage)>header{position:sticky}
+/* type: balanced lines, tabular numbers */
+.homePage .rdTitle,.homePage .itemtitle .clamp2,.homePage .shelfTitle h3{text-wrap:balance}
+.homePage .count,.homePage .chipN,.headTitle .subtitle{font-variant-numeric:tabular-nums}
+/* search: a sheet of paper on the table */
+.homePage .omni input{box-shadow:0 1px 2px rgba(60,45,30,.06),0 0 0 1px rgba(60,45,30,.09);border-radius:18px}
+.homePage .omni input:focus{box-shadow:0 0 0 1px rgba(60,45,30,.18),0 0 0 5px rgba(60,45,30,.06)}
+.homePage .omni .square{box-shadow:0 6px 14px -8px rgba(36,32,28,.6)}
+/* chips: hairlines, no clipped shadows */
+.homePage .chips.quick{padding:6px 2px 22px;margin:0 -2px}
+.homePage .chip{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px rgba(60,45,30,.13);font-weight:600;transition:background var(--dur-1) ease,color var(--dur-1) ease}
+.homePage .chip.active{background:var(--ink);color:#fff;box-shadow:none}
+/* the cover: quieter shadow, the light does the work */
+.rediscover.rdCover,.rediscover.rdPlain{box-shadow:0 1px 2px rgba(40,30,20,.08),0 24px 40px -30px color-mix(in srgb,var(--hi) 70%,#000)}
+/* shelves: Apple-plain «Vedi tutto», measured spacing */
+.homePage .shelfMore{background:none;box-shadow:none;padding:6px 0 6px 10px;font-size:14px;font-weight:500;color:#8d877c}
+.homePage .shelf+.shelf{margin-top:26px}
+.homePage .shelfTitle h3{font-size:22px}
+/* cards: one radius, one gentle shadow, a hairline edge */
+.homePage .item.disc .preview,.homePage .shelfRow .item.disc .preview,.homePage .cards:not(.shelfRow) .item.disc .preview{border-radius:20px;box-shadow:0 1px 2px rgba(40,30,20,.06),0 14px 26px -20px rgba(40,30,20,.4)}
+.homePage .item.disc .preview::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(40,30,20,.06);pointer-events:none;z-index:1}
+.homePage .discSend{width:34px;height:34px;right:9px;bottom:9px;background:rgba(255,255,255,.78);box-shadow:0 2px 8px -2px rgba(0,0,0,.25)}
+.homePage .item.disc .itembody{padding:10px 2px 0}
+.homePage .item.disc .itemtitle{font-size:14.5px;line-height:1.28;font-weight:650;margin-top:3px}
+/* notes: a typeset card, no quote glyph */
+.item.disc .preview.noteTile::before{content:"";left:16px;top:18px;width:20px;height:2px;border-radius:2px;font-size:0;background:var(--hi);opacity:.45}
+.item.disc .preview.noteTile .phNote{padding:32px 16px 16px;font-size:15.5px;font-weight:600;line-height:1.32;-webkit-line-clamp:6}
+/* link tiles: a quieter letter */
+.homePage .item.disc .preview.linkTile .phLetter{font-size:56px;font-weight:700;opacity:.9}
+/* the gentlest motion */
+.homePage .shelfRow .discMedia,.homePage .cards:not(.shelfRow) .discMedia{animation-duration:.7s}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* the initial sits whole in the corner, like a drop cap, never cropped */
+.rdPlain .rdArt b{right:26px;top:22px;font-size:190px;line-height:.8;letter-spacing:-.04em;animation:none}
+@media(max-width:360px){.rdPlain .rdArt b{font-size:150px}}

@@ -307,7 +307,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   await close(page);
 
   // Another device (a phone, by touch): same order; long press and drag the first card after the second.
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const p2 = await phone.newPage();
   await p2.goto(APP);
   await p2.getByLabel('EMAIL').fill(people.alice.email);
