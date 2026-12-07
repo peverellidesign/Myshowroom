@@ -287,6 +287,8 @@ test('drag and drop: your own order, kept on every device', async () => {
   // Wait until photos have loaded, so the cards do not move while we drag.
   await page.waitForFunction(() => [...document.querySelectorAll('.cards img')].every(i => i.complete));
   await page.waitForTimeout(300);
+  // …and the cards have finished sliding in.
+  await page.waitForFunction(() => document.getAnimations().every(x => x.playState !== 'running' || x.effect?.getTiming().iterations === Infinity));
   const from = await cards.nth(1).locator('.itembody').boundingBox();
   const to = await cards.nth(0).locator('.itembody').boundingBox();
   await page.mouse.move(from.x + 20, from.y + 10);
@@ -468,14 +470,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   const alice = people.alice.page;
   const bob = people.bob.page;
   await bob.goto(APP);
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   // Chiedi consigli opens its own page: your requests, who asks you, and a new request.
   // By default Consigli knows where Bob is: the phone gives the position, the server the city.
   await ctx.bob.grantPermissions(['geolocation']);
   await ctx.bob.setGeolocation({ latitude: 43.7712, longitude: 11.2539 });
   let asked = '';
   await bob.route('**/api/where**', route => { asked = route.request().url(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ place: 'Firenze', area: 'Toscana', country: 'Italia' }) }); });
-  await bob.getByRole('button', { name: /^Chat e consigli/ }).click();
+  await bob.getByRole('button', { name: /^Apri le chat/ }).click();
   await bob.getByRole('heading', { name: 'Chat' }).waitFor();
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
@@ -569,7 +570,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
-  await bob.getByRole('button', { name: /^Chat e consigli/ }).click();
+  await bob.getByRole('button', { name: /^Apri le chat/ }).click();
   await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: Ciao Alice/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');

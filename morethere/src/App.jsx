@@ -51,7 +51,7 @@ const nextHoliday = h => { const now = new Date(); const today = new Date(now.ge
 const STICKER = Object.fromEntries(STICKERS.map(([k, e, l]) => [k, { e, l }]));
 const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
 // The tabs at the bottom: your world, your people, you.
-const ROOTS = ['home', 'circle', 'profile'];
+const ROOTS = ['home', 'circle', 'advice', 'profile'];
 // Screens that are a flow of their own (a wizard): the tab bar steps aside.
 // Chiedi consigli: quick chips that turn "Firenze" into a clear question.
 const ASK_INTENTS = [['eat', '🍝', 'Dove mangiare', 'a'], ['drink', '🍸', 'Un aperitivo', 'a'], ['coffee', '☕', 'Un buon caffè', 'a'], ['see', '🏛️', 'Cosa vedere', 'a'], ['sleep', '🛏️', 'Dove dormire', 'a'], ['gift', '🎁', 'Un regalo', 'per']];
@@ -447,7 +447,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const chatUnread = id => { const r = chats.readAt[id]; return chats.messages.filter(m => m.sender_id === id && m.recipient_id === api.me && (!r || m.created_at > r)).length + thoughts.received.filter(t => t.sender_id === id && t.ask_id && !t.read_at).length + asks.incoming.filter(a => a.owner_id === id && !answeredBy(a.id).length && (!r || a.created_at > r)).length; };
   const msgsNew = chats.messages.filter(m => m.recipient_id === api.me && (!chats.readAt[m.sender_id] || m.created_at > chats.readAt[m.sender_id])).length;
   const asksToAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
-  const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length + (msgsNew > 0 ? 1 : 0);
+  const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
+  const chatNews = msgsNew + asksNew;
   const collectionId = name => collectionRows.find(c => c.name === name)?.id || null;
 
   // ---- archive actions (same behaviour as the prototype) -------------------------
@@ -1358,7 +1359,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat e consigli', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
+  const title = { home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `Insight su ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -1462,6 +1463,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
     { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: news },
+    ...(social ? [{ id: 'advice', label: 'Chat', aria: chatNews ? `Apri le chat, ${chatNews} novità` : 'Apri le chat', icon: <MessageCircle size={23} strokeWidth={1.6} />, badge: chatNews }] : []),
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -1495,13 +1497,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {social && (() => {
         const toAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
         const unread = thoughts.received.filter(t => !t.ask_id && !t.read_at);
-        const n = incoming.length + toAnswer.length + unread.length + (asksNew > 0 ? 1 : 0) + (msgsNew > 0 ? 1 : 0) + (newReacts.length ? 1 : 0);
+        const n = incoming.length + toAnswer.length + unread.length + (newReacts.length ? 1 : 0);
         if (!n) return null;
         return <section className="block news"><div className="blockHead"><h2>Novità</h2><span className="count dark">{n}</span></div>
           {incoming.map(c => <div key={c.id} className="requestCard"><span className="av" aria-hidden="true">{face(c.other)}</span><span className="rq"><strong>{nameOf(c.other)} vuole aggiungerti</strong><small>@{c.other.handle}</small></span><button className="pill light small" disabled={busy} onClick={() => respond(c.id, true)}>Accetta</button><button className="iconbtn onDark" aria-label="Rifiuta" disabled={busy} onClick={() => respond(c.id, false)}><X size={18} /></button></div>)}
           {toAnswer.map(a => { const given = answeredBy(a.id).length; return <div key={a.id} className="askCard"><span className="av" aria-hidden="true">{face(a.owner)}</span><span className="askBody"><small>{a.place ? <><MapPin size={12} className="inline" /> {firstName(a.owner)} è a {a.place}</> : `${firstName(a.owner)} chiede`}</small><strong>{a.title}</strong>{given > 0 && <small className="askGiven"><Check size={12} className="inline" /> {given} {given === 1 ? 'consiglio mandato' : 'consigli mandati'}</small>}</span><button className={'pill small ' + (given ? 'outline' : 'dark')} onClick={() => startAnswer(a)}>{given ? 'Ancora' : 'Consiglia'}</button></div>; })}
-          {asksNew > 0 && <button className="newsRow" onClick={() => setScreen('advice')}><span className="qaIcon small" aria-hidden="true"><AskIcon size={18} /></span><span className="frText"><strong>{asksNew} {asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'} per te</strong><small>Nelle tue richieste</small></span><ChevronRight size={18} className="frGo" /></button>}
-          {msgsNew > 0 && <button className="newsRow" onClick={() => setScreen('advice')}><span className="qaIcon small" aria-hidden="true"><MessageCircle size={18} /></span><span className="frText"><strong>{msgsNew} {msgsNew === 1 ? 'nuovo messaggio' : 'nuovi messaggi'}</strong><small>Nelle tue chat</small></span><ChevronRight size={18} className="frGo" /></button>}
           {newReacts.length > 0 && <div className="newsRow reactNews"><span className="qaIcon small" aria-hidden="true">{STICKER[newReacts[0].kind]?.e}</span><span className="frText"><strong>{newReacts.length === 1 ? `${firstName(personById(newReacts[0].user_id)) || 'Un amico'} ha reagito a una tua scoperta` : `${newReacts.length} reazioni alle tue scoperte`}</strong><small>{newReacts.slice(0, 3).map(r => `${firstName(personById(r.user_id)) || 'Un amico'} ${STICKER[r.kind]?.e} ${items.find(i => i.id === r.item_id)?.title || ''}`).join(' · ')}</small></span><button className="pill small outline" onClick={seeReacts}>Visto</button></div>}
           {unread.map(t => receivedCard(t, { compact: true }))}
         </section>;
@@ -1513,13 +1513,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />
       </button></section>}
-      {social && (() => { const n = msgsNew + asksToAnswer.length + asksNew; const bits = [msgsNew && `${msgsNew} ${msgsNew === 1 ? 'nuovo messaggio' : 'nuovi messaggi'}`, asksToAnswer.length && `${asksToAnswer.length} ${asksToAnswer.length === 1 ? 'chiede' : 'chiedono'} un consiglio`, asksNew && `${asksNew} ${asksNew === 1 ? 'nuovo consiglio' : 'nuovi consigli'}`].filter(Boolean);
-        return <section className="block"><button className="friendsEntry door chatDoor hueSky" aria-label={`Chat e consigli${n ? `, ${n} novità` : ''}`} onClick={() => setScreen('advice')}>
-          <span className="doorArt" aria-hidden="true"><span className="chatBubbles"><i>💬</i><i>📍</i></span></span>
-          <span className="frText"><em className="doorEyebrow">More for you</em><strong>Chat e consigli</strong><small>{bits.length ? bits.join(' · ') : 'Scrivi, manda scoperte, chiedi dove andare'}</small></span>
-          {n > 0 && <span className="frNew countNew" aria-hidden="true">{n}</span>}
-          <ChevronRight size={18} className="frGo" aria-hidden="true" />
-        </button></section>; })()}
       {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} onClick={() => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); }}>
         <span className="doorArt" aria-hidden="true">{spaceFan(activeSpaces)}</span>
         <span className="frText"><em className="doorEyebrow">More of us</em><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'} · cerca e apri` : worldInvites.length ? `${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'} da aprire` : 'Raccolte da riempire insieme: viaggi, cene, progetti'}</small></span>
@@ -1887,7 +1880,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
           return { p, last: x.at, preview, fresh: chatUnread(p.id) }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
-        return <section className="block"><div className="blockHead"><h2>Chat</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
+        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
           {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
             <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
