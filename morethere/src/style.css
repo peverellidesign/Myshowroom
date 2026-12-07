@@ -2005,3 +2005,197 @@ main h1{font-size:28px;line-height:1.15}
 /* the initial sits whole in the corner, like a drop cap, never cropped */
 .rdPlain .rdArt b{right:26px;top:22px;font-size:190px;line-height:.8;letter-spacing:-.04em;animation:none}
 @media(max-width:360px){.rdPlain .rdArt b{font-size:150px}}
+
+/* #####################################################################
+   FRANCOBOLLO: morethere's own identity.
+   A discovery is a stamp you collect and post to the people you love.
+   Paper white, postal ink, Blu Poste for actions, the red of the
+   postmark for what is new, the yellow of priority mail for asks.
+   Signature: the perforated edge. Everything else stays quiet.
+   ##################################################################### */
+:root{
+  --ink:#1b1f3b;--ink-2:#2b3054;--text-2:#474c6b;--muted:#6b7090;--muted-2:#8a8ea8;--muted-3:#b8bbcc;
+  --line:#e4e7ef;--line-2:#d4d8e4;--line-soft:#eef0f5;--sand:#eef0f5;--sand-2:#f6f7fa;
+  --blu:#1f3fbf;--blu-2:#16319c;--blu-soft:#e7ecfc;--rosso:#d7263d;--rosso-soft:#fde8eb;--giallo:#f2c230;--giallo-soft:#fff5d4;
+  --accent:var(--rosso);--accent-soft:var(--rosso-soft);
+  --ink-grad:var(--blu);--ink-shadow:none;
+  --shadow-0:0 0 0 1px var(--line);
+  --shadow-1:0 0 0 1px var(--line);
+  --shadow-2:0 0 0 1px var(--line),0 12px 26px -20px rgba(27,31,59,.35);
+  --shadow-3:0 24px 50px -24px rgba(27,31,59,.45);
+  --focus:0 0 0 2px #fff,0 0 0 4px var(--blu);
+  background:#e9ebf1;
+}
+::selection{background:var(--blu-soft);color:var(--ink)}
+.hueTerra{--h1:#fde9ec;--h2:#f5c3cb;--hi:#b81e33;--hs:#fff5f6}
+.hueSky{--h1:#e7ecfc;--h2:#c6d2f5;--hi:#1f3fbf;--hs:#f4f6fe}
+.hueSage{--h1:#e2f2e9;--h2:#bcdfca;--hi:#16633d;--hs:#f3faf6}
+.hueOchre{--h1:#fff1c7;--h2:#f4da8a;--hi:#7a5800;--hs:#fffaea}
+
+/* ---- type: sentence case, no tracked capitals ---- */
+.eyebrow,.doorEyebrow,.itembody .eyebrow,.item.disc .itembody .eyebrow,.homePage .item.disc .itembody .eyebrow,.homePage .sectionRow .sectionLabel,.actEyebrow,.heroEyebrow,label{text-transform:none!important;letter-spacing:0!important}
+label{font-size:13px;font-weight:600;color:var(--text-2)}
+.eyebrow{font-size:13px;font-weight:600;color:var(--muted)}
+.item.disc .itembody .eyebrow,.homePage .item.disc .itembody .eyebrow{font-size:12px;font-weight:600;color:var(--muted-2)}
+.homePage .sectionRow .sectionLabel{font-size:15px;font-weight:700;color:var(--ink)}
+main h1,.headTitle h1.brand:not(.wordmark){font-weight:800;letter-spacing:-.035em}
+h2,h3,.shelfTitle h3,.blockHead h2{font-weight:800;letter-spacing:-.03em}
+
+/* ---- surfaces ---- */
+.app{background:#fff}
+.app:has(>main.homePage){background:#fff}
+.app:has(>main.homePage)::before{display:none}
+header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{background:rgba(255,255,255,.92)}
+.app:has(>main.homePage):not(.scrolled)>header.rootHead{background:#fff}
+
+/* ---- buttons: priority-mail labels ---- */
+.pill{border-radius:10px;letter-spacing:0;font-weight:700}
+.pill.dark,.occCta,.newChatBtn{background:var(--blu);color:#fff;box-shadow:inset 5px 0 0 var(--giallo);border-radius:8px;padding-left:22px}
+.pill.dark.small,.newChatBtn{padding-left:18px}
+.pill.dark:active:not(:disabled),.occCta:active,.newChatBtn:active{background:var(--blu-2);box-shadow:inset 5px 0 0 var(--giallo)}
+.pill.outline{background:#fff;border:1.5px solid var(--line-2);color:var(--blu)}
+.pill.light{background:#fff;color:var(--blu)}
+.textlink{color:var(--blu);font-weight:600}
+.textlink.danger,.setRow.danger{color:var(--rosso)}
+.chip{border-radius:8px;border:1.5px solid var(--line-2);background:#fff;font-weight:600;box-shadow:none}
+.chip.active,.homePage .chip.active{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
+.homePage .chip{background:#fff;box-shadow:none;border:1.5px solid var(--line-2)}
+.askChip.on,.choices button.chosen{background:var(--ink);box-shadow:none}
+.viewToggle,.homePage .viewToggle{border-radius:10px;background:var(--sand);padding:3px}
+.viewToggle button{border-radius:8px}
+.viewToggle button.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
+.count,.homePage .shelfTitle .count{border-radius:6px}
+.badge,.frNew,.countNew,.frNew.countNew{background:var(--rosso)!important;color:#fff}
+.toggle input:checked+i{background:var(--blu)}
+.round,.square,.iconbtn{border-radius:12px}
+.composerSend{background:var(--blu);border-radius:12px;box-shadow:none}
+.attachBtn{border-radius:12px}
+.toast{background:var(--ink);border-radius:12px;font-weight:600}
+.toast.posted{padding:10px 18px 10px 12px;gap:12px}
+.toastPm{width:52px;height:38px;color:var(--giallo);flex:none;animation:pmThud .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pmThud{0%{opacity:0;transform:scale(1.9) rotate(-24deg)}60%{opacity:1}100%{opacity:1;transform:scale(1) rotate(-10deg)}}
+
+/* ---- the stamp: a perforated edge on a white margin ---- */
+.item.disc .preview,.homePage .item.disc .preview,.homePage .shelfRow .item.disc .preview,.homePage .cards:not(.shelfRow) .item.disc .preview,
+.shStamp,.chatCard .ccImg,.heroStamp,.circlePage .door[class*=hue] .doorArt{
+  padding:6px;border-radius:0!important;background-color:#fff;box-shadow:inset 0 0 0 6px #fff!important;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle 4px at 50% 50%,#0000 96%,#000) -5px -5px/10px 10px round;
+  -webkit-mask-composite:source-over;
+  mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle 4px at 50% 50%,#0000 96%,#000) -5px -5px/10px 10px round;
+  mask-composite:add}
+.discMedia,.shShadow,.chatCard,.heroStampWrap{filter:drop-shadow(0 0 .5px rgba(27,31,59,.35)) drop-shadow(0 6px 10px rgba(27,31,59,.13))}
+.homePage .item.disc .preview::after,.homePage .item.disc .preview.hasphoto::before,.item.disc .preview.noteTile::before{content:none}
+.item.disc .preview img{border-radius:0}
+.homePage .item.disc:hover .preview,.item.disc:active .preview{transform:none}
+@media(hover:hover){.homePage .item.disc .preview.hasphoto img{transition:none}.homePage .item.disc:hover .preview.hasphoto img{transform:none}}
+.homePage .shelfRow .item.disc{flex-basis:160px}
+.homePage .shelfRow .item.disc .preview{height:200px}
+.homePage .cards:not(.shelfRow) .item.disc .preview{aspect-ratio:4/5;height:auto}
+/* link and note stamps: one flat colour of the palette */
+.item.disc .preview.linkTile[class*=hue],.item.disc .preview.noteTile{background:var(--h1)}
+.item.disc .preview.linkTile .phLetter,.homePage .item.disc .preview.linkTile .phLetter{font-size:58px;font-weight:800;color:var(--hi);opacity:1}
+.item.disc .preview.linkTile small,.homePage .item.disc .preview.linkTile small{color:var(--hi);opacity:.8;font-weight:600}
+.item.disc .preview.noteTile .phNote{color:var(--hi);padding:14px 12px;font-size:15px;font-weight:700;line-height:1.3}
+.item.disc .preview.linkTile:not([class*=hue]){background:var(--sand)}
+/* the send button on a stamp: a small square of paper */
+.discSend,.homePage .discSend{width:34px;height:34px;right:12px;bottom:12px;border-radius:9px;background:#fff;color:var(--blu);box-shadow:0 2px 6px -2px rgba(27,31,59,.35)}
+.discSend:active{background:var(--blu);color:#fff}
+/* no idle motion on cards: the postmark is the one moment */
+.homePage .shelfRow .discMedia,.homePage .cards:not(.shelfRow) .discMedia{animation:none}
+.shelfDot{display:none}
+
+/* ---- Scoperte: search and filters ---- */
+.homePage .omni input{background:var(--sand);border:0;border-radius:12px;box-shadow:none}
+.homePage .omni input:focus{background:#fff;box-shadow:0 0 0 2px var(--blu)}
+.homePage .omni .square{border-radius:12px;background:var(--blu);box-shadow:none}
+.homePage .shelfMore{color:var(--blu);font-weight:600}
+.homePage .shelfTitle h3{font-size:22px}
+
+/* ---- «Te lo ricordi?»: the big stamp and its postmark ---- */
+.stampHero{margin:4px 0 34px}
+.shLead{margin:0 0 12px;font-size:15px;font-weight:600;color:var(--muted)}
+.shStampWrap{position:relative;width:min(70%,260px);margin-left:4px}
+.shShadow{display:block;transform:rotate(-2deg)}
+.shStamp{display:block;width:100%;aspect-ratio:5/6;border:0;cursor:pointer}
+.shPic{position:relative;display:grid;place-items:center;width:100%;height:100%;overflow:hidden;background:var(--sand)}
+.shPic[class*=hue]{background:var(--h1)}
+.shPic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shPic b{font-size:120px;font-weight:800;letter-spacing:-.05em;color:var(--hi);line-height:1}
+.shPic i{position:absolute;right:8px;top:6px;font-style:normal;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.shPic[class*=hue] i{color:var(--hi);text-shadow:none}
+.shPm{position:absolute;right:-40%;bottom:12%;width:64%;color:var(--rosso);opacity:.86;mix-blend-mode:multiply;transform:rotate(-10deg);pointer-events:none;animation:pmThud .6s .25s cubic-bezier(.2,1.4,.4,1) both}
+.shTitle{display:block;margin:20px 0 2px;border:0;background:none;padding:0;text-align:left;font-size:26px;font-weight:800;letter-spacing:-.035em;line-height:1.12;color:var(--ink);text-wrap:balance}
+.shMeta{margin:0 0 16px;font-size:14.5px;color:var(--muted)}
+.shActs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+.shActs .pill{min-height:46px}
+.shNext{border:0;background:none;padding:10px 0;font-size:14.5px;font-weight:700;color:var(--blu)}
+
+/* ---- the discovery page: a large stamp ---- */
+.heroStamp{display:block;margin:4px 0 6px}
+.heroStamp img.hero{display:block;width:100%;border-radius:0;margin:0}
+
+/* ---- Circle: doors with a stamp for their picture ---- */
+.door[class*=hue]{background:#fff;box-shadow:0 0 0 1px var(--line);border-radius:16px}
+.door[class*=hue]:hover{box-shadow:0 0 0 1px var(--line-2)}
+.circlePage .door[class*=hue] .doorArt{background-color:var(--h1)!important;background-image:none!important;height:120px}
+.circlePage .door[class*=hue]{padding:12px 12px 18px}
+.door[class*=hue] .doorArt::after{content:none}
+.door .doorEyebrow,.door[class*=hue] .doorEyebrow{font-size:13px;font-weight:700;color:var(--hi)}
+.door[class*=hue] .frGo{background:var(--sand);color:var(--ink);border-radius:9px}
+.door .faceStack .av.more{background:var(--ink)}
+
+/* ---- Chat ---- */
+.msg.me .bubble{background:var(--blu);color:#fff;box-shadow:none;border-radius:18px 18px 5px 18px}
+.msg.them .bubble{background:var(--sand);color:var(--ink);box-shadow:none;border-radius:18px 18px 18px 5px}
+.bubble.askBubble,.msg.them .bubble.askBubble,.msg.me .bubble.askBubble{background:var(--giallo-soft);color:var(--ink);border:1.5px dashed #dcae22;border-radius:14px}
+.chatCard{background:none;box-shadow:none;border:0}
+.chatCard .ccImg{border-radius:0}
+.hereBar{border-radius:14px;background:var(--sand);box-shadow:none;border:0}
+.hereBar.on .hereIcon,.hereIcon{background:#fff;color:var(--blu);border-radius:10px}
+.chatRow.unread::after,.chatRow .unreadDot{background:var(--rosso)}
+.chatBar input,.chatComposer input{border-radius:12px;background:var(--sand);border:0}
+
+/* ---- Profile: an airmail envelope ---- */
+.profilePage .idCard{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.idBand,.profilePage .idBand{height:92px;background:linear-gradient(var(--blu),var(--blu)) top/100% calc(100% - 9px) no-repeat,repeating-linear-gradient(-45deg,var(--rosso) 0 12px,#fff 12px 18px,var(--blu) 18px 30px,#fff 30px 36px)}
+.idBand::after{content:none}
+.idCard .profileHero .av.big{box-shadow:0 0 0 5px #fff}
+.idBioAdd{color:var(--blu)}
+
+/* ---- tab bar ---- */
+.tabbar .tab.on,.tabbar .tab.on .tabLabel{color:var(--blu)}
+.tabbar .tab.on::before{background:var(--blu)}
+.tabIcon svg{display:block}
+/* ---- Francobollo, second pass ---- */
+.homePage .item.disc .preview.noteTile,.homePage .shelfRow .item.disc .preview.noteTile,.homePage .cards:not(.shelfRow) .item.disc .preview.noteTile,
+.homePage .item.disc .preview.linkTile[class*=hue],.homePage .shelfRow .item.disc .preview.linkTile[class*=hue]{background:var(--h1);background-image:none}
+.shStampWrap{width:min(62%,230px)}
+.shPic b{font-size:104px}
+/* chat: stamps carry a colour, the composer is a plain sheet */
+.chatCard .ccImg{height:96px;background-color:var(--blu-soft)}
+.chatCard .ccImg.ideaArt.tint1{background-color:#e2f2e9}.chatCard .ccImg.ideaArt.tint2{background-color:var(--giallo-soft)}
+.chatCard .ccImg b,.chatCard .ccImg.ideaArt b{color:var(--blu);font-weight:800;font-family:var(--sans)}
+.chatCard .ccImg.tint1 b{color:#16633d}.chatCard .ccImg.tint2 b{color:#7a5800}
+.composer{border-radius:14px;border:1px solid var(--line-2)}
+.chatBar input,.chatComposer input{background:none}
+.chatBar .askBtn.on{background:var(--giallo);color:var(--ink)}
+.chatBar.asking{box-shadow:0 0 0 2px var(--giallo)}
+/* Circle: an album page, each door's picture a white stamp */
+.door[class*=hue]{background:var(--sand);box-shadow:none}
+.door[class*=hue]:hover{box-shadow:none;background:#e8ebf2}
+.door[class*=hue] .frGo{background:#fff}
+/* settings and panels: same small radius family */
+.setHead{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:800}
+.feature{border-radius:14px}
+.panel{border-radius:14px}
+.sticker{border-radius:10px;border-color:var(--line-2)}
+.sticker.on{background:var(--blu);border-color:var(--blu)}
+.heroStampWrap{display:block}
+.heroStamp{background:#fff}
+/* initials: clear postal tints instead of beige */
+.ini{background:hsl(var(--h) 72% 93%);color:hsl(var(--h) 58% 30%)}
+/* a friend's page opens like an airmail envelope too */
+.personHero.heroBand{background:var(--sand);border-radius:18px;padding-top:36px}
+.heroBand::after{inset:0 0 auto 0;height:9px;z-index:0;background:repeating-linear-gradient(-45deg,var(--rosso) 0 12px,#fff 12px 18px,var(--blu) 18px 30px,#fff 30px 36px)}
+.personHero.heroBand .av.big{box-shadow:0 0 0 5px #fff}
+.personHero.heroBand .relTag{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}

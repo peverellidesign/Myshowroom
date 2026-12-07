@@ -63,7 +63,7 @@ async function signUp(page, p) {
   await page.goto(APP);
   await page.getByRole('button', { name: 'Crea un account' }).click();
   // Name, surname, gender and a username of one's own.
-  await page.getByLabel('NOME', { exact: true }).fill(p.name);
+  await page.getByLabel('Nome', { exact: true }).fill(p.name);
   await page.getByLabel('COGNOME').fill('Test');
   await page.getByRole('radio', { name: 'Altro' }).click();
   await page.getByLabel('NOME UTENTE').fill(`${p.name.toLowerCase()}.${run}`);

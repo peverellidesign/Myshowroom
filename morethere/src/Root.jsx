@@ -146,7 +146,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
     <div className="app">
       {header}
       <main>
-        <div className="eyebrow">ULTIMO PASSO</div>
+        <div className="eyebrow">Ultimo passo</div>
         <h1>Controlla la tua email.</h1>
         <p className="muted">Ti abbiamo scritto a <strong>{email.trim()}</strong>. Apri il link nell'email per attivare l'account{hasInvite ? ' e accettare l\'invito' : ''}.</p>
         <div className="panel">
@@ -174,21 +174,21 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
     <div className="app">
       {header}
       <main>
-        <div className="eyebrow">{mode === 'signup' ? 'CREA IL TUO ACCOUNT' : mode === 'signin' ? 'ACCEDI' : 'PASSWORD'}</div>
+        <div className="eyebrow">{mode === 'signup' ? 'Crea il tuo account' : mode === 'signin' ? 'Accedi' : 'Password'}</div>
         <h1>{heading}</h1>
         <p className="muted">{intro}</p>
         <form className="panel authForm" onSubmit={submit} noValidate>
           {mode === 'signup' && <>
-            <div className="nameRow"><div><label htmlFor="a-first">NOME</label><input id="a-first" autoComplete="given-name" autoCapitalize="words" maxLength={40} value={first} onChange={e => setFirst(e.target.value)} /></div>
-              <div><label htmlFor="a-last">COGNOME</label><input id="a-last" autoComplete="family-name" autoCapitalize="words" maxLength={40} value={last} onChange={e => setLast(e.target.value)} /></div></div>
-            <label id="a-gender-l">SESSO</label>
+            <div className="nameRow"><div><label htmlFor="a-first">Nome</label><input id="a-first" autoComplete="given-name" autoCapitalize="words" maxLength={40} value={first} onChange={e => setFirst(e.target.value)} /></div>
+              <div><label htmlFor="a-last">Cognome</label><input id="a-last" autoComplete="family-name" autoCapitalize="words" maxLength={40} value={last} onChange={e => setLast(e.target.value)} /></div></div>
+            <label id="a-gender-l">Sesso</label>
             <div className="seg3" role="radiogroup" aria-labelledby="a-gender-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={gender === v} className={gender === v ? 'on' : ''} onClick={() => setGender(v)}>{l}</button>)}</div>
-            <label htmlFor="a-handle">NOME UTENTE</label>
+            <label htmlFor="a-handle">Nome utente</label>
             <div className="handleField"><span aria-hidden="true">@</span><input id="a-handle" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={30} value={handle} onChange={e => { setHandleTouched(true); setHandle(e.target.value.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_.]/g, '')); }} /></div>
             <small className={'handleHint' + (handleFree === false ? ' bad' : handleFree ? ' good' : '')} role="status">{!handle ? 'Con questo nome gli amici ti trovano.' : !HANDLE_RE.test(handle) ? 'Da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso.' : handleFree === false ? 'Già preso: prova un\'altra variante.' : handleFree ? '✓ Disponibile' : 'Controllo…'}</small>
           </>}
-          {mode !== 'recover' && <><label htmlFor="a-email">EMAIL</label><input id="a-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e => setEmail(e.target.value)} /></>}
-          {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'NUOVA PASSWORD' : 'PASSWORD'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{(mode === 'signup' || mode === 'recover') && <small>Almeno 8 caratteri.</small>}</>}
+          {mode !== 'recover' && <><label htmlFor="a-email">Email</label><input id="a-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e => setEmail(e.target.value)} /></>}
+          {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'Nuova password' : 'Password'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{(mode === 'signup' || mode === 'recover') && <small>Almeno 8 caratteri.</small>}</>}
           {error && <p className="formerror" role="alert">{error}</p>}
           {unconfirmed && <button type="button" className="textlink" disabled={busy} onClick={resend}>Invia di nuovo l'email di conferma</button>}
           {info && <p className="forminfo" role="status"><Check size={15} className="inline" /> {info}</p>}
