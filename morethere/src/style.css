@@ -2188,3 +2188,30 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .gsRow strong{flex:1;font-size:15px;font-weight:600}
 .gsRow small{color:var(--muted);font-size:13px}
 .gsRow svg{color:var(--muted)}
+
+/* =====================================================================
+   Bottoni: one shape everywhere. A hairline ink outline on a clear
+   ground; the main action, the chosen chip and the pressed state are
+   the same pill filled with ink. Regular weight, no shadows.
+   ===================================================================== */
+:root{--btn-ink:#1d1d1f}
+.app .pill,.app .chip,.app .pickBtn,.app .viewToggle button,.app .filtersBtn{border:1px solid var(--btn-ink)!important;border-radius:999px!important;background:transparent!important;color:var(--btn-ink)!important;box-shadow:none!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;transition:background-color .18s ease,color .18s ease}
+.app .pill{font-size:15px;padding:12px 22px;min-height:46px}
+.app .pill.small{font-size:14px;padding:8px 16px;min-height:36px}
+.app .pill.dark,.app .pill.claimed,.app .chip.active,.app .chip[aria-pressed="true"],.app .pickBtn[aria-pressed="true"],.app .viewToggle button.on{background:var(--btn-ink)!important;color:#fff!important}
+.app .pill.light{border-color:#fff!important;color:#fff!important}
+.app .chip{font-size:14px;padding:9px 16px}
+.app .chip .chipN{opacity:.6}
+@media(hover:hover){
+  .app .pill:not(:disabled):hover,.app .chip:hover,.app .pickBtn:hover,.app .viewToggle button:hover{background:var(--btn-ink)!important;color:#fff!important}
+}
+.app .pill:not(:disabled):active,.app .chip:active,.app .pickBtn:active,.app .viewToggle button:active{background:var(--btn-ink)!important;color:#fff!important;transform:scale(.97)}
+.app .pill:disabled{opacity:.35}
+.app .pill svg,.app .chip svg{stroke-width:1.6}
+/* the view switch becomes three small pills */
+.app .viewToggle{background:none!important;padding:0!important;gap:6px;display:flex;box-shadow:none!important}
+.app .viewToggle button{font-size:13px;padding:6px 12px}
+.app .pickBtn{font-size:14px;padding:7px 15px}
+.gatherHint .pill{min-height:0;padding:9px 16px}
+.pickBar .pbGo{border-radius:999px}
+.homePage .sectionRow{flex-wrap:wrap;row-gap:12px}
