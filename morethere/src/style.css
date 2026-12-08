@@ -2215,3 +2215,19 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .gatherHint .pill{min-height:0;padding:9px 16px}
 .pickBar .pbGo{border-radius:999px}
 .homePage .sectionRow{flex-wrap:wrap;row-gap:12px}
+
+/* Scoperte on a phone: more air between header, search, chips and the collection */
+.homePage .omni{margin:8px 0 18px}
+.homePage .chips.quick{padding:2px 0 34px;gap:10px}
+.homePage .chips.quick .chip{padding:8px 16px;font-size:14px;min-height:38px}
+.homePage .sectionRow{margin:6px 0 30px;row-gap:14px}
+.homePage .shelf{margin-top:6px}
+.homePage .shelf+.shelf{margin-top:34px}
+.homePage .shelfHead{margin-bottom:14px}
+.app .viewToggle{gap:8px}
+.app .viewToggle button{padding:6px 14px;font-size:13.5px}
+.app header .pickBtn{padding:6px 14px;font-size:14px;margin-top:6px}
+@media(max-width:600px){
+  .homePage .sectionRow{flex-direction:column;align-items:flex-start}
+  .homePage .rediscover{margin-bottom:30px}
+}
