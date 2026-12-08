@@ -23,6 +23,7 @@ const run = Date.now().toString(36);
 const people = {
   alice: { email: `alice.${run}@e2e.morethere.local`, name: 'Alice', password: 'Alice-pass-123' },
   bob: { email: `bob.${run}@e2e.morethere.local`, name: 'Bob', password: 'Bob-pass-1234' },
+  carol: { email: `carol.${run}@e2e.morethere.local`, name: 'Carol', password: 'Carol-pass-123' },
 };
 let browser;
 const ctx = {};
@@ -967,4 +968,49 @@ test('profile: edit, export data, sign out', async () => {
   assert.match(download.suggestedFilename(), /^morethere-.*\.json$/);
   await alice.getByRole('button', { name: 'Esci' }).click();
   await alice.getByText('Il tuo mondo ti aspetta.').waitFor();
+});
+
+test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new collection', async () => {
+  const { page } = people.carol;
+  await page.goto(APP);
+  await signUp(page, people.carol);
+  const save = async (url, n) => {
+    await page.getByPlaceholder('Cerca o incolla un link…').fill(url);
+    await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
+    await page.locator('.item').nth(n).waitFor();
+  };
+  await save('https://www.example.org/hotel-splendido-portofino', 0);
+  await save('https://www.example.net/relais-la-suvera', 1);
+  await save('https://www.example.com/trattoria-da-gino', 2);
+  // Our own algorithm notices the two hotels: one tap puts them together.
+  const hint = page.getByRole('region', { name: 'Suggerimento' });
+  await hint.getByText('Hai salvato 2 hotel').waitFor();
+  await shot(page, '22-gather-hint');
+  await hint.getByRole('button', { name: 'Raccogli' }).click();
+  await toast(page, '2 scoperte spostate in «Hotel»');
+  await page.locator('.shelf', { hasText: 'Hotel' }).locator('.item').nth(1).waitFor();
+  await hint.waitFor({ state: 'detached' });
+  // Or pick a few by hand and name the collection.
+  await page.getByRole('button', { name: 'Seleziona' }).click();
+  await page.getByRole('button', { name: 'Seleziona example.com' }).click();
+  await page.getByRole('button', { name: 'Seleziona example.net' }).click();
+  await page.getByText('2 selezionate').waitFor();
+  await shot(page, '22b-picking');
+  await page.getByRole('region', { name: 'Selezione' }).getByRole('button', { name: 'Raccogli' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Metti in una raccolta' });
+  await sheet.getByLabel('Nome della raccolta').fill('Weekend in Toscana');
+  await shot(page, '22c-gather-sheet');
+  await sheet.getByRole('button', { name: 'Crea' }).click();
+  await toast(page, '2 scoperte spostate in «Weekend in Toscana»');
+  await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(1).waitFor();
+  await page.reload();
+  await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(1).waitFor();
+  assert.equal(await page.locator('.shelf', { hasText: /^Hotel/ }).locator('.item').count(), 1, 'one hotel left in Hotel');
+  // From a single discovery: "Nuova raccolta…" in its menu.
+  await page.locator('.shelf', { hasText: /^Hotel/ }).locator('.itemtitle').first().click();
+  await page.getByLabel('Raccolta').selectOption('__new');
+  await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByLabel('Nome della raccolta').fill('Liguria');
+  await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByRole('button', { name: 'Crea' }).click();
+  await toast(page, 'Spostata in «Liguria»');
+  assert.equal(await page.getByLabel('Raccolta').inputValue(), 'Liguria');
 });

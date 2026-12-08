@@ -219,6 +219,10 @@ export function createRemoteApi(user) {
     async addCollection(name, position) {
       return must(await supabase.from('collections').insert({ name, position }).select('id, name, position').single());
     },
+    async moveToCollection(ids, collection_id) {
+      if (!ids.length) return;
+      must(await supabase.from('items').update({ collection_id: collection_id || null }).in('id', ids).eq('owner_id', me));
+    },
     async renameCollection(id, name) {
       must(await supabase.from('collections').update({ name }).eq('id', id).eq('owner_id', me));
     },
