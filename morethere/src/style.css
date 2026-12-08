@@ -2239,3 +2239,15 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .item.disc.picked .pickMark{background:var(--btn-ink);border-color:var(--btn-ink)}
 .homePage .omni input:focus{box-shadow:0 0 0 1.5px var(--btn-line)}
 .toast{background:var(--btn-ink)}
+
+/* Raccogli lives in the page: next to the title of your collection, and on a long press */
+.homePage .sectionTop{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.homePage .sectionRow .sectionTop .sectionLabel{margin:0}
+.gatherBtn{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--btn-text);font-size:14.5px;font-weight:500;padding:8px 2px;border-radius:999px;flex-shrink:0}
+.gatherBtn svg{color:var(--btn-ink)}
+.gatherBtn:active{opacity:.6}
+.gatherBtn.on{color:var(--muted)}
+@media(min-width:601px){.homePage .sectionTop{width:auto;flex:1}}
+.homePage .item.disc .discMedia{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pickMark{z-index:3}
+.item.disc.picked .pickMark{color:#fff!important}

@@ -280,7 +280,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   const titles = () => row.locator('.item .itemtitle').allInnerTexts();
   const start = await titles();
   assert.ok(start.length >= 3, 'enough discoveries to reorder');
-  await page.getByText("Tieni premuta una scoperta e trascinala").waitFor();
+  await page.getByText(/trascinala per cambiarne/).waitFor();
 
   // With the mouse: the second card goes first.
   const cards = row.locator('.item');
@@ -991,8 +991,13 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.locator('.shelf', { hasText: 'Hotel' }).locator('.item').nth(1).waitFor();
   await hint.waitFor({ state: 'detached' });
   // Or pick a few by hand and name the collection.
-  await page.getByRole('button', { name: 'Seleziona' }).click();
-  await page.getByRole('button', { name: 'Seleziona example.com' }).click();
+  // Hold a discovery: choosing starts, with that one already ticked.
+  await page.locator('.item.disc', { hasText: 'example.com' }).locator('.preview').scrollIntoViewIfNeeded();
+  const box = await page.locator('.item.disc', { hasText: 'example.com' }).locator('.preview').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+  await page.getByText('1 selezionata').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Seleziona example.com' }).getAttribute('aria-pressed'), 'true', 'still ticked after letting go');
   await page.getByRole('button', { name: 'Seleziona example.net' }).click();
   await page.getByText('2 selezionate').waitFor();
   await shot(page, '22b-picking');
@@ -1002,6 +1007,10 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await shot(page, '22c-gather-sheet');
   await sheet.getByRole('button', { name: 'Crea' }).click();
   await toast(page, '2 scoperte spostate in «Weekend in Toscana»');
+  // Also from the button next to «La tua raccolta».
+  await page.getByRole('button', { name: 'Scegli le scoperte da raccogliere' }).click();
+  await page.getByText('Tocca le scoperte').waitFor();
+  await page.getByRole('button', { name: 'Annulla la scelta' }).click();
   await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(1).waitFor();
   await page.reload();
   await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(1).waitFor();
