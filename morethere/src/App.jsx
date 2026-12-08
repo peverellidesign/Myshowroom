@@ -74,7 +74,6 @@ const MoreOfUsIcon = ({ size = 22 }) => <svg width={size} height={size} viewBox=
 import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './lib/ai.js';
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
-import { CollectionMark, RingsMark, BubbleMark } from './marks.jsx';
 
 const safeUrl = (s) => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
 const readNotes = () => { try { return JSON.parse(localStorage.getItem('mt_notes')) ?? []; } catch { return []; } };
@@ -1491,9 +1490,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   const news = attention + (newReacts.length ? 1 : 0);
   const tabs = [
-    { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <CollectionMark on={tab === 'home'} /> },
-    { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <RingsMark on={tab === 'circle'} />, badge: news },
-    ...(social ? [{ id: 'advice', label: 'Chat', aria: chatNews ? `Apri le chat, ${chatNews} novità` : 'Apri le chat', icon: <BubbleMark on={tab === 'advice'} />, badge: chatNews }] : []),
+    { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
+    { id: 'circle', label: 'Circle', aria: news ? `Apri Your Circle, ${news} novità` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: news },
+    ...(social ? [{ id: 'advice', label: 'Chat', aria: chatNews ? `Apri le chat, ${chatNews} novità` : 'Apri le chat', icon: <MessageCircle size={23} strokeWidth={1.6} />, badge: chatNews }] : []),
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -1730,13 +1729,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const tile = i => { const on = ansItems.includes(i.id); return <button key={i.id} type="button" role="checkbox" aria-checked={on} aria-label={i.title} className={'pickTile' + (on ? ' added' : '')} onClick={() => setAnsItems(v => (on ? v.filter(x => x !== i.id) : [...v, i.id]))}><span className="ptImg">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.url ? <Link2 size={20} /> : <PenLine size={20} />)}{on && <span className="ptCheck"><Check size={14} /></span>}</span><span className="ptTitle">{i.title}</span></button>; };
       const openCard = chatCardId && thoughts.received.find(t => t.id === chatCardId);
       return <main className="chatPage">
-        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av small" aria-hidden="true">{face(p)}</span><span>Apri il profilo di {first}</span></button>
+        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av small" aria-hidden="true">{face(p)}</span><span>Chat con {first} · il vostro mondo di scoperte</span></button>
         {rows.map(r => { const me = r.from === api.me; const when = fmtAgo(r.at);
           if (r.kind === 'msg') return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody"><div className="bubble">{linkify(r.m.body)}</div><small className="msgWho">{when}</small></div></div>;
           if (r.kind === 'ask') return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody"><small className="msgWho"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
             <small className="msgWho">{when}</small></div></div>;
-          return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}<small className="msgWho">{when}</small></div></div>;
+          return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}<small className="msgWho">{r.ts.length} {r.ts.length === 1 ? 'scoperta' : 'scoperte'} · {when}</small></div></div>;
         })}
         {!rows.length && <p className="chatWait">Scrivi a {first}, tocca + per mandare le tue scoperte o il cartello per chiedere un consiglio.</p>}
         <div className="chatComposer">
@@ -1910,7 +1909,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
           return { p, last: x.at, preview, fresh: chatUnread(p.id) }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
-        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{friends.length > 0 && <button type="button" className="newChatBtn" aria-label="Nuova chat" title="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={21} strokeWidth={1.7} aria-hidden="true" /></button>}</div>
+        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
           {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
             <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
