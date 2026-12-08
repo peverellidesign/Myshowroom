@@ -2194,11 +2194,11 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
    ground; the main action, the chosen chip and the pressed state are
    the same pill filled with ink. Regular weight, no shadows.
    ===================================================================== */
-:root{--btn-ink:#1d1d1f}
-.app .pill,.app .chip,.app .pickBtn,.app .viewToggle button,.app .filtersBtn{border:1px solid var(--btn-ink)!important;border-radius:999px!important;background:transparent!important;color:var(--btn-ink)!important;box-shadow:none!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;transition:background-color .18s ease,color .18s ease}
+:root{--btn-ink:#4a4a4e;--btn-line:#a9a9ae;--btn-text:#3a3a3c}
+.app .pill,.app .chip,.app .pickBtn,.app .viewToggle button,.app .filtersBtn{border:1px solid var(--btn-line)!important;border-radius:999px!important;background:transparent!important;color:var(--btn-text)!important;box-shadow:none!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;transition:background-color .18s ease,color .18s ease}
 .app .pill{font-size:15px;padding:12px 22px;min-height:46px}
 .app .pill.small{font-size:14px;padding:8px 16px;min-height:36px}
-.app .pill.dark,.app .pill.claimed,.app .chip.active,.app .chip[aria-pressed="true"],.app .pickBtn[aria-pressed="true"],.app .viewToggle button.on{background:var(--btn-ink)!important;color:#fff!important}
+.app .pill.dark,.app .pill.claimed,.app .chip.active,.app .chip[aria-pressed="true"],.app .pickBtn[aria-pressed="true"],.app .viewToggle button.on{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
 .app .pill.light{border-color:#fff!important;color:#fff!important}
 .app .chip{font-size:14px;padding:9px 16px}
 .app .chip .chipN{opacity:.6}
@@ -2231,3 +2231,11 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
   .homePage .sectionRow{flex-direction:column;align-items:flex-start}
   .homePage .rediscover{margin-bottom:30px}
 }
+
+/* a softer graphite instead of pure black for the camera and the filled buttons */
+.homePage .omni .square{background:var(--btn-ink)!important;color:#fff}
+.pickBar{background:var(--btn-ink)}
+.item.disc.picked .preview{box-shadow:0 0 0 2.5px var(--btn-ink)}
+.item.disc.picked .pickMark{background:var(--btn-ink);border-color:var(--btn-ink)}
+.homePage .omni input:focus{box-shadow:0 0 0 1.5px var(--btn-line)}
+.toast{background:var(--btn-ink)}
