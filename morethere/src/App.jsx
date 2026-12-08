@@ -1700,7 +1700,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const q = ansSearch.trim().toLowerCase();
       const tile = i => { const on = ansItems.includes(i.id); return <button key={i.id} type="button" role="checkbox" aria-checked={on} aria-label={i.title} className={'pickTile' + (on ? ' added' : '')} onClick={() => setAnsItems(v => (on ? v.filter(x => x !== i.id) : [...v, i.id]))}><span className="ptImg">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.url ? <Link2 size={20} /> : <PenLine size={20} />)}{on && <span className="ptCheck"><Check size={14} /></span>}</span><span className="ptTitle">{i.title}</span></button>; };
       const openCard = chatCardId && thoughts.received.find(t => t.id === chatCardId);
-      return <main className="chatPage inkChat" style={{ '--who': `hsl(${hueOf(p)} 42% 52%)`, '--whoSoft': `hsl(${hueOf(p)} 40% 94%)` }}>
+      return <main className="chatPage">
         <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av small" aria-hidden="true">{face(p)}</span><span>Apri il profilo di {first}</span></button>
         {rows.map(r => { const me = r.from === api.me; const when = fmtAgo(r.at);
           if (r.kind === 'msg') return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody"><div className="bubble">{linkify(r.m.body)}</div><small className="msgWho">{when}</small></div></div>;
@@ -1867,7 +1867,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi un amico» qui sopra.</div>}
     </main>}
 
-    {screen === 'advice' && <main className="chatsPage inkChat">
+    {screen === 'advice' && <main className="chatsPage">
       {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
         <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
         <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
