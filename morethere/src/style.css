@@ -2512,3 +2512,50 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .chatsPage .chatRow{background:#fff}
 .filterSheet .filterActions .showResults{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
 .homePage .chips.quick .clearFilters{order:99}
+
+/* =====================================================================
+   Circle: le porte riposano nei grigi dell'app e, al tocco, sbocciano
+   nei loro colori (terra, salvia, ocra) prima di aprirsi.
+   ===================================================================== */
+@property --h1{syntax:'<color>';inherits:true;initial-value:#f5f5f7}
+@property --h2{syntax:'<color>';inherits:true;initial-value:#e5e5ea}
+@property --hi{syntax:'<color>';inherits:true;initial-value:#4a4a4e}
+@property --hs{syntax:'<color>';inherits:true;initial-value:#fff}
+.circlePage .door[class*=hue]{transition:--h1 .3s cubic-bezier(.2,.8,.2,1),--h2 .3s cubic-bezier(.2,.8,.2,1),--hi .3s ease,--hs .3s ease,transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease}
+.circlePage .door[class*=hue]:not(.bloom){--h1:#f2f2f4;--h2:#e3e3e7;--hi:#4a4a4e;--hs:#fff}
+.circlePage .door[class*=hue] .doorArt>*{transition:filter .3s cubic-bezier(.2,.8,.2,1)}
+.circlePage .door[class*=hue]:not(.bloom) .doorArt>*{filter:grayscale(1) contrast(.96)}
+.circlePage .door.bloom{transform:scale(.985)}
+@media (hover:hover){
+  .circlePage .door[class*=hue]:hover:not(.bloom) .doorArt>*{filter:grayscale(.55)}
+}
+
+/* =====================================================================
+   Chat, pagina iniziale: una riga di amici a cui scrivere con un tocco,
+   conversazioni con l'ultima scoperta in miniatura, posizione in fondo.
+   ===================================================================== */
+.chatsPage .chatsLead{margin:-4px 0 18px;font-size:15px;color:#6e6e73;line-height:1.4}
+.chatDial{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 26px;padding:2px 16px 4px;scroll-snap-type:x proximity}
+.chatDial::-webkit-scrollbar{display:none}
+.dialItem{all:unset;cursor:pointer;flex:0 0 auto;width:68px;display:grid;justify-items:center;gap:7px;scroll-snap-align:start;-webkit-tap-highlight-color:transparent}
+.dialAv{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 1px #e5e5ea;background:#fff;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}
+.dialAv .av{width:56px!important;height:56px!important;font-size:22px!important;margin:0!important}
+.dialItem.fresh .dialAv{box-shadow:0 0 0 2px #007aff}
+.dialNew .dialAv{background:#f5f5f7;color:var(--btn-ink);box-shadow:inset 0 0 0 1px var(--btn-line)}
+.dialName{font-size:12.5px;color:#3a3a3c;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dialItem.fresh .dialName{color:#1d1d1f;font-weight:600}
+.dialItem:active .dialAv{transform:scale(.94)}
+@media (hover:hover){.dialItem:hover .dialAv{box-shadow:0 0 0 1px var(--btn-line),0 6px 16px -10px rgba(0,0,0,.35)}}
+.dialItem:focus-visible .dialAv{outline:2px solid #007aff;outline-offset:3px}
+.chatsPage .chatRow{position:relative}
+.chatsPage .chatThumb{flex:0 0 auto;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--hi);background:var(--bands),var(--h1);margin-left:4px}
+.chatsPage .chatRow.unread strong{font-weight:700}
+.chatsPage .chatRow.unread .countNew{background:#007aff!important;color:#fff!important}
+.chatsPage .chatRow.unread .chatSide small{color:#007aff!important}
+.chatsPage .hereBar{--h1:#fff;--h2:#e5e5ea;--hi:#4a4a4e;background:#fff!important;box-shadow:0 0 0 1px #e5e5ea!important;margin:28px 0 8px!important;padding:10px 12px!important}
+.chatsPage .hereBar .hereIcon{background:#f5f5f7!important;color:var(--btn-ink)!important}
+.chatsPage .hereBar .frText strong{font-size:14px}
+.chatsPage .hereBar .frText small{font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.circlePage .door[class*=hue],.circlePage .door .doorArt>*{transition:none}}
+.circlePage .note.noteCard.unread{box-shadow:0 0 0 1px #d1d1d6,0 12px 26px -18px rgba(0,0,0,.25)!important;background:#fff!important}
+.dialAv .av{border-radius:50%!important;overflow:hidden}

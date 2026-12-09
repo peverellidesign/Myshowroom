@@ -50,7 +50,7 @@ const openFriendPage = async (page, name) => {
   await page.locator('.friendRow', { hasText: name }).first().click();
 };
 // Your Circle → Occasioni e regali (no longer a tab of its own).
-const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('button', { name: /^Occasioni e regali/ }).click(); };
+const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('button', { name: /^Occasioni e regali/ }).click(); await page.locator('main.giftsPage').first().waitFor(); };
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 10000 });
 const close = async page => {
   const exit = page.getByRole('button', { name: 'Chiudi procedura', exact: true });

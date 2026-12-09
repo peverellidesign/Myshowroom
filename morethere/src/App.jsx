@@ -1154,6 +1154,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Consigli is a chat: each request is a conversation, answered with your discoveries and collections.
   // An open request from this friend you have not answered yet: discoveries you send answer it.
   const openRequestFrom = id => [...asks.incoming].filter(a => a.owner_id === id && !answeredBy(a.id).length).sort((x, y) => (y.created_at > x.created_at ? 1 : -1))[0] || null;
+  // Circle doors rest in the app's greys and bloom into their own colour when tapped.
+  const bloomGo = (e, go) => {
+    const el = e.currentTarget; if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { go(); return; }
+    el.classList.add('bloom'); const from = screenRef.current; setTimeout(() => { el.classList.remove('bloom'); if (screenRef.current === from) go(); }, 320);
+  };
   const openChat = p => { if (!p) return; setChatWith(p); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setReplyAsk(openRequestFrom(p.id)?.id || null); setChatAsk(false); setAskWhat(''); setScreen('chat'); };
   const openAsk = a => openChat(a.recipients[0]);
   const startAnswer = a => openChat(a.owner);
@@ -1566,13 +1571,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         </section>;
       })()}
       {/* 3. Your friends */}
-      {social && <section className="block"><button className="friendsEntry door hueTerra" aria-label={`I tuoi amici: ${accepted.length}`} onClick={() => { setFriendSearch(''); setScreen('friends'); }}>
+      {social && <section className="block"><button className="friendsEntry door hueTerra" aria-label={`I tuoi amici: ${accepted.length}`} onClick={e => bloomGo(e, () => { setFriendSearch(''); setScreen('friends'); })}>
         <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, accepted.length > 3 ? 2 : 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 2}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
         <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''}` : 'Ancora nessuno: aggiungi il primo'}</small></span>
         {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />
       </button></section>}
-      {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} onClick={() => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); }}>
+      {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} onClick={e => bloomGo(e, () => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); })}>
         <span className="doorArt" aria-hidden="true">{spaceFan(activeSpaces)}</span>
         <span className="frText"><em className="doorEyebrow">More of us</em><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}` : worldInvites.length ? `${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'} da aprire` : 'Raccolte da riempire insieme: viaggi, cene, progetti'}</small></span>
         {worldInvites.length > 0 && <span className="frNew countNew" aria-hidden="true">{worldInvites.length}</span>}
@@ -1580,7 +1585,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </button></section>}
       {social && accepted.length > 0 && (() => { const { occasions, groups } = discoverData(); const next = occasions[0]; const soon = occasions.filter(o => o.n <= 7).length;
         const line = next ? `${next.emoji} ${next.kind === 'bday' ? firstName(next.people[0]) : next.title} ${whenLabel(next.n).toLowerCase()}${occasions.length > 1 ? ` · altre ${occasions.length - 1}` : ''}` : groups.length ? `${groups.length} ${groups.length === 1 ? 'match' : 'match'} con i tuoi amici` : 'Compleanni, feste e idee regalo';
-        return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} onClick={() => setScreen('gifts')}>
+        return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} onClick={e => bloomGo(e, () => setScreen('gifts'))}>
           <span className="doorArt" aria-hidden="true">{fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '')}</span>
           <span className="frText"><em className="doorEyebrow">For them</em><strong>Occasioni e regali</strong><small>{line}</small></span>
           {soon > 0 && <span className="frNew countNew" aria-hidden="true">{soon}</span>}
@@ -1939,24 +1944,27 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     </main>}
 
     {screen === 'advice' && <main className="chatsPage">
-      {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
-        <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
-        <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
-          <small>{askPlace ? 'Dentro ogni chat puoi chiedere un consiglio: i tuoi amici vedono solo la città.' : 'Attivala per chiedere consigli su dove sei. Gli amici vedono solo la città.'}</small></span>
-        {askPlace ? <button type="button" className="textlink hereOff" onClick={() => setAskPlace('')}>Togli</button> : <button type="button" className="pill small dark" disabled={hereBusy} onClick={() => locateMe()}>Attiva</button>}
-      </div>}
       {(() => {
         const friends = accepted.map(c => c.other);
         const rows = friends.map(p => { const tl = chatTimeline(p.id); const x = tl[tl.length - 1]; if (!x) return null;
           const me = x.from === api.me; const pre = me ? 'Tu: ' : '';
           const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
-          return { p, last: x.at, preview, fresh: chatUnread(p.id) }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
+          const disc = x.kind === 'disc' ? (x.t.item?.title || x.t.item_title || '') : '';
+          return { p, last: x.at, preview, fresh: chatUnread(p.id), disc }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
-        return <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}{friends.length > 0 && <button type="button" className="newChatBtn" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} aria-hidden="true" /> Nuova chat</button>}</div>
-          {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
+        const unreadAll = rows.reduce((n, r) => n + r.fresh, 0);
+        const dial = [...rows.map(r => r.p), ...quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y)))];
+        return <><p className="chatsLead">{!friends.length ? 'Qui parli con i tuoi amici, scoperta dopo scoperta.' : unreadAll ? `${unreadAll} ${unreadAll === 1 ? 'messaggio nuovo' : 'messaggi nuovi'} da leggere.` : rows.length ? 'Tutto letto. A chi mandi la prossima scoperta?' : 'A chi mandi la prima scoperta?'}</p>
+          {friends.length > 0 && <nav className="chatDial" aria-label="Scrivi a">
+            <button type="button" className="dialItem dialNew" aria-label="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><span className="dialAv"><SquarePen size={22} aria-hidden="true" /></span><span className="dialName">Nuova</span></button>
+            {dial.map(p => { const f = chatUnread(p.id); return <button key={p.id} type="button" className={'dialItem' + (f ? ' fresh' : '')} aria-label={`Apri la chat con ${firstName(p)}${f ? `, ${f} da leggere` : ''}`} onClick={() => openChat(p)}><span className="dialAv"><span className="av">{face(p)}</span></span><span className="dialName">{firstName(p)}</span></button>; })}
+          </nav>}
+          <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}</div>
+          {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh, disc }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
             <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
             <span className="chatSide"><small>{fmtAgo(last)}</small>{fresh > 0 && <span className="frNew countNew">{fresh}</span>}</span>
+            {disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}
           </button>)}</div> : fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', friends.length ? 'Tocca «Nuova chat» per scrivere a un amico e mandargli le tue scoperte.' : 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', friends.length ? <button type="button" className="pill dark" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} /> Nuova chat</button> : <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
           {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
             return <div className="overlay" role="presentation" onClick={() => setNewChatOpen(false)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Nuova chat" onClick={e => e.stopPropagation()}>
@@ -1966,8 +1974,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               {!list.length && <div className="empty compact">Nessun amico con questo nome.</div>}
               <button type="button" className="pill outline wide" onClick={() => { setNewChatOpen(false); setShowAddPerson(true); }}><UserRoundPlus size={16} /> Aggiungi un amico</button>
             </div></div>; })()}
-        </section>;
+        </section></>;
       })()}
+      {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
+        <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
+        <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
+          <small>{askPlace ? 'Dentro ogni chat puoi chiedere un consiglio: i tuoi amici vedono solo la città.' : 'Attivala per chiedere consigli su dove sei. Gli amici vedono solo la città.'}</small></span>
+        {askPlace ? <button type="button" className="textlink hereOff" onClick={() => setAskPlace('')}>Togli</button> : <button type="button" className="pill small dark" disabled={hereBusy} onClick={() => locateMe()}>Attiva</button>}
+      </div>}
     </main>}
 
     {screen === 'gifts' && <main className="giftsPage discoverPage">
