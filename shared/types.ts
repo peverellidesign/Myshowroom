@@ -120,3 +120,14 @@ export const formatAmount = (n: number, c: Currency) => {
 };
 export const formatMoney = (n: number, c: Currency) => `${c} ${formatAmount(n, c)}`;
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+/** Meteo di oggi nella sede dell'utente (saluto in Home). */
+export type Weather = {
+  site: string;
+  temp: number;
+  max: number;
+  min: number;
+  rain: number | null;
+  label: string;
+  kind: 'sun' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
+};

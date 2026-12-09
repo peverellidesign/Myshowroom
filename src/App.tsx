@@ -37,6 +37,13 @@ import {
   Mail,
   Image as ImageIcon,
   Check,
+  Sun,
+  CloudSun,
+  Cloud,
+  CloudFog,
+  CloudRain,
+  CloudSnow,
+  CloudLightning,
 } from 'lucide-react';
 import { ContactWizard } from './ContactWizard';
 import { MaterialImport, SwatchPicker, collectionsFor, deleteCollection, swatchSrc } from './Materials';
@@ -57,6 +64,7 @@ import {
   isEmail,
   quoteTotal,
   type AssistantAnswer,
+  type Weather,
   type Bootstrap,
   type Client,
   type Config,
@@ -104,6 +112,11 @@ const dayLabel = (d: string) => {
   const tomorrow = new Date(t.getTime() + 864e5);
   const long = new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   return d === iso(t) ? `Oggi · ${long}` : d === iso(tomorrow) ? `Domani · ${long}` : long.charAt(0).toUpperCase() + long.slice(1);
+};
+const WEATHER_ICONS = { sun: Sun, partly: CloudSun, cloud: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, storm: CloudLightning };
+const WeatherIcon = ({ kind }: { kind: Weather['kind'] }) => {
+  const Icon = WEATHER_ICONS[kind] || CloudSun;
+  return <Icon size={20} strokeWidth={1.6} aria-hidden="true" />;
 };
 const greeting = () => {
   const h = new Date().getHours();
@@ -188,6 +201,16 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
   const [swatch, setSwatch] = useState<MaterialSwatch | null>(null);
   const [importMat, setImportMat] = useState(false);
   const [search, setSearch] = useState('');
+  const [weather, setWeather] = useState<Weather | null>(null);
+  useEffect(() => {
+    let alive = true;
+    get<Weather | null>('/api/weather')
+      .then(w => alive && setWeather(w))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [me.site]);
   const [location, setLocation] = useState('Tutte');
   const [status, setStatus] = useState('Tutti');
   const [category, setCategory] = useState('Tutti');
@@ -1214,9 +1237,19 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                     <div className="heroOverlay">
                       <span className="eyebrow">Peverelli Design · {me.site}</span>
                       <h1>
-                        {greeting()}, {me.name.split(' ')[0]}.
+                        {greeting()} {me.name.trim().split(/\s+/)[0]}
                       </h1>
-                      <p>Prodotti, disponibilità e clienti di tutte le sedi, in un unico spazio.</p>
+                      {weather ? (
+                        <p className="heroWeather">
+                          <WeatherIcon kind={weather.kind} />
+                          <span>
+                            Oggi a {weather.site}: <strong>{weather.temp}°</strong> · {weather.label.toLowerCase()} · max {weather.max}° / min{' '}
+                            {weather.min}°{weather.rain !== null && weather.rain >= 30 ? ` · pioggia ${weather.rain}%` : ''}
+                          </span>
+                        </p>
+                      ) : (
+                        <p>Prodotti, disponibilità e clienti di tutte le sedi, in un unico spazio.</p>
+                      )}
                     </div>
                     {heroImage && (
                       <button type="button" className="heroCredit" onClick={() => openProduct(heroImage.id)}>

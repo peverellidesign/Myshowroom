@@ -6,6 +6,7 @@ import {
   type EmailRecord, type FileRecord, type MaterialCollection, type MaterialSource, type MaterialSwatch, type Product, type Quote, type QuoteItem, type Reservation, type Role, type Task, type User,
 } from '../../shared/types';
 import { ask } from './assistant';
+import { weatherFor } from './weather';
 import {
   canManage, checkRateLimit, clearRateLimit, createSession, hashPassword, loadUser, publicUser, requireUser, SESSION_COOKIE,
   sessionCookie, sha256, verifyPassword, type DbUser,
@@ -385,6 +386,11 @@ export function createApp(deps: Deps) {
       else await store.insert('materialSwatchSources', { id: uid(), swatchId, catalog: x.catalog, fileId: x.fileId, sha256: x.sha256 ?? null, createdAt: now() });
     }
   }
+  /** Meteo di oggi nella sede dell'utente: null se il servizio non risponde (la Home lo nasconde). */
+  router.get('/api/weather', async c => {
+    const u = requireUser(c);
+    return json(await weatherFor(c.url.searchParams.get('site') || u.site));
+  });
   router.get('/api/materials', async c => { requireUser(c); return json(await materialsAll()); });
   /** Crea una collezione o aggiunge/aggiorna campioni di una esistente (stesso marchio e nome). */
   router.post('/api/materials/collections', async c => {

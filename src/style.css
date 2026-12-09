@@ -3080,6 +3080,19 @@ img[data-missing] {
   font-size: var(--fs-lead);
   margin: 0;
 }
+.heroWeather {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.heroWeather svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.heroWeather strong {
+  color: var(--c-on-dark);
+  font-weight: 500;
+}
 .heroCredit {
   position: absolute;
   z-index: 1;
