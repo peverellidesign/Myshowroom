@@ -216,14 +216,16 @@ test('a new photo opens its memory in edit mode, dated from the camera', async (
   assert.ok(await card.locator('.preview img').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'thumbnail loads');
   assert.match(await card.locator('.preview img').getAttribute('src'), /\/storage\/v1\/object\/sign\/media\//, 'served by a signed URL');
   // "Per data" groups memories by month, oldest month last.
-  await page.getByRole('button', { name: 'Per data' }).click();
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Per data' }).click();
   // Same rows as everywhere else: one per month.
   await page.locator('.shelf h3', { hasText: 'Agosto 2019' }).waitFor();
   const labels = await page.locator('.shelf h3').allInnerTexts();
   assert.equal(labels[labels.length - 1].toLowerCase(), 'agosto 2019');
   assert.ok(await page.locator('.shelf', { hasText: 'Agosto 2019' }).getByText('Tramonto a Kyoto').isVisible());
   await shot(page, '05b-by-date');
-  await page.getByRole('button', { name: 'Recenti' }).click();
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Recenti' }).click();
   // A second photo, to share later.
   await page.locator('input[type=file]').setInputFiles(PHOTO);
   await toast(page, 'Foto salvata');
@@ -275,7 +277,8 @@ test('drag and drop: your own order, kept on every device', async () => {
   await shot(page, '05c-filters');
   await page.getByRole('button', { name: 'Tutti', exact: true }).click();
   // Your own order: in Raccolte, inside each collection's row.
-  await page.getByRole('button', { name: 'Raccolte', exact: true }).click();
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();
   const row = page.locator('.shelf').first();
   const titles = () => row.locator('.item .itemtitle').allInnerTexts();
   const start = await titles();
