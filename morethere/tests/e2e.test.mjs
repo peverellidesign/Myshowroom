@@ -275,7 +275,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Tema: Cibo' }).click();
   await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
   await shot(page, '05c-filters');
-  await page.getByRole('button', { name: 'Tutti', exact: true }).click();
+  await page.getByRole('button', { name: /Togli il filtro Cibo/ }).click();
   // Your own order: in Raccolte, inside each collection's row.
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();

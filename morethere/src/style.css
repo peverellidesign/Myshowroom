@@ -2299,3 +2299,7 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 }
 .app>main.homePage{padding-top:20px}
 .homePage .chips.quick{top:-20px}
+/* only «Filtri» up top; the filter you chose sits beside it, tap to remove */
+.homePage .chips.quick .filtersBtn{margin-left:0!important;order:0}
+.homePage .chips.quick .activePill{order:1}
+.homePage .chips.quick .activePill svg{margin-left:2px;opacity:.8}
