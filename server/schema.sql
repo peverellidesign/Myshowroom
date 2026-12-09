@@ -245,3 +245,8 @@ begin
     end if;
   end loop;
 end $$;
+
+-- inviti: link personale per scegliere la password al primo accesso (o dopo un reset)
+alter table users add column if not exists invite_hash text;
+alter table users add column if not exists invite_expires_at timestamptz;
+create index if not exists users_invite_hash on users (invite_hash);

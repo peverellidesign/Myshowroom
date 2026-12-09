@@ -234,3 +234,33 @@ test('persistenza dopo riavvio, cambio password, disattivazione utente', async (
   assert.ok(emails.length >= 3 && emails.every(e => e.status === 'sent'));
   assert.ok(readFileSync(sink.messages[0].file, 'latin1').length > 1000);
 });
+
+test('invito: link personale, scelta password, accesso, link monouso e scaduto', async () => {
+  const r = await admin.post('/api/users', { email: 'Carlotta@Test.local', name: 'Carlotta Verdi', role: 'consultant', site: 'Como Città', sendInvite: true });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.pending, true);
+  assert.equal(r.body.email.status, 'sent');
+  assert.match(sink.messages.at(-1).raw, /Ciao Carlotta/);
+  const token = r.body.inviteUrl.split('/invito/')[1];
+  assert.match(token, /^[0-9a-f]{64}$/);
+  const anon = new Client();
+  // prima di scegliere la password non si entra (password casuale non comunicata)
+  assert.equal((await anon.post('/api/auth/login', { email: 'carlotta@test.local', password: 'qualunque-pass-1' })).status, 401);
+  const info = await anon.get('/api/public/invite/' + token);
+  assert.equal(info.status, 200); assert.equal(info.body.name, 'Carlotta Verdi'); assert.equal(info.body.email, 'carlotta@test.local');
+  assert.equal((await anon.post('/api/public/invite/' + token, { password: 'corta' })).status, 400);
+  const done = await anon.post('/api/public/invite/' + token, { password: 'carlotta-pass-1' });
+  assert.equal(done.status, 200); assert.equal(done.body.user.pending, false);
+  assert.equal((await anon.get('/api/auth/me')).body.user.email, 'carlotta@test.local'); // già dentro
+  assert.equal((await anon.get('/api/public/invite/' + token)).status, 410); // monouso
+  assert.equal((await new Client().post('/api/auth/login', { email: 'carlotta@test.local', password: 'carlotta-pass-1' })).status, 200);
+  // nuovo link per password dimenticata: il vecchio non vale, la password attuale resta finché non se ne sceglie una nuova
+  const id = done.body.user.id;
+  const l1 = (await admin.post(`/api/users/${id}/invite`, {})).body.inviteUrl.split('/invito/')[1];
+  const l2 = (await admin.post(`/api/users/${id}/invite`, {})).body.inviteUrl.split('/invito/')[1];
+  assert.equal((await anon.get('/api/public/invite/' + l1)).status, 410);
+  assert.equal((await anon.get('/api/public/invite/' + l2)).status, 200);
+  assert.equal((await new Client().post('/api/auth/login', { email: 'carlotta@test.local', password: 'carlotta-pass-1' })).status, 200);
+  assert.equal((await anon.post(`/api/users/${id}/invite`, {})).status, 403); // una consulente non può generare link
+  assert.equal((await anon.get('/api/public/invite/' + 'a'.repeat(64))).status, 410);
+});

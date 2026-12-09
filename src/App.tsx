@@ -65,6 +65,7 @@ import {
   quoteTotal,
   type AssistantAnswer,
   type Weather,
+  type InviteResult,
   type Bootstrap,
   type Client,
   type Config,
@@ -264,7 +265,22 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
   const [history, setHistory] = useState<Quote[] | null>(null);
   const [editor, setEditor] = useState<ProductDraft | null>(null);
   const [team, setTeam] = useState<User[] | null>(null);
-  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'consultant' as Role, site: DEFAULT_SITE, password: '' });
+  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'consultant' as Role, site: DEFAULT_SITE });
+  const [sendInvite, setSendInvite] = useState(data.config.mailMode !== 'outbox');
+  const [userError, setUserError] = useState('');
+  const [invite, setInvite] = useState<(InviteResult & { name: string }) | null>(null);
+  const shareInvite = (r: InviteResult & { name: string }) => {
+    const text = `Ciao ${r.name.trim().split(/\s+/)[0]}, ecco il tuo link personale per entrare in myshowroom e scegliere la password (vale 7 giorni): ${r.inviteUrl}`;
+    if (navigator.share) navigator.share({ title: 'Accesso a myshowroom', text }).catch(() => {});
+    else copy(text);
+  };
+  const requestLink = (u: User, send: boolean) =>
+    run('link' + u.id, async () => {
+      const r = await post<InviteResult>(`/api/users/${u.id}/invite`, { send });
+      setTeam(t => t!.map(y => (y.id === r.user.id ? r.user : y)));
+      setInvite({ ...r, name: u.name });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   const [pwd, setPwd] = useState<{ current: string; next: string } | null>(null);
   const [dialog, setDialog] = useState<{ message: string; input?: boolean; text?: string; resolve: (v: string | null) => void } | null>(null);
   const [dialogValue, setDialogValue] = useState('');
@@ -2128,6 +2144,48 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
               {page === 'Team' && me.role === 'admin' && (
                 <>
                   {pageHeading('Amministrazione', 'Team', 'Accessi, ruoli e sedi delle persone che usano myshowroom.')}
+                  {invite && (
+                    <section className="panel invitePanel" aria-live="polite">
+                      <div className="invitePanelHead">
+                        <span className="okMark" aria-hidden="true">
+                          <Check size={18} />
+                        </span>
+                        <div>
+                          <h3>Link di accesso per {invite.name}</h3>
+                          <p>
+                            {invite.email?.status === 'sent'
+                              ? `Email inviata a ${invite.user.email} dalla tua casella. Puoi anche copiare il link e mandarlo per messaggio.`
+                              : invite.email?.status === 'failed'
+                                ? `L’email a ${invite.user.email} non è partita (${invite.email.error || 'errore del server di posta'}): copia il link e mandalo tu.`
+                                : `Manda questo link a ${invite.name.trim().split(/\s+/)[0]} per email o messaggio: aprendolo sceglierà la sua password.`}
+                          </p>
+                        </div>
+                        <button className="iconBtn" aria-label="Chiudi" onClick={() => setInvite(null)}>
+                          <X size={18} />
+                        </button>
+                      </div>
+                      <div className="inviteLink">
+                        <input readOnly value={invite.inviteUrl} aria-label="Link di accesso" onFocus={e => e.target.select()} />
+                        {button(
+                          <>
+                            <Copy size={15} /> Copia link
+                          </>,
+                          () => copy(invite.inviteUrl),
+                        )}
+                        {button(
+                          <>
+                            <Send size={15} /> Condividi
+                          </>,
+                          () => shareInvite(invite),
+                          true,
+                        )}
+                      </div>
+                      <p className="hint">
+                        Valido fino al {new Date(invite.expiresAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}, utilizzabile una
+                        sola volta. Dopo, {invite.name.trim().split(/\s+/)[0]} entra da {location_origin()} con email e password.
+                      </p>
+                    </section>
+                  )}
                   <div className="teamLayout">
                     <section className="panel">
                       <h3>Nuovo utente</h3>
@@ -2147,44 +2205,52 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                           ))}
                         </select>,
                       )}
+                      <p className="hint roleHint">
+                        {newUser.role === 'consultant'
+                          ? 'Consulente: consulta prodotti e stock, gestisce clienti, agenda e preventivi.'
+                          : newUser.role === 'manager'
+                            ? 'Responsabile showroom: come il consulente, in più modifica schede prodotto, cataloghi e campionari.'
+                            : 'Amministratore: accesso completo, compresa la gestione del team.'}
+                      </p>
                       {field(
                         'Sede',
                         select(newUser.site, v => setNewUser({ ...newUser, site: v }), LOCATIONS),
                       )}
-                      {field(
-                        'Password temporanea (min. 10 caratteri)',
-                        <input
-                          type="text"
-                          autoComplete="new-password"
-                          value={newUser.password}
-                          onChange={e => setNewUser({ ...newUser, password: e.target.value })}
-                        />,
-                        true,
+                      {data.config.mailMode !== 'outbox' && (
+                        <label className="checkline">
+                          <input type="checkbox" checked={sendInvite} onChange={e => setSendInvite(e.target.checked)} />
+                          Invia il link anche per email, dalla mia casella
+                        </label>
                       )}
-                      {button(
-                        'Crea utente',
-                        () =>
-                          run(
-                            'user',
-                            async () => {
-                              const u = await post<User>('/api/users', newUser);
-                              setTeam(t => [...(t || []), u]);
-                              setNewUser({ name: '', email: '', role: 'consultant', site: DEFAULT_SITE, password: '' });
-                              refresh();
-                            },
-                            'Utente creato',
-                          ),
-                        false,
-                        !newUser.name.trim() || !isEmail(newUser.email) || newUser.password.length < 10,
-                        'user',
-                      )}
-                      <p className="hint">Comunica la password temporanea all’utente: potrà cambiarla dal menu laterale.</p>
-                      {data.config.mailMode === 'microsoft' && (
-                        <p className="hint">
-                          Usa l’indirizzo Outlook aziendale della persona: preventivi e conferme partono dalla sua casella e restano nella sua Posta
-                          inviata.
+                      {userError && (
+                        <p className="error" role="alert">
+                          {userError}
                         </p>
                       )}
+                      {button(
+                        'Crea utente e genera il link',
+                        () => {
+                          if (!newUser.name.trim()) return setUserError('Inserisci nome e cognome.');
+                          if (!isEmail(newUser.email.trim())) return setUserError('Inserisci un’email valida, es. nome@peverellidesign.com.');
+                          setUserError('');
+                          run('user', async () => {
+                            const r = await post<InviteResult>('/api/users', { ...newUser, email: newUser.email.trim(), sendInvite });
+                            setTeam(t => [...(t || []), r.user]);
+                            setInvite({ ...r, name: r.user.name });
+                            setNewUser({ name: '', email: '', role: 'consultant', site: DEFAULT_SITE });
+                            refresh();
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          });
+                        },
+                        false,
+                        false,
+                        'user',
+                      )}
+                      <p className="hint">
+                        Non serve inventare una password: la persona riceve un link personale, valido 7 giorni, e sceglie la sua password da sola.
+                        {data.config.mailMode === 'microsoft' &&
+                          ' Usa il suo indirizzo Outlook aziendale: preventivi e conferme partiranno dalla sua casella.'}
+                      </p>
                     </section>
                     <section className="panel">
                       <h3>Utenti {team && <small className="count">{team.length}</small>}</h3>
@@ -2196,6 +2262,7 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                                 {u.name}
                                 {u.id === me.id && <span className="tag">Tu</span>}
                                 {!u.active && <span className="tag">Disattivato</span>}
+                                {u.active && u.pending && <span className="tag warn">Invito in attesa</span>}
                               </strong>
                               <small>{u.email}</small>
                             </span>
@@ -2269,14 +2336,16 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                               },
                               true,
                             )}
-                            {button(
-                              'Reimposta password',
-                              async () => {
-                                const p = await ask(`Nuova password per ${u.name} (min. 10 caratteri):`, true);
-                                if (p && p.length >= 10) run('user', () => patch(`/api/users/${u.id}`, { password: p }), 'Password reimpostata');
-                              },
-                              true,
-                            )}
+                            {u.active &&
+                              button(
+                                <>
+                                  <Link2 size={14} /> {u.pending ? 'Nuovo link di invito' : 'Link per nuova password'}
+                                </>,
+                                () => requestLink(u, false),
+                                true,
+                                false,
+                                'link' + u.id,
+                              )}
                           </div>
                         </div>
                       ))}
@@ -2693,7 +2762,7 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                 button('Chiudi', () => closeDialog(null))
               ) : (
                 <>
-                  {button('Conferma', () => closeDialog(dialog.input ? dialogValue : 'ok'), false, !!dialog.input && dialogValue.length < 10)}
+                  {button('Conferma', () => closeDialog(dialog.input ? dialogValue : 'ok'), false, !!dialog.input && dialogValue.trim().length < 3)}
                   {button('Annulla', () => closeDialog(null), true)}
                 </>
               )}

@@ -4,12 +4,13 @@ import {
   convert, formatMoney, isEmail, quoteTotal,
   type Appointment, type Bootstrap, type Client, type Config, type Currency, type DocumentRecord, type EmailAttachment,
   type EmailRecord, type FileRecord, type MaterialCollection, type MaterialSource, type MaterialSwatch, type Product, type Quote, type QuoteItem, type Reservation, type Role, type Task, type User,
+  type InviteResult,
 } from '../../shared/types';
 import { ask } from './assistant';
 import { weatherFor } from './weather';
 import {
   canManage, checkRateLimit, clearRateLimit, createSession, hashPassword, loadUser, publicUser, requireUser, SESSION_COOKIE,
-  sessionCookie, sha256, verifyPassword, type DbUser,
+  randomToken, sessionCookie, sha256, verifyPassword, type DbUser,
 } from './auth';
 import type { Deps, MailAttachment } from './deps';
 import { appointmentIcs } from './ics';
@@ -149,11 +150,11 @@ export function createApp(deps: Deps) {
   const quoteText = (q: Quote, showPrices: boolean) => q.items.map((x, i) =>
     `${i + 1}. ${x.brand} — ${x.productName}\n${x.config} · ${x.dims}\n${x.material} / ${x.color}${showPrices ? '\n' + formatMoney(convert(x.price, x.currency, q.currency, q.rate), q.currency) : ''}`).join('\n\n');
   const htmlEscape = (s: string) => s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
-  const brandedHtml = (text: string) => `<!doctype html><html><body style="margin:0;background:#fafaf8;font-family:Inter,Arial,Helvetica,sans-serif;color:#171717">
-<div style="max-width:600px;margin:0 auto;padding:32px 20px"><div style="background:#fff;border:1px solid #e8e8e4;border-radius:12px;padding:32px">
-<div style="font-size:23px;font-weight:500;letter-spacing:-1px">myshowroom</div><div style="font-size:11px;color:#888882;margin-bottom:28px">by Peverelli Design</div>
+  const brandedHtml = (text: string) => `<!doctype html><html><body style="margin:0;background:#f7f7f7;font-family:Inter,Arial,Helvetica,sans-serif;color:#161a1a">
+<div style="max-width:600px;margin:0 auto;padding:32px 20px"><div style="background:#fff;border:1px solid #dddddd;border-radius:20px;padding:32px">
+<div style="font-size:23px;font-weight:500;letter-spacing:-1px">myshowroom</div><div style="font-size:11px;color:#707070;margin-bottom:28px">by Peverelli Design</div>
 <div style="font-size:14px;line-height:1.65;white-space:pre-wrap">${htmlEscape(text)}</div></div>
-<div style="font-size:10px;letter-spacing:1px;color:#aaa;padding:18px 4px">© PEVERELLI DESIGN · ${SITES_LINE.toUpperCase()}</div></div></body></html>`;
+<div style="font-size:10px;letter-spacing:1px;color:#707070;padding:18px 4px">© PEVERELLI DESIGN · ${SITES_LINE.toUpperCase()}</div></div></body></html>`;
 
   async function sendAndLog(u: DbUser | null, to: string, subject: string, text: string, attachments: (MailAttachment & { fileId: string })[], refs: { quoteId?: string; appointmentId?: string }) {
     const result = await mailer.send({ to, subject, text, html: brandedHtml(text), replyTo: u?.email, sender: u ? { address: u.email, name: u.name } : undefined, attachments });
@@ -841,15 +842,73 @@ export function createApp(deps: Deps) {
 
   // ───────────── utenti (amministrazione) ─────────────
   router.get('/api/users', async c => { requireUser(c, 'admin'); return json((await store.all<DbUser>('users', {}, 'name asc')).map(publicUser)); });
-  router.post('/api/users', async c => {
-    requireUser(c, 'admin');
-    const b = await c.json<Record<string, unknown>>();
-    const password = str(b.password, 'Password temporanea', { required: true, max: 200 });
+  // ── inviti: l'amministratore crea l'utente, la persona sceglie da sola la password dal link personale ──
+  const INVITE_DAYS = 7;
+  const inviteText = (u: DbUser, by: DbUser, url: string) =>
+    `Ciao ${u.name.trim().split(/\s+/)[0]},\n\n${by.name} ti ha dato accesso a myshowroom, l’app interna degli showroom Peverelli Design.\n\n` +
+    `Apri questo link personale e scegli la tua password:\n${url}\n\nIl link vale ${INVITE_DAYS} giorni e si può usare una sola volta. ` +
+    `Dopo, entri sempre da ${(config.publicUrl || new URL(url).origin).replace(/\/$/, '')} con la tua email (${u.email}) e la password scelta.\n\nA presto,\n${by.name}`;
+  async function issueInvite(u: DbUser, by: DbUser, origin: string, send: boolean): Promise<InviteResult> {
+    const token = randomToken();
+    const expiresAt = new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
+    const updated = (await store.update<DbUser>('users', u.id, { inviteHash: await sha256(token), inviteExpiresAt: expiresAt }))!;
+    const inviteUrl = `${(config.publicUrl || origin).replace(/\/$/, '')}/invito/${token}`;
+    const out: InviteResult = { user: publicUser(updated), inviteUrl, expiresAt };
+    if (send) {
+      // inviato dalla casella di chi invita; non registrato nello storico email perché contiene il link personale
+      const text = inviteText(updated, by, inviteUrl);
+      const r = await mailer.send({ to: updated.email, subject: 'Il tuo accesso a myshowroom — Peverelli Design', text, html: brandedHtml(text), replyTo: by.email, sender: { address: by.email, name: by.name }, attachments: [] });
+      out.email = { status: r.status, error: r.error };
+    }
+    return out;
+  }
+  async function userByInvite(token: string) {
+    if (!/^[0-9a-f]{64}$/.test(token)) return null;
+    const u = await store.find<DbUser>('users', { inviteHash: await sha256(token) });
+    if (!u || !u.active || !u.inviteExpiresAt || new Date(u.inviteExpiresAt).getTime() < Date.now()) return null;
+    return u;
+  }
+  const INVITE_INVALID = 'Questo link non è più valido: è scaduto o è già stato usato. Chiedi al responsabile del tuo showroom un nuovo link.';
+  router.get('/api/public/invite/:token', async c => {
+    checkRateLimit('invite:' + (c.req.headers.get('x-forwarded-for') || 'local'), 30, 15 * 60_000);
+    const u = await userByInvite(c.params.token);
+    if (!u) throw new HttpError(410, INVITE_INVALID);
+    return json({ name: u.name, email: u.email, site: u.site });
+  });
+  router.post('/api/public/invite/:token', async c => {
+    checkRateLimit('invite:' + (c.req.headers.get('x-forwarded-for') || 'local'), 30, 15 * 60_000);
+    const u = await userByInvite(c.params.token);
+    if (!u) throw new HttpError(410, INVITE_INVALID);
+    const b = await c.json<{ password?: string }>();
+    const password = str(b.password, 'Password', { required: true, max: 200 });
     if (password.length < 10) throw new HttpError(400, 'La password deve avere almeno 10 caratteri');
+    const updated = (await store.update<DbUser>('users', u.id, { passwordHash: await hashPassword(password), inviteHash: null, inviteExpiresAt: null }))!;
+    await store.remove('sessions', { userId: u.id });
+    const { token } = await createSession(store, u.id, c.req.headers.get('user-agent') || '');
+    c.setCookies.push(sessionCookie(token, config.secureCookies));
+    return json({ user: publicUser(updated) });
+  });
+  router.post('/api/users', async c => {
+    const admin = requireUser(c, 'admin');
+    const b = await c.json<Record<string, unknown>>();
+    // password facoltativa: senza password si genera il link di invito (scelta consigliata)
+    const given = b.password ? str(b.password, 'Password temporanea', { max: 200 }) : '';
+    if (given && given.length < 10) throw new HttpError(400, 'La password deve avere almeno 10 caratteri');
+    let u: DbUser;
     try {
-      const u = await store.insert<DbUser>('users', { id: uid(), email: email(b.email, 'Email', true), name: str(b.name, 'Nome', { required: true, max: 120 }), role: oneOf(b.role, ROLES, 'Ruolo'), site: oneOf(b.site, LOCATIONS, 'Sede', DEFAULT_SITE), active: true, passwordHash: await hashPassword(password), createdAt: now() });
-      return json(publicUser(u), 201);
+      u = await store.insert<DbUser>('users', { id: uid(), email: email(b.email, 'Email', true).toLowerCase(), name: str(b.name, 'Nome', { required: true, max: 120 }), role: oneOf(b.role, ROLES, 'Ruolo'), site: oneOf(b.site, LOCATIONS, 'Sede', DEFAULT_SITE), active: true, passwordHash: await hashPassword(given || randomToken()), createdAt: now() });
     } catch (e) { if (e instanceof UniqueViolation) throw new HttpError(409, 'Esiste già un utente con questa email'); throw e; }
+    if (given) return json(publicUser(u), 201);
+    return json(await issueInvite(u, admin, c.url.origin, !!b.sendInvite), 201);
+  });
+  /** Nuovo link personale per scegliere la password (primo accesso o password dimenticata). Il link precedente smette di valere. */
+  router.post('/api/users/:id/invite', async c => {
+    const admin = requireUser(c, 'admin');
+    const b = await c.json<{ send?: boolean }>().catch(() => ({}) as { send?: boolean });
+    const u = await store.get<DbUser>('users', c.params.id);
+    if (!u) throw new HttpError(404, 'Utente non trovato');
+    if (!u.active) throw new HttpError(400, 'Utente disattivato: riattivalo prima di inviare il link');
+    return json(await issueInvite(u, admin, c.url.origin, !!b.send));
   });
   router.patch('/api/users/:id', async c => {
     const me = requireUser(c, 'admin');

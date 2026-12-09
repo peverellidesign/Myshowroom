@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { Login } from './Auth';
+import { Invite, Login } from './Auth';
 import { Booking } from './Booking';
 import { get, setUnauthorizedHandler } from './api';
 import type { Bootstrap } from '../shared/types';
@@ -12,7 +12,13 @@ function bookingSlug() {
   return m ? m[1] : null;
 }
 
+function inviteToken() {
+  const m = (window.location.pathname + window.location.hash).match(/\/invito\/([0-9a-f]{64})/i);
+  return m ? m[1] : null;
+}
+
 export function Root() {
+  const [invite, setInvite] = useState(inviteToken());
   const [state, setState] = useState<'loading' | 'login' | 'ready' | 'offline'>('loading');
   const [data, setData] = useState<Bootstrap | null>(null);
   const [slug, setSlug] = useState(bookingSlug());
@@ -30,12 +36,23 @@ export function Root() {
     }
   }, []);
   useEffect(() => {
-    if (!slug) {
+    if (!slug && !invite) {
       setUnauthorizedHandler(() => setState('login'));
       load();
     }
-  }, [load, slug]);
+  }, [load, slug, invite]);
   if (slug) return <Booking siteSlug={slug} />;
+  if (invite)
+    return (
+      <Invite
+        token={invite}
+        onDone={() => {
+          window.history.replaceState(null, '', '/');
+          setInvite(null);
+          setState('loading');
+        }}
+      />
+    );
   if (state === 'loading')
     return (
       <div className="splash">

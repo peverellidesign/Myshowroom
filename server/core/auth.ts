@@ -33,8 +33,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
 export async function sha256(s: string) { return toHex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
 export const randomToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
 
-export type DbUser = User & { passwordHash: string };
-export const publicUser = (u: DbUser): User => ({ id: u.id, email: u.email, name: u.name, role: u.role, site: u.site, active: u.active, createdAt: u.createdAt });
+export type DbUser = User & { passwordHash: string; inviteHash?: string | null; inviteExpiresAt?: string | null };
+export const publicUser = (u: DbUser): User => ({ id: u.id, email: u.email, name: u.name, role: u.role, site: u.site, active: u.active, createdAt: u.createdAt, pending: !!u.inviteHash });
 
 export async function createSession(store: Store, userId: string, userAgent: string) {
   const token = randomToken();

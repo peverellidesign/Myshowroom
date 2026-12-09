@@ -4018,3 +4018,133 @@ img[data-missing] {
     border-color: var(--c-line);
   }
 }
+
+/* ---------- Accesso: password, invito ---------- */
+.pwdWrap {
+  position: relative;
+  display: block;
+}
+.pwdWrap input {
+  padding-right: 52px !important;
+}
+.pwdWrap .iconBtn {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.readonlyValue {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-control);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: var(--fs-body);
+  word-break: break-all;
+}
+.pwdRules {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--s-4);
+  display: grid;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--c-muted);
+}
+.pwdRules li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  transition: color var(--t-fast) var(--ease);
+}
+.pwdRules li svg {
+  opacity: 0.35;
+}
+.pwdRules li.ok {
+  color: var(--c-success);
+}
+.pwdRules li.ok svg {
+  opacity: 1;
+}
+.authHelp {
+  margin-top: var(--s-8);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--c-line-soft);
+  display: grid;
+  gap: var(--s-2);
+}
+.authHelp p {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--c-soft);
+  line-height: 1.55;
+}
+.authHelp strong {
+  color: var(--c-ink);
+}
+.authPanel a.btn {
+  margin-top: var(--s-2);
+}
+.roleHint {
+  margin: calc(var(--s-2) * -1) 0 var(--s-4);
+}
+.tag.warn {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+}
+.invitePanel {
+  border-color: var(--c-ink);
+}
+.invitePanelHead {
+  display: flex;
+  gap: var(--s-4);
+  align-items: flex-start;
+}
+.invitePanelHead > div {
+  flex: 1;
+  min-width: 0;
+}
+.invitePanelHead h3 {
+  margin: 2px 0 var(--s-1);
+}
+.invitePanelHead p {
+  margin: 0;
+  color: var(--c-soft);
+}
+.okMark {
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-success-bg);
+  color: var(--c-success);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.inviteLink {
+  display: flex;
+  gap: var(--s-2);
+  margin: var(--s-5) 0 var(--s-3);
+}
+.inviteLink input {
+  flex: 1;
+  min-width: 0;
+  background: var(--c-surface) !important;
+  font-size: 14px !important;
+}
+@media (max-width: 800px) {
+  .inviteLink {
+    flex-wrap: wrap;
+  }
+  .inviteLink input {
+    flex-basis: 100%;
+  }
+  .inviteLink .btn {
+    flex: 1;
+  }
+  .okMark {
+    display: none;
+  }
+}

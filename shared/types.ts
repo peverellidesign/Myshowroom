@@ -25,7 +25,13 @@ export const APPT_DURATIONS = ['30', '60', '90', '120'] as const;
 /** price = prezzo di vendita (prezzo expo per gli esemplari in esposizione); listPrice = prezzo di listino, facoltativo. */
 export type Config = { name: string; dims: string; price?: number; listPrice?: number };
 
-export type User = { id: string; email: string; name: string; role: Role; site: string; active: boolean; createdAt: string };
+export type User = {
+  id: string; email: string; name: string; role: Role; site: string; active: boolean; createdAt: string;
+  /** Invito inviato e password non ancora scelta */
+  pending?: boolean;
+};
+/** Risposta alla creazione di un utente o alla richiesta di un nuovo link di accesso. */
+export type InviteResult = { user: User; inviteUrl: string; expiresAt: string; email?: { status: 'sent' | 'outbox' | 'failed'; error?: string } };
 
 export type Product = {
   id: string; brand: string; name: string; category: string; location: string; zone: string; status: string;
