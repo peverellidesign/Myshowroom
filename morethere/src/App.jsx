@@ -147,6 +147,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [worlds, setWorlds] = useState([]);
   const [asks, setAsks] = useState({ mine: [], incoming: [], messages: [], readAt: {} }); // Chiedi consigli
   const [chats, setChats] = useState({ messages: [], readAt: {} }); // one chat per friend
+  const [chatsReady, setChatsReady] = useState(false);
+  const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
   const [syncTick, setSyncTick] = useState(0);
@@ -312,7 +314,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const refreshWorlds = useCallback(async () => { if (social) setWorlds(await api.loadWorlds()); }, [api, social]);
   const refreshProfile = useCallback(async () => { if (social) setProfile(await api.loadProfile()); }, [api, social]);
   const refreshAsks = useCallback(async () => { if (social) setAsks(await api.loadAsks()); }, [api, social]);
-  const refreshChats = useCallback(async () => { if (social) setChats(await api.loadChats()); }, [api, social]);
+  const refreshChats = useCallback(async () => { if (social) { setChats(await api.loadChats()); setChatsReady(true); } }, [api, social]);
 
   useEffect(() => {
     let alive = true;
@@ -1171,10 +1173,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       setAnsItems([]); setReplyAsk(null); await Promise.all([refreshThoughts(), refreshAsks()]);
     }
     if (text) {
-      const ok = await run(() => api.sendDirectMessage(p.id, text));
-      if (!ok) return;
-      setAnsDraft(''); await refreshChats();
+      setAnsDraft('');
+      await deliver({ id: `tmp-${Date.now()}`, to: p.id, body: text, at: new Date().toISOString(), failed: false });
     }
+  };
+  // A message shows at once, quietly faded until the server has it; if it fails it says so and can be sent again.
+  const deliver = async m => {
+    setPending(v => [...v.filter(x => x.id !== m.id), { ...m, failed: false }]);
+    try { await api.sendDirectMessage(m.to, m.body); await refreshChats(); setPending(v => v.filter(x => x.id !== m.id)); }
+    catch (e) { console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
   };
   // "+" → a link you want to send as a discovery: saved in your collection, then attached.
   const [attachLink, setAttachLink] = useState('');
@@ -1205,8 +1212,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     Promise.all([api.markChatRead(chatWith.id), ...unseen.map(t => api.markThoughtRead(t.id))]).then(() => Promise.all([refreshChats(), unseen.length ? refreshThoughts() : null])).catch(() => {});
   }, [screen, chatWith, chatNew]); // eslint-disable-line react-hooks/exhaustive-deps
   // A chat opens at the last message.
-  const threadLen = screen === 'chat' && chatWith ? chatTimeline(chatWith.id).length : 0;
-  useEffect(() => { if (screen !== 'chat') return; const m = document.querySelector('.app>main'); if (m) requestAnimationFrame(() => { m.scrollTop = m.scrollHeight; }); }, [screen, chatWith, threadLen]);
+  const threadLen = screen === 'chat' && chatWith ? chatTimeline(chatWith.id).length + pending.filter(x => x.to === chatWith.id).length : 0;
+  const threadSeen = useRef(null);
+  useEffect(() => { if (screen !== 'chat') { threadSeen.current = null; return; } const m = document.querySelector('.app>main'); if (!m) return; const first = threadSeen.current !== chatWith?.id; threadSeen.current = chatWith?.id; requestAnimationFrame(() => m.scrollTo({ top: m.scrollHeight, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); }, [screen, chatWith, threadLen]);
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
   const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds'); };
   const openWorld = (w, opts) => { setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
@@ -1742,16 +1750,29 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const q = ansSearch.trim().toLowerCase();
       const tile = i => { const on = ansItems.includes(i.id); return <button key={i.id} type="button" role="checkbox" aria-checked={on} aria-label={i.title} className={'pickTile' + (on ? ' added' : '')} onClick={() => setAnsItems(v => (on ? v.filter(x => x !== i.id) : [...v, i.id]))}><span className="ptImg">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.url ? <Link2 size={20} /> : <PenLine size={20} />)}{on && <span className="ptCheck"><Check size={14} /></span>}</span><span className="ptTitle">{i.title}</span></button>; };
       const openCard = chatCardId && thoughts.received.find(t => t.id === chatCardId);
+      // Real messages plus the ones on their way (hidden once the server copy has arrived).
+      const mine = dmWith(p.id).filter(m => m.sender_id === api.me);
+      const waiting = pending.filter(x => x.to === p.id && !(!x.failed && mine.some(m => m.body === x.body && new Date(m.created_at) >= new Date(x.at) - 60000)));
+      const all = [...rows, ...waiting.map(x => ({ kind: 'msg', key: x.id, from: api.me, at: x.at, m: { id: x.id, body: x.body }, tmp: x }))];
+      const day = at => new Date(at).toDateString();
+      const dayLabel = at => { const d = new Date(at); const now = new Date(); if (day(d) === day(now)) return 'Oggi'; if (day(d) === day(Date.now() - 86400000)) return 'Ieri'; const l = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }); return l.charAt(0).toUpperCase() + l.slice(1); };
+      const clock = at => new Date(at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      // Messages from the same person within five minutes read as one group, with one time at the end.
+      const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000 && x.kind !== 'ask' && y.kind !== 'ask';
       return <main className="chatPage">
-        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av small" aria-hidden="true">{face(p)}</span><span>Chat con {first} · il vostro mondo di scoperte</span></button>
-        {rows.map(r => { const me = r.from === api.me; const when = fmtAgo(r.at);
-          if (r.kind === 'msg') return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody"><div className="bubble">{linkify(r.m.body)}</div><small className="msgWho">{when}</small></div></div>;
-          if (r.kind === 'ask') return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody"><small className="msgWho"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
+        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub">Il vostro mondo di scoperte · <u>Apri il profilo</u></span></button>
+        {!chatsReady && <div className="chatSkel" aria-busy="true" aria-label="Carico la conversazione"><i /><i /><i /></div>}
+        {all.map((r, k) => { const me = r.from === api.me; const prev = all[k - 1], next = all[k + 1];
+          const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
+          const sep = (!prev || day(prev.at) !== day(r.at)) && <div key={`d-${r.key}`} className="daySep" role="separator"><span>{dayLabel(r.at)}</span></div>;
+          const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '') + (k === all.length - 1 && Date.now() - new Date(r.at) < 15000 ? ' arrive' : '');
+          if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody"><div className="bubble">{linkify(r.m.body)}</div>{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
+          if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
-            <small className="msgWho">{when}</small></div></div>;
-          return <div key={r.key} className={'msg ' + (me ? 'me' : 'them')}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}<small className="msgWho">{r.ts.length} {r.ts.length === 1 ? 'scoperta' : 'scoperte'} · {when}</small></div></div>;
+            <small className="msgWho">{when}</small></div></div>];
+          return [sep, <div key={r.key} className={cls}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho askNote">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}{!more && <small className="msgWho">{r.ts.length} {r.ts.length === 1 ? 'scoperta' : 'scoperte'} · {when}</small>}</div></div>];
         })}
-        {!rows.length && <p className="chatWait">Scrivi a {first}, tocca + per mandare le tue scoperte o il cartello per chiedere un consiglio.</p>}
+        {chatsReady && !all.length && <div className="chatEmpty"><p>Inizia la conversazione con {first}: una scoperta, un consiglio o due parole.</p><div className="ceActions"><button type="button" className="pill small outline" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={15} /> Una scoperta</button><button type="button" className="pill small outline" onClick={() => { setChatAsk(true); setAskWhat(''); }}><Signpost size={15} /> Un consiglio</button><button type="button" className="pill small outline" onClick={() => document.querySelector('.chatBar textarea')?.focus()}><PenLine size={15} /> Due parole</button></div></div>}
         <div className="chatComposer">
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
           {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Signpost size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
@@ -1761,11 +1782,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {chatAskQ && <p className="askPreview"><small>Chiederai</small><strong>«{chatAskQ}»</strong></p>}
           </div>}
           {!chatAsk && !ansItems.length && ranked.length > 0 && <div className="chatSuggest"><small><Sparkle size={12} className="inline" /> {reply.place ? `I tuoi posti a ${reply.place}` : `Per «${reply.title}»`}</small><div className="suggestRow">{ranked.slice(0, 8).map(i => <button key={i.id} type="button" className="suggestChip" aria-label={`Allega ${i.title}`} onClick={() => setAnsItems(v => [...v, i.id])}>{thumb(i)}<span>{i.title}</span><Plus size={14} aria-hidden="true" /></button>)}</div></div>}
-          <form className={'composer chatBar' + (chatAsk ? ' asking' : '')} onSubmit={e => { e.preventDefault(); if (chatAsk) sendChatAsk(p); else sendChat(p); }}>
+          <form className={'composer chatBar' + (chatAsk ? ' asking' : '')} onSubmit={e => { e.preventDefault(); const ta = e.currentTarget.querySelector('textarea'); if (ta) ta.style.height = ''; if (chatAsk) sendChatAsk(p); else sendChat(p); }}>
             {!chatAsk && <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>}
             <button type="button" className={'attachBtn askBtn' + (chatAsk ? ' on' : '')} aria-label={chatAsk ? 'Annulla la richiesta di consiglio' : 'Chiedi un consiglio'} aria-pressed={chatAsk} onClick={() => { setChatAsk(v => !v); setAskWhat(''); }}>{chatAsk ? <X size={18} /> : <Signpost size={18} />}</button>
-            <input aria-label={chatAsk ? 'La tua richiesta' : 'Scrivi un messaggio'} enterKeyHint="send" placeholder={chatAsk ? (askPlace ? `Cosa cerchi a ${askPlace}?` : 'Dove vai? Cosa cerchi?') : 'Scrivi un messaggio'} value={ansDraft} onChange={e => setAnsDraft(e.target.value)} />
-            <button type="submit" className="composerSend" aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} /></button>
+            <textarea rows={1} aria-label={chatAsk ? 'La tua richiesta' : 'Scrivi un messaggio'} enterKeyHint="send" autoCapitalize="sentences" placeholder={chatAsk ? (askPlace ? `Cosa cerchi a ${askPlace}?` : 'Dove vai? Cosa cerchi?') : `Scrivi a ${first}`} value={ansDraft} onChange={e => { setAnsDraft(e.target.value); const t = e.target; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px`; }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+            <button type="submit" className={'composerSend' + ((chatAsk ? chatAskQ : (ansDraft.trim() || ansItems.length)) ? ' ready' : '')} aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} strokeWidth={2.2} /></button>
           </form>
         </div>
         {openCard && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={openCard.item?.title || openCard.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(openCard, { grouped: true })}</div></div>}

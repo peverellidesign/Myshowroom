@@ -2324,3 +2324,161 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .homePage .omni .square svg{stroke-width:1.6}
 @media(hover:hover){.homePage .omni .square:hover{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}}
 .homePage .omni .square:active{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+
+/* =====================================================================
+   Chat «Marmo»
+   One material, white marble; one deep stone green for your voice; a
+   soft rose for what asks for attention. An 8-point rhythm: 2 between
+   lines of one thought, 16 between people, 32 around a day. Hairlines
+   (#e6e1d6) are the inlay that holds it all together.
+   ===================================================================== */
+.chatPage,.chatsPage{
+  --m-paper:#faf8f3;--m-paper-2:#f3efe6;--m-vein:#e6e1d6;--m-vein-2:#d8d1c2;
+  --m-ink:#1f2420;--m-stone:#878b83;--m-green:#2f4d42;--m-green-hi:#3a5d50;
+  --m-rose:#b5705f;--m-rose-soft:#f6e9e4;--m-ease:cubic-bezier(.2,.8,.2,1);
+  background:var(--m-paper)!important;color:var(--m-ink)}
+.app:has(>main.chatPage),.app:has(>main.chatsPage){background:var(--m-paper)}
+.app:has(>main.chatPage)>header,.app:has(>main.chatsPage)>header{background:color-mix(in srgb,var(--m-paper) 92%,transparent)!important;border-bottom:1px solid var(--m-vein)!important;box-shadow:none!important}
+.chatPage{padding:8px 16px 0!important;display:flex;flex-direction:column}
+.chatPage>*{max-width:640px;width:100%;margin-left:auto;margin-right:auto}
+
+/* who you are talking to: a quiet frontispiece that scrolls away */
+.chatPage .chatWho{all:unset;cursor:pointer;display:flex!important;flex-direction:column;align-items:center;gap:6px;margin:20px auto 8px!important;text-align:center}
+.chatPage .chatWho .av{width:64px!important;height:64px!important;font-size:24px;border-radius:50%;box-shadow:0 0 0 3px var(--m-paper),0 0 0 4px var(--m-vein);overflow:hidden;margin-bottom:6px}
+.chatPage .chatWho .av img,.chatPage .chatWho .av .ini{width:100%;height:100%}
+.chatPage .chatWho strong{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.chatPage .chatWho .cwSub{font-size:13px;color:var(--m-stone)}
+.chatPage .chatWho u{text-decoration:none;color:var(--m-green);font-weight:500}
+.chatPage .chatWho:focus-visible{outline:2px solid var(--m-green);outline-offset:6px;border-radius:12px}
+
+/* a day: a line of inlay with its name in the middle */
+.daySep{display:flex;align-items:center;gap:12px;margin:24px 0 12px;color:var(--m-stone);font-size:12px;font-weight:500;letter-spacing:.01em}
+.daySep::before,.daySep::after{content:"";flex:1;height:1px;background:var(--m-vein)}
+
+/* messages */
+.chatPage .msg{display:flex!important;margin:16px 0 0!important;padding:0!important;animation:none}
+.chatPage .msg.cont{margin-top:2px!important}
+.chatPage .daySep+.msg{margin-top:0!important}
+.chatPage .msg.me{justify-content:flex-end}
+.chatPage .msg.them{justify-content:flex-start}
+.chatPage .msgBody{display:flex;flex-direction:column;max-width:min(78%,30rem);gap:4px}
+.chatPage .msg.me .msgBody{align-items:flex-end}
+.chatPage .msg.them .msgBody{align-items:flex-start}
+.chatPage .bubble{font-size:16px!important;line-height:1.42!important;letter-spacing:-.005em;padding:9px 14px 10px!important;border-radius:20px!important;max-width:100%!important;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:none!important;margin:0!important;display:block}
+.chatPage .msg.me .bubble{background:linear-gradient(180deg,var(--m-green-hi),var(--m-green))!important;color:#f8f6f0!important}
+.chatPage .msg.them .bubble{background:#fff!important;color:var(--m-ink)!important;box-shadow:inset 0 0 0 1px var(--m-vein),0 1px 1px rgba(40,35,25,.03)!important}
+/* the corner that points to the speaker narrows while the thought goes on */
+.chatPage .msg.me.more .bubble{border-bottom-right-radius:6px!important}
+.chatPage .msg.me.cont .bubble{border-top-right-radius:6px!important}
+.chatPage .msg.them.more .bubble{border-bottom-left-radius:6px!important}
+.chatPage .msg.them.cont .bubble{border-top-left-radius:6px!important}
+.chatPage .bubble a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.chatPage .msgWho{font-size:11.5px!important;color:var(--m-stone)!important;letter-spacing:.01em;margin:0 6px!important;font-variant-numeric:tabular-nums;text-transform:none!important}
+.chatPage .askNote{color:var(--m-rose)!important;font-weight:500}
+
+/* asking for advice: the one place the rose appears */
+.chatPage .askBubble{background:#fff!important;color:var(--m-ink)!important;box-shadow:inset 0 0 0 1px var(--m-vein),inset 3px 0 0 var(--m-rose)!important;padding:12px 16px 13px 18px!important;display:grid!important;gap:3px}
+.chatPage .msg.me .askBubble{background:#fff!important;color:var(--m-ink)!important}
+.chatPage .askBubble strong{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.chatPage .askBubble span{color:#4a4f49}
+.chatPage .askBubble small{color:var(--m-stone);font-size:13px}
+.chatPage .answerAsk{margin-top:4px}
+
+/* discoveries: small works, each on its own white mat */
+.chatPage .chatRail{display:flex;gap:8px;flex-wrap:wrap}
+.chatPage .msg.me .chatRail{justify-content:flex-end}
+.chatPage .chatCard{width:132px!important;padding:4px 4px 10px!important;background:#fff!important;border:0!important;border-radius:16px!important;box-shadow:inset 0 0 0 1px var(--m-vein),0 1px 2px rgba(40,35,25,.04),0 8px 20px -14px rgba(40,35,25,.25)!important;display:flex!important;flex-direction:column;gap:8px;text-align:left;transition:transform .2s var(--m-ease),box-shadow .2s var(--m-ease)}
+.chatPage .chatCard:active{transform:scale(.97)}
+@media(hover:hover){.chatPage .chatCard:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--m-vein-2),0 12px 24px -14px rgba(40,35,25,.35)!important}}
+.chatPage .ccImg{width:100%!important;aspect-ratio:1/1;height:auto!important;border-radius:12px!important;overflow:hidden;display:grid;place-items:center;background:var(--m-paper-2)}
+.chatPage .ccImg img{width:100%;height:100%;object-fit:cover}
+.chatPage .ccImg b{font-size:40px;font-weight:700;color:color-mix(in srgb,var(--m-ink) 55%,transparent)}
+.chatPage .ccTitle{font-size:13px!important;line-height:1.3!important;font-weight:600;padding:0 6px;color:var(--m-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chatPage .chatCard.fresh{box-shadow:inset 0 0 0 1.5px var(--m-rose),0 8px 20px -14px rgba(40,35,25,.25)!important}
+
+/* states: on its way, not sent, loading, empty */
+.chatPage .msg.sending .bubble{opacity:.6}
+.chatPage .msg.failed .bubble{background:#fff!important;color:var(--m-ink)!important;box-shadow:inset 0 0 0 1px var(--m-rose)!important}
+.chatPage .msgErr{color:var(--m-rose)!important;font-weight:500}
+.chatPage .retry{all:unset;cursor:pointer;color:var(--m-rose);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.chatSkel{display:grid;gap:10px;margin:24px 0}
+.chatSkel i{display:block;height:38px;border-radius:20px;background:linear-gradient(90deg,var(--m-paper-2) 0%,#fff 50%,var(--m-paper-2) 100%);background-size:200% 100%;animation:skel 1.4s ease-in-out infinite}
+.chatSkel i:nth-child(1){width:46%}.chatSkel i:nth-child(2){width:62%;justify-self:end;background-color:var(--m-vein)}.chatSkel i:nth-child(3){width:38%}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+.chatEmpty{margin:40px auto 24px!important;text-align:center;max-width:22rem!important}
+.chatEmpty p{color:var(--m-stone);font-size:15px;line-height:1.5;margin:0 0 16px}
+.chatEmpty .ceActions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+
+/* the composer: a single line of white marble that grows with you */
+.chatPage .chatComposer{margin:auto -16px 0!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom))!important;background:color-mix(in srgb,var(--m-paper) 86%,transparent)!important;-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-top:1px solid var(--m-vein)!important;box-shadow:none!important;max-width:none!important;width:auto!important}
+.chatPage .chatBar{display:flex!important;align-items:flex-end;gap:8px;max-width:640px;margin:0 auto;border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+.chatPage .chatBar textarea{flex:1;min-width:0;resize:none;border:1px solid var(--m-vein-2)!important;border-radius:20px!important;background:#fff!important;padding:9px 14px!important;font-size:16px!important;line-height:1.4!important;min-height:40px;max-height:132px;color:var(--m-ink);outline:none;transition:border-color .2s,box-shadow .2s;font-family:inherit;display:block}
+.chatPage .chatBar textarea::placeholder{color:#a7aaa2}
+.chatPage .chatBar textarea:focus{border-color:color-mix(in srgb,var(--m-green) 45%,var(--m-vein-2))!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--m-green) 10%,transparent)}
+.chatPage .attachBtn{flex:0 0 40px;width:40px!important;height:40px!important;border-radius:50%!important;display:grid!important;place-items:center;border:1px solid var(--m-vein-2)!important;background:#fff!important;color:#4a4f49!important;padding:0!important;box-shadow:none!important;transition:background-color .18s,color .18s,transform .18s var(--m-ease)}
+.chatPage .attachBtn:active{transform:scale(.92)}
+.chatPage .attachBtn.on{background:var(--m-rose)!important;border-color:var(--m-rose)!important;color:#fff!important}
+@media(hover:hover){.chatPage .attachBtn:not(.on):hover{background:var(--m-paper-2)!important}}
+.chatPage .composerSend{flex:0 0 40px;width:40px!important;height:40px!important;border-radius:50%!important;display:grid!important;place-items:center;border:0!important;padding:0!important;background:var(--m-vein)!important;color:#fff!important;opacity:1!important;transform:scale(.86);transition:transform .25s var(--m-ease),background-color .2s;box-shadow:none!important}
+.chatPage .composerSend.ready{background:var(--m-green)!important;transform:scale(1)}
+.chatPage .composerSend.ready:active{transform:scale(.9)}
+.chatPage .chatBar.asking .composerSend.ready{background:var(--m-rose)!important}
+.chatPage .chatTray,.chatPage .askInChat,.chatPage .chatSuggest,.chatPage .replyTo{max-width:640px;margin-left:auto;margin-right:auto}
+.chatPage .trayChip{background:#fff!important;box-shadow:inset 0 0 0 1px var(--m-vein)!important;border:0!important}
+.chatPage .askInChat small{color:var(--m-rose)}
+
+/* motion: what you send rises into place; nothing else moves */
+@media(prefers-reduced-motion:no-preference){
+  .chatPage .msg.arrive .msgBody{animation:msgArrive .32s var(--m-ease) both}
+  .chatPage .msg.me.arrive .msgBody{transform-origin:100% 100%}
+  .chatPage .msg.them.arrive .msgBody{transform-origin:0 100%}
+  @keyframes msgArrive{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  .chatPage .msg.failed .bubble{animation:failNudge .4s var(--m-ease)}
+  @keyframes failNudge{0%,100%{transform:none}30%{transform:translateX(-3px)}60%{transform:translateX(2px)}}
+}
+
+/* the list of conversations */
+.chatsPage{padding-left:16px!important;padding-right:16px!important}
+.chatsPage .block{max-width:640px;margin-left:auto;margin-right:auto}
+.chatsPage .blockHead{display:flex;align-items:center;gap:10px;margin:8px 0 4px}
+.chatsPage .blockHead h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0}
+.chatsPage .blockHead .count{color:var(--m-stone);font-size:15px;font-weight:500;background:none!important}
+.chatsPage .blockHead .newChatBtn{margin-left:auto}
+.chatsPage .chatList{display:grid;background:#fff;border-radius:20px;box-shadow:inset 0 0 0 1px var(--m-vein);overflow:hidden;margin-top:12px}
+.chatsPage .chatRow{display:flex!important;align-items:center;gap:12px;padding:12px 14px!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:left;width:100%;position:relative;transition:background-color .15s}
+.chatsPage .chatRow+.chatRow::before{content:"";position:absolute;top:0;left:76px;right:0;height:1px;background:var(--m-vein)}
+.chatsPage .chatRow:active{background:var(--m-paper-2)!important}
+@media(hover:hover){.chatsPage .chatRow:hover{background:var(--m-paper)!important}}
+.chatsPage .chatAv .av{width:50px!important;height:50px!important;font-size:19px}
+.chatsPage .chatRow .frText{flex:1;min-width:0}
+.chatsPage .chatRow strong{font-size:16px;font-weight:600;letter-spacing:-.01em;display:block}
+.chatsPage .chatRow small{font-size:14px;color:var(--m-stone);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.chatsPage .chatRow.unread small{color:var(--m-ink)}
+.chatsPage .chatSide{display:flex;flex-direction:column;align-items:flex-end;gap:6px;align-self:flex-start;padding-top:3px}
+.chatsPage .chatSide small{font-size:12px;margin:0}
+.chatsPage .chatRow.unread .chatSide small{color:var(--m-green);font-weight:600}
+.chatsPage .countNew{background:var(--m-green)!important;color:#fff!important;min-width:20px;height:20px;border-radius:10px;font-size:11.5px;font-weight:600;display:grid;place-items:center;padding:0 6px;box-shadow:none!important}
+.chatsPage .hereBar{max-width:640px;margin:4px auto 20px!important;background:#fff!important;box-shadow:inset 0 0 0 1px var(--m-vein)!important;border-radius:20px!important;border:0!important}
+.chatsPage .hereBar .hereIcon{background:var(--m-paper-2)!important;color:var(--m-green)!important}
+
+/* desktop: a reading column, roomy margins */
+@media(min-width:750px){
+  .chatPage{padding:8px 32px 0!important}
+  .chatPage .chatComposer{margin:auto -32px 0!important;padding-left:32px!important;padding-right:32px!important}
+  .chatPage .msgBody{max-width:min(70%,30rem)}
+}
+.chatPage{overflow-x:clip!important}
+.chatPage .msgWho{background:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important;border:0!important;display:block}
+.chatPage .chatBar textarea{flex:1 1 0%!important;width:0!important;min-width:0!important}
+.chatPage .attachBtn,.chatPage .composerSend{flex-shrink:0!important}
+.chatPage .chatBar{width:100%!important;align-self:stretch}
+.chatPage .chatComposer{display:block!important}
+.chatPage .msg .bubble.askBubble{background:#fff!important;color:var(--m-ink)!important;box-shadow:inset 0 0 0 1px var(--m-vein),inset 3px 0 0 var(--m-rose)!important}
+.chatPage .chatTray{display:flex!important;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;flex-wrap:nowrap!important}
+.chatPage .chatTray::-webkit-scrollbar{display:none}
+.chatPage .trayChip{flex:0 0 auto;display:inline-flex!important;align-items:center;gap:8px;max-width:220px;padding:4px 6px 4px 4px!important;border-radius:999px!important;color:var(--m-ink)!important}
+.chatPage .trayChip .trayT{color:var(--m-ink)!important;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.chatPage .trayChip img,.chatPage .trayChip .trayIcon{width:28px!important;height:28px!important;border-radius:50%!important;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--m-paper-2);color:var(--m-stone)}
+.chatPage .trayChip button{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;color:var(--m-stone)}
+.chatPage .replyTo{display:inline-flex!important;align-items:center;gap:6px;border:0!important;background:var(--m-rose-soft)!important;color:var(--m-rose)!important;border-radius:999px!important;padding:6px 12px!important;font-size:13px!important;font-weight:500!important;margin:0 0 8px!important;box-shadow:none!important}
+.chatPage .replyTo:not(.on){background:#fff!important;box-shadow:inset 0 0 0 1px var(--m-vein)!important;color:var(--m-stone)!important}

@@ -578,6 +578,20 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: Ciao Alice/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
+  // Without a connection a message says so, and goes once it is back.
+  await ctx.alice.setOffline(true);
+  await alice.getByLabel('Scrivi un messaggio').fill('Ci vediamo alle otto');
+  await alice.getByLabel('Scrivi un messaggio').press('Enter');
+  await alice.locator('.msg.failed .bubble', { hasText: 'Ci vediamo alle otto' }).waitFor({ timeout: 15000 });
+  await shot(alice, '09c2-chat-failed');
+  await ctx.alice.setOffline(false);
+  await alice.getByRole('button', { name: 'Riprova' }).click();
+  await alice.locator('.msg.me:not(.failed):not(.sending) .bubble', { hasText: 'Ci vediamo alle otto' }).waitFor({ timeout: 15000 });
+  
+  await alice.getByRole('button', { name: /^Apri le chat/ }).click();
+  await alice.locator('.chatList').waitFor();
+  await shot(alice, '09c3-chat-list');
+  await alice.locator('.chatRow', { hasText: 'Bob' }).click();
   await close(bob);
 });
 
