@@ -2251,3 +2251,42 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .homePage .item.disc .discMedia{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pickMark{z-index:3}
 .item.disc.picked .pickMark{color:#fff!important}
+
+/* =====================================================================
+   Tutti i pulsanti uguali: the same graphite pill everywhere.
+   Outline = an action you can take; filled = the main one, or chosen.
+   ===================================================================== */
+.app .textlink,.app a.textlink,.app .saveChip,.app .suggestChip,.app .askChip,.app .activePill,.app .saveNote,
+.app .matchAct,.app .friendAct,.app .idBioAdd,.app .gatherBtn,.app .pbCancel,.app .pbGo,.app .newChatBtn,
+.app .occCta,.app .seg3 button,.app .choices button,.app [role="tablist"] button[role="tab"]{
+  display:inline-flex!important;align-items:center;justify-content:center;gap:6px;width:auto;
+  border:1px solid var(--btn-line)!important;border-radius:999px!important;background:transparent!important;
+  color:var(--btn-text)!important;box-shadow:none!important;text-decoration:none!important;
+  font-size:14px!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;
+  padding:7px 15px!important;min-height:36px;line-height:1.2;transition:background-color .18s ease,color .18s ease}
+.app .textlink svg,.app .gatherBtn svg{color:currentColor}
+/* the chosen one, and the main action, filled */
+.app .askChip.on,.app .seg3 button.on,.app .choices button.chosen,.app [role="tablist"] button[role="tab"].on,
+.app [role="tablist"] button[role="tab"][aria-selected="true"],.app .activePill,.app .occCta,.app .pbGo,.app .gatherBtn.onDark{
+  background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+.app .textlink.danger{color:var(--accent)!important;border-color:color-mix(in srgb,var(--accent) 45%,#fff)!important}
+.app .textlink:disabled,.app .saveChip:disabled{opacity:.35}
+@media(hover:hover){
+  .app .textlink:not(:disabled):hover,.app .saveChip:hover,.app .suggestChip:hover,.app .askChip:hover,.app .saveNote:hover,
+  .app .matchAct:hover,.app .friendAct:hover,.app .idBioAdd:hover,.app .gatherBtn:hover,.app .newChatBtn:hover,
+  .app .seg3 button:hover,.app .choices button:hover,.app [role="tablist"] button[role="tab"]:hover{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+  .app .textlink.danger:hover{background:var(--accent)!important;border-color:var(--accent)!important}
+}
+.app .textlink:active,.app .saveChip:active,.app .suggestChip:active,.app .askChip:active,.app .matchAct:active,.app .friendAct:active,
+.app .gatherBtn:active,.app .seg3 button:active,.app .choices button:active,.app [role="tablist"] button[role="tab"]:active{transform:scale(.97)}
+/* containers: pills sit in a row with air, no grey track behind them */
+.app .seg3,.app .choices,.app [role="tablist"]{display:flex!important;flex-wrap:wrap;gap:8px!important;background:none!important;padding:0!important;border:0!important;box-shadow:none!important}
+.app .seg3 button,.app .choices button,.app [role="tablist"] button[role="tab"]{flex:0 0 auto!important}
+.app .collectionTools,.app .shared,.app .friendActs{gap:8px;flex-wrap:wrap}
+.app .collectionTools{display:flex;margin:4px 0 18px}
+/* buttons that fill a line stay full width */
+.app .pill.wide{width:100%}
+.app .newChatBtn{padding:7px 10px!important}
+.pickBar .pbCancel{border-color:#ffffff59!important;color:#fff!important}
+.pickBar .pbGo{background:#fff!important;color:var(--btn-text)!important;border-color:#fff!important}
+.app .toggle input:checked+i{background:var(--btn-ink)}
