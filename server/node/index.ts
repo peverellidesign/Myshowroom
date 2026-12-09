@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../core/app';
-import { ensureSeed, removeSampleClient, renameSites } from '../core/seed';
+import { ensureInvites, ensureSeed, removeSampleClient, renameSites } from '../core/seed';
 import { applyListPrices, importCatalog, importMaterialCatalogs, importMaterialCollection, type CatalogImport, type CatalogsImport, type MaterialImport } from '../core/importCatalog';
 import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -127,6 +127,11 @@ async function main() {
       if (priced) console.log(`[myshowroom] Catalogo "${dir}": prezzo di listino aggiunto a ${priced} prodotti.`);
     }
   await removeSampleClient(store);
+  const invitesFile = path.join(importDir, 'invites.json');
+  if (existsSync(invitesFile)) {
+    const n = await ensureInvites(store, JSON.parse(readFileSync(invitesFile, 'utf8')));
+    if (n) console.log(`[myshowroom] Inviti: ${n} utenti creati in attesa di scegliere la password.`);
+  }
   const renamed = await renameSites(store);
   if (renamed) console.log(`[myshowroom] Sedi rinominate: ${renamed} record aggiornati (Como → Como Città).`);
   setInterval(() => app.purgeSessions().catch(() => {}), 6 * 3600_000).unref();

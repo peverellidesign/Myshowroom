@@ -52,3 +52,27 @@ export async function renameSites(store: Store) {
       for (const row of await store.all<{ id: string }>(table, { [field]: from })) { await store.update(table, row.id, { [field]: to }); n++; }
   return n;
 }
+
+/**
+ * Utenti invitati dal pacchetto server/import/invites.json: se l'email non esiste ancora, crea l'utente
+ * con password casuale non comunicata e il link di invito (salvato solo come hash). Idempotente.
+ */
+export async function ensureInvites(
+  store: Store,
+  list: { email: string; name: string; role: 'admin' | 'manager' | 'consultant'; site: string; inviteHash: string; inviteExpiresAt: string }[],
+) {
+  let added = 0;
+  for (const x of list) {
+    const email = x.email.trim().toLowerCase();
+    if (await store.find('users', { email })) continue;
+    if (new Date(x.inviteExpiresAt).getTime() < Date.now()) continue;
+    const random = toHexRandom();
+    await store.insert('users', {
+      id: crypto.randomUUID(), email, name: x.name, role: x.role, site: x.site, active: true,
+      passwordHash: await hashPassword(random), inviteHash: x.inviteHash, inviteExpiresAt: x.inviteExpiresAt, createdAt: new Date().toISOString(),
+    });
+    added++;
+  }
+  return added;
+}
+const toHexRandom = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
