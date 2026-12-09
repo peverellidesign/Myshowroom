@@ -2290,3 +2290,12 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .pickBar .pbCancel{border-color:#ffffff59!important;color:#fff!important}
 .pickBar .pbGo{background:#fff!important;color:var(--btn-text)!important;border-color:#fff!important}
 .app .toggle input:checked+i{background:var(--btn-ink)}
+
+/* the filters follow you down the page */
+.homePage .chips.quick{position:sticky;top:0;z-index:6;background:#fff;padding:10px 0 12px!important;margin:0 0 22px!important;box-shadow:-40px 0 0 #fff,40px 0 0 #fff}
+@supports (animation-timeline:scroll()){
+  .homePage .chips.quick{animation:filtersStuck linear both;animation-timeline:scroll(nearest block);animation-range:0 160px}
+  @keyframes filtersStuck{0%,60%{box-shadow:-40px 0 0 #fff,40px 0 0 #fff}100%{box-shadow:-40px 0 0 #fff,40px 0 0 #fff,0 1px 0 var(--line),-40px 1px 0 var(--line),40px 1px 0 var(--line)}}
+}
+.app>main.homePage{padding-top:20px}
+.homePage .chips.quick{top:-20px}

@@ -986,6 +986,13 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   const hint = page.getByRole('region', { name: 'Suggerimento' });
   await hint.getByText('Hai salvato 2 hotel').waitFor();
   await shot(page, '22-gather-hint');
+  // The filters stay at hand while you scroll.
+  await page.locator('main').evaluate(m => m.scrollTo(0, 700));
+  await page.waitForTimeout(300);
+  const chipsTop = await page.locator('.chips.quick').evaluate(el => el.getBoundingClientRect().top - el.closest('main').getBoundingClientRect().top);
+  assert.ok(Math.abs(chipsTop) < 2, `filters stuck at the top (${chipsTop})`);
+  await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/22a-sticky.png` });
+  await page.locator('main').evaluate(m => m.scrollTo(0, 0));
   await hint.getByRole('button', { name: 'Raccogli' }).click();
   await toast(page, '2 scoperte spostate in «Hotel»');
   await page.locator('.shelf', { hasText: 'Hotel' }).locator('.item').nth(1).waitFor();
