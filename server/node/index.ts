@@ -132,7 +132,7 @@ async function main() {
   setInterval(() => app.purgeSessions().catch(() => {}), 6 * 3600_000).unref();
 
   const dist = path.join(root, 'dist');
-  const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+  const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.woff2': 'font/woff2' };
   const SEC: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'",
@@ -147,7 +147,7 @@ async function main() {
     if (!gz && (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory())) file = path.join(dist, 'index.html');
     if (!gz && !existsSync(file)) { res.writeHead(503); res.end('Frontend non compilato: eseguire npm run build'); return; }
     const ext = path.extname(file);
-    const cache = ext === '.html' ? 'no-cache' : /\.[0-9A-Z]{8}\./i.test(file) || urlPath.startsWith('/ocr/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+    const cache = ext === '.html' ? 'no-cache' : /\.[0-9A-Z]{8}\./i.test(file) || urlPath.startsWith('/ocr/') || urlPath.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
     const headers: Record<string, string> = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, ...SEC };
     if (gz) {
       const raw = readFileSync(file + '.gz');

@@ -12,7 +12,7 @@ const r = p => path.join(root, p);
 
 const htmlPage = (template, { js, css, inline }) => {
   let html = readFileSync(r(template), 'utf8').replace(/<script type="module" src="[^"]*"><\/script>/, '');
-  if (inline) html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '');
+  if (inline) html = html.replace(/<link rel="(manifest|icon|apple-touch-icon|preload)"[^>]*>/g, '');
   const head = inline ? `<style>${css}</style>` : `<link rel="stylesheet" href="/${css}">`;
   const tail = inline ? `<script>${js.replace(/<\/script/gi, '<\\/script')}</script>` : `<script src="/${js}" defer></script>`;
   return html.replace('</head>', () => `${head}</head>`).replace('</body>', () => `${tail}</body>`);
@@ -21,7 +21,7 @@ const htmlPage = (template, { js, css, inline }) => {
 const clientOptions = {
   entryPoints: { app: r('src/main.tsx') }, bundle: true, minify: true, sourcemap: true, outdir: r('dist/assets'),
   entryNames: '[name]-[hash]', format: 'iife', target: ['safari15', 'chrome100', 'firefox100'], jsx: 'automatic',
-  metafile: true, logLevel: 'info', define: { 'process.env.NODE_ENV': '"production"' },
+  metafile: true, logLevel: 'info', define: { 'process.env.NODE_ENV': '"production"' }, external: ['/fonts/*'],
 };
 
 async function client() {

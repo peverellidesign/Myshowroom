@@ -1,17 +1,29 @@
 // Client API del frontend. In produzione parla con il server Node; nella demo il server gira nel browser.
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
-declare global { interface Window { __MS_DEMO__?: boolean } }
+declare global {
+  interface Window {
+    __MS_DEMO__?: boolean;
+  }
+}
 export const isDemo = () => !!window.__MS_DEMO__;
 
 let onUnauthorized: () => void = () => {};
-export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
+export const setUnauthorizedHandler = (fn: () => void) => {
+  onUnauthorized = fn;
+};
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
-    method, credentials: 'same-origin',
+    method,
+    credentials: 'same-origin',
     headers: { 'X-Requested-With': 'myshowroom', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -29,8 +41,14 @@ export const del = <T>(p: string) => api<T>('DELETE', p);
 
 export async function upload(file: File): Promise<{ id: string; fileName: string; size: number; mime: string }> {
   const r = await fetch('/api/files', {
-    method: 'POST', credentials: 'same-origin', body: file,
-    headers: { 'X-Requested-With': 'myshowroom', 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    method: 'POST',
+    credentials: 'same-origin',
+    body: file,
+    headers: {
+      'X-Requested-With': 'myshowroom',
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    },
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, data.error || (r.status === 413 ? 'File troppo grande' : `Errore ${r.status}`));
@@ -54,8 +72,12 @@ export async function blobUrl(src: string): Promise<string> {
 export async function openFile(id: string, fileName: string, download = false) {
   if (!isDemo()) {
     const a = document.createElement('a');
-    a.href = fileHref(id, download); a.target = '_blank'; a.rel = 'noreferrer';
-    document.body.appendChild(a); a.click(); a.remove();
+    a.href = fileHref(id, download);
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     return;
   }
   // Demo: il frame dell'artifact blocca popup e download, quindi il PDF si mostra in anteprima nella pagina
@@ -63,4 +85,5 @@ export async function openFile(id: string, fileName: string, download = false) {
   window.dispatchEvent(new CustomEvent('ms:preview', { detail: { name: fileName, url: u } }));
 }
 
-export const formatSize = (n: number | null | undefined) => !n ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+export const formatSize = (n: number | null | undefined) =>
+  !n ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;

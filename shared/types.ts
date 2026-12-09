@@ -112,5 +112,11 @@ export function convert(n: number, from: Currency, to: Currency, rate: number): 
 export function quoteTotal(items: Pick<QuoteItem, 'price' | 'currency'>[], currency: Currency, rate: number): number {
   return items.reduce((s, i) => s + convert(i.price, i.currency, currency, rate), 0);
 }
-export const formatMoney = (n: number, c: Currency) => `${c} ${Math.round(n).toLocaleString('it-IT')}`;
+/** Importo con separatore delle migliaia deterministico: CHF 4'395 (uso svizzero) · EUR 4.395 (uso italiano). */
+export const formatAmount = (n: number, c: Currency) => {
+  const r = Math.round(n);
+  const digits = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, c === 'CHF' ? "'" : '.');
+  return (r < 0 ? '-' : '') + digits;
+};
+export const formatMoney = (n: number, c: Currency) => `${c} ${formatAmount(n, c)}`;
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
