@@ -2482,3 +2482,33 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .chatPage .trayChip button{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;color:var(--m-stone)}
 .chatPage .replyTo{display:inline-flex!important;align-items:center;gap:6px;border:0!important;background:var(--m-rose-soft)!important;color:var(--m-rose)!important;border-radius:999px!important;padding:6px 12px!important;font-size:13px!important;font-weight:500!important;margin:0 0 8px!important;box-shadow:none!important}
 .chatPage .replyTo:not(.on){background:#fff!important;box-shadow:inset 0 0 0 1px var(--m-vein)!important;color:var(--m-stone)!important}
+
+/* Filtri: più di uno insieme */
+.filterSheet .chip.active svg{margin-right:2px}
+.filterSheet .filterHint{margin:4px 0 14px;font-size:13px;color:#8e8e93}
+.filterSheet .filterActions{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 0 calc(4px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e5ea;margin-top:4px}
+.filterSheet .filterActions .pill{flex:1;justify-content:center}
+.filterSheet .filterActions .pill.outline{flex:0 0 auto}
+.homePage .chips.quick{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+.homePage .chips.quick::-webkit-scrollbar{display:none}
+.homePage .chips.quick>*{flex-shrink:0}
+.homePage .chip.clearFilters{color:var(--btn-text)}
+
+/* =====================================================================
+   Chat coerente con il resto dell'app: stesse superfici bianche, stesso
+   grafite dei pulsanti, stessi grigi di sistema; il rosso solo per l'errore.
+   Restano il ritmo, i raggruppamenti, gli stati e il movimento.
+   ===================================================================== */
+.chatPage,.chatsPage{
+  --m-paper:#fff;--m-paper-2:#f5f5f7;--m-vein:#e5e5ea;--m-vein-2:#d1d1d6;
+  --m-ink:#1d1d1f;--m-stone:#8e8e93;--m-green:var(--btn-ink);--m-green-hi:#5a5a5e;
+  --m-rose:var(--btn-ink);--m-rose-soft:#f2f2f4}
+.chatPage .msg.them .bubble{background:#f2f2f4!important;box-shadow:none!important}
+.chatPage .msg.me .bubble:not(.askBubble){background:var(--btn-ink)!important;color:#fff!important}
+.chatPage .askNote,.chatPage .askInChat small{color:var(--btn-text)!important;font-weight:600}
+.chatPage .msg.failed .bubble{box-shadow:inset 0 0 0 1px #d70015!important}
+.chatPage .msgErr,.chatPage .retry{color:#d70015!important}
+.chatPage .chatBar{background:color-mix(in srgb,#fff 92%,transparent)!important;border-top:1px solid #e5e5ea!important}
+.chatsPage .chatRow{background:#fff}
+.filterSheet .filterActions .showResults{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+.homePage .chips.quick .clearFilters{order:99}

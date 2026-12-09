@@ -250,6 +250,7 @@ test('edit an item, rename and delete a collection', async () => {
   await close(page);
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Design', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
   await page.getByRole('button', { name: 'Rinomina' }).click();
   await page.getByLabel('Nuovo nome').fill('Design e casa');
   await page.getByLabel('Rinomina raccolta').getByRole('button', { name: 'Salva' }).click();
@@ -268,14 +269,29 @@ test('drag and drop: your own order, kept on every device', async () => {
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Tema: Cibo' }).waitFor();
   await shot(page, '05b-filter-sheet');
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Fonte: Note' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
   await page.getByRole('button', { name: /Togli il filtro Note/ }).waitFor();
   assert.ok(await page.locator('.cards .item', { hasText: 'Idea segreta' }).count() >= 1, 'notes filter shows notes');
   assert.equal(await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).count(), 0, 'and not links');
   await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Fonte: Note' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Tema: Cibo' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
   await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
+  // Several filters at once: Cibo and Note together keep only notes about food.
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Tema: Cibo' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Fonte: Note' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Tema: Cibo' }).getAttribute('aria-pressed'), 'true', 'the sheet stays open and both stay on');
+  await shot(page, '05b2-filter-multi');
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
+  await page.getByRole('button', { name: /Togli il filtro Note/ }).waitFor();
+  await page.getByRole('button', { name: /Togli il filtro Cibo/ }).waitFor();
+  await page.getByLabel('2 filtri attivi').waitFor();
+  assert.equal(await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).count(), 0, 'a link is not a note');
   await shot(page, '05c-filters');
-  await page.getByRole('button', { name: /Togli il filtro Cibo/ }).click();
+  await page.getByRole('button', { name: 'Azzera', exact: true }).click();
+  await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
   // Your own order: in Raccolte, inside each collection's row.
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();
@@ -905,6 +921,7 @@ test('Trasferisci a AI: only a trip, with the question already written', async (
   // From a collection: Filtri → the collection → Trasferisci a AI.
   await alice.getByRole('button', { name: 'Filtri' }).click();
   await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Viaggi', exact: true }).click();
+  await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
   await alice.getByRole('button', { name: 'Trasferisci a AI', exact: true }).click();
   await alice.getByRole('heading', { name: 'Cosa vuoi trasferire?' }).waitFor();
   await alice.getByRole('radio', { name: /Un luogo o un tema/ }).click();
