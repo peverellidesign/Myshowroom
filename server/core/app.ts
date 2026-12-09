@@ -896,7 +896,7 @@ export function createApp(deps: Deps) {
     if (given && given.length < 10) throw new HttpError(400, 'La password deve avere almeno 10 caratteri');
     let u: DbUser;
     try {
-      u = await store.insert<DbUser>('users', { id: uid(), email: email(b.email, 'Email', true).toLowerCase(), name: str(b.name, 'Nome', { required: true, max: 120 }), role: oneOf(b.role, ROLES, 'Ruolo'), site: oneOf(b.site, LOCATIONS, 'Sede', DEFAULT_SITE), active: true, passwordHash: await hashPassword(given || randomToken()), createdAt: now() });
+      u = await store.insert<DbUser>('users', { id: uid(), email: email(b.email, 'Email', true).toLowerCase(), name: str(b.name, 'Nome', { required: true, max: 120 }), role: oneOf(b.role, ROLES, 'Ruolo'), site: oneOf(b.site, LOCATIONS, 'Sede', DEFAULT_SITE), title: str(b.title, 'Qualifica', { max: 80 }) || null, active: true, passwordHash: await hashPassword(given || randomToken()), createdAt: now() });
     } catch (e) { if (e instanceof UniqueViolation) throw new HttpError(409, 'Esiste già un utente con questa email'); throw e; }
     if (given) return json(publicUser(u), 201);
     return json(await issueInvite(u, admin, c.url.origin, !!b.sendInvite), 201);
@@ -918,6 +918,7 @@ export function createApp(deps: Deps) {
     if ('email' in b) patch.email = email(b.email, 'Email', true).toLowerCase();
     if ('role' in b) patch.role = oneOf(b.role, ROLES, 'Ruolo') as Role;
     if ('site' in b) patch.site = oneOf(b.site, LOCATIONS, 'Sede');
+    if ('title' in b) patch.title = str(b.title, 'Qualifica', { max: 80 }) || null;
     if ('active' in b) patch.active = !!b.active;
     if (c.params.id === me.id && (patch.active === false || (patch.role && patch.role !== 'admin'))) throw new HttpError(400, 'Non puoi disattivare o declassare il tuo account');
     if ('password' in b) { const p = str(b.password, 'Password', { required: true, max: 200 }); if (p.length < 10) throw new HttpError(400, 'La password deve avere almeno 10 caratteri'); patch.passwordHash = await hashPassword(p); }

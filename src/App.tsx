@@ -265,7 +265,7 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
   const [history, setHistory] = useState<Quote[] | null>(null);
   const [editor, setEditor] = useState<ProductDraft | null>(null);
   const [team, setTeam] = useState<User[] | null>(null);
-  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'consultant' as Role, site: DEFAULT_SITE });
+  const [newUser, setNewUser] = useState({ name: '', email: '', title: '', role: 'consultant' as Role, site: DEFAULT_SITE });
   const [sendInvite, setSendInvite] = useState(data.config.mailMode !== 'outbox');
   const [userError, setUserError] = useState('');
   const [invite, setInvite] = useState<(InviteResult & { name: string }) | null>(null);
@@ -778,7 +778,7 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
           <div className="userBox">
             <strong>{me.name}</strong>
             <small>
-              {ROLE_LABEL[me.role]} · {me.site}
+              {me.title || ROLE_LABEL[me.role]} · {me.site}
             </small>
             <span>
               <button onClick={() => setPwd({ current: '', next: '' })}>
@@ -2196,7 +2196,15 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                         true,
                       )}
                       {field(
-                        'Ruolo',
+                        'Qualifica (facoltativa)',
+                        <input
+                          value={newUser.title}
+                          placeholder="es. Interior Designer"
+                          onChange={e => setNewUser({ ...newUser, title: e.target.value })}
+                        />,
+                      )}
+                      {field(
+                        'Permessi',
                         <select value={newUser.role} onChange={e => setNewUser({ ...newUser, role: e.target.value as Role })}>
                           {(Object.keys(ROLE_LABEL) as Role[]).map(r => (
                             <option key={r} value={r}>
@@ -2237,7 +2245,7 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                             const r = await post<InviteResult>('/api/users', { ...newUser, email: newUser.email.trim(), sendInvite });
                             setTeam(t => [...(t || []), r.user]);
                             setInvite({ ...r, name: r.user.name });
-                            setNewUser({ name: '', email: '', role: 'consultant', site: DEFAULT_SITE });
+                            setNewUser({ name: '', email: '', title: '', role: 'consultant', site: DEFAULT_SITE });
                             refresh();
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           });
@@ -2264,10 +2272,13 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                                 {!u.active && <span className="tag">Disattivato</span>}
                                 {u.active && u.pending && <span className="tag warn">Invito in attesa</span>}
                               </strong>
-                              <small>{u.email}</small>
+                              <small>
+                                {u.title ? `${u.title} · ` : ''}
+                                {u.email}
+                              </small>
                             </span>
                             <select
-                              aria-label={`Ruolo di ${u.name}`}
+                              aria-label={`Permessi di ${u.name}`}
                               value={u.role}
                               disabled={u.id === me.id}
                               onChange={e =>
@@ -2319,6 +2330,23 @@ export default function App({ initial, onLogout }: { initial: Bootstrap; onLogou
                                   ),
                                 true,
                               )}
+                            {button(
+                              u.title ? 'Cambia qualifica' : 'Aggiungi qualifica',
+                              async () => {
+                                const v = await ask(`Qualifica di ${u.name} (es. Interior Designer):`, true);
+                                if (v !== null && v !== undefined)
+                                  run(
+                                    'user',
+                                    async () => {
+                                      const x = await patch<User>(`/api/users/${u.id}`, { title: v.trim() });
+                                      setTeam(t => t!.map(y => (y.id === x.id ? x : y)));
+                                      refresh();
+                                    },
+                                    'Qualifica aggiornata',
+                                  );
+                              },
+                              true,
+                            )}
                             {button(
                               'Cambia email',
                               async () => {

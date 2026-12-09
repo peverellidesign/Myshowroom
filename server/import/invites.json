@@ -5,6 +5,25 @@
     "role": "manager",
     "site": "Lugano",
     "inviteHash": "8c3b5cf9cee76b186d1a37727afb53b88c5c591e0c6fd1cc8a8f9dd84f53e990",
-    "inviteExpiresAt": "2026-12-16T10:12:15.019Z"
+    "inviteExpiresAt": "2026-12-16T10:12:15.019Z",
+    "title": "Interior Designer"
+  },
+  {
+    "email": "francesca@peverellidesign.com",
+    "name": "Francesca",
+    "role": "manager",
+    "site": "Bulgarograsso",
+    "inviteHash": "4abc6f32e8d785ef17e6a2c174d16e4f81fe834d56e705296526590395896bb5",
+    "inviteExpiresAt": "2026-12-16T15:17:54.163Z",
+    "title": "Interior Designer"
+  },
+  {
+    "email": "daniela@peverellidesign.com",
+    "name": "Daniela",
+    "role": "manager",
+    "site": "Bulgarograsso",
+    "inviteHash": "fb296fda5e4ca4ab1d140bd022933cf46248c7726fae917ce348b868633c0d94",
+    "inviteExpiresAt": "2026-12-16T15:17:54.163Z",
+    "title": "Interior Designer"
   }
 ]

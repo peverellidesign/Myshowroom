@@ -250,3 +250,6 @@ end $$;
 alter table users add column if not exists invite_hash text;
 alter table users add column if not exists invite_expires_at timestamptz;
 create index if not exists users_invite_hash on users (invite_hash);
+
+-- qualifica visibile (es. Interior Designer), indipendente dai permessi del ruolo
+alter table users add column if not exists title text;

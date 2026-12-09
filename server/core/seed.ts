@@ -59,16 +59,20 @@ export async function renameSites(store: Store) {
  */
 export async function ensureInvites(
   store: Store,
-  list: { email: string; name: string; role: 'admin' | 'manager' | 'consultant'; site: string; inviteHash: string; inviteExpiresAt: string }[],
+  list: { email: string; name: string; role: 'admin' | 'manager' | 'consultant'; site: string; title?: string; inviteHash: string; inviteExpiresAt: string }[],
 ) {
   let added = 0;
   for (const x of list) {
     const email = x.email.trim().toLowerCase();
-    if (await store.find('users', { email })) continue;
+    const existing = await store.find<{ id: string; title?: string | null }>('users', { email });
+    if (existing) {
+      if (x.title && !existing.title) await store.update('users', existing.id, { title: x.title });
+      continue;
+    }
     if (new Date(x.inviteExpiresAt).getTime() < Date.now()) continue;
     const random = toHexRandom();
     await store.insert('users', {
-      id: crypto.randomUUID(), email, name: x.name, role: x.role, site: x.site, active: true,
+      id: crypto.randomUUID(), email, name: x.name, role: x.role, site: x.site, title: x.title || null, active: true,
       passwordHash: await hashPassword(random), inviteHash: x.inviteHash, inviteExpiresAt: x.inviteExpiresAt, createdAt: new Date().toISOString(),
     });
     added++;

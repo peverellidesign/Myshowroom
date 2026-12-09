@@ -27,6 +27,8 @@ export type Config = { name: string; dims: string; price?: number; listPrice?: n
 
 export type User = {
   id: string; email: string; name: string; role: Role; site: string; active: boolean; createdAt: string;
+  /** Qualifica mostrata nell'app (es. Interior Designer); i permessi restano quelli del ruolo */
+  title?: string | null;
   /** Invito inviato e password non ancora scelta */
   pending?: boolean;
 };

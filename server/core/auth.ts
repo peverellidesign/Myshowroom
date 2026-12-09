@@ -34,7 +34,7 @@ export async function sha256(s: string) { return toHex(await crypto.subtle.diges
 export const randomToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
 
 export type DbUser = User & { passwordHash: string; inviteHash?: string | null; inviteExpiresAt?: string | null };
-export const publicUser = (u: DbUser): User => ({ id: u.id, email: u.email, name: u.name, role: u.role, site: u.site, active: u.active, createdAt: u.createdAt, pending: !!u.inviteHash });
+export const publicUser = (u: DbUser): User => ({ id: u.id, email: u.email, name: u.name, role: u.role, site: u.site, active: u.active, createdAt: u.createdAt, title: u.title || null, pending: !!u.inviteHash });
 
 export async function createSession(store: Store, userId: string, userAgent: string) {
   const token = randomToken();
