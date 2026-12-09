@@ -128,7 +128,7 @@ async function main() {
     }
   await removeSampleClient(store);
   const invitesFile = path.join(importDir, 'invites.json');
-  if (existsSync(invitesFile)) {
+  if (existsSync(invitesFile) && !bool(env.SKIP_CATALOG_IMPORT, false)) {
     const n = await ensureInvites(store, JSON.parse(readFileSync(invitesFile, 'utf8')));
     if (n) console.log(`[myshowroom] Inviti: ${n} utenti creati in attesa di scegliere la password.`);
   }
