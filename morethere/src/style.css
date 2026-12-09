@@ -2318,3 +2318,9 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .item.disc.picked .preview{position:relative}
 .item.disc.picked .itemtitle{color:#007aff}
 .filterSheet .filterGroup:not(:first-of-type) .chip.active{background:#007aff!important;border-color:#007aff!important;color:#fff!important}
+
+/* the camera follows the buttons: a round outline in graphite, filled when pressed */
+.homePage .omni .square{background:transparent!important;border:1px solid var(--btn-line)!important;color:var(--btn-text)!important;box-shadow:none!important}
+.homePage .omni .square svg{stroke-width:1.6}
+@media(hover:hover){.homePage .omni .square:hover{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}}
+.homePage .omni .square:active{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
