@@ -1040,7 +1040,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   assert.ok(Math.abs(chipsTop) < 2, `filters stuck at the top (${chipsTop})`);
   await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/22a-sticky.png` });
   await page.locator('main').evaluate(m => m.scrollTo(0, 0));
-  await hint.getByRole('button', { name: 'Raccogli' }).click();
+  await hint.getByRole('button', { name: 'Organizza' }).click();
   await toast(page, '2 scoperte spostate in «Hotel»');
   await page.locator('.shelf', { hasText: 'Hotel' }).locator('.item').nth(1).waitFor();
   await hint.waitFor({ state: 'detached' });
@@ -1055,7 +1055,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.getByRole('button', { name: 'Seleziona example.net' }).click();
   await page.getByText('2 selezionate').waitFor();
   await shot(page, '22b-picking');
-  await page.getByRole('region', { name: 'Selezione' }).getByRole('button', { name: 'Raccogli' }).click();
+  await page.getByRole('region', { name: 'Selezione' }).getByRole('button', { name: 'Organizza' }).click();
   const sheet = page.getByRole('dialog', { name: 'Metti in una raccolta' });
   await sheet.getByLabel('Nome della raccolta').fill('Weekend in Toscana');
   await shot(page, '22c-gather-sheet');
