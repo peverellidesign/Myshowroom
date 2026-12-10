@@ -715,15 +715,18 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.locator('.item', { hasText: 'Aggiunto da Bob' }).waitFor({ timeout: 10000 });
   await shot(alice, '10-space');
   // Filter by who added it, then order by date.
-  await alice.getByRole('button', { name: /^Da Bob/ }).click();
+  await alice.getByRole('button', { name: 'Filtri' }).click();
+  await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Da Bob/ }).click();
   await alice.locator('.item', { hasText: 'example.org' }).waitFor();
   assert.equal(await alice.locator('.item', { hasText: 'Kyoto inspiration' }).count(), 0, 'filtered out');
-  await alice.locator('.spaceChips').getByRole('button', { name: /^Tutti/ }).click();
-  await alice.getByRole('button', { name: 'Per data', exact: true }).click();
+  await alice.getByRole('button', { name: /Togli il filtro Da Bob/ }).click();
+  await alice.getByRole('button', { name: 'Filtri' }).click();
+  await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Per data', exact: true }).click();
   await alice.locator('.spacePage .monthLabel').first().waitFor();
   assert.equal(await alice.locator('.spacePage .item').count(), 2, 'both back');
   await shot(alice, '10f-space-by-date');
-  await alice.getByRole('button', { name: 'Recenti', exact: true }).click();
+  await alice.getByRole('button', { name: 'Filtri' }).click();
+  await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Recenti', exact: true }).click();
   // Tapping a discovery opens it.
   await alice.locator('.item', { hasText: 'Aggiunto da Bob' }).locator('.itemtitle').click();
   await alice.getByRole('dialog').getByText('Aggiunto da Bob').waitFor();
@@ -737,11 +740,12 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   let text = await alice.evaluate(() => navigator.clipboard.readText());
   assert.match(text, /Kyoto inspiration/);
   assert.doesNotMatch(text, /From: Bob/);
-  await bob.getByRole('tab', { name: /Persone/ }).click();
+  await bob.getByRole('button', { name: /^Persone dello spazio/ }).click();
   await bob.locator('.toggle', { hasText: 'I miei contributi con AI' }).click();
-  await alice.getByRole('tab', { name: /Persone/ }).click();
+  await alice.getByRole('button', { name: /^Persone dello spazio/ }).click();
   await alice.getByText('Partecipa · AI consentita').waitFor({ timeout: 10000 });
   await shot(alice, '10d-space-people');
+  await alice.getByRole('dialog', { name: 'Persone dello spazio' }).getByRole('button', { name: 'Chiudi' }).click();
   await alice.getByRole('button', { name: 'Trasferisci a AI' }).click();
   await alice.getByRole('dialog', { name: 'Trasferisci a AI' }).getByRole('button', { name: /Claude/ }).click();
   await alice.waitForTimeout(300);

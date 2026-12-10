@@ -2559,3 +2559,30 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 @media (prefers-reduced-motion:reduce){.circlePage .door[class*=hue],.circlePage .door .doorArt>*{transition:none}}
 .circlePage .note.noteCard.unread{box-shadow:0 0 0 1px #d1d1d6,0 12px 26px -18px rgba(0,0,0,.25)!important;background:#fff!important}
 .dialAv .av{border-radius:50%!important;overflow:hidden}
+
+/* =====================================================================
+   Spazio condiviso, come la home: un'azione principale, «Filtri» con
+   ordine e tipi, le persone in una finestra a parte.
+   ===================================================================== */
+.spacePage .spaceActions{display:flex!important;gap:10px!important;align-items:center;margin:16px 0 18px!important;flex-wrap:nowrap!important}
+.spacePage .spaceActions>.pill.dark{flex:1 1 auto;justify-content:center}
+.spacePage .spaceActions>.pill.iconOnly{flex:0 0 auto;width:48px;height:48px;padding:0!important;justify-content:center;position:relative}
+.spacePage .spacePeopleBtn{width:auto!important;padding:0 14px!important;gap:6px}
+.spacePage .spacePeopleBtn .peopleN{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.spacePage .heroMembers{cursor:pointer}
+.spacePage .spaceQuick{position:sticky;top:-20px;z-index:6;background:#fff;margin:0 -16px 6px;padding:10px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.spacePage .spaceQuick::-webkit-scrollbar{display:none}
+.spacePage .spaceQuick>*{flex-shrink:0}
+.spacePage .spaceTop{margin:8px 0 14px}
+.spacePage .spaceTop .sectionLabel{display:grid;gap:2px}
+.peopleSheet .people{margin-top:4px}
+.spacePage .spaceQuick{justify-content:flex-start!important;margin-top:-6px!important}
+.spacePage .spaceTop .sectionLabel{font-size:18px!important;font-weight:700!important;color:var(--ink)!important;letter-spacing:-.01em}
+.spacePage .spaceTop .filterNote{font-size:13px;font-weight:400;color:#8e8e93}
+.spacePage .spacePeopleBtn{height:48px}
+.spacePage .spaceBar{position:sticky;top:-20px;z-index:6;background:#fff;margin:4px -16px 12px;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.spacePage .spaceBar .sectionLabel{flex:1;min-width:0;display:grid;gap:2px;font-size:18px;font-weight:700;color:var(--ink);letter-spacing:-.01em;margin:0}
+.spacePage .spaceBar .sectionLabel .filterNote{font-size:13px;font-weight:400;color:#8e8e93}
+.spacePage .spaceBarTools{display:flex;gap:8px;flex-shrink:0}
+.spacePage .spaceBarTools .activePill{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacePage .spaceActions>.spacePeopleBtn{border-radius:999px!important;padding:0 16px!important;min-width:64px}
