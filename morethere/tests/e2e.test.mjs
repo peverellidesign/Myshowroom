@@ -1062,7 +1062,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await sheet.getByRole('button', { name: 'Crea' }).click();
   await toast(page, '2 scoperte spostate in «Weekend in Toscana»');
   // Also from the button next to «La tua raccolta».
-  await page.getByRole('button', { name: 'Scegli le scoperte da raccogliere' }).click();
+  await page.getByRole('button', { name: /Organizza: scegli le scoperte/ }).click();
   await page.getByText('Tocca le scoperte').waitFor();
   await page.getByRole('button', { name: 'Annulla la scelta' }).click();
   await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(1).waitFor();

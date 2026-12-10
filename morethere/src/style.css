@@ -2586,3 +2586,6 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .spacePage .spaceBarTools{display:flex;gap:8px;flex-shrink:0}
 .spacePage .spaceBarTools .activePill{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spacePage .spaceActions>.spacePeopleBtn{border-radius:999px!important;padding:0 16px!important;min-width:64px}
+/* «Organizza» scende con i filtri, in fondo a destra della riga */
+.homePage .chips.quick .gatherBtn{order:100;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.homePage .chips.quick .gatherBtn.on{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
