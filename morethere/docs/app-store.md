@@ -108,3 +108,19 @@ In App Store Connect, nella versione 1.0:
 - Cambi all'interfaccia o alle funzioni: basta pubblicarli su Railway, come sempre.
 - Cambi a icona, nome, autorizzazioni o versione di Capacitor: rilancia il workflow con una versione
   nuova (es. `1.1`), poi invia la nuova versione alla revisione.
+
+## Email dedicata (da fare)
+
+1. Crea l'indirizzo, per esempio `support@<tuo-dominio>` (Google Workspace, Zoho Mail, iCloud+ con dominio personalizzato…).
+2. Mittente delle email di accesso (conferma, recupero password): crea un account su un servizio di invio (es. Resend), aggiungi i record DNS che ti indica sul dominio, poi in Supabase → Authentication → Emails → SMTP Settings inserisci host, porta, utente, password e come mittente `morethere <noreply@<tuo-dominio>>`.
+3. Sostituisci l'indirizzo attuale ovunque compare:
+   `grep -rl matteopeverelli97@gmail.com public src docs | xargs sed -i 's/matteopeverelli97@gmail.com/support@<tuo-dominio>/g'`
+   (pagine `privacy.html`, `terms.html`, `support.html` e la scheda App Store).
+
+## Sicurezza dei contenuti (linea guida 1.2)
+
+- Segnalare un messaggio: in chat tieni premuto il messaggio (clic destro su computer).
+- Segnalare o bloccare una persona: nella sua pagina, o in chat «Segnala o blocca».
+- Persone bloccate e sblocco: Profilo → «Persone bloccate».
+- Le segnalazioni sono nella tabella `public.reports` (Supabase → Table editor), con una copia del contenuto segnalato: vanno esaminate entro 24 ore.
+- Termini con tolleranza zero: `/terms.html`, accettati alla registrazione.

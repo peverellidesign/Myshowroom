@@ -5,6 +5,7 @@ import {
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers,
+  Flag, Ban,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -257,6 +258,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceFilter, setSpaceFilter] = useState('all'); // 'all' | 'cat:<category>' | 'by:<user id>'
   const [spaceView, setSpaceView] = useState('recent');
   const [showSpaceFilters, setShowSpaceFilters] = useState(false);
+  // Segnala e blocca: a person, or one message they sent you.
+  const [reportTarget, setReportTarget] = useState(null); // { user, message?, body? }
+  const [reportReason, setReportReason] = useState('');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBlock, setReportBlock] = useState(true);
+  const [blockedList, setBlockedList] = useState(null);
   const [spaceItem, setSpaceItem] = useState(null);
   // Chiedi consigli: your request (on the advice page), an answer to a friend (answer), the answers you got (ask).
   const [askTitle, setAskTitle] = useState(''); const [askNote, setAskNote] = useState(''); const [askPeople, setAskPeople] = useState([]);
@@ -1168,6 +1175,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     onPointerLeave: e => { if (!e.currentTarget.classList.contains('going')) e.currentTarget.classList.remove('bloom'); },
     onPointerCancel: e => { if (!e.currentTarget.classList.contains('going')) e.currentTarget.classList.remove('bloom'); },
   };
+  const openReport = (user, message = null) => { setReportReason(''); setReportDetails(''); setReportBlock(true); setReportTarget({ user, message: message?.id || null, body: message?.body || '' }); };
+  const sendReport = async () => {
+    const t = reportTarget; if (!t || !reportReason) return;
+    const ok = await run(() => api.reportContent({ user: t.user.id, message: t.message, reason: reportReason, details: reportDetails, block: reportBlock }), reportBlock ? `Segnalazione inviata e hai bloccato ${nameOf(t.user)}.` : 'Segnalazione inviata: la esaminiamo entro 24 ore.');
+    if (ok === undefined) return;
+    setReportTarget(null);
+    if (reportBlock) { await refreshCircle(); setScreen('circle', { replace: true }); }
+  };
+  const blockPerson = async user => {
+    if (!window.confirm(`Bloccare ${nameOf(user)}? Non potrà più scriverti, vedere ciò che condividi o chiederti l'amicizia. Non riceverà nessun avviso. Puoi sbloccare dal tuo profilo.`)) return;
+    const ok = await run(() => api.blockUser(user.id), `Hai bloccato ${nameOf(user)}`);
+    if (ok === undefined) return;
+    await refreshCircle(); setScreen('circle', { replace: true });
+  };
+  // A message from a friend: tieni premuto (o clic destro) per segnalarlo.
+  const reportPress = (user, m) => { let t; const clear = () => clearTimeout(t);
+    return { onContextMenu: e => { e.preventDefault(); openReport(user, m); }, onPointerDown: e => { if (e.pointerType === 'mouse') return; t = setTimeout(() => openReport(user, m), 550); }, onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear };
+  };
   const openChat = p => { if (!p) return; setChatWith(p); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setReplyAsk(openRequestFrom(p.id)?.id || null); setChatAsk(false); setAskWhat(''); setScreen('chat'); };
   const openAsk = a => openChat(a.recipients[0]);
   const startAnswer = a => openChat(a.owner);
@@ -1643,7 +1668,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {!friendGroups.length && <div className="empty compact">Nessun elemento condiviso per ora.</div>}
         {friendShare.allow_ai_export && <button className="pill dark wide" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportShared(friend.id)), 'MORETHERE — SHARED CONTEXT', nameOf(friend))}><MessageSquareShare size={18} /> Trasferisci a AI</button>}
         <p className="hint"><ShieldCheck size={13} className="inline" /> {friendShare.can_save ? 'Lettura e copia' : 'Solo lettura'} · {friendShare.allow_ai_export ? 'Uso con AI consentito' : 'Uso con AI non consentito'}. {nameOf(friend)} può modificare o revocare questo accesso in qualsiasi momento.</p></>}</section>
-      <button className="textlink danger" onClick={async () => { if (!window.confirm(`Rimuovere ${nameOf(friend)} dal tuo Circle? Gli accessi tra voi verranno revocati.`)) return; await run(() => api.removeConnection(friend.id), 'Connessione rimossa'); await refreshCircle(); setScreen('circle', { replace: true }); }}>Rimuovi dal mio Circle</button><a className="textlink reportLink" href={`mailto:matteopeverelli97@gmail.com?subject=${encodeURIComponent(`morethere - Segnalazione @${friend.handle}`)}&body=${encodeURIComponent(`Vorrei segnalare l'utente @${friend.handle} (${nameOf(friend)}).\n\nMotivo:\n`)}`}>Segnala {nameOf(friend)}</a></main>}
+      <button className="textlink danger" onClick={async () => { if (!window.confirm(`Rimuovere ${nameOf(friend)} dal tuo Circle? Gli accessi tra voi verranno revocati.`)) return; await run(() => api.removeConnection(friend.id), 'Connessione rimossa'); await refreshCircle(); setScreen('circle', { replace: true }); }}>Rimuovi dal mio Circle</button><div className="safetyRow"><button className="textlink" onClick={() => openReport(friend)}><Flag size={14} /> Segnala {nameOf(friend)}</button><button className="textlink danger" onClick={() => blockPerson(friend)}><Ban size={14} /> Blocca {nameOf(friend)}</button></div></main>}
 
     {screen === 'memories' && friend && (() => {
       const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
@@ -1792,12 +1817,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000 && x.kind !== 'ask' && y.kind !== 'ask';
       return <main className="chatPage">
         <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub">Il vostro mondo di scoperte · <u>Apri il profilo</u></span></button>
+        <p className="chatSafety">Un messaggio fuori luogo? Tienilo premuto per segnalarlo. <button type="button" className="inlineLink" onClick={() => openReport(p)}>Segnala o blocca {firstName(p)}</button></p>
         {!chatsReady && <div className="chatSkel" aria-busy="true" aria-label="Carico la conversazione"><i /><i /><i /></div>}
         {all.map((r, k) => { const me = r.from === api.me; const prev = all[k - 1], next = all[k + 1];
           const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
           const sep = (!prev || day(prev.at) !== day(r.at)) && <div key={`d-${r.key}`} className="daySep" role="separator"><span>{dayLabel(r.at)}</span></div>;
           const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '') + (k === all.length - 1 && Date.now() - new Date(r.at) < 15000 ? ' arrive' : '');
-          if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody"><div className="bubble">{linkify(r.m.body)}</div>{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
+          if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody"><div className="bubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{linkify(r.m.body)}</div>{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
           if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
             <small className="msgWho">{when}</small></div></div>];
@@ -1920,6 +1946,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </div>
       <div className="setGroup"><div className="setHead">I tuoi dati</div>
         <button className="setRow" disabled={busy} onClick={downloadData}><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><Download size={17} /></i><span>Esporta i miei dati<small>Tutto in un file JSON</small></span></span><ChevronRight size={18} className="frGo" /></button>
+        <button type="button" className="setRow" onClick={async () => { setBlockedList([]); const l = await run(() => api.listBlocked()); setBlockedList(l || []); }}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Ban size={17} /></i><span>Persone bloccate</span></span><ChevronRight size={18} className="frGo" /></button>
+        <a className="setRow" href="/terms.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><FileText size={17} /></i><span>Termini di utilizzo</span></span><ChevronRight size={18} className="frGo" /></a>
         <a className="setRow" href="/support.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><ShieldCheck size={17} /></i><span>Supporto e regole d'uso</span></span><ChevronRight size={18} className="frGo" /></a>
         <a className="setRow" href="/privacy.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><KeyRound size={17} /></i><span>Informativa sulla privacy</span></span><ChevronRight size={18} className="frGo" /></a>
       </div>
@@ -2158,6 +2186,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">Scegli dove aprirlo: lo trovi già scritto nel messaggio, ti basta inviare.</p>
       <div className="aiDests">{Object.entries(AI_DEST).map(([k, d]) => <button key={k} className="aiDest" onClick={() => sendToAI(aiPending, k)}><span className="aiDestText"><strong>{d.name}</strong><small>{d.site} · sito ufficiale {d.by}</small></span><ExternalLink size={18} /></button>)}</div>
       <button className="textlink" onClick={() => { const t = aiPending; setAiPending(null); try { navigator.clipboard.writeText(t).then(() => toast('Copiato: incollalo dove vuoi.'), () => { setExportText(t); setScreen('export'); }); } catch { setExportText(t); setScreen('export'); } }}><Copy size={14} className="inline" /> Copia soltanto</button>
+    </div></div>}
+    {reportTarget && <div className="overlay" role="presentation" onClick={() => setReportTarget(null)}><div className="modal sheet reportSheet" role="dialog" aria-modal="true" aria-label="Segnala" onClick={e => e.stopPropagation()}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{reportTarget.message ? 'Segnala il messaggio' : `Segnala ${nameOf(reportTarget.user)}`}</h2><button className="close" aria-label="Chiudi" onClick={() => setReportTarget(null)}><X /></button></div>
+      {reportTarget.body && <blockquote className="reportQuote">{reportTarget.body}</blockquote>}
+      <div className="reportReasons" role="radiogroup" aria-label="Motivo">{[['abuse', 'Offese, minacce o molestie'], ['inappropriate', 'Contenuti inappropriati o illegali'], ['spam', 'Spam o truffa'], ['impersonation', "Si spaccia per un'altra persona"], ['other', 'Altro']].map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={reportReason === k} className={'reportReason' + (reportReason === k ? ' on' : '')} onClick={() => setReportReason(k)}><span className="rrDot" aria-hidden="true" />{label}</button>)}</div>
+      <textarea className="reportDetails" aria-label="Dettagli (facoltativo)" placeholder="Vuoi aggiungere qualcosa? (facoltativo)" maxLength={1000} rows={3} value={reportDetails} onChange={e => setReportDetails(e.target.value)} />
+      <Toggle checked={reportBlock} onChange={setReportBlock} label={`Blocca anche ${nameOf(reportTarget.user)}`} hint="Non potrà più scriverti, vedere ciò che condividi o chiederti l'amicizia." />
+      <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
+      <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
+    </div></div>}
+    {blockedList && <div className="overlay" role="presentation" onClick={() => setBlockedList(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label="Persone bloccate" onClick={e => e.stopPropagation()}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Persone bloccate</h2><button className="close" aria-label="Chiudi" onClick={() => setBlockedList(null)}><X /></button></div>
+      {blockedList.length ? <div className="friendList">{blockedList.map(b => <div key={b.id} className="friendRow"><span className="av" aria-hidden="true">{face(b)}</span><span className="frText"><strong>{nameOf(b)}</strong><small>@{b.handle}</small></span><button type="button" className="pill outline small" aria-label={`Sblocca ${nameOf(b)}`} onClick={async () => { const ok = await run(() => api.unblockUser(b.id), `Hai sbloccato ${nameOf(b)}`); if (ok !== undefined) setBlockedList(l => l.filter(x => x.id !== b.id)); }}>Sblocca</button></div>)}</div> : <div className="empty compact">Non hai bloccato nessuno.</div>}
+      <p className="hint">Sbloccare non vi rende di nuovo amici: dovrete riaggiungervi.</p>
     </div></div>}
     {showFilters && <div className="overlay" role="presentation" onClick={() => setShowFilters(false)}><div className="modal sheet filterSheet" role="dialog" aria-modal="true" aria-label="Filtri" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Filtri</h2><button className="close" aria-label="Chiudi" onClick={() => setShowFilters(false)}><X /></button></div>

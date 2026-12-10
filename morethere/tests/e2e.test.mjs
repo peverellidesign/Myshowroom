@@ -1078,3 +1078,38 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await toast(page, 'Spostata in «Liguria»');
   assert.equal(await page.getByLabel('Raccolta').inputValue(), 'Liguria');
 });
+
+test('Segnala e blocca: a message from a friend, reported and blocked in one go, then unblocked', async () => {
+  const page = people.carol.page;
+  const idOf = async email => { const { data } = await admin.auth.admin.listUsers({ perPage: 1000 }); return data.users.find(u => u.email === email).id; };
+  const [aliceId, carolId] = [await idOf(people.alice.email), await idOf(people.carol.email)];
+  await admin.from('connections').insert({ requester_id: aliceId, addressee_id: carolId, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('direct_messages').insert({ sender_id: aliceId, recipient_id: carolId, body: 'Questo è un messaggio molesto' });
+  await page.goto(APP);
+  await page.getByRole('button', { name: /^Apri le chat/ }).click();
+  await page.locator('.chatRow', { hasText: 'Alice' }).click();
+  await page.getByText('Tienilo premuto per segnalarlo').waitFor();
+  await page.locator('.msg.them .bubble', { hasText: 'messaggio molesto' }).click({ button: 'right' });
+  const sheet = page.getByRole('dialog', { name: 'Segnala' });
+  await sheet.getByText('Questo è un messaggio molesto').waitFor();
+  assert.equal(await sheet.getByRole('button', { name: 'Invia segnalazione' }).isDisabled(), true, 'a reason is needed');
+  await sheet.getByRole('radio', { name: /Offese, minacce/ }).click();
+  await sheet.getByLabel('Dettagli (facoltativo)').fill('Mi scrive di continuo');
+  await shot(page, '13-report-sheet');
+  await sheet.getByRole('button', { name: 'Invia segnalazione' }).click();
+  await toast(page, 'Segnalazione inviata');
+  const { data: reports } = await admin.from('reports').select('*').eq('reporter_id', carolId);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].snapshot, 'Questo è un messaggio molesto');
+  assert.equal(reports[0].reason, 'abuse');
+  // Blocked: no longer a friend, and Carol cannot write.
+  const { data: conns } = await admin.from('connections').select('*').or(`requester_id.eq.${aliceId},addressee_id.eq.${aliceId}`).or(`requester_id.eq.${carolId},addressee_id.eq.${carolId}`);
+  assert.equal(conns.length, 0, 'the friendship is gone');
+  // Unblock from the profile.
+  await page.getByRole('button', { name: 'Il mio profilo' }).click();
+  await page.getByRole('button', { name: 'Persone bloccate' }).click();
+  const list = page.getByRole('dialog', { name: 'Persone bloccate' });
+  await list.getByRole('button', { name: /^Sblocca Alice/ }).click();
+  await toast(page, 'Hai sbloccato');
+  await list.getByText('Non hai bloccato nessuno.').waitFor();
+});

@@ -2652,3 +2652,18 @@ main.chatsPage{background:#fff!important}
 .chatPage .askChips .chip.active,.chatPage .askChips .chip[aria-pressed=true]{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
 .rdPlain .rdBody{min-height:200px!important}
 .rediscover.rdPlain{min-height:0!important;height:auto!important;aspect-ratio:auto!important}
+
+/* Segnala e blocca */
+.safetyRow{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}
+.safetyRow .textlink{display:inline-flex;align-items:center;gap:6px}
+.chatPage .chatSafety{margin:-6px auto 14px;text-align:center;font-size:12.5px;color:#8e8e93;line-height:1.45;max-width:420px}
+.chatPage .chatSafety .inlineLink{all:unset;cursor:pointer;color:var(--btn-text);text-decoration:underline;text-underline-offset:2px}
+.reportSheet .reportQuote{margin:2px 0 14px;padding:10px 14px;border-left:3px solid #d1d1d6;background:#f5f5f7;border-radius:10px;font-size:15px;color:#1d1d1f;white-space:pre-wrap;max-height:120px;overflow:auto}
+.reportReasons{display:grid;gap:8px;margin:0 0 14px}
+.reportReason{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px #e5e5ea;font-size:15px;color:#1d1d1f}
+.reportReason .rrDot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #c7c7cc;flex:0 0 auto}
+.reportReason.on{box-shadow:inset 0 0 0 1.5px var(--btn-ink)}
+.reportReason.on .rrDot{box-shadow:inset 0 0 0 5px var(--btn-ink)}
+.reportReason:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.reportDetails{width:100%;box-sizing:border-box;border:1px solid #d1d1d6;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;resize:vertical;margin:0 0 12px}
+.reportSheet .pill.wide{margin-top:8px}

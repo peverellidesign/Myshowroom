@@ -446,6 +446,12 @@ export function createRemoteApi(user) {
     async removeConnection(otherId) {
       must(await supabase.rpc('remove_connection', { p_other: otherId }));
     },
+    async blockUser(otherId) { must(await supabase.rpc('block_user', { p_other: otherId })); },
+    async unblockUser(otherId) { must(await supabase.rpc('unblock_user', { p_other: otherId })); },
+    async listBlocked() { return must(await supabase.rpc('my_blocks')) || []; },
+    async reportContent({ user, message = null, reason, details = '', block = false }) {
+      return must(await supabase.rpc('report_content', { p_user: user, p_message: message, p_reason: reason, p_details: details, p_block: block }));
+    },
     async createInvitation() {
       const [row] = must(await supabase.rpc('create_invitation'));
       return row;
