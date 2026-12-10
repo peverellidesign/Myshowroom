@@ -2589,3 +2589,39 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 /* «Organizza» scende con i filtri, in fondo a destra della riga */
 .homePage .chips.quick .gatherBtn{order:100;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
 .homePage .chips.quick .gatherBtn.on{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+
+/* =====================================================================
+   Chat, pagina iniziale: una sola colonna, un solo bordo sinistro allineato
+   al titolo, superfici bianche come il resto dell'app (anche su computer).
+   ===================================================================== */
+.app:has(>main.chatsPage)>header{background:#fff!important;background-image:none!important;border-bottom:0!important;backdrop-filter:none!important}
+.app:has(>main.chatsPage){background:#fff!important}
+main.chatsPage{background:#fff!important}
+.chatsPage>*,.chatsPage .block,.chatsPage .hereBar{max-width:none!important;margin-left:0!important;margin-right:0!important;width:auto}
+.chatsPage .chatsLead{margin:0 0 20px!important;font-size:15px;color:#6e6e73}
+.chatsPage .chatDial{margin:0 -16px 30px!important;padding:2px 16px 6px!important;gap:18px}
+.chatsPage .block{margin-top:0!important}
+.chatsPage .blockHead{margin:0 0 12px!important;align-items:baseline}
+.chatsPage .blockHead h2{font-size:20px!important}
+.chatsPage .blockHead .count{font-size:15px!important;color:#8e8e93!important}
+.chatsPage .chatList{margin-top:0!important;border-radius:18px!important;box-shadow:0 0 0 1px #e5e5ea!important}
+.chatsPage .chatRow{padding:14px 16px!important;min-height:76px}
+.chatsPage .chatRow+.chatRow::before{left:82px!important;background:#ececf0!important}
+.chatsPage .chatAv .av{width:52px!important;height:52px!important}
+.chatsPage .chatRow strong{font-size:16px!important}
+.chatsPage .chatRow small{font-size:14px!important;color:#8e8e93!important}
+.chatsPage .chatRow.unread small{color:#1d1d1f!important}
+.chatsPage .chatSide small{font-size:12.5px!important;color:#8e8e93!important}
+.chatsPage .chatThumb{width:46px!important;height:46px!important;border-radius:12px!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+@media(hover:hover){.chatsPage .chatRow:hover{background:#f7f7f9!important}}
+.chatsPage .hereBar{margin:24px 0 8px!important;border-radius:18px!important;padding:12px 16px!important;gap:14px!important}
+@media (min-width:760px){
+  main.chatsPage{padding-left:28px!important;padding-right:28px!important}
+  .chatsPage .chatDial{margin:0 -28px 34px!important;padding:2px 28px 6px!important;gap:22px}
+  .chatsPage .chatsLead{font-size:16px}
+}
+.chatsPage .chatsLead{margin-top:-6px!important}
+@media (min-width:760px){
+  .app:has(>main.chatsPage)>header{padding-left:28px!important;padding-right:28px!important}
+  .app:has(>main.chatsPage)>header h1{margin-left:0!important;padding-left:0!important}
+}

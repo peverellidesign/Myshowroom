@@ -616,6 +616,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
   await alice.locator('.chatList').waitFor();
   await shot(alice, '09c3-chat-list');
+  if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
   await close(bob);
 });
