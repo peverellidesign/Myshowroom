@@ -2625,3 +2625,30 @@ main.chatsPage{background:#fff!important}
   .app:has(>main.chatsPage)>header{padding-left:28px!important;padding-right:28px!important}
   .app:has(>main.chatsPage)>header h1{margin-left:0!important;padding-left:0!important}
 }
+
+/* =====================================================================
+   Revisione d'insieme: stessi bianchi, grigi e grafite ovunque.
+   ===================================================================== */
+/* Suggerimento «Organizza»: testo a tutta larghezza, azioni sotto */
+.gatherHint{display:grid!important;grid-template-columns:auto 1fr;grid-template-areas:"tiles text" "act act";align-items:center;row-gap:12px!important;column-gap:13px!important;padding:14px 14px 12px!important;border-color:#e5e5ea!important}
+.gatherHint .ghTiles{grid-area:tiles}
+.gatherHint .ghText{grid-area:text;min-width:0}
+.gatherHint .ghActions{grid-area:act;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.gatherHint .ghActions .pill.dark{order:2}
+.gatherHint .ghLater{order:1;width:auto!important;height:auto!important;padding:8px 14px!important;border-radius:999px!important;border:1px solid var(--btn-line)!important;background:#fff!important;color:var(--btn-text)!important;font-size:14px}
+/* «Te lo ricordi?» senza copertina: niente lettera gigante tagliata, solo il titolo */
+.rediscover.rdPlain .rdArt{display:none!important}
+/* Cose da leggere: bordo grigio come le altre schede, il pallino dice che è nuova */
+.note.noteCard.unread,.circlePage .askCard,.news .askCard{box-shadow:0 0 0 1px #d1d1d6,0 12px 26px -18px rgba(0,0,0,.22)!important;background:#fff!important;border-color:transparent!important}
+/* Inviti agli spazi: schede bianche, «Entra» in grafite */
+.person.inviteCard{background:#fff!important;color:var(--ink)!important;box-shadow:0 0 0 1px #e5e5ea!important;border:0!important}
+.person.inviteCard strong{color:var(--ink)!important}
+.person.inviteCard small{color:#6e6e73!important}
+.person.inviteCard .pill.dark{background:var(--btn-ink)!important;color:#fff!important}
+.person.inviteCard .iconbtn{background:#f2f2f4!important;color:var(--btn-text)!important}
+/* Chiedi un consiglio dentro la chat: grigi di sistema invece del beige */
+.chatPage .askPreview{background:#f5f5f7!important;border:0!important;box-shadow:none!important}
+.chatPage .askPreview small{color:#8e8e93!important}
+.chatPage .askChips .chip.active,.chatPage .askChips .chip[aria-pressed=true]{background:var(--btn-ink)!important;border-color:var(--btn-ink)!important;color:#fff!important}
+.rdPlain .rdBody{min-height:200px!important}
+.rediscover.rdPlain{min-height:0!important;height:auto!important;aspect-ratio:auto!important}
