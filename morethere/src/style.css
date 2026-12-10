@@ -2667,3 +2667,92 @@ main.chatsPage{background:#fff!important}
 .reportReason:focus-visible{outline:2px solid #007aff;outline-offset:2px}
 .reportDetails{width:100%;box-sizing:border-box;border:1px solid #d1d1d6;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;resize:vertical;margin:0 0 12px}
 .reportSheet .pill.wide{margin-top:8px}
+
+/* =====================================================================
+   ⋯ in alto: le azioni su una persona (scrivi, profilo, segnala, blocca)
+   ===================================================================== */
+.headMore{flex:0 0 auto;margin-left:auto;width:44px;height:44px;margin-right:-10px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--ink,#1d1d1f);cursor:pointer;transition:background .15s ease,transform .15s ease}
+.headMore:active{background:#f0f0f2;transform:scale(.94)}
+@media (hover:hover){.headMore:hover{background:#f5f5f7}}
+header.pushHead .headMore{justify-self:end;grid-column:3;grid-row:1}
+header.rootHead .headMore{align-self:center}
+.actionSheet{padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}
+.asWho{display:flex;align-items:center;gap:12px;padding:4px 4px 14px}
+.asWho .av{width:44px;height:44px;font-size:17px}
+.asWho strong{display:block;font-size:16px;font-weight:650;letter-spacing:-.2px}
+.asWho small{display:block;color:#86868b;font-size:13px;margin-top:1px}
+.asGroup{background:#f5f5f7;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.asRow{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 16px;border:0;background:none;font:inherit;font-size:16px;color:#1d1d1f;text-align:left;cursor:pointer;transition:background .12s ease}
+.asRow+.asRow{box-shadow:inset 0 1px 0 #e3e3e7}
+.asRow svg{color:#6e6e73;flex:0 0 auto}
+.asRow.danger,.asRow.danger svg{color:#d70015}
+.asRow:active{background:#e8e8ed}
+@media (hover:hover){.asRow:hover{background:#ececf0}}
+.asNote{margin:2px 6px 12px;color:#86868b;font-size:12.5px;line-height:1.45}
+.asCancel{width:100%;min-height:50px;border:1px solid var(--btn-line,#a9a9ae);border-radius:999px;background:#fff;font:inherit;font-size:16px;font-weight:600;color:var(--btn-text,#3a3a3c);cursor:pointer}
+.asCancel:active{background:var(--btn-ink,#4a4a4e);color:#fff}
+
+/* =====================================================================
+   Profilo: intestazione come i social (foto a sinistra, numeri a destra)
+   ===================================================================== */
+.profilePage .igHead{padding:6px 0 22px;margin-bottom:8px;border-bottom:1px solid #ececef}
+.igTop{display:flex;align-items:center;gap:22px}
+.igTop .avatarEdit{flex:0 0 auto;position:relative}
+.igTop .av.big{width:88px!important;height:88px!important;font-size:34px!important;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.igTop .avatarBadge{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:var(--btn-ink,#4a4a4e);color:#fff;display:grid;place-items:center}
+.igTop .idStats{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important}
+.igTop .idStats button{display:flex;flex-direction:column;align-items:center;gap:1px;border:0;background:none;padding:6px 0;border-radius:12px;font:inherit;cursor:pointer;transition:background .15s ease}
+.igTop .idStats button:active{background:#f2f2f4}
+.igTop .idStats b{font-size:19px;font-weight:700;letter-spacing:-.4px;color:#1d1d1f;font-variant-numeric:tabular-nums}
+.igTop .idStats small{font-size:13px;color:#6e6e73}
+.igName{margin:14px 0 0;font-size:17px;font-weight:700;letter-spacing:-.3px;line-height:1.25;text-align:left}
+.igHandle{margin:1px 0 0;color:#86868b;font-size:14px}
+.igBio{margin:8px 0 0;font-size:15px;line-height:1.45;color:#1d1d1f;max-width:46ch}
+.igHead .idBioAdd{margin:8px 0 0;padding:0;border:0;background:none;color:#007aff;font:inherit;font-size:14.5px;cursor:pointer}
+.igActs{display:flex;gap:8px;margin-top:16px}
+.igActs .pill{flex:1;min-height:38px!important;padding:0 12px!important;font-size:14.5px!important;justify-content:center}
+.igActs .pill.igIcon{flex:0 0 38px;width:38px;padding:0!important}
+/* Impostazioni: elenchi semplici con titoli piccoli, come le app di sistema */
+.profilePage .setGroup{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:18px 0 0}
+.profilePage .setHead{font-size:13px!important;font-weight:600!important;color:#86868b!important;letter-spacing:0!important;text-transform:none!important;padding:0 2px 6px!important;margin:0!important}
+.profilePage .setRow{border-radius:0!important;padding:12px 2px!important;background:none!important;border:0!important;box-shadow:inset 0 -1px 0 #ececef!important;min-height:58px}
+.profilePage .setGroup>.setRow:last-child{box-shadow:none!important}
+.profilePage .setRow small{color:#86868b}
+.profilePage .setIco{width:34px!important;height:34px!important;border-radius:10px!important;background:#f2f2f4!important;color:#3a3a3c!important}
+.profilePage .setRow.center{justify-content:center;font-weight:600;box-shadow:none!important;border:1px solid var(--btn-line,#a9a9ae)!important;border-radius:999px!important;min-height:48px;margin-top:8px}
+.profilePage .setRow.center.danger{border-color:transparent!important;color:#d70015}
+
+/* =====================================================================
+   Chat: come i messaggi dei social (cerca, storie, elenco pulito)
+   ===================================================================== */
+.chatsPage .chatsLead{display:none}
+.chatSearch{margin:2px 0 16px!important}
+.chatSearch input{font-size:16px}
+.chatsPage .chatDial{gap:16px!important;padding-bottom:6px;margin-bottom:6px}
+.chatsPage .dialAv,.chatsPage .dialAv .av{width:66px!important;height:66px!important}
+.chatsPage .dialAv .av{font-size:24px}
+.chatsPage .dialItem.fresh .dialAv{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #007aff!important}
+.chatsPage .dialName{font-size:12.5px;color:#3a3a3c;margin-top:6px}
+.chatBlock{margin-top:12px}
+.chatBlock .blockHead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.chatBlock .blockHead h2{font-size:17px!important;font-weight:700;letter-spacing:-.3px}
+.msgNew{font-size:14px;color:#007aff;font-weight:600}
+.chatsPage .chatList{border:0!important;background:none!important;box-shadow:none!important;display:grid;gap:0}
+.chatsPage .chatRow{display:flex!important;align-items:center;gap:14px;padding:9px 6px!important;margin:0 -6px;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;min-height:76px;text-align:left;transition:background .15s ease}
+.chatsPage .chatRow:active{background:#f2f2f4!important}
+@media (hover:hover){.chatsPage .chatRow:hover{background:#f7f7f9!important}}
+.chatsPage .chatAv .av{width:56px!important;height:56px!important;font-size:21px}
+.chatsPage .chatRow .frText{flex:1;min-width:0}
+.chatsPage .chatRow .frText strong{font-size:15.5px;font-weight:500;color:#1d1d1f;letter-spacing:-.2px}
+.chatsPage .chatRow .frText small{display:flex;min-width:0;margin-top:2px;font-size:14px;color:#86868b}
+.cPrev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cWhen{flex:0 0 auto;white-space:nowrap}
+.chatsPage .chatRow.unread .frText strong{font-weight:700}
+.chatsPage .chatRow.unread .frText small{color:#1d1d1f;font-weight:600}
+.unreadDot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#007aff;margin-right:4px}
+.chatsPage .chatThumb{position:static!important;flex:0 0 auto;width:44px!important;height:44px!important;border-radius:10px!important}
+.chatsPage .hereBar{margin-top:22px}
+.profilePage .setGroup{overflow:visible!important}
+.profilePage .setHead{padding:0 0 6px 4px!important;text-indent:0!important}
+.cWhen{padding-left:.3em}
+.asWho .av{border-radius:50%!important;overflow:hidden}

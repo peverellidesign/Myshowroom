@@ -5,7 +5,7 @@ import {
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers,
-  Flag, Ban,
+  Flag, Ban, Ellipsis, UserMinus, Share2,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -259,6 +259,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [spaceView, setSpaceView] = useState('recent');
   const [showSpaceFilters, setShowSpaceFilters] = useState(false);
   // Segnala e blocca: a person, or one message they sent you.
+  const [personMenu, setPersonMenu] = useState(null); // the ⋯ menu on a chat or a friend's page
+  const [chatQ, setChatQ] = useState('');
   const [reportTarget, setReportTarget] = useState(null); // { user, message?, body? }
   const [reportReason, setReportReason] = useState('');
   const [reportDetails, setReportDetails] = useState('');
@@ -1183,6 +1185,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     setReportTarget(null);
     if (reportBlock) { await refreshCircle(); setScreen('circle', { replace: true }); }
   };
+  const removeFriend = async user => {
+    if (!window.confirm(`Rimuovere ${nameOf(user)} dal tuo Circle? Gli accessi tra voi verranno revocati.`)) return;
+    await run(() => api.removeConnection(user.id), 'Connessione rimossa'); await refreshCircle(); setScreen('circle', { replace: true });
+  };
   const blockPerson = async user => {
     if (!window.confirm(`Bloccare ${nameOf(user)}? Non potrà più scriverti, vedere ciò che condividi o chiederti l'amicizia. Non riceverà nessun avviso. Puoi sbloccare dal tuo profilo.`)) return;
     const ok = await run(() => api.blockUser(user.id), `Hai bloccato ${nameOf(user)}`);
@@ -1567,7 +1573,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   return <div ref={appRef} className={'app' + (FLOWS.includes(screen) ? ' inFlow' : '') + (typing ? ' typing' : '') + (isRoot ? '' : ' push')}><header className={isRoot ? 'rootHead' : 'pushHead'}>{isRoot
     ? <div className="headTitle"><h1 className={'brand' + (screen === 'home' ? ' wordmark' : '')}>{screen === 'home' ? 'morethere' : title}</h1>{screen === 'home' && <div className="subtitle">{loaded ? <>{(() => { const h = new Date().getHours(); return h < 5 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'; })()}{firstName(profile) ? `, ${firstName(profile)}` : ''}. {items.length ? `Hai ${items.length} ${items.length === 1 ? 'scoperta' : 'scoperte'}.` : 'Comincia la tua raccolta.'}</> : 'Sincronizzazione…'}</div>}</div>
-    : <><button className="backBtn" aria-label={`Indietro · ${backLabel}`} onClick={stepBack}><ChevronLeft size={26} strokeWidth={1.8} /><span className="backLabel">{backLabel}</span></button><span className="pushTitle" aria-hidden="true">{title}</span></>}{FLOWS.includes(screen) && <button className="headClose" aria-label="Chiudi procedura" onClick={leaveFlow}><X size={20} /></button>}</header>
+    : <><button className="backBtn" aria-label={`Indietro · ${backLabel}`} onClick={stepBack}><ChevronLeft size={26} strokeWidth={1.8} /><span className="backLabel">{backLabel}</span></button><span className="pushTitle" aria-hidden="true">{title}</span></>}{(screen === 'chat' && chatWith || screen === 'friend' && friend) && <button type="button" className="headMore" aria-label={`Altre azioni per ${nameOf(screen === 'chat' ? chatWith : friend)}`} onClick={() => setPersonMenu(screen === 'chat' ? chatWith : friend)}><Ellipsis size={22} /></button>}{screen === 'advice' && accepted.length > 0 && <button type="button" className="headMore" aria-label="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={21} /></button>}{FLOWS.includes(screen) && <button className="headClose" aria-label="Chiudi procedura" onClick={leaveFlow}><X size={20} /></button>}</header>
 
     {screen === 'home' && <main className="homePage">
       {legacy && <div className="panel"><strong>Hai {legacy.items.length} {legacy.items.length === 1 ? 'scoperta salvata' : 'scoperte salvate'} su questo dispositivo</strong><small>Vuoi portarle nel tuo account privato? Resteranno visibili solo a te. Dopo l'importazione verranno rimosse da questo dispositivo.</small><div className="choices"><button className="chosen" disabled={busy} onClick={importLegacy}>Importa</button><button onClick={() => setLegacy(null)}>Non ora</button></div></div>}
@@ -1668,7 +1674,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {!friendGroups.length && <div className="empty compact">Nessun elemento condiviso per ora.</div>}
         {friendShare.allow_ai_export && <button className="pill dark wide" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportShared(friend.id)), 'MORETHERE — SHARED CONTEXT', nameOf(friend))}><MessageSquareShare size={18} /> Trasferisci a AI</button>}
         <p className="hint"><ShieldCheck size={13} className="inline" /> {friendShare.can_save ? 'Lettura e copia' : 'Solo lettura'} · {friendShare.allow_ai_export ? 'Uso con AI consentito' : 'Uso con AI non consentito'}. {nameOf(friend)} può modificare o revocare questo accesso in qualsiasi momento.</p></>}</section>
-      <button className="textlink danger" onClick={async () => { if (!window.confirm(`Rimuovere ${nameOf(friend)} dal tuo Circle? Gli accessi tra voi verranno revocati.`)) return; await run(() => api.removeConnection(friend.id), 'Connessione rimossa'); await refreshCircle(); setScreen('circle', { replace: true }); }}>Rimuovi dal mio Circle</button><div className="safetyRow"><button className="textlink" onClick={() => openReport(friend)}><Flag size={14} /> Segnala {nameOf(friend)}</button><button className="textlink danger" onClick={() => blockPerson(friend)}><Ban size={14} /> Blocca {nameOf(friend)}</button></div></main>}
+      <button className="textlink danger" onClick={() => removeFriend(friend)}>Rimuovi dal mio Circle</button><div className="safetyRow"><button className="textlink" onClick={() => openReport(friend)}><Flag size={14} /> Segnala {nameOf(friend)}</button><button className="textlink danger" onClick={() => blockPerson(friend)}><Ban size={14} /> Blocca {nameOf(friend)}</button></div></main>}
 
     {screen === 'memories' && friend && (() => {
       const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
@@ -1817,7 +1823,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000 && x.kind !== 'ask' && y.kind !== 'ask';
       return <main className="chatPage">
         <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub">Il vostro mondo di scoperte · <u>Apri il profilo</u></span></button>
-        <p className="chatSafety">Un messaggio fuori luogo? Tienilo premuto per segnalarlo. <button type="button" className="inlineLink" onClick={() => openReport(p)}>Segnala o blocca {firstName(p)}</button></p>
         {!chatsReady && <div className="chatSkel" aria-busy="true" aria-label="Carico la conversazione"><i /><i /><i /></div>}
         {all.map((r, k) => { const me = r.from === api.me; const prev = all[k - 1], next = all[k + 1];
           const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
@@ -1920,19 +1925,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         : <div className="panel"><label>Accesso</label><div className="choices"><button className={shareMode === 'item' ? 'chosen' : ''} onClick={() => setShareMode('item')}>Alcune raccolte</button><button className={shareMode === 'all' ? 'chosen' : ''} onClick={() => setShareMode('all')}>Tutto il mio archivio</button></div>{signInHint}<button className="pill dark wide" onClick={copyInvite}><Copy size={18} /> Copia riepilogo</button></div>}</main>}
 
     {screen === 'profile' && profileDraft && <main className="profilePage">
-      <section className="idCard">
-        <div className="idBand" aria-hidden="true" />
-        <div className="profileHero"><span className="avatarEdit">{enlargeable(profile) ? <button className="faceBtn" aria-label="Ingrandisci la tua foto" onClick={() => enlarge(profile)}><span className="av big" aria-hidden="true">{face(profile)}</span></button> : <button className="faceBtn" aria-label="Aggiungi una foto profilo" disabled={busy} onClick={() => avatarInput.current?.click()}><span className="av big" aria-hidden="true">{face(profile)}</span></button>}<button className="avatarBadge" aria-label={profile?.avatar_path ? 'Cambia foto profilo' : 'Aggiungi una foto profilo'} disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={15} /></button></span><input ref={avatarInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="avatar-input" onChange={onAvatarChosen} />
-        </div>
-        <h1 className="idName">{profile?.display_name}</h1>
-        <p className="idHandle">@{profile?.handle}</p>
-        {profile?.subtitle ? <p className="idBio">{profile.subtitle}</p> : <button type="button" className="idBioAdd" onClick={() => setEditOpen(true)}>+ Aggiungi due parole su di te</button>}
-        <div className="idStats">
+      <section className="igHead">
+        <div className="igTop profileHero"><span className="avatarEdit">{enlargeable(profile) ? <button className="faceBtn" aria-label="Ingrandisci la tua foto" onClick={() => enlarge(profile)}><span className="av big" aria-hidden="true">{face(profile)}</span></button> : <button className="faceBtn" aria-label="Aggiungi una foto profilo" disabled={busy} onClick={() => avatarInput.current?.click()}><span className="av big" aria-hidden="true">{face(profile)}</span></button>}<button className="avatarBadge" aria-label={profile?.avatar_path ? 'Cambia foto profilo' : 'Aggiungi una foto profilo'} disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={15} /></button></span><input ref={avatarInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="avatar-input" onChange={onAvatarChosen} />
+          <div className="idStats">
           <button type="button" onClick={() => goTab('home')}><b>{items.length}</b><small>{items.length === 1 ? 'scoperta' : 'scoperte'}</small></button>
           <button type="button" onClick={() => { setFriendSearch(''); setScreen('friends'); }}><b>{accepted.length}</b><small>{accepted.length === 1 ? 'amico' : 'amici'}</small></button>
           <button type="button" onClick={() => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); }}><b>{activeSpaces.length}</b><small>{activeSpaces.length === 1 ? 'spazio' : 'spazi'}</small></button>
         </div>
-        <button className={'pill wide ' + (editOpen ? 'dark' : 'outline')} aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}><Pencil size={16} /> {editOpen ? 'Chiudi modifica' : 'Modifica profilo'}</button>
+        </div>
+        <h1 className="igName">{profile?.display_name}</h1>
+        <p className="igHandle">@{profile?.handle}</p>
+        {profile?.subtitle ? <p className="igBio">{profile.subtitle}</p> : <button type="button" className="idBioAdd" onClick={() => setEditOpen(true)}>+ Aggiungi due parole su di te</button>}
+        <div className="igActs">
+          <button className={'pill ' + (editOpen ? 'dark' : 'outline')} aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}>{editOpen ? 'Chiudi modifica' : 'Modifica profilo'}</button>
+          {social && <button type="button" className="pill outline" disabled={busy} onClick={copyInvite}>Invita amici</button>}
+          <button type="button" className="pill outline igIcon" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={18} /></button>
+        </div>
       </section>
       {editOpen && <>
       <div className="panel photoPanel"><span className="setLabel"><strong>Foto profilo</strong><small>La vedono solo le persone del tuo Circle e chi condivide uno spazio con te.</small></span><div className="avatarLinks"><button type="button" className="pill small outline" disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={14} /> {profile?.avatar_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>{profile?.avatar_path && <button type="button" className="textlink danger" disabled={busy} onClick={removeAvatar}>Togli</button>}</div></div>
@@ -1944,11 +1952,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true">🎁</span>} label="Idee regalo" hint="I tuoi amici vedono le scoperte che hai segnato 🎁 «Lo vorrei in regalo», per farti regali che ti piacciono davvero." /></div>
         <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true">🔔</span>} label="Suoni" hint="Quando mandi una richiesta d'amicizia, quando viene accettata o quando qualcuno vuole aggiungerti." /></div>
       </div>
-      <div className="setGroup"><div className="setHead">I tuoi dati</div>
+      <div className="setGroup"><div className="setHead">Privacy e sicurezza</div>
+        <button type="button" className="setRow" onClick={() => startMoreOfMe()}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Eye size={17} /></i><span>Cosa vedono di te<small>Raccolte e permessi per ogni amico</small></span></span><ChevronRight size={18} className="frGo" /></button>
+        <button type="button" className="setRow" onClick={async () => { setBlockedList([]); const l = await run(() => api.listBlocked()); setBlockedList(l || []); }}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Ban size={17} /></i><span>Persone bloccate<small>Chi hai bloccato non può scriverti né trovarti</small></span></span><ChevronRight size={18} className="frGo" /></button>
         <button className="setRow" disabled={busy} onClick={downloadData}><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><Download size={17} /></i><span>Esporta i miei dati<small>Tutto in un file JSON</small></span></span><ChevronRight size={18} className="frGo" /></button>
-        <button type="button" className="setRow" onClick={async () => { setBlockedList([]); const l = await run(() => api.listBlocked()); setBlockedList(l || []); }}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Ban size={17} /></i><span>Persone bloccate</span></span><ChevronRight size={18} className="frGo" /></button>
-        <a className="setRow" href="/terms.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><FileText size={17} /></i><span>Termini di utilizzo</span></span><ChevronRight size={18} className="frGo" /></a>
+      </div>
+      <div className="setGroup"><div className="setHead">Aiuto e note legali</div>
         <a className="setRow" href="/support.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><ShieldCheck size={17} /></i><span>Supporto e regole d'uso</span></span><ChevronRight size={18} className="frGo" /></a>
+        <a className="setRow" href="/terms.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><FileText size={17} /></i><span>Termini di utilizzo</span></span><ChevronRight size={18} className="frGo" /></a>
         <a className="setRow" href="/privacy.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><KeyRound size={17} /></i><span>Informativa sulla privacy</span></span><ChevronRight size={18} className="frGo" /></a>
       </div>
       <div className="setGroup">
@@ -2000,18 +2011,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
         const unreadAll = rows.reduce((n, r) => n + r.fresh, 0);
         const dial = [...rows.map(r => r.p), ...quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y)))];
-        return <><p className="chatsLead">{!friends.length ? 'Qui parli con i tuoi amici, scoperta dopo scoperta.' : unreadAll ? `${unreadAll} ${unreadAll === 1 ? 'messaggio nuovo' : 'messaggi nuovi'} da leggere.` : rows.length ? 'Tutto letto. A chi mandi la prossima scoperta?' : 'A chi mandi la prima scoperta?'}</p>
+        const cq = fold(chatQ.trim()); const hit = p => !cq || fold(nameOf(p)).includes(cq) || fold(p.handle || '').includes(cq);
+        const shown = rows.filter(r => hit(r.p));
+        return <>{friends.length > 0 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           {friends.length > 0 && <nav className="chatDial" aria-label="Scrivi a">
             <button type="button" className="dialItem dialNew" aria-label="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><span className="dialAv"><SquarePen size={22} aria-hidden="true" /></span><span className="dialName">Nuova</span></button>
-            {dial.map(p => { const f = chatUnread(p.id); return <button key={p.id} type="button" className={'dialItem' + (f ? ' fresh' : '')} aria-label={`Apri la chat con ${firstName(p)}${f ? `, ${f} da leggere` : ''}`} onClick={() => openChat(p)}><span className="dialAv"><span className="av">{face(p)}</span></span><span className="dialName">{firstName(p)}</span></button>; })}
+            {dial.filter(hit).map(p => { const f = chatUnread(p.id); return <button key={p.id} type="button" className={'dialItem' + (f ? ' fresh' : '')} aria-label={`Apri la chat con ${firstName(p)}${f ? `, ${f} da leggere` : ''}`} onClick={() => openChat(p)}><span className="dialAv"><span className="av">{face(p)}</span></span><span className="dialName">{firstName(p)}</span></button>; })}
           </nav>}
-          <section className="block"><div className="blockHead"><h2>Conversazioni</h2>{rows.length > 0 && <span className="count">{rows.length}</span>}</div>
-          {rows.length ? <div className="chatList">{rows.map(({ p, last, preview, fresh, disc }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
+          <section className="block chatBlock"><div className="blockHead"><h2>Messaggi</h2>{unreadAll > 0 && <span className="msgNew">{unreadAll} {unreadAll === 1 ? 'da leggere' : 'da leggere'}</span>}</div>
+          {rows.length ? <div className="chatList">{shown.map(({ p, last, preview, fresh, disc }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
-            <span className="frText"><strong>{nameOf(p)}</strong><small>{preview}</small></span>
-            <span className="chatSide"><small>{fmtAgo(last)}</small>{fresh > 0 && <span className="frNew countNew">{fresh}</span>}</span>
-            {disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}
+            <span className="frText"><strong>{nameOf(p)}</strong><small><span className="cPrev">{fresh > 1 ? `${fresh} messaggi nuovi` : preview}</span><span className="cWhen"> · {fmtAgo(last)}</span></small></span>
+            {fresh > 0 ? <span className="unreadDot" aria-hidden="true" /> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}
           </button>)}</div> : fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', friends.length ? 'Tocca «Nuova chat» per scrivere a un amico e mandargli le tue scoperte.' : 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', friends.length ? <button type="button" className="pill dark" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} /> Nuova chat</button> : <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
+          {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
           {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
             return <div className="overlay" role="presentation" onClick={() => setNewChatOpen(false)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Nuova chat" onClick={e => e.stopPropagation()}>
               <div className="sheetHead"><h2>Nuova chat</h2><button className="close" aria-label="Chiudi" onClick={() => setNewChatOpen(false)}><X /></button></div>
@@ -2196,6 +2209,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
+    {personMenu && (() => { const p = personMenu; const close = () => setPersonMenu(null); const act = f => () => { close(); f(); };
+      return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet actionSheet" role="dialog" aria-modal="true" aria-label={`Azioni per ${nameOf(p)}`} onClick={e => e.stopPropagation()}>
+        <div className="sheetGrab" aria-hidden="true" />
+        <div className="asWho"><span className="av" aria-hidden="true">{face(p)}</span><span><strong>{nameOf(p)}</strong>{p.handle && <small>@{p.handle}</small>}</span></div>
+        <div className="asGroup">
+          {screen === 'chat' ? <button type="button" className="asRow" onClick={act(() => openFriend(p))}><UserRound size={20} /> Vedi il profilo</button>
+            : <button type="button" className="asRow" onClick={act(() => openChat(p))}><MessageCircle size={20} /> Scrivi un messaggio</button>}
+        </div>
+        <div className="asGroup">
+          <button type="button" className="asRow" onClick={act(() => openReport(p))}><Flag size={20} /> Segnala</button>
+          <button type="button" className="asRow danger" onClick={act(() => blockPerson(p))}><Ban size={20} /> Blocca</button>
+          <button type="button" className="asRow danger" onClick={act(() => removeFriend(p))}><UserMinus size={20} /> Rimuovi dal Circle</button>
+        </div>
+        <p className="asNote">Chi blocchi non riceve nessun avviso. Le segnalazioni le esaminiamo entro 24 ore.</p>
+        <button type="button" className="asCancel" onClick={close}>Annulla</button>
+      </div></div>; })()}
     {blockedList && <div className="overlay" role="presentation" onClick={() => setBlockedList(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label="Persone bloccate" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Persone bloccate</h2><button className="close" aria-label="Chiudi" onClick={() => setBlockedList(null)}><X /></button></div>
       {blockedList.length ? <div className="friendList">{blockedList.map(b => <div key={b.id} className="friendRow"><span className="av" aria-hidden="true">{face(b)}</span><span className="frText"><strong>{nameOf(b)}</strong><small>@{b.handle}</small></span><button type="button" className="pill outline small" aria-label={`Sblocca ${nameOf(b)}`} onClick={async () => { const ok = await run(() => api.unblockUser(b.id), `Hai sbloccato ${nameOf(b)}`); if (ok !== undefined) setBlockedList(l => l.filter(x => x.id !== b.id)); }}>Sblocca</button></div>)}</div> : <div className="empty compact">Non hai bloccato nessuno.</div>}

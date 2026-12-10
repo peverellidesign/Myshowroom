@@ -618,6 +618,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
+  // ⋯ in the chat header: profile, report, block, remove — like any social app.
+  await alice.getByRole('button', { name: /^Altre azioni per Bob/ }).click();
+  const menu = alice.getByRole('dialog', { name: /^Azioni per Bob/ });
+  for (const n of ['Vedi il profilo', 'Segnala', 'Blocca', 'Rimuovi dal Circle']) await menu.getByRole('button', { name: n, exact: true }).waitFor();
+  await shot(alice, '09c5-person-menu');
+  await menu.getByRole('button', { name: 'Annulla' }).click();
+  await menu.waitFor({ state: 'detached' });
   await close(bob);
 });
 
@@ -1088,7 +1095,7 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await page.goto(APP);
   await page.getByRole('button', { name: /^Apri le chat/ }).click();
   await page.locator('.chatRow', { hasText: 'Alice' }).click();
-  await page.getByText('Tienilo premuto per segnalarlo').waitFor();
+  await page.getByRole('button', { name: /^Altre azioni per Alice/ }).waitFor();
   await page.locator('.msg.them .bubble', { hasText: 'messaggio molesto' }).click({ button: 'right' });
   const sheet = page.getByRole('dialog', { name: 'Segnala' });
   await sheet.getByText('Questo è un messaggio molesto').waitFor();
