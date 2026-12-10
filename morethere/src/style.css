@@ -2521,9 +2521,9 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 @property --h2{syntax:'<color>';inherits:true;initial-value:#e5e5ea}
 @property --hi{syntax:'<color>';inherits:true;initial-value:#4a4a4e}
 @property --hs{syntax:'<color>';inherits:true;initial-value:#fff}
-.circlePage .door[class*=hue]{transition:--h1 .3s cubic-bezier(.2,.8,.2,1),--h2 .3s cubic-bezier(.2,.8,.2,1),--hi .3s ease,--hs .3s ease,transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease}
+.circlePage .door[class*=hue]{transition:--h1 .34s cubic-bezier(.2,.8,.2,1),--h2 .34s cubic-bezier(.2,.8,.2,1),--hi .34s ease,--hs .34s ease,transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease}
 .circlePage .door[class*=hue]:not(.bloom){--h1:#f2f2f4;--h2:#e3e3e7;--hi:#4a4a4e;--hs:#fff}
-.circlePage .door[class*=hue] .doorArt>*{transition:filter .3s cubic-bezier(.2,.8,.2,1)}
+.circlePage .door[class*=hue] .doorArt>*{transition:filter .34s cubic-bezier(.2,.8,.2,1)}
 .circlePage .door[class*=hue]:not(.bloom) .doorArt>*{filter:grayscale(1) contrast(.96)}
 .circlePage .door.bloom{transform:scale(.985)}
 @media (hover:hover){

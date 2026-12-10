@@ -1157,7 +1157,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Circle doors rest in the app's greys and bloom into their own colour when tapped.
   const bloomGo = (e, go) => {
     const el = e.currentTarget; if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { go(); return; }
-    el.classList.add('bloom'); const from = screenRef.current; setTimeout(() => { el.classList.remove('bloom'); if (screenRef.current === from) go(); }, 320);
+    el.classList.add('bloom', 'going'); const from = screenRef.current;
+    setTimeout(() => { if (screenRef.current === from) go(); el.classList.remove('bloom', 'going'); }, 480);
+  };
+  // The colour arrives as soon as the finger touches the door, not only after the tap.
+  const bloomPress = {
+    onPointerDown: e => e.currentTarget.classList.add('bloom'),
+    onPointerLeave: e => { if (!e.currentTarget.classList.contains('going')) e.currentTarget.classList.remove('bloom'); },
+    onPointerCancel: e => { if (!e.currentTarget.classList.contains('going')) e.currentTarget.classList.remove('bloom'); },
   };
   const openChat = p => { if (!p) return; setChatWith(p); setAnsItems([]); setAnsDraft(''); setAnsSave(true); setAnsAi(false); setAnsSearch(''); setAttachOpen(false); setAttachCol(null); setChatCardId(null); setReplyAsk(openRequestFrom(p.id)?.id || null); setChatAsk(false); setAskWhat(''); setScreen('chat'); };
   const openAsk = a => openChat(a.recipients[0]);
@@ -1571,13 +1578,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         </section>;
       })()}
       {/* 3. Your friends */}
-      {social && <section className="block"><button className="friendsEntry door hueTerra" aria-label={`I tuoi amici: ${accepted.length}`} onClick={e => bloomGo(e, () => { setFriendSearch(''); setScreen('friends'); })}>
+      {social && <section className="block"><button className="friendsEntry door hueTerra" aria-label={`I tuoi amici: ${accepted.length}`} {...bloomPress} onClick={e => bloomGo(e, () => { setFriendSearch(''); setScreen('friends'); })}>
         <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, accepted.length > 3 ? 2 : 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 2}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
         <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''}` : 'Ancora nessuno: aggiungi il primo'}</small></span>
         {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
         <ChevronRight size={18} className="frGo" aria-hidden="true" />
       </button></section>}
-      {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} onClick={e => bloomGo(e, () => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); })}>
+      {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} {...bloomPress} onClick={e => bloomGo(e, () => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); })}>
         <span className="doorArt" aria-hidden="true">{spaceFan(activeSpaces)}</span>
         <span className="frText"><em className="doorEyebrow">More of us</em><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}` : worldInvites.length ? `${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'} da aprire` : 'Raccolte da riempire insieme: viaggi, cene, progetti'}</small></span>
         {worldInvites.length > 0 && <span className="frNew countNew" aria-hidden="true">{worldInvites.length}</span>}
@@ -1585,7 +1592,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </button></section>}
       {social && accepted.length > 0 && (() => { const { occasions, groups } = discoverData(); const next = occasions[0]; const soon = occasions.filter(o => o.n <= 7).length;
         const line = next ? `${next.emoji} ${next.kind === 'bday' ? firstName(next.people[0]) : next.title} ${whenLabel(next.n).toLowerCase()}${occasions.length > 1 ? ` · altre ${occasions.length - 1}` : ''}` : groups.length ? `${groups.length} ${groups.length === 1 ? 'match' : 'match'} con i tuoi amici` : 'Compleanni, feste e idee regalo';
-        return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} onClick={e => bloomGo(e, () => setScreen('gifts'))}>
+        return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} {...bloomPress} onClick={e => bloomGo(e, () => setScreen('gifts'))}>
           <span className="doorArt" aria-hidden="true">{fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '')}</span>
           <span className="frText"><em className="doorEyebrow">For them</em><strong>Occasioni e regali</strong><small>{line}</small></span>
           {soon > 0 && <span className="frNew countNew" aria-hidden="true">{soon}</span>}

@@ -364,8 +364,17 @@ test('More of me without anyone yet: add a person right there, by invite link', 
 
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await noWorld(alice);
+  // The doors rest in grey and take their colour as soon as they are pressed.
+  const door = alice.getByRole('button', { name: /^I tuoi amici/ });
+  const tint = () => door.evaluate(el => getComputedStyle(el).getPropertyValue('--h1').trim());
+  const grey = await tint();
+  await door.dispatchEvent('pointerdown');
+  await alice.waitForTimeout(450);
+  assert.notEqual(await tint(), grey, 'pressing a door brings back its colour');
+  await shot(alice, '09-circle-press');
+  await door.dispatchEvent('pointerleave');
   // Adding a friend lives in Amici.
-  await alice.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await door.click();
   await alice.getByText('Ancora nessun amico').waitFor();
   await alice.getByRole('button', { name: /Aggiungi un amico/ }).click();
   const sheet = alice.getByRole('dialog', { name: 'Aggiungi una persona' });
