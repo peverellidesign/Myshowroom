@@ -1610,27 +1610,42 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {unread.map(t => receivedCard(t, { compact: true }))}
         </section>;
       })()}
-      {/* 3. Your friends */}
-      {social && <section className="block"><button className="friendsEntry door hueTerra" aria-label={`I tuoi amici: ${accepted.length}`} {...bloomPress} onClick={e => bloomGo(e, () => { setFriendSearch(''); setScreen('friends'); })}>
-        <span className="doorArt" aria-hidden="true"><span className="faceStack">{accepted.slice(0, accepted.length > 3 ? 2 : 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 2}</span>}{!accepted.length && <span className="av"><UsersRound size={18} /></span>}</span></span>
-        <span className="frText"><em className="doorEyebrow">More of me</em><strong>I tuoi amici</strong><small>{accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''}` : 'Ancora nessuno: aggiungi il primo'}</small></span>
-        {accepted.some(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at)) && <span className="frNew" aria-hidden="true">•</span>}
-        <ChevronRight size={18} className="frGo" aria-hidden="true" />
-      </button></section>}
-      {social && <section className="block"><button className="friendsEntry door hueSage" aria-label={`Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`} {...bloomPress} onClick={e => bloomGo(e, () => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); })}>
-        <span className="doorArt" aria-hidden="true">{spaceFan(activeSpaces)}</span>
-        <span className="frText"><em className="doorEyebrow">More of us</em><strong>Spazi condivisi</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}` : worldInvites.length ? `${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'} da aprire` : 'Raccolte da riempire insieme: viaggi, cene, progetti'}</small></span>
-        {worldInvites.length > 0 && <span className="frNew countNew" aria-hidden="true">{worldInvites.length}</span>}
-        <ChevronRight size={18} className="frGo" aria-hidden="true" />
-      </button></section>}
-      {social && accepted.length > 0 && (() => { const { occasions, groups } = discoverData(); const next = occasions[0]; const soon = occasions.filter(o => o.n <= 7).length;
-        const line = next ? `${next.emoji} ${next.kind === 'bday' ? firstName(next.people[0]) : next.title} ${whenLabel(next.n).toLowerCase()}${occasions.length > 1 ? ` · altre ${occasions.length - 1}` : ''}` : groups.length ? `${groups.length} ${groups.length === 1 ? 'match' : 'match'} con i tuoi amici` : 'Compleanni, feste e idee regalo';
-        return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Occasioni e regali${next ? `: ${line}` : ''}`} {...bloomPress} onClick={e => bloomGo(e, () => setScreen('gifts'))}>
-          <span className="doorArt" aria-hidden="true">{fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '')}</span>
-          <span className="frText"><em className="doorEyebrow">For them</em><strong>Occasioni e regali</strong><small>{line}</small></span>
-          {soon > 0 && <span className="frNew countNew" aria-hidden="true">{soon}</span>}
-          <ChevronRight size={18} className="frGo" aria-hidden="true" />
-        </button></section>; })()}
+      {/* 3. Everything else on one page: friends, shared spaces, occasions — each one tap away */}
+      {social && (() => {
+        const freshFrom = id => thoughts.received.some(t => t.sender_id === id && !t.read_at) || chatUnread(id) > 0;
+        const friendsAll = accepted.map(c => c.other).sort((x, y) => (freshFrom(y.id) - freshFrom(x.id)) || nameOf(x).localeCompare(nameOf(y)));
+        const { occasions, groups } = accepted.length ? discoverData() : { occasions: [], groups: [] };
+        const openOcc = o => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key));
+        const next = occasions[0];
+        const occLine = next ? `${next.emoji} ${next.kind === 'bday' ? firstName(next.people[0]) : next.title} ${whenLabel(next.n).toLowerCase()}${occasions.length > 1 ? ` · altre ${occasions.length - 1}` : ''}` : groups.length ? `${groups.length} match con i tuoi amici` : 'Compleanni, feste e idee regalo';
+        const head = (eyebrow, title, aria, go, label = 'Tutti') => <div className="cSecHead"><span><em>{eyebrow}</em><h2>{title}</h2></span><button type="button" className="cAll" aria-label={aria} onClick={go}>{label}<ChevronRight size={15} aria-hidden="true" /></button></div>;
+        const newSpace = () => { setSpaceMembers([]); setWorldName(''); setUsStep(1); setUsCreating(true); setScreen('worlds'); };
+        return <>
+          <section className="cSec hueTerra">
+            {head('More of me', 'I tuoi amici', `I tuoi amici: ${accepted.length}${outgoing.length ? `, ${outgoing.length} in attesa` : ''}`, () => { setFriendSearch(''); setScreen('friends'); })}
+            <div className="cRail" role="list">
+              <button type="button" className="cPerson cAdd" onClick={() => setShowAddPerson(true)}><span className="cFace" aria-hidden="true"><UserRoundPlus size={22} /></span><span className="cName">Aggiungi</span></button>
+              {friendsAll.map(p => { const f = freshFrom(p.id); return <button key={p.id} type="button" role="listitem" className={'cPerson' + (f ? ' fresh' : '')} aria-label={`Apri ${nameOf(p)}${f ? ', novità' : ''}`} onClick={() => openFriend(p)}><span className="cFace" aria-hidden="true"><span className="av">{face(p)}</span>{f && <i className="cDot" />}</span><span className="cName">{firstName(p)}</span></button>; })}
+            </div>
+            <div className="cLinks"><button type="button" className="cLink" onClick={() => startMoreOfMe()}><Eye size={16} aria-hidden="true" /> Cosa vedono di te</button>{outgoing.length > 0 && <button type="button" className="cLink" onClick={() => { setFriendSearch(''); setScreen('friends'); }}>{outgoing.length} {outgoing.length === 1 ? 'invito in attesa' : 'inviti in attesa'}</button>}</div>
+          </section>
+
+          <section className="cSec hueSage">
+            {head('More of us', 'Spazi condivisi', `Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`, () => { setSpaceSearch(''); setUsCreating(false); setScreen('worlds'); })}
+            {worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}
+            <div className="cRail" role="list">
+              <button type="button" className="cSpace cNew" aria-label="More of us: nuovo spazio condiviso" onClick={newSpace}><span className="cArt" aria-hidden="true"><Plus size={24} /></span><strong>Nuovo spazio</strong><small>Viaggi, cene, progetti</small></button>
+              {activeSpaces.map(w => { const cover = photoUrls[w.cover_path || w.covers?.[0]]; const who = w.others.filter(m => m.status === 'active').map(m => firstName(m.profile)); return <button key={w.id} type="button" role="listitem" className="cSpace" aria-label={`Apri lo spazio ${w.name}`} onClick={() => openWorld(w)}><span className={'cArt ' + (cover ? 'hasImg' : hueFor(w.name))} aria-hidden="true">{cover ? <img src={cover} alt="" loading="lazy" /> : [...w.name.trim()][0]?.toUpperCase()}</span><strong>{w.name}</strong><small>{who.length ? `con ${who.slice(0, 2).join(' e ')}${who.length > 2 ? ` +${who.length - 2}` : ''}` : 'Solo tu, per ora'}</small></button>; })}
+            </div>
+          </section>
+
+          {accepted.length > 0 && <section className="cSec hueOchre">
+            {head('For them', 'Occasioni e regali', `Occasioni e regali: ${occLine}`, () => setScreen('gifts'), occasions.length > 3 ? `Tutte (${occasions.length})` : 'Apri')}
+            {occasions.length ? <div className="cOccList">{occasions.slice(0, 3).map(o => <button key={o.key} type="button" className="cOcc" onClick={() => openOcc(o)}>{dateTile(o)}<span className="frText"><strong>{o.kind === 'bday' ? `Compleanno di ${firstName(o.people[0])}` : o.title}</strong><small>{whenLabel(o.n)}{o.kind === 'bday' ? ' · scegli il regalo' : o.line ? ` · ${o.line}` : ''}</small></span><span className="cOccEmoji" aria-hidden="true">{o.emoji}</span></button>)}</div>
+              : <button type="button" className="cOcc" onClick={() => setScreen('gifts')}><span className="occDate cOccIdle" aria-hidden="true">🎁</span><span className="frText"><strong>{groups.length ? `${groups.length} match con i tuoi amici` : 'Nessuna occasione vicina'}</strong><small>Idee regalo e cose da fare insieme</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>}
+          </section>}
+        </>;
+      })()}
 
       </main>}
     {screen === 'friend' && friend && <main><div className="personHero centered heroBand">{photoUrls[friend.avatar_path] && <span className="heroBg" aria-hidden="true" style={{ backgroundImage: `url(${photoUrls[friend.avatar_path]})` }} />}{enlargeable(friend) ? <button className="faceBtn" aria-label={`Ingrandisci la foto di ${nameOf(friend)}`} onClick={() => enlarge(friend)}><span className="av big" aria-hidden="true">{face(friend)}</span></button> : <span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1><p className="muted">@{friend.handle}</p>{friend.subtitle && <p className="personSub">{friend.subtitle}</p>}

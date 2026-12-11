@@ -364,15 +364,10 @@ test('More of me without anyone yet: add a person right there, by invite link', 
 
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await noWorld(alice);
-  // The doors rest in grey and take their colour as soon as they are pressed.
+  // One page: friends, spaces and occasions, each one tap away.
   const door = alice.getByRole('button', { name: /^I tuoi amici/ });
-  const tint = () => door.evaluate(el => getComputedStyle(el).getPropertyValue('--h1').trim());
-  const grey = await tint();
-  await door.dispatchEvent('pointerdown');
-  await alice.waitForTimeout(450);
-  assert.notEqual(await tint(), grey, 'pressing a door brings back its colour');
+  await alice.getByRole('button', { name: 'More of us: nuovo spazio condiviso' }).waitFor();
   await shot(alice, '09-circle-press');
-  await door.dispatchEvent('pointerleave');
   // Adding a friend lives in Amici.
   await door.click();
   await alice.getByText('Ancora nessun amico').waitFor();
@@ -708,7 +703,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.goto(APP);
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   // The spaces entry fans out the covers of the spaces.
-  await alice.locator('.door .fanTile img').first().waitFor({ timeout: 10000 });
+  await alice.locator('.cSpace .cArt img').first().waitFor({ timeout: 10000 });
   await shot(alice, '09d-circle-with-spaces');
   await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();

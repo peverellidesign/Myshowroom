@@ -2875,3 +2875,55 @@ header.rootHead .headMore{align-self:center}
 .chatsPage .chatRow.chHero .chQuote{font-size:17px!important;margin-top:8px}
 .chatsPage .chatRow.chHero .chBand{display:block}
 .chatsPage .chatBlock .blockHead.chListHead{margin:34px 2px 6px!important;padding:0!important}
+
+/* =====================================================================
+   Circle in una pagina: amici, spazi e occasioni, ognuno a un tocco.
+   Stesso passo per le tre sezioni; il colore di ognuna resta come firma
+   nella piccola fascia accanto al titolo.
+   ===================================================================== */
+.cSec{margin-top:30px}
+.cSec:first-of-type{margin-top:8px}
+.cSecHead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 12px}
+.cSecHead em{display:inline-flex;align-items:center;gap:7px;font-style:normal;font-size:12.5px;font-weight:600;color:#86868b}
+.cSecHead em::before{content:"";width:16px;height:10px;border-radius:3px;background:repeating-linear-gradient(180deg,var(--h2) 0 2px,var(--h1) 2px 4px)}
+.cSecHead h2{margin:2px 0 0;font-size:21px;font-weight:700;letter-spacing:-.45px;line-height:1.2;color:#1d1d1f}
+.cAll{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;min-height:34px;padding:0 10px 0 14px;border:1px solid var(--btn-line,#a9a9ae);border-radius:999px;background:#fff;font:inherit;font-size:14px;color:var(--btn-text,#3a3a3c);cursor:pointer;transition:background .15s ease,color .15s ease}
+.cAll:active{background:var(--btn-ink,#4a4a4e);color:#fff}
+.cRail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px;padding:2px 20px 6px;scrollbar-width:none}
+.cRail::-webkit-scrollbar{display:none}
+/* people */
+.cPerson{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:7px;border:0;background:none;padding:0;font:inherit;cursor:pointer;scroll-snap-align:start}
+.cFace{position:relative;width:72px;height:72px;border-radius:22px;display:grid;place-items:center;transition:transform .15s ease}
+.cFace .av{width:72px!important;height:72px!important;border-radius:22px!important;overflow:hidden;font-size:26px}
+.cFace .av .ini,.cFace .av img{border-radius:inherit;width:100%;height:100%;object-fit:cover}
+.cPerson:active .cFace{transform:scale(.95)}
+.cAdd .cFace{border:1.5px dashed #c7c7cc;color:#3a3a3c;background:#fafafa}
+.cName{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#3a3a3c}
+.cPerson.fresh .cName{color:#1d1d1f;font-weight:600}
+.cDot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#007aff;box-shadow:0 0 0 2.5px #fff}
+.cLinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cLink{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px;border:1px solid #e3e3e7;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;color:#3a3a3c;cursor:pointer}
+.cLink:active{background:#f2f2f4}
+/* spaces */
+.cSpace{flex:0 0 auto;width:148px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start}
+.cArt{width:148px;height:112px;border-radius:18px;margin-bottom:8px;display:grid;place-items:center;overflow:hidden;font-size:34px;font-weight:700;background:var(--bands),var(--h1,#f2f2f4);color:var(--hi,#3a3a3c);transition:transform .15s ease;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
+.cArt img{width:100%;height:100%;object-fit:cover}
+.cSpace:active .cArt{transform:scale(.97)}
+.cNew .cArt{background:#fafafa;border:1.5px dashed #c7c7cc;box-shadow:none;color:#3a3a3c}
+.cSpace strong{max-width:148px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:-.2px;color:#1d1d1f}
+.cSpace small{max-width:148px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#86868b}
+.cSec .inviteCard{margin-bottom:10px}
+/* occasions */
+.cOccList{border:1px solid #e6e6ea;border-radius:18px;overflow:hidden;background:#fff}
+.cOcc{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 14px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;transition:background .15s ease}
+.cOcc+.cOcc{border-top:1px solid #efeff2}
+.cOcc:active{background:#f5f5f7}
+.cSec>.cOcc{border:1px solid #e6e6ea;border-radius:18px}
+.cOcc .frText{flex:1;min-width:0}
+.cOcc .frText strong{display:block;font-size:15.5px;font-weight:600;color:#1d1d1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cOcc .frText small{display:block;font-size:13.5px;color:#86868b;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cOcc .occDate{flex:0 0 auto}
+.cOccIdle{width:44px;height:44px;border-radius:12px;background:#f2f2f4;display:grid;place-items:center;font-size:20px}
+.cOccEmoji{font-size:20px}
+@media (hover:hover){.cOcc:hover{background:#f7f7f9}.cAll:hover{border-color:#86868b}}
+.cRail{scroll-padding-inline:20px}
