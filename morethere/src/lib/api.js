@@ -598,6 +598,64 @@ export function createRemoteApi(user) {
       const { data } = await supabase.storage.from('chat').createSignedUrls(paths, 3600);
       return Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
     },
+    // ---- Spaces: group chat and the plan (dates, budget, expenses, availability) ----
+    async loadSpaceChat(worldId) {
+      const [msgs, read] = await Promise.all([
+        supabase.from('world_messages').select('*').eq('world_id', worldId).order('created_at', { ascending: true }).limit(2000),
+        supabase.from('world_chat_reads').select('read_at').eq('user_id', me).eq('world_id', worldId).maybeSingle(),
+      ]);
+      if (msgs.error) return { messages: [], readAt: null };
+      return { messages: msgs.data || [], readAt: read.data?.read_at || null };
+    },
+    // The last message of every space you are in, and when you last read each one.
+    async loadSpaceChats() {
+      const [msgs, reads] = await Promise.all([
+        supabase.from('world_messages').select('id, world_id, sender_id, body, media_kind, created_at').order('created_at', { ascending: false }).limit(1500),
+        supabase.from('world_chat_reads').select('world_id, read_at').eq('user_id', me),
+      ]);
+      if (msgs.error) return { last: {}, unread: {} };
+      const readAt = Object.fromEntries((reads.data || []).map(r => [r.world_id, r.read_at]));
+      const last = {}; const unread = {};
+      for (const m of msgs.data || []) {
+        if (!last[m.world_id]) last[m.world_id] = m;
+        if (m.sender_id !== me && (!readAt[m.world_id] || m.created_at > readAt[m.world_id])) unread[m.world_id] = (unread[m.world_id] || 0) + 1;
+      }
+      return { last, unread };
+    },
+    async sendSpaceMessage(worldId, body) { return must(await supabase.rpc('send_world_message', { p_world: worldId, p_body: body })); },
+    async sendSpacePhoto(worldId, file) {
+      const blob = await resizeImage(file, 1600, 0.82);
+      const path = `w/${worldId}/${me}/${crypto.randomUUID()}.jpg`;
+      must(await supabase.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      try { return must(await supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'photo' })); }
+      catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    async sendSpaceAudio(worldId, blob, ms) {
+      const type = (blob.type || 'audio/webm').split(';')[0];
+      const ext = type.includes('mp4') || type.includes('aac') || type.includes('m4a') ? 'm4a' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : 'webm';
+      const contentType = ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm';
+      const path = `w/${worldId}/${me}/${crypto.randomUUID()}.${ext}`;
+      must(await supabase.storage.from('chat').upload(path, blob, { contentType, upsert: false }));
+      try { return must(await supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) })); }
+      catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    async markSpaceChatRead(worldId) { const r = await supabase.rpc('mark_world_chat_read', { p_world: worldId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
+    async loadSpacePlan(worldId) {
+      const [plan, expenses, avail] = await Promise.all([
+        supabase.from('world_plans').select('*').eq('world_id', worldId).maybeSingle(),
+        supabase.from('world_expenses').select('*').eq('world_id', worldId).order('created_at', { ascending: false }),
+        supabase.from('world_availability').select('user_id, day, state').eq('world_id', worldId),
+      ]);
+      return { plan: plan.data || null, expenses: expenses.data || [], availability: avail.data || [] };
+    },
+    async setSpacePlan(worldId, { budgetCents = null, startsOn = null, endsOn = null }) {
+      return must(await supabase.rpc('set_world_plan', { p_world: worldId, p_budget_cents: budgetCents, p_starts_on: startsOn || null, p_ends_on: endsOn || null }));
+    },
+    async addSpaceExpense(worldId, { title, amountCents, paidBy }) {
+      return must(await supabase.rpc('add_world_expense', { p_world: worldId, p_title: title, p_amount_cents: amountCents, p_paid_by: paidBy || null }));
+    },
+    async deleteSpaceExpense(id) { return must(await supabase.rpc('delete_world_expense', { p_id: id })); },
+    async setSpaceAvailability(worldId, days, state) { return must(await supabase.rpc('set_world_availability', { p_world: worldId, p_days: days, p_state: state })); },
     async markChatRead(other) { const r = await supabase.rpc('mark_chat_read', { p_other: other }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async sendAskMessage(askId, body) { return must(await supabase.rpc('send_ask_message', { p_ask: askId, p_body: body })); },
     async markAskRead(askId) { const r = await supabase.rpc('mark_ask_read', { p_ask: askId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
@@ -745,7 +803,7 @@ export function createRemoteApi(user) {
     // what it missed; if the channel fails we rejoin with a growing pause.
     subscribe(onChange, onLive = () => {}) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims', 'world_messages', 'world_plans', 'world_expenses', 'world_availability'];
       let channel = null; let retry = null; let wait = 1000; let stopped = false;
       const join = () => {
         if (stopped) return;

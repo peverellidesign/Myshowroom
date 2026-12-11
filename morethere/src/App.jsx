@@ -7,7 +7,7 @@ import {
   FolderPlus,
   Layers,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
-  Mic, Play, Pause,
+  Mic, Play, Pause, Lightbulb, Wallet, CalendarCheck,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -73,7 +73,7 @@ const askText = (what, text, place) => {
 };
 const FLOWS = ['thought', 'settings', 'export'];
 const MoreForYouIcon = ({ size = 22 }) => <Send size={size} strokeWidth={1.5} />;
-const AskIcon = ({ size = 22 }) => <Signpost size={size} strokeWidth={1.5} />;
+const AskIcon = ({ size = 22 }) => <Lightbulb size={size} strokeWidth={1.5} />;
 const MoreOfUsIcon = ({ size = 22 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="9" cy="12" r="6.25" /><circle cx="15" cy="12" r="6.25" /></svg>;
 import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './lib/ai.js';
 import { friendlyError, photoTakenDate } from './lib/api.js';
@@ -174,7 +174,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
   const [chatsReady, setChatsReady] = useState(false);
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
-  const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(false); const [viewPhoto, setViewPhoto] = useState(null);
+  const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
+  const [spaceSec, setSpaceSec] = useState('items'); const [spaceChat, setSpaceChat] = useState(null); const [spacePlan, setSpacePlan] = useState(null); const [spaceChats, setSpaceChats] = useState({ last: {}, unread: {} });
+  const [groupDraft, setGroupDraft] = useState(''); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const spaceIdRef = useRef(null);
   const [rec, setRec] = useState(null); const recRef = useRef(null); const camInput = useRef(null); const libInput = useRef(null);
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
@@ -360,7 +362,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const refreshWorlds = useCallback(async () => { if (social) setWorlds(await api.loadWorlds()); }, [api, social]);
   const refreshProfile = useCallback(async () => { if (social) setProfile(await api.loadProfile()); }, [api, social]);
   const refreshAsks = useCallback(async () => { if (social) setAsks(await api.loadAsks()); }, [api, social]);
-  const refreshChats = useCallback(async () => { if (social) { const [c, w] = await Promise.all([api.loadChats(), api.loadWhereabouts()]); setChats(c); setWhereabouts(Object.fromEntries(w.map(x => [x.user_id, x]))); setChatsReady(true); } }, [api, social]);
+  const refreshChats = useCallback(async () => { if (social) { const [c, w, g] = await Promise.all([api.loadChats(), api.loadWhereabouts(), api.loadSpaceChats().catch(() => ({ last: {}, unread: {} }))]); setSpaceChats(g); setChats(c); setWhereabouts(Object.fromEntries(w.map(x => [x.user_id, x]))); setChatsReady(true); } }, [api, social]);
+  // The open space: its group chat and its plan, kept fresh by the live sync.
+  const refreshSpace = useCallback(async () => { const id = spaceIdRef.current; if (!id || !social) return; const [c, pl] = await Promise.all([api.loadSpaceChat(id), api.loadSpacePlan(id)]); if (spaceIdRef.current === id) { setSpaceChat({ id, ...c }); setSpacePlan({ id, ...pl }); } }, [api, social]);
 
   useEffect(() => {
     let alive = true;
@@ -381,18 +385,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       world_share_collections: ['circle'], thoughts: ['thoughts'], worlds: ['worlds'], world_members: ['worlds', 'circle'],
       world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'], ask_messages: ['asks'], direct_messages: ['chats'],
       reactions: ['reactions'], gift_claims: ['reactions'],
+      world_messages: ['chats', 'space'], world_plans: ['space'], world_expenses: ['space'], world_availability: ['space'],
     };
     const flush = async () => {
       const todo = [...pending]; pending.clear();
       try {
         await Promise.all(todo.map(a => ({
-          archive: refreshArchive, circle: refreshCircle, thoughts: refreshThoughts, worlds: refreshWorlds, profile: refreshProfile, asks: refreshAsks, chats: refreshChats,
+          archive: refreshArchive, circle: refreshCircle, thoughts: refreshThoughts, worlds: refreshWorlds, profile: refreshProfile, asks: refreshAsks, chats: refreshChats, space: refreshSpace,
           reactions: async () => setReactTick(t => t + 1),
         })[a]()));
       } catch (e) { console.error(e); }
       setSyncTick(t => t + 1);
     };
-    const ALL = ['archive', 'circle', 'thoughts', 'worlds', 'profile', 'asks', 'chats', 'reactions'];
+    const ALL = ['archive', 'circle', 'thoughts', 'worlds', 'profile', 'asks', 'chats', 'reactions', 'space'];
     const catchUp = (list = ALL) => { list.forEach(a => pending.add(a)); clearTimeout(timer); timer = setTimeout(flush, 150); };
     let joined = false;
     const unsubscribe = api.subscribe(table => {
@@ -406,9 +411,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     window.addEventListener('online', onVisible);
     window.addEventListener('pageshow', onVisible);
     // Safety net: while the app is on screen, conversations are checked every 20 seconds anyway.
-    const poll = setInterval(() => { if (document.visibilityState === 'visible') catchUp(['chats', 'asks', 'thoughts', 'circle']); }, 20000);
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') catchUp(['chats', 'asks', 'thoughts', 'circle', 'space']); }, 20000);
     return () => { unsubscribe(); clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); window.removeEventListener('pageshow', onVisible); };
-  }, [api, refreshArchive, refreshCircle, refreshThoughts, refreshWorlds, refreshProfile, refreshAsks, refreshChats]);
+  }, [api, refreshArchive, refreshCircle, refreshThoughts, refreshWorlds, refreshProfile, refreshAsks, refreshChats, refreshSpace]);
 
   useEffect(() => writeNotes(notes), [notes]);
 
@@ -1271,18 +1276,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // A message shows at once, quietly faded until the server has it; if it fails it says so and can be sent again.
   const deliver = async m => {
     setPending(v => [...v.filter(x => x.id !== m.id), { ...m, failed: false }]);
-    try { if (m.kind === 'photo') await api.sendChatPhoto(m.to, m.file); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms); else await api.sendDirectMessage(m.to, m.body); await refreshChats(); setPending(v => v.filter(x => x.id !== m.id)); }
+    try {
+      if (m.world) { if (m.kind === 'photo') await api.sendSpacePhoto(m.world, m.file); else if (m.kind === 'audio') await api.sendSpaceAudio(m.world, m.blob, m.ms); else await api.sendSpaceMessage(m.world, m.body); await Promise.all([refreshSpace(), refreshChats()]); }
+      else { if (m.kind === 'photo') await api.sendChatPhoto(m.to, m.file); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms); else await api.sendDirectMessage(m.to, m.body); await refreshChats(); }
+      setPending(v => v.filter(x => x.id !== m.id)); }
     catch (e) { console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
   };
   // Photos: taken now or chosen from the library, shown at once while they upload.
-  const sendPhotos = (p, files) => {
-    setPhotoMenu(false);
+  const sendPhotos = (target, files) => {
+    setPhotoMenu(null);
     [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)).slice(0, 10).forEach((file, k) => {
-      deliver({ id: `tmp-ph-${Date.now()}-${k}`, to: p.id, kind: 'photo', file, preview: URL.createObjectURL(file), body: '📷 Foto', at: new Date(Date.now() + k).toISOString() });
+      deliver({ id: `tmp-ph-${Date.now()}-${k}`, ...target, kind: 'photo', file, preview: URL.createObjectURL(file), body: '📷 Foto', at: new Date(Date.now() + k).toISOString() });
     });
   };
   // Voice notes: tap the microphone, speak, tap send (or the bin to throw it away). Two minutes at most.
-  const startRec = async p => {
+  const startRec = async target => {
     if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Questo browser non registra audio: aggiorna il telefono o usa Safari o Chrome');
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
@@ -1293,23 +1301,34 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     let ctx, raf; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.frequencyBinCount);
       const tick = () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); setRec(r => r && { ...r, level: m / 128, levels: [...r.levels.slice(-23), m / 128] }); raf = requestAnimationFrame(tick); }; tick(); } catch { /* the meter is a nicety */ }
     const start = Date.now();
-    recRef.current = { mr, stream, chunks, start, to: p.id, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); } };
+    recRef.current = { mr, stream, chunks, start, target, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); } };
     mr.start(250); setRec({ start, level: 0, levels: [], now: start });
   };
   const stopRec = (send) => {
     const r = recRef.current; if (!r) return; recRef.current = null; setRec(null);
-    r.mr.onstop = () => { r.stop(); const ms = Date.now() - r.start; if (!send) return; if (ms < 700) return toast('Tieni il microfono un po’ di più'); const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }); deliver({ id: `tmp-au-${Date.now()}`, to: r.to, kind: 'audio', blob, ms, preview: URL.createObjectURL(blob), body: '🎤 Messaggio vocale', at: new Date().toISOString() }); };
+    r.mr.onstop = () => { r.stop(); const ms = Date.now() - r.start; if (!send) return; if (ms < 700) return toast('Tieni il microfono un po’ di più'); const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }); deliver({ id: `tmp-au-${Date.now()}`, ...r.target, kind: 'audio', blob, ms, preview: URL.createObjectURL(blob), body: '🎤 Messaggio vocale', at: new Date().toISOString() }); };
     try { r.mr.stop(); } catch { r.stop(); }
   };
   useEffect(() => { if (!rec) return; const t = setInterval(() => { const r = recRef.current; if (!r) return; if (Date.now() - r.start >= 120000) stopRec(true); else setRec(x => x && { ...x, now: Date.now() }); }, 250); return () => clearInterval(t); }, [!!rec]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const r = recRef.current; if (r) { recRef.current = null; try { r.mr.stop(); } catch { /* gone */ } r.stop(); } }, []);
-  useEffect(() => { if (screen !== 'chat' && recRef.current) stopRec(false); }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (recRef.current) stopRec(false); }, [screen, spaceSec]); // eslint-disable-line react-hooks/exhaustive-deps
   // Signed links for the photos and voice notes in the open chat.
   useEffect(() => {
     if (screen !== 'chat' || !chatWith) return;
     const want = chats.messages.filter(m => m.media_path && !mediaUrls[m.media_path] && (m.sender_id === chatWith.id || m.recipient_id === chatWith.id)).map(m => m.media_path);
     if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {});
-  }, [screen, chatWith, chats.messages]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [screen, chatWith, chats.messages]);
+  useEffect(() => {
+    const want = (spaceChat?.messages || []).filter(m => m.media_path && !mediaUrls[m.media_path]).map(m => m.media_path);
+    if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {});
+  }, [spaceChat]);
+  // The open space: which one the live sync should keep fresh; its chat is read while you look at it.
+  useEffect(() => { spaceIdRef.current = screen === 'world' && selected?.id ? selected.id : null; if (spaceIdRef.current) refreshSpace().catch(() => {}); }, [screen, selected?.id, refreshSpace]);
+  const spaceUnreadHere = screen === 'world' && selected?.id ? (spaceChats.unread[selected.id] || 0) : 0;
+  useEffect(() => {
+    if (screen !== 'world' || spaceSec !== 'chat' || !selected?.id || !spaceUnreadHere) return;
+    api.markSpaceChatRead(selected.id).then(refreshChats).catch(() => {});
+  }, [screen, spaceSec, selected?.id, spaceUnreadHere]); // eslint-disable-line react-hooks/exhaustive-deps
   // "+" → a link you want to send as a discovery: saved in your collection, then attached.
   const [attachLink, setAttachLink] = useState('');
   const attachNewLink = async () => {
@@ -1344,8 +1363,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   useEffect(() => { if (screen !== 'chat') { threadSeen.current = null; return; } const m = document.querySelector('.app>main'); if (!m) return; const first = threadSeen.current !== chatWith?.id; threadSeen.current = chatWith?.id; requestAnimationFrame(() => m.scrollTo({ top: m.scrollHeight, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); }, [screen, chatWith, threadLen]);
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
   const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds', { page: memberIds.length > 0 }); };
-  const openWorld = (w, opts) => { setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
+  const openWorld = (w, opts) => { setSpaceSec(opts?.sec || 'items'); setSpaceChat(null); setSpacePlan(null); setGroupDraft(''); setPlanMonth(null); setBudgetDraft(null); setDatesDraft(null); setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
+  const linkify = txt => txt.split(/(https?:\/\/[^\s]+)/g).map((part, k) => (/^https?:\/\//.test(part) && safeUrl(part) ? <a key={k} href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part));
+  const profOf2 = (wd, id) => wd?.members.find(m => m.user_id === id)?.profile;
   const reloadWorld = useCallback(async (id) => setWorldData(await api.loadWorld(id)), [api]);
+  // Money and days for the plan of a space.
+  const euro = c => (c / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const parseEuro = t => { let x = String(t || '').replace(/[€\s]/g, ''); if (!x) return null; if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.'); else if (!/^\d+\.\d{1,2}$/.test(x)) x = x.replace(/\./g, ''); const v = Number(x); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) : null; };
+  const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dayOf = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const shortDate = iso => dayOf(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const rangeText = (a, b) => (a === b ? shortDate(a) : dayOf(a).getMonth() === dayOf(b).getMonth() ? `${dayOf(a).getDate()}–${shortDate(b)}` : `${shortDate(a)} – ${shortDate(b)}`);
+  const daysBetween = (a, b) => Math.round((dayOf(b) - dayOf(a)) / 864e5) + 1;
+  const NEXT_STATE = { undefined: 'yes', yes: 'maybe', maybe: 'no', no: null };
+  const markDay = async (worldId, day) => {
+    const cur = spacePlan?.availability.find(a => a.day === day && a.user_id === api.me)?.state;
+    const next = NEXT_STATE[cur];
+    setSpacePlan(v => v && { ...v, availability: [...v.availability.filter(a => !(a.day === day && a.user_id === api.me)), ...(next ? [{ user_id: api.me, day, state: next }] : [])] });
+    try { await api.setSpaceAvailability(worldId, [day], next); } catch (e) { toast(friendlyError(e)); refreshSpace(); }
+  };
+  const sendGroup = target => { const text = groupDraft.trim(); if (!text) return; setGroupDraft(''); deliver({ id: `tmp-g-${Date.now()}`, ...target, body: text, at: new Date().toISOString() }); };
   useEffect(() => {
     const pngs = (worldData?.items || []).filter(i => i.file_kind === 'png' && !fileUrls[i.file_path]);
     if (!pngs.length) return undefined;
@@ -1650,6 +1687,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     accepted.map(c => c.other).forEach(p => { const n = chatUnread(p.id); if (!n) return; const last = dmWith(p.id).filter(m => m.sender_id === p.id).slice(-1)[0]; const t = thoughts.received.filter(x => x.sender_id === p.id && !x.read_at).slice(-1)[0];
       const at = [last?.created_at, t?.created_at].filter(Boolean).sort().slice(-1)[0] || new Date().toISOString();
       L.push({ key: `chat-${p.id}`, todo: true, at, who: p, icon: '💬', text: <>{nm(p)} ti ha scritto{n > 1 ? ` ${n} messaggi` : ''}</>, sub: last?.body ? `«${last.body.slice(0, 90)}»` : t ? (t.message ? `🔗 «${t.message.slice(0, 90)}»` : `🔗 ${t.item?.title || t.item_title || 'una scoperta'}`) : '', open: () => openChat(p), acts: [['Rispondi', () => openChat(p), true]] }); });
+    worlds.filter(w => w.myStatus === 'active' && spaceChats.unread[w.id]).forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id]; const who = last && (w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id));
+      L.push({ key: `grp-${w.id}`, todo: true, at: last?.created_at || new Date().toISOString(), who: who || null, icon: '👥', text: <>{n > 1 ? `${n} messaggi nuovi` : 'Un messaggio nuovo'} in <b>«{w.name}»</b></>, sub: last ? `${firstName(who) || 'Qualcuno'}: ${last.body.slice(0, 90)}` : '', open: () => openWorld(w, { sec: 'chat' }), acts: [['Rispondi', () => openWorld(w, { sec: 'chat' }), true]] }); });
     thoughts.received.filter(t => !t.ask_id && !t.read_at && !accepted.some(c => c.other.id === t.sender_id && chatUnread(t.sender_id))).forEach(t => { const p = personById(t.sender_id); L.push({ key: `th-${t.id}`, todo: true, at: t.created_at, who: p, icon: '🔗', text: <>{nm(p)} ti ha mandato «{t.item?.title || t.item_title || 'una scoperta'}»</>, sub: t.message ? `«${t.message.slice(0, 90)}»` : '', open: () => openChat(p), acts: [['Apri', () => openChat(p), true]] }); });
     reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.now() - Date.parse(r.created_at) < 14 * 864e5).forEach(r => { const p = personById(r.user_id); const it = items.find(i => i.id === r.item_id); L.push({ key: `re-${r.user_id}-${r.item_id}-${r.kind}`, at: r.created_at, who: p, icon: STICKER[r.kind]?.e || '✨', text: <>{nm(p)} ha reagito {STICKER[r.kind]?.e} a «{it?.title || 'una tua scoperta'}»</>, open: it ? () => { setSelected(it); setEdit(null); setScreen('detail'); } : null }); });
     accepted.filter(c => !c.incoming && c.responded_at && Date.now() - Date.parse(c.responded_at) < 14 * 864e5).forEach(c => L.push({ key: `ok-${c.id}`, at: c.responded_at, who: c.other, icon: '🤝', text: <>{nm(c.other)} ha accettato la tua richiesta</>, open: () => openFriend(c.other) }));
@@ -1901,8 +1940,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               <div className="heroMembers" role="button" tabIndex={0} aria-label="Vedi chi partecipa" onClick={() => setSpaceTab('people')} onKeyDown={e => { if (e.key === 'Enter') setSpaceTab('people'); }}>{memberStack(active.map(m => m.profile).filter(Boolean), 5)}<span>{others.length ? 'Tu e ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{invited.length ? ` · ${invited.length} ${invited.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</span></div></div>
           </div>
           <div className="spaceActions"><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button><button className="pill outline iconOnly spacePeopleBtn" aria-label={`Persone dello spazio: ${active.length}${invited.length ? `, ${invited.length} in attesa` : ''}`} onClick={() => setSpaceTab('people')}><UsersRound size={18} /><span className="peopleN" aria-hidden="true">{active.length}</span></button><button className="pill outline iconOnly" aria-label="Trasferisci a AI" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportWorld(selected.id)), 'MORETHERE — SHARED SPACE CONTEXT', worldData.world.name)}><MessageSquareShare size={18} /></button></div>
+          <nav className="spaceSeg" role="tablist" aria-label="Sezioni dello spazio" style={{ '--i': ['items', 'chat', 'plan'].indexOf(spaceSec) }}>
+            <span className="ssThumb" aria-hidden="true" />
+            {[['items', 'Scoperte', LayoutGrid, worldData.items.length], ['chat', 'Chat', MessageCircle, spaceChats.unread[selected.id] || 0], ['plan', 'Piano', CalendarCheck, 0]].map(([k, label, Ic, n]) => <button key={k} type="button" role="tab" aria-selected={spaceSec === k} aria-label={k === 'chat' && n ? `Chat del gruppo, ${n} da leggere` : k === 'chat' ? 'Chat del gruppo' : k === 'plan' ? 'Piano del viaggio' : `Scoperte: ${n}`} onClick={() => setSpaceSec(k)}><Ic size={16} aria-hidden="true" /> {label}{k === 'chat' && n > 0 && <span className="ssBadge" aria-hidden="true">{n > 9 ? '9+' : n}</span>}</button>)}
+          </nav>
 
-          {(worldData.items.length ? (() => {
+          {spaceSec === 'items' && (worldData.items.length ? (() => {
             // Filter by category or by who added it; order by recency or by the date of the memory.
             const cats = [...new Set(worldData.items.map(i => i.category))];
             const adders = [...new Map(worldData.items.map(i => [i.added_by, i.adder])).entries()];
@@ -1934,6 +1977,136 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </>;
           })()
             : <div className="spaceEmpty fanEmpty">{fan(emojiTiles(['📍', '🔗', '📷']), 'big')}<strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi dal tuo archivio</button></div>)}
+
+          {spaceSec === 'chat' && (() => {
+            const sc = spaceChat?.id === selected.id ? spaceChat : null;
+            const target = { world: selected.id };
+            const msgs = sc?.messages || [];
+            const mineSent = msgs.filter(m => m.sender_id === api.me);
+            const waiting = pending.filter(x => x.world === selected.id && (x.kind || !(!x.failed && mineSent.some(m => m.body === x.body && new Date(m.created_at) >= new Date(x.at) - 60000))));
+            const all = [...msgs.map(m => ({ key: m.id, from: m.sender_id, at: m.created_at, m })), ...waiting.map(x => ({ key: x.id, from: api.me, at: x.at, m: { id: x.id, body: x.body, media_kind: x.kind, media_ms: x.ms }, tmp: x }))];
+            const profOf = id => worldData.members.find(m => m.user_id === id)?.profile;
+            const day = at => new Date(at).toDateString();
+            const clock = at => new Date(at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            const dayLabel = at => { const d = new Date(at); const now = new Date(); if (day(d) === day(now)) return 'Oggi'; if (day(d) === day(Date.now() - 864e5)) return 'Ieri'; const l = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); return l.charAt(0).toUpperCase() + l.slice(1); };
+            const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000;
+            const pl = spacePlan?.id === selected.id ? spacePlan : null;
+            const spent = (pl?.expenses || []).reduce((a, e) => a + Number(e.amount_cents), 0);
+            const plan = pl?.plan || {};
+            return <section className="chatPage groupChat" aria-label="Chat del gruppo">
+              <button type="button" className="planStrip" aria-label="Apri il piano del viaggio" onClick={() => setSpaceSec('plan')}>
+                <span className="psItem"><CalendarDays size={15} aria-hidden="true" /> {plan.starts_on ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : 'Date da decidere'}</span>
+                <span className="psItem"><Wallet size={15} aria-hidden="true" /> {plan.budget_cents ? `${euro(spent)} di ${euro(Number(plan.budget_cents))}` : spent ? `${euro(spent)} spesi` : 'Budget da fissare'}</span>
+                <ChevronRight size={16} aria-hidden="true" className="psGo" />
+              </button>
+              {!sc && <div className="chatSkel" aria-busy="true" aria-label="Carico la chat"><i /><i /><i /></div>}
+              {sc && !all.length && <div className="chatEmpty groupEmpty"><p>La chat di «{worldData.world.name}»: scrivete qui per organizzarvi. Date, budget e spese sono nel <button type="button" className="textlink" onClick={() => setSpaceSec('plan')}>Piano</button>.</p></div>}
+              {all.map((r, k) => { const me = r.from === api.me; const prev = all[k - 1], next = all[k + 1]; const cont = near(prev, r), more = near(r, next); const who = profOf(r.from);
+                const sep = (!prev || day(prev.at) !== day(r.at)) && <div key={`d-${r.key}`} className="daySep" role="separator"><span>{dayLabel(r.at)}</span></div>;
+                const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '');
+                const u = r.m.media_kind ? (r.tmp?.preview || mediaUrls[r.m.media_path]) : null;
+                const bubble = r.m.media_kind === 'photo' ? <button type="button" className="bubble photoBubble" aria-label={me ? 'La tua foto' : `Foto di ${firstName(who) || 'un membro'}`} onClick={() => u && setViewPhoto(u)}>{u ? <img src={u} alt="" loading="lazy" decoding="async" /> : <span className="phWait" />}</button>
+                  : r.m.media_kind === 'audio' ? <div className="bubble audioBubble"><AudioNote url={u} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
+                  : <div className="bubble">{linkify(r.m.body)}</div>;
+                return [sep, <div key={r.key} className={cls + (me ? '' : ' grp')}>
+                  {!me && <span className={'gFace av' + (more ? ' ghost' : '')} aria-hidden="true">{!more && face(who)}</span>}
+                  <div className="msgBody">{!me && !cont && <small className="gName">{nameOf(who) || 'Un membro'}</small>}{bubble}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{clock(r.at)}</small>}</div>
+                </div>];
+              })}
+              <div className="chatComposer">
+                {rec ? <div className="recBar" role="group" aria-label="Registrazione del messaggio vocale">
+                  <button type="button" className="recCancel" aria-label="Annulla il messaggio vocale" onClick={() => stopRec(false)}><Trash2 size={19} /></button>
+                  <span className="recDot" aria-hidden="true" /><span className="recTime">{fmtSecs(rec.now - rec.start)}</span>
+                  <span className="recWave" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => { const v = rec.levels[rec.levels.length - 24 + k]; return <i key={k} style={{ height: `${v == null ? 8 : Math.max(8, Math.min(100, v * 260))}%` }} />; })}</span>
+                  <small className="recHint">Max 2:00</small>
+                  <button type="button" className="composerSend ready recSend" aria-label="Manda il messaggio vocale" onClick={() => stopRec(true)}><ArrowUp size={18} strokeWidth={2.2} /></button>
+                </div>
+                : <form className="composer chatBar" onSubmit={e => { e.preventDefault(); const ta = e.currentTarget.querySelector('textarea'); if (ta) ta.style.height = ''; sendGroup(target); }}>
+                  <textarea rows={1} aria-label="Scrivi al gruppo" enterKeyHint="send" autoCapitalize="sentences" placeholder={`Scrivi in «${worldData.world.name}»`} value={groupDraft} onChange={e => { setGroupDraft(e.target.value); const t = e.target; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px`; }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+                  {!groupDraft.trim() && <button type="button" className="inCam" aria-label="Manda una foto" onClick={() => setPhotoMenu({ target, label: worldData.world.name, cover: <LayoutGrid size={20} /> })}><Camera size={20} strokeWidth={1.8} /></button>}
+                  {!groupDraft.trim()
+                    ? <button type="button" className="composerSend micBtn" aria-label="Registra un messaggio vocale" onClick={() => startRec(target)}><Mic size={19} strokeWidth={2} /></button>
+                    : <button type="submit" className="composerSend ready" aria-label="Manda"><ArrowUp size={18} strokeWidth={2.2} /></button>}
+                </form>}
+              </div>
+            </section>;
+          })()}
+
+          {spaceSec === 'plan' && (() => {
+            const pl = spacePlan?.id === selected.id ? spacePlan : null;
+            if (!pl) return <div className="chatSkel" aria-busy="true" aria-label="Carico il piano"><i /><i /><i /></div>;
+            const people = active.map(m => ({ id: m.user_id, p: m.profile })).filter(x => x.p);
+            const n = Math.max(1, people.length);
+            const plan = pl.plan || {};
+            const av = {}; pl.availability.forEach(a => { (av[a.day] ||= {})[a.user_id] = a.state; });
+            const today = isoDay(new Date());
+            const base = planMonth || (plan.starts_on && plan.starts_on >= today.slice(0, 7) ? plan.starts_on : today).slice(0, 7);
+            const [Y, M] = base.split('-').map(Number);
+            const lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7; const dim = new Date(Y, M, 0).getDate();
+            const cells = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, k) => isoDay(new Date(Y, M - 1, k + 1)))];
+            const shift = d => { const x = new Date(Y, M - 1 + d, 1); setPlanMonth(isoDay(x).slice(0, 7)); };
+            const count = (d, st) => people.filter(x => av[d]?.[x.id] === st).length;
+            const inTrip = d => plan.starts_on && d >= plan.starts_on && d <= (plan.ends_on || plan.starts_on);
+            // The best stretches: days ahead when everyone is free (or at least nobody said no).
+            const marked = Object.keys(av).filter(d => d >= today).sort();
+            const runs = level => { const out = []; let cur = null; for (const d of marked) { const ok = level === 'all' ? count(d, 'yes') === n : count(d, 'yes') + count(d, 'maybe') === n; const prevDay = cur && isoDay(new Date(dayOf(cur.to).getTime() + 864e5)); if (ok && cur && prevDay === d) cur.to = d; else if (ok) { cur = { from: d, to: d, level }; out.push(cur); } else cur = null; } return out; };
+            const best = [...runs('all'), ...runs('maybe')].filter((r, k, arr) => r.level === 'all' || !arr.some(o => o.level === 'all' && o.from <= r.to && o.to >= r.from)).sort((a, b) => (a.level === b.level ? 0 : a.level === 'all' ? -1 : 1) || daysBetween(b.from, b.to) - daysBetween(a.from, a.to) || a.from.localeCompare(b.from)).slice(0, 3);
+            const whoMarked = people.filter(x => marked.some(d => av[d]?.[x.id]));
+            // Budget: what was spent, who paid, who owes whom (split equally).
+            const expenses = pl.expenses;
+            const spent = expenses.reduce((a, e) => a + Number(e.amount_cents), 0);
+            const budget = plan.budget_cents ? Number(plan.budget_cents) : null;
+            const paid = Object.fromEntries(people.map(x => [x.id, 0])); expenses.forEach(e => { paid[e.paid_by] = (paid[e.paid_by] || 0) + Number(e.amount_cents); });
+            const share = spent / n;
+            const bal = people.map(x => ({ ...x, v: Math.round((paid[x.id] || 0) - share) }));
+            const debtors = bal.filter(b => b.v < -50).map(b => ({ ...b, v: -b.v })).sort((a, b) => b.v - a.v); const creditors = bal.filter(b => b.v > 50).sort((a, b) => b.v - a.v);
+            const settle = []; { let i = 0, j = 0; const D = debtors.map(x => ({ ...x })), C = creditors.map(x => ({ ...x })); while (i < D.length && j < C.length) { const amt = Math.min(D[i].v, C[j].v); settle.push({ from: D[i], to: C[j], amt }); D[i].v -= amt; C[j].v -= amt; if (D[i].v <= 50) i++; if (C[j].v <= 50) j++; } }
+            const nm = x => (x.id === api.me ? 'Tu' : firstName(x.p));
+            const saveDates = async (a, b) => { if (!a) return toast('Scegli il giorno di partenza'); const e = b && b >= a ? b : a; await run(() => api.setSpacePlan(selected.id, { budgetCents: budget, startsOn: a, endsOn: e }), 'Date fissate'); setDatesDraft(null); refreshSpace(); };
+            const saveBudget = async () => { const c = parseEuro(budgetDraft); if (!c) return toast('Scrivi un importo, per esempio 1200'); await run(() => api.setSpacePlan(selected.id, { budgetCents: c, startsOn: plan.starts_on, endsOn: plan.ends_on }), 'Budget fissato'); setBudgetDraft(null); refreshSpace(); };
+            const addExpense = async e => { e.preventDefault(); const c = parseEuro(expDraft.amount); if (!expDraft.title.trim()) return toast('Scrivi cosa avete pagato'); if (!c) return toast('Scrivi l’importo, per esempio 45,50'); await run(() => api.addSpaceExpense(selected.id, { title: expDraft.title.trim(), amountCents: c, paidBy: expDraft.paidBy || api.me }), 'Spesa aggiunta'); setExpDraft({ title: '', amount: '', paidBy: expDraft.paidBy }); refreshSpace(); };
+            return <div className="planPage">
+              <section className="planCard hueSage" aria-labelledby="plan-when">
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarDays size={18} /></span><div><h2 id="plan-when">Quando partite?</h2><small>{plan.starts_on ? `${rangeText(plan.starts_on, plan.ends_on || plan.starts_on)} · ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on)} ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on) === 1 ? 'giorno' : 'giorni'}` : 'Segnate i giorni in cui siete liberi'}</small></div>
+                  {plan.starts_on && datesDraft === null && <button type="button" className="pill small outline" onClick={() => setDatesDraft({ a: plan.starts_on, b: plan.ends_on || plan.starts_on })}>Cambia</button>}</header>
+                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b); }}>
+                  <label><span>Partenza</span><input type="date" value={datesDraft.a || ''} onChange={e => setDatesDraft(v => ({ ...v, a: e.target.value }))} /></label>
+                  <label><span>Ritorno</span><input type="date" value={datesDraft.b || ''} min={datesDraft.a || undefined} onChange={e => setDatesDraft(v => ({ ...v, b: e.target.value }))} /></label>
+                  <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDatesDraft(null)}>Annulla</button><button type="submit" className="pill small dark">Fissa le date</button></div>
+                </form>}
+                <div className="calHead"><button type="button" className="calNav" aria-label="Mese precedente" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><strong>{new Date(Y, M - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</strong><button type="button" className="calNav" aria-label="Mese successivo" onClick={() => shift(1)}><ChevronRight size={18} /></button></div>
+                <div className="cal" role="grid" aria-label="Disponibilità">
+                  {['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, k) => <span key={`h${k}`} className="calDow" aria-hidden="true">{d}</span>)}
+                  {cells.map((d, k) => { if (!d) return <span key={`e${k}`} />; const mine = av[d]?.[api.me]; const y = count(d, 'yes'), mb = count(d, 'maybe'); const all = y === n && n > 0; const past = d < today;
+                    return <button key={d} type="button" role="gridcell" disabled={past} className={'calDay' + (mine ? ' ' + mine : '') + (all ? ' allFree' : '') + (inTrip(d) ? ' trip' : '') + (d === today ? ' today' : '')} aria-label={`${dayOf(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}: ${mine === 'yes' ? 'sei libero' : mine === 'maybe' ? 'forse' : mine === 'no' ? 'non puoi' : 'non segnato'}, ${y} su ${n} liberi`} onClick={() => markDay(selected.id, d)}>
+                      <span className="cdNum">{dayOf(d).getDate()}</span>
+                      <span className="cdDots" aria-hidden="true">{people.filter(x => x.id !== api.me && av[d]?.[x.id]).slice(0, 4).map(x => <i key={x.id} className={av[d][x.id]} />)}</span>
+                      {(y > 0 || mb > 0) && <span className="cdCount" aria-hidden="true">{y}/{n}</span>}
+                    </button>; })}
+                </div>
+                <p className="calLegend"><span><i className="yes" /> Libero</span><span><i className="maybe" /> Forse</span><span><i className="no" /> No</span><span className="clTip">Tocca un giorno per cambiare</span></p>
+                {best.length > 0 ? <div className="bestDates"><small>Le date migliori</small>{best.map(r => <div key={r.from} className={'bdRow ' + r.level}><span><strong>{rangeText(r.from, r.to)}</strong><small>{daysBetween(r.from, r.to)} {daysBetween(r.from, r.to) === 1 ? 'giorno' : 'giorni'} · {r.level === 'all' ? `tutti liberi (${n}/${n})` : 'nessuno ha detto no'}</small></span>{plan.starts_on === r.from && plan.ends_on === r.to ? <span className="bdOn"><Check size={14} /> Fissate</span> : <button type="button" className="pill small dark" onClick={() => saveDates(r.from, r.to)}>Fissa</button>}</div>)}</div>
+                  : <p className="planHint">{whoMarked.length < n ? `Hanno segnato i giorni: ${whoMarked.length ? whoMarked.map(nm).join(', ') : 'ancora nessuno'}. Quando lo fanno tutti, qui compaiono le date in cui siete liberi insieme.` : 'Non c’è ancora un periodo in cui siete tutti liberi.'}</p>}
+                {!plan.starts_on && datesDraft === null && <button type="button" className="textlink planManual" onClick={() => setDatesDraft({ a: '', b: '' })}>Avete già le date? Scrivile</button>}
+              </section>
+
+              <section className="planCard hueOchre" aria-labelledby="plan-budget">
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><Wallet size={18} /></span><div><h2 id="plan-budget">Budget</h2><small>{budget ? `${euro(Math.round(budget / n))} a testa · ${n} ${n === 1 ? 'persona' : 'persone'}` : 'Quanto volete spendere in tutto?'}</small></div>
+                  {budget && budgetDraft === null && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(String(budget / 100))}>Cambia</button>}</header>
+                {(budgetDraft !== null || !budget) && <form className="budgetForm" onSubmit={e => { e.preventDefault(); saveBudget(); }}><label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Budget totale in euro" placeholder="1.200" value={budgetDraft ?? ''} onChange={e => setBudgetDraft(e.target.value)} /></label><button type="submit" className="pill small dark">Fissa</button>{budgetDraft !== null && budget && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(null)}>Annulla</button>}</form>}
+                <div className="budgetMeter"><div className="bmNums"><strong>{euro(spent)}</strong><span>{budget ? `spesi di ${euro(budget)}` : 'spesi finora'}</span>{budget && <em className={spent > budget ? 'over' : ''}>{spent > budget ? `${euro(spent - budget)} oltre` : `${euro(budget - spent)} rimasti`}</em>}</div>
+                  {budget && <div className="bmBar" role="progressbar" aria-label="Budget speso" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((spent / budget) * 100))}><i style={{ width: `${Math.min(100, (spent / budget) * 100)}%` }} className={spent > budget ? 'over' : ''} /></div>}</div>
+                <form className="expForm" onSubmit={addExpense}>
+                  <input aria-label="Cosa avete pagato" placeholder="Cosa? Es. Volo, Hotel, Cena" value={expDraft.title} maxLength={120} onChange={e => setExpDraft(v => ({ ...v, title: e.target.value }))} />
+                  <label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Importo in euro" placeholder="0" value={expDraft.amount} onChange={e => setExpDraft(v => ({ ...v, amount: e.target.value }))} /></label>
+                  <label className="payer"><span>Ha pagato</span><select aria-label="Chi ha pagato" value={expDraft.paidBy || api.me} onChange={e => setExpDraft(v => ({ ...v, paidBy: e.target.value }))}>{people.map(x => <option key={x.id} value={x.id}>{x.id === api.me ? 'Tu' : nameOf(x.p)}</option>)}</select></label>
+                  <button type="submit" className="pill small dark" disabled={busy}><Plus size={15} /> Aggiungi spesa</button>
+                </form>
+                {expenses.length > 0 && <ul className="expList">{expenses.map(e => { const payer = people.find(x => x.id === e.paid_by); const canDel = e.created_by === api.me || e.paid_by === api.me || isWorldOwner; return <li key={e.id}><span className="exFace av" aria-hidden="true">{face(payer?.p || profOf2(worldData, e.paid_by))}</span><span className="exText"><strong>{e.title}</strong><small>{payer ? (payer.id === api.me ? 'Hai pagato tu' : `Ha pagato ${firstName(payer.p)}`) : 'Pagato'} · {new Date(e.created_at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></span><span className="exAmt">{euro(Number(e.amount_cents))}</span>{canDel && <button type="button" className="exDel" aria-label={`Togli la spesa ${e.title}`} onClick={async () => { await run(() => api.deleteSpaceExpense(e.id), 'Spesa tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
+                {spent > 0 && <div className="settle"><small>Per pareggiare · {euro(Math.round(share))} a testa</small>{settle.length ? settle.map((x, k) => <div key={k} className="stRow"><span className="av" aria-hidden="true">{face(x.from.p)}</span><span><strong>{nm(x.from)}</strong> {x.from.id === api.me ? 'dai' : 'dà'} <strong>{euro(Math.round(x.amt))}</strong> a <strong>{x.to.id === api.me ? 'te' : firstName(x.to.p)}</strong></span></div>) : <div className="stRow even"><Check size={16} /> Siete pari</div>}</div>}
+              </section>
+            </div>;
+          })()}
 
           {spaceTab === 'people' && <div className="overlay" role="presentation" onClick={() => setSpaceTab('items')}><div className="modal sheet tall peopleSheet" role="dialog" aria-modal="true" aria-label="Persone dello spazio" onClick={e => e.stopPropagation()}><div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Persone</h2><button className="close" aria-label="Chiudi" onClick={() => setSpaceTab('items')}><X /></button></div>
             <div className="people">{worldData.members.map(m => <div key={m.user_id} className="person"><div className="avatar">{face(m.profile)}</div><span><strong>{m.user_id === api.me ? 'Tu' : nameOf(m.profile)}</strong><small>{m.role === 'owner' ? 'Ha creato questo spazio' : m.status === 'invited' ? 'Invito in attesa' : 'Partecipa'}{m.status === 'active' ? (m.allow_ai_export ? ' · AI consentita' : ' · AI non consentita') : ''}</small></span>{isWorldOwner && m.role !== 'owner' && <button className="iconbtn" aria-label="Rimuovi persona" onClick={async () => { if (!window.confirm('Rimuovere questa persona dallo spazio?')) return; await run(() => api.removeWorldMember(selected.id, m.user_id)); reloadWorld(selected.id); }}><X size={18} /></button>}</div>)}</div>
@@ -1985,7 +2158,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const reply = replyAsk && asks.incoming.find(a => a.id === replyAsk);
       const open = openRequestFrom(p.id);
       const ranked = reply ? rankFor(reply).filter(i => !ansItems.includes(i.id)) : [];
-      const linkify = txt => txt.split(/(https?:\/\/[^\s]+)/g).map((part, k) => (/^https?:\/\//.test(part) && safeUrl(part) ? <a key={k} href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part));
       const thumb = i => photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : <span className="trayIcon">{i.url ? <Link2 size={14} /> : <PenLine size={14} />}</span>;
       const card = t => { const it = t.item; const img = photoUrls[it?.image_path || t.item_image_path]; const ttl = it?.title || t.item_title || ''; const letter = ((it?.url && hostOf(it.url).replace(/^www\./, '')[0]) || ttl[0] || '?').toUpperCase(); const theirs = t.sender_id !== api.me;
         return <button key={t.id} type="button" className={'chatCard' + (theirs && !t.read_at ? ' fresh' : '')} aria-label={ttl} onClick={() => { if (theirs) setChatCardId(t.id); else if (it) { setSelected(items.find(x => x.id === it.id) || it); setEdit(null); setScreen('detail'); } }}>
@@ -2017,17 +2189,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody">{r.m.media_kind === 'photo' ? (() => { const u = r.tmp?.preview || mediaUrls[r.m.media_path]; return <button type="button" className="bubble photoBubble" aria-label={me ? 'La tua foto' : `Foto di ${first}`} onClick={() => u && setViewPhoto(u)} {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{u ? <img src={u} alt="" loading="lazy" decoding="async" /> : <span className="phWait" />}</button>; })()
               : r.m.media_kind === 'audio' ? <div className="bubble audioBubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}><AudioNote url={r.tmp?.preview || mediaUrls[r.m.media_path]} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
               : <div className="bubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{linkify(r.m.body)}</div>}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
-          if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
+          if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Lightbulb size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
             <small className="msgWho">{when}</small></div></div>];
           return [sep, <div key={r.key} className={cls}><div className="msgBody">{r.ts[0].ask_id && askTitleOf(r.ts[0].ask_id) && <small className="msgWho askNote">Per «{askTitleOf(r.ts[0].ask_id)}»</small>}<div className="chatRail">{r.ts.map(card)}</div>{r.ts[0].message && <div className="bubble">{r.ts[0].message}</div>}{!more && <small className="msgWho">{r.ts.length} {r.ts.length === 1 ? 'scoperta' : 'scoperte'} · {when}</small>}</div></div>];
         })}
-        {chatsReady && !all.length && <div className="chatEmpty"><p>Inizia la conversazione con {first}: una scoperta, un consiglio o due parole.</p><div className="ceActions"><button type="button" className="pill small outline" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={15} /> Una scoperta</button><button type="button" className="pill small outline" onClick={() => { setChatAsk(true); setAskWhat(''); }}><Signpost size={15} /> Un consiglio</button><button type="button" className="pill small outline" onClick={() => document.querySelector('.chatBar textarea')?.focus()}><PenLine size={15} /> Due parole</button></div></div>}
+        {chatsReady && !all.length && <div className="chatEmpty"><p>Inizia la conversazione con {first}: una scoperta, un consiglio o due parole.</p><div className="ceActions"><button type="button" className="pill small outline" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={15} /> Una scoperta</button><button type="button" className="pill small outline" onClick={() => { setChatAsk(true); setAskWhat(''); }}><Lightbulb size={15} /> Un consiglio</button><button type="button" className="pill small outline" onClick={() => document.querySelector('.chatBar textarea')?.focus()}><PenLine size={15} /> Due parole</button></div></div>}
         <div className="chatComposer">
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
-          {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Signpost size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
+          {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Lightbulb size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
           {chatAsk && <div className="askInChat">
-            <small><Signpost size={12} className="inline" /> Chiedi un consiglio a {first}</small>
+            <small><Lightbulb size={12} className="inline" /> Chiedi un consiglio a {first}</small>
             <div className="askWhere">{askPlace
               ? <><button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}><MapPin size={14} aria-hidden="true" /> {hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button><button type="button" className="askWhereOff" onClick={() => setAskPlace('')}>Togli</button><span className="askWhereHint">{first} vede solo la città</span></>
               : <><button type="button" className="hereAdd" disabled={hereBusy} onClick={() => locateMe()}><MapPin size={14} aria-hidden="true" /> {hereBusy ? 'Cerco dove sei…' : 'Aggiungi dove sei'}</button><span className="askWhereHint">Per consigli sul posto: {first} vedrà solo la città</span></>}</div>
@@ -2043,27 +2215,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <button type="button" className="composerSend ready recSend" aria-label="Manda il messaggio vocale" onClick={() => stopRec(true)}><ArrowUp size={18} strokeWidth={2.2} /></button>
           </div> :
           <form className={'composer chatBar' + (chatAsk ? ' asking' : '')} onSubmit={e => { e.preventDefault(); const ta = e.currentTarget.querySelector('textarea'); if (ta) ta.style.height = ''; if (chatAsk) sendChatAsk(p); else sendChat(p); }}>
-            {!chatAsk && <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>}
-            <button type="button" className={'attachBtn askBtn' + (chatAsk ? ' on' : '')} aria-label={chatAsk ? 'Annulla la richiesta di consiglio' : 'Chiedi un consiglio'} aria-pressed={chatAsk} onClick={() => { setChatAsk(v => !v); setAskWhat(''); }}>{chatAsk ? <X size={18} /> : <Signpost size={18} />}</button>
+            {chatAsk ? <button type="button" className="attachBtn askBtn on" aria-label="Annulla la richiesta di consiglio" onClick={() => { setChatAsk(false); setAskWhat(''); }}><X size={18} /></button>
+              : <button type="button" className="attachBtn" aria-label="Allega" aria-expanded={plusMenu} onClick={() => setPlusMenu(true)}><Plus size={20} /></button>}
             <textarea rows={1} aria-label={chatAsk ? 'La tua richiesta' : 'Scrivi un messaggio'} enterKeyHint="send" autoCapitalize="sentences" placeholder={chatAsk ? (askPlace ? `Cosa cerchi a ${askPlace}?` : 'Dove vai? Cosa cerchi?') : `Scrivi a ${first}`} value={ansDraft} onChange={e => { setAnsDraft(e.target.value); const t = e.target; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px`; }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-            {!chatAsk && !ansDraft.trim() && <button type="button" className="inCam" aria-label="Manda una foto" aria-expanded={photoMenu} onClick={() => setPhotoMenu(true)}><Camera size={20} strokeWidth={1.8} /></button>}
+            {!chatAsk && !ansDraft.trim() && <button type="button" className="inCam" aria-label="Manda una foto" aria-expanded={!!photoMenu} onClick={() => setPhotoMenu({ target: { to: p.id }, label: first, who: p })}><Camera size={20} strokeWidth={1.8} /></button>}
             {!chatAsk && !ansDraft.trim() && !ansItems.length
-              ? <button type="button" className="composerSend micBtn" aria-label="Registra un messaggio vocale" onClick={() => startRec(p)}><Mic size={19} strokeWidth={2} /></button>
+              ? <button type="button" className="composerSend micBtn" aria-label="Registra un messaggio vocale" onClick={() => startRec({ to: p.id })}><Mic size={19} strokeWidth={2} /></button>
               : <button type="submit" className={'composerSend' + ((chatAsk ? chatAskQ : (ansDraft.trim() || ansItems.length)) ? ' ready' : '')} aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} strokeWidth={2.2} /></button>}
           </form>}
-          <input ref={camInput} type="file" accept="image/*" capture="environment" hidden aria-label="Scatta una foto" onChange={e => { sendPhotos(p, e.target.files); e.target.value = ''; }} />
-          <input ref={libInput} type="file" accept="image/*" multiple hidden aria-label="Foto dalla libreria" onChange={e => { sendPhotos(p, e.target.files); e.target.value = ''; }} />
         </div>
-        {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(false)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
+        {plusMenu && <div className="overlay" role="presentation" onClick={() => setPlusMenu(false)}><div className="modal sheet actionSheet plusSheet" role="dialog" aria-modal="true" aria-label="Allega" onClick={e => e.stopPropagation()}>
           <div className="sheetGrab" aria-hidden="true" />
-          <div className="asWho"><span className="av" aria-hidden="true">{face(p)}</span><span><strong>Manda una foto a {first}</strong><small>La vedete solo voi due</small></span></div>
           <div className="asGroup">
-            <button type="button" className="asRow" onClick={() => camInput.current?.click()}><Camera size={20} /> Scatta una foto</button>
-            <button type="button" className="asRow" onClick={() => libInput.current?.click()}><ImageIcon size={20} /> Scegli dalla libreria</button>
+            <button type="button" className="asRow asRich" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setPlusMenu(false); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><span className="asIc"><Library size={20} /></span><span><strong>Manda una scoperta</strong><small>Un posto, un link, una nota dalle tue raccolte</small></span></button>
+            <button type="button" className="asRow asRich" aria-label="Chiedi un consiglio" onClick={() => { setPlusMenu(false); setChatAsk(true); setAskWhat(''); }}><span className="asIc"><Lightbulb size={20} /></span><span><strong>Chiedi un consiglio</strong><small>{first} ti risponde con i suoi posti</small></span></button>
+            <button type="button" className="asRow asRich" aria-label="Foto" onClick={() => { setPlusMenu(false); setPhotoMenu({ target: { to: p.id }, label: first, who: p }); }}><span className="asIc"><ImageIcon size={20} /></span><span><strong>Foto</strong><small>Scatta ora o scegli dalla libreria</small></span></button>
           </div>
-          <button type="button" className="asCancel" onClick={() => setPhotoMenu(false)}>Annulla</button>
-        </div></div></div>, document.body)}
-        {viewPhoto && createPortal(<div className="photoViewer" role="dialog" aria-modal="true" aria-label="Foto" onClick={() => setViewPhoto(null)}><img src={viewPhoto} alt="" /><button type="button" className="pvClose" aria-label="Chiudi" onClick={() => setViewPhoto(null)}><X size={22} /></button></div>, document.body)}
+          <button type="button" className="asCancel" onClick={() => setPlusMenu(false)}>Annulla</button>
+        </div></div>}
         {openCard && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={openCard.item?.title || openCard.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(openCard, { grouped: true })}</div></div>}
         {attachOpen && <div className="overlay" role="presentation" onClick={() => setAttachOpen(false)}><div className="modal sheet tall attachSheet" role="dialog" aria-modal="true" aria-label="Manda le tue scoperte" onClick={e => e.stopPropagation()}>
           <div className="attachHead">{attachCol ? <button type="button" className="textlink backLink" onClick={() => setAttachCol(null)}><ChevronLeft size={16} /> Raccolte</button> : <strong>Manda a {first}</strong>}<button className="close" aria-label="Chiudi" onClick={() => setAttachOpen(false)}><X /></button></div>
@@ -2224,6 +2393,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <span className="chGo">{lead.fresh ? 'Leggi e rispondi' : 'Continua'} <ArrowRight size={16} aria-hidden="true" /></span>
           </button>}
           {rest.length > 0 && <><div className="blockHead chListHead"><h2>{lead ? 'Le altre conversazioni' : 'Conversazioni'}</h2></div><div className="chatList">{rest.map(rowEl)}</div></>}
+          {activeSpaces.length > 0 && !cq && (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
+            return <><div className="blockHead chListHead"><h2>Gruppi</h2><small className="chGroupsNote">Uno per ogni spazio condiviso</small></div><div className="chatList groupList">{gs.map((w, k) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
+              const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
+              return <button key={w.id} type="button" className={'chatRow groupRow' + (nNew ? ' unread' : '')} style={{ '--k': k }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
+                <span className="chatAv" aria-hidden="true">{(() => { const t = spaceTiles(w)[0]; return t.img ? <span className="av gAv"><img src={t.img} alt="" /></span> : <span className={'av gAv ' + hueFor(w.name)}>{[...w.name.trim()][0]?.toUpperCase()}</span>; })()}</span>
+                <span className="frText"><span className="cTop"><strong>{w.name}</strong><span className="cWhen">{last ? fmtAgo(last.created_at) : ''}</span></span><small><span className="cPrev">{nNew > 1 ? `${nNew} messaggi nuovi` : preview}</span>{nNew > 0 && <span className="unreadDot" aria-hidden="true" />}</small></span>
+              </button>; })}</div></>; })()}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
           {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
           {quiet.length > 0 && <div className="chQuiet"><h2>{rows.length ? 'Non vi siete ancora scritti' : 'Inizia da qui'}</h2><p>{rows.length ? 'Mandagli la prima scoperta.' : 'Scegli a chi scrivere: la prima scoperta comincia una conversazione.'}</p>
@@ -2399,6 +2575,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
         <p className="hint">I tuoi amici vedono solo il nome della città, mai la posizione precisa.</p>
       </div></div>; })()}
+    {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(null)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
+      <div className="sheetGrab" aria-hidden="true" />
+      <div className="asWho"><span className="av" aria-hidden="true">{photoMenu.cover || face(photoMenu.who)}</span><span><strong>Manda una foto {photoMenu.target.world ? 'al gruppo' : `a ${photoMenu.label}`}</strong><small>{photoMenu.target.world ? `La vede solo chi è in «${photoMenu.label}»` : 'La vedete solo voi due'}</small></span></div>
+      <div className="asGroup">
+        <button type="button" className="asRow" onClick={() => camInput.current?.click()}><Camera size={20} /> Scatta una foto</button>
+        <button type="button" className="asRow" onClick={() => libInput.current?.click()}><ImageIcon size={20} /> Scegli dalla libreria</button>
+      </div>
+      <button type="button" className="asCancel" onClick={() => setPhotoMenu(null)}>Annulla</button>
+    </div></div></div>, document.body)}
+    {photoMenu && <input ref={camInput} type="file" accept="image/*" capture="environment" hidden aria-label="Scatta una foto" onChange={e => { sendPhotos(photoMenu.target, e.target.files); e.target.value = ''; }} />}
+    {photoMenu && <input ref={libInput} type="file" accept="image/*" multiple hidden aria-label="Foto dalla libreria" onChange={e => { sendPhotos(photoMenu.target, e.target.files); e.target.value = ''; }} />}
+    {viewPhoto && createPortal(<div className="photoViewer" role="dialog" aria-modal="true" aria-label="Foto" onClick={() => setViewPhoto(null)}><img src={viewPhoto} alt="" /><button type="button" className="pvClose" aria-label="Chiudi" onClick={() => setViewPhoto(null)}><X size={22} /></button></div>, document.body)}
     {personMenu && (() => { const p = personMenu; const close = () => setPersonMenu(null); const act = f => () => { close(); f(); };
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet actionSheet" role="dialog" aria-modal="true" aria-label={`Azioni per ${nameOf(p)}`} onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" />

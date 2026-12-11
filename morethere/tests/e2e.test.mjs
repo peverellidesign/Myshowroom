@@ -516,7 +516,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: 'Nuova chat' }).first().click();
   await bob.getByRole('dialog', { name: 'Nuova chat' }).getByLabel('Cerca un amico').fill('ali');
   await bob.getByRole('button', { name: 'Scrivi a Alice Test' }).click();
-  await bob.getByRole('button', { name: 'Chiedi un consiglio' }).click();
+  await bob.getByRole('button', { name: 'Allega' }).click();
+  await bob.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Chiedi un consiglio' }).click();
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
   assert.match(asked, /lat=43\.77.*lon=11\.25/);
@@ -550,7 +551,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatSuggest', { hasText: 'I tuoi posti a Firenze' }).waitFor();
   await alice.getByRole('button', { name: 'Allega Gelateria dei Neri, Firenze' }).click();
   // "+" opens her collections: she picks one more from there.
-  await alice.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
+  await alice.getByRole('button', { name: 'Allega' }).click();
+  await alice.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
   await alice.locator('.colRow').first().click();
   await alice.locator('.attachSheet .pickTile[aria-checked="false"]').first().click();
   await shot(alice, '09c0-attach');
@@ -564,7 +566,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.msg.me .bubble', { hasText: 'Da non perdere!' }).waitFor();
   await alice.locator('.msg.me .chatCard').nth(1).waitFor();
   // A TikTok she found elsewhere becomes a discovery only if she chooses so, from the "+".
-  await alice.getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
+  await alice.getByRole('button', { name: 'Allega' }).click();
+  await alice.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Manda scoperte dalle tue raccolte' }).click();
   await alice.getByLabel('Una nuova scoperta da un link').fill('https://www.tiktok.com/@firenzefood/video/7300000000000000000');
   await alice.getByRole('button', { name: 'Aggiungi il link' }).click();
   await toast(alice, 'Salvato nella tua raccolta');
@@ -806,6 +809,71 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.waitForTimeout(300);
   text = await alice.evaluate(() => navigator.clipboard.readText());
   assert.match(text, /From: Bob/);
+});
+
+test('Spazi: a group chat with photos, and a plan with dates, budget and expenses', async () => {
+  const alice = people.alice.page;
+  const bob = people.bob.page;
+  await alice.goto(APP);
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).click();
+  await alice.getByRole('tab', { name: /^Chat del gruppo/ }).click();
+  await alice.getByLabel('Scrivi al gruppo').fill('Partiamo a maggio?');
+  await alice.getByLabel('Scrivi al gruppo').press('Enter');
+  await alice.locator('.msg.me .bubble', { hasText: 'Partiamo a maggio?' }).waitFor();
+  // Bob finds the group in Chat, with what Alice wrote, and answers.
+  await bob.goto(APP);
+  await bob.getByRole('button', { name: /^Apri le chat/ }).click();
+  const group = bob.locator('.groupRow', { hasText: 'Japan 2027' });
+  await group.getByText(/Alice.*: Partiamo a maggio\?/).waitFor({ timeout: 10000 });
+  await shot(bob, '14a-chat-groups');
+  await group.click();
+  await bob.locator('.msg.them .gName', { hasText: 'Alice' }).waitFor();
+  await bob.getByLabel('Scrivi al gruppo').fill('Sì! Io sono libero');
+  await bob.getByLabel('Scrivi al gruppo').press('Enter');
+  await alice.locator('.msg.them .bubble', { hasText: 'Sì! Io sono libero' }).waitFor({ timeout: 10000 });
+  // A photo to the whole group.
+  await bob.getByRole('button', { name: 'Manda una foto' }).click();
+  const [chooser] = await Promise.all([bob.waitForEvent('filechooser'), bob.getByRole('dialog', { name: 'Manda una foto' }).getByRole('button', { name: 'Scegli dalla libreria' }).click()]);
+  await chooser.setFiles(PHOTO);
+  await alice.locator('.msg.them .photoBubble img').waitFor({ timeout: 15000 });
+  await shot(alice, '14b-group-chat');
+
+  // The plan: both mark the same three days next month, the best dates appear, Alice fixes them.
+  await alice.getByRole('tab', { name: 'Piano del viaggio' }).click();
+  await bob.getByRole('tab', { name: 'Piano del viaggio' }).click();
+  for (const page of [alice, bob]) {
+    await page.getByRole('button', { name: 'Mese successivo' }).click();
+    for (const k of [9, 10, 11]) { await page.locator('.calDay:not([disabled])').nth(k).click(); await page.waitForTimeout(150); }
+    await page.locator('.calDay.yes').nth(2).waitFor();
+  }
+  const best = alice.locator('.bdRow', { hasText: 'tutti liberi' }).first();
+  await best.waitFor({ timeout: 10000 });
+  await shot(alice, '14c-plan-dates');
+  await best.getByRole('button', { name: 'Fissa' }).click();
+  await toast(alice, 'Date fissate');
+  await alice.locator('#plan-when + small, .pcHead small', { hasText: '3 giorni' }).first().waitFor();
+  // Budget and expenses, split equally: Alice paid 300, Bob 100 → Bob gives Alice 100.
+  await alice.getByLabel('Budget totale in euro').fill('1.200');
+  await alice.locator('.budgetForm').getByRole('button', { name: 'Fissa' }).click();
+  await toast(alice, 'Budget fissato');
+  await alice.getByText(/600\s€ a testa/).waitFor();
+  await alice.getByLabel('Cosa avete pagato').fill('Volo');
+  await alice.getByLabel('Importo in euro').fill('300');
+  await alice.getByRole('button', { name: 'Aggiungi spesa' }).click();
+  await toast(alice, 'Spesa aggiunta');
+  await bob.getByLabel('Cosa avete pagato').fill('Hotel');
+  await bob.getByLabel('Importo in euro').fill('100');
+  await bob.getByRole('button', { name: 'Aggiungi spesa' }).click();
+  await toast(bob, 'Spesa aggiunta');
+  await bob.locator('.stRow', { hasText: /Tu dai 100\s€ a Alice/ }).waitFor({ timeout: 10000 });
+  await alice.locator('.stRow', { hasText: /Bob dà 100\s€ a te/ }).waitFor({ timeout: 10000 });
+  await alice.locator('.bmNums', { hasText: /400\s€/ }).waitFor();
+  await shot(alice, '14d-plan-budget');
+  // The chat shows the plan at a glance.
+  await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
+  await bob.locator('.planStrip', { hasText: /400\s€ di 1200\s€|400\s€ di 1\.200\s€/ }).waitFor({ timeout: 10000 });
 });
 
 test('from a discovery straight into a shared space', async () => {
@@ -1151,7 +1219,8 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await page.locator('.chatRow', { hasText: 'Alice' }).click();
   await page.getByRole('button', { name: /^Altre azioni per Alice/ }).waitFor();
   // No position from the phone: a clear sheet with the steps, and the city written by hand.
-  await page.getByRole('button', { name: 'Chiedi un consiglio' }).click();
+  await page.getByRole('button', { name: 'Allega' }).click();
+  await page.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Chiedi un consiglio' }).click();
   await page.getByRole('button', { name: 'Aggiungi dove sei' }).click();
   const geo = page.getByRole('dialog', { name: 'Dove sei' });
   await geo.getByLabel('Oppure scrivi la città').fill('como');

@@ -3130,3 +3130,138 @@ header.rootHead .headMore{align-self:center}
 @media (prefers-reduced-motion:reduce){.chatPage .recDot,.chatPage .recBar,.photoViewer,.photoViewer img,.chatPage .photoBubble .phWait{animation:none}}
 .app.photoLayer{position:fixed;inset:0;z-index:250;height:auto!important;min-height:0!important;background:none!important;pointer-events:none}.app.photoLayer>*{pointer-events:auto}
 .app.photoLayer{display:block!important;overflow:visible!important}
+
+/* =====================================================================
+   Spazi: Scoperte · Chat · Piano
+   ===================================================================== */
+.app nav.spaceSeg[role="tablist"]{position:relative;display:grid!important;grid-template-columns:repeat(3,1fr);gap:0!important;padding:4px!important;margin:14px 0 18px;background:#f2f2f4!important;border-radius:15px!important;flex-wrap:nowrap;position:sticky;top:0;z-index:7;box-shadow:0 0 0 6px #fff!important}
+.app nav.spaceSeg .ssThumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 3);border-radius:11px;background:#4f6d47;transform:translateX(calc(var(--i,0) * 100%));transition:transform .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 2px 8px -3px rgba(40,60,35,.5)}
+.app nav.spaceSeg[role="tablist"] button[role="tab"]{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;border:0!important;background:none!important;box-shadow:none!important;min-height:42px!important;padding:0 6px!important;border-radius:11px!important;color:#4a5a46!important;font-size:14.5px;font-weight:450;transform:none!important}
+.app nav.spaceSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#fff!important;font-weight:600}
+.ssBadge{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+@media (prefers-reduced-motion:reduce){.app nav.spaceSeg .ssThumb{transition:none}}
+
+/* group chat inside the space */
+.spacePage .chatPage.groupChat{padding:0!important;background:none!important;gap:10px;min-height:52vh}
+.spacePage .chatPage.groupChat .chatComposer{margin:auto -20px 0!important;position:sticky;bottom:0}
+.planStrip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:10px 12px;border:0;border-radius:14px;background:linear-gradient(90deg,#eef4ea,#fbf6ea);color:#33402f;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;margin-bottom:4px}
+.planStrip .psItem{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.75)}
+.planStrip .psGo{margin-left:auto;color:#6e6e73}
+.planStrip:active{transform:scale(.99)}
+.msg.grp{display:flex;align-items:flex-end;gap:8px}
+.msg.grp .gFace{flex:0 0 30px;width:30px!important;height:30px!important;border-radius:10px!important;overflow:hidden;font-size:13px}
+.msg.grp .gFace.ghost{visibility:hidden}
+.msg.grp .gFace img,.msg.grp .gFace .ini{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.gName{display:block;font-size:12px;font-weight:600;color:#4f6d47;margin:0 0 3px 12px}
+.groupEmpty p{text-align:center}
+
+/* chat home: groups */
+.chGroupsNote{color:#8e8e93;font-size:12.5px;margin-left:8px}
+.chatsPage .chListHead{display:flex;align-items:baseline}
+.gAv{display:grid!important;place-items:center;border-radius:15px!important;overflow:hidden;background:var(--h1,#edf2e6);color:var(--hi,#4f6d47);font-weight:700;font-size:20px}
+.gAv img{width:100%;height:100%;object-fit:cover}
+
+/* plan */
+.planPage{display:grid;gap:16px;padding-bottom:28px}
+.planCard{border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1px #ececef;padding:18px 16px 16px;display:grid;gap:14px;position:relative;overflow:hidden}
+.planCard::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:repeating-linear-gradient(90deg,var(--h2) 0 10px,var(--h1) 10px 20px)}
+.pcHead{display:flex;align-items:center;gap:12px}
+.pcHead>div{flex:1;min-width:0}
+.pcHead h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.3px;color:#1d1d1f}
+.pcHead small{display:block;color:#6e6e73;font-size:13.5px;margin-top:1px}
+.pcIcon{flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:var(--h1);color:var(--hi);display:grid;place-items:center}
+.calHead{display:flex;align-items:center;justify-content:space-between}
+.calHead strong{font-size:15px;font-weight:600;text-transform:capitalize}
+.calNav{width:36px;height:36px;border:0;border-radius:50%;background:#f2f2f4;color:#3a3a3c;display:grid;place-items:center;cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calDow{text-align:center;font-size:11.5px;color:#8e8e93;font-weight:600;padding-bottom:2px}
+.calDay{position:relative;aspect-ratio:1/1.08;border:0;border-radius:12px;background:#f6f6f8;color:#1d1d1f;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0;transition:background .18s ease,transform .12s ease,box-shadow .18s ease}
+.calDay:active{transform:scale(.92)}
+.calDay:disabled{opacity:.35;cursor:default}
+.cdNum{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.cdDots{display:flex;gap:2px;height:5px}
+.cdDots i{width:5px;height:5px;border-radius:50%;background:#c7c7cc}
+.cdDots i.yes{background:#4f8a45}.cdDots i.maybe{background:#d39a1c}.cdDots i.no{background:#e0605a}
+.cdCount{position:absolute;top:3px;right:5px;font-size:9.5px;color:#8e8e93;font-variant-numeric:tabular-nums}
+.calDay.yes{background:#dcebd5;color:#24401f}
+.calDay.maybe{background:#f7e8c4;color:#5c4210}
+.calDay.no{background:#f4f4f6;color:#b0b0b5;text-decoration:line-through}
+.calDay.allFree{box-shadow:inset 0 0 0 2px #4f6d47}
+.calDay.allFree .cdCount{color:#4f6d47;font-weight:700}
+.calDay.trip{background:#4f6d47;color:#fff}
+.calDay.trip .cdCount{color:rgba(255,255,255,.8)}
+.calDay.today .cdNum{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.calLegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;font-size:12.5px;color:#6e6e73;align-items:center}
+.calLegend span{display:inline-flex;align-items:center;gap:5px}
+.calLegend i{width:12px;height:12px;border-radius:4px}
+.calLegend i.yes{background:#dcebd5;box-shadow:inset 0 0 0 1px #a8c99c}.calLegend i.maybe{background:#f7e8c4;box-shadow:inset 0 0 0 1px #e3c57b}.calLegend i.no{background:#f4f4f6;box-shadow:inset 0 0 0 1px #d1d1d6}
+.clTip{margin-left:auto;font-style:italic}
+.bestDates{display:grid;gap:8px}
+.bestDates>small,.settle>small{font-size:12.5px;font-weight:600;color:#6e6e73;text-transform:uppercase;letter-spacing:.04em}
+.bdRow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#f3f8f1}
+.bdRow.maybe{background:#fbf6ea}
+.bdRow>span:first-child{flex:1;display:grid}
+.bdRow strong{font-size:15.5px}
+.bdRow small{color:#6e6e73;font-size:12.5px}
+.bdOn{display:inline-flex;align-items:center;gap:4px;color:#3c6a35;font-weight:600;font-size:13px}
+.planHint{margin:0;color:#6e6e73;font-size:13.5px;line-height:1.45}
+.planManual{justify-self:start;font-size:13.5px}
+.datesForm{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px;border-radius:14px;background:#f6f6f8}
+.datesForm label{display:grid;gap:4px;font-size:12.5px;color:#6e6e73}
+.datesForm input{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid #d1d1d6;background:#fff;color:#1d1d1f;min-width:0}
+.dfActs{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+.budgetForm{display:flex;gap:8px;align-items:center}
+.moneyIn{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:0 12px;border-radius:12px;border:1px solid #d1d1d6;background:#fff;height:42px}
+.moneyIn span{color:#8e8e93;font-weight:600}
+.moneyIn input{border:0;outline:0;background:none;font:inherit;font-size:16px;flex:1;min-width:0;font-variant-numeric:tabular-nums}
+.moneyIn:focus-within{border-color:#8a6215;box-shadow:0 0 0 3px rgba(138,98,21,.12)}
+.budgetMeter{display:grid;gap:8px}
+.bmNums{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.bmNums strong{font-size:28px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.bmNums span{color:#6e6e73;font-size:14px}
+.bmNums em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:#3c6a35}
+.bmNums em.over{color:#d70015}
+.bmBar{height:10px;border-radius:999px;background:#f2f2f4;overflow:hidden}
+.bmBar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c9a24a,#8a6215);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.bmBar i.over{background:#d70015}
+.expForm{display:grid;grid-template-columns:1fr 120px;gap:8px;padding:12px;border-radius:16px;background:#fbf6ea}
+.expForm>input{grid-column:1/-1;font:inherit;font-size:15.5px;padding:10px 12px;border-radius:12px;border:1px solid #e3d6b8;background:#fff;min-width:0}
+.expForm .moneyIn{border-color:#e3d6b8}
+.payer{position:relative;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:12px;border:1px solid #e3d6b8;background:#fff;height:42px;font-size:12.5px;color:#6e6e73;min-width:0}
+.payer select{appearance:none;-webkit-appearance:none;border:0;background:none;font:inherit;font-size:15px;color:#1d1d1f;flex:1;min-width:0;padding-right:16px;outline:0}
+.payer svg{position:absolute;right:10px;pointer-events:none}
+.expForm>.moneyIn{grid-column:2;grid-row:2}
+.expForm>.payer{grid-column:1;grid-row:2}
+.expForm>button{grid-column:1/-1;justify-self:stretch;justify-content:center}
+.expList{list-style:none;margin:0;padding:0;display:grid}
+.expList li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f2}
+.expList li:last-child{border-bottom:0}
+.exFace{flex:0 0 34px;width:34px!important;height:34px!important;border-radius:11px!important;overflow:hidden;font-size:14px}
+.exFace img,.exFace .ini{width:100%;height:100%;object-fit:cover}
+.exText{flex:1;min-width:0;display:grid}
+.exText strong{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exText small{color:#8e8e93;font-size:12.5px}
+.exAmt{font-weight:600;font-variant-numeric:tabular-nums}
+.exDel{width:30px;height:30px;border:0;border-radius:50%;background:#f2f2f4;color:#6e6e73;display:grid;place-items:center;cursor:pointer}
+.settle{display:grid;gap:8px;padding-top:4px}
+.stRow{display:flex;align-items:center;gap:10px;font-size:14.5px;padding:8px 12px;border-radius:12px;background:#f6f6f8}
+.stRow .av{flex:0 0 28px;width:28px!important;height:28px!important;border-radius:9px!important;overflow:hidden;font-size:12px}
+.stRow.even{color:#3c6a35;font-weight:600}
+
+/* «+» in chat: one clear menu */
+.asRow.asRich{align-items:center;gap:12px;text-align:left}
+.asRow.asRich>span:last-child{display:grid;gap:1px}
+.asRow.asRich strong{font-weight:600;font-size:15.5px}
+.asRow.asRich small{color:#8e8e93;font-size:12.5px}
+.asIc{flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:#f2f2f4;color:#3a3a3c;display:grid;place-items:center}
+@media (min-width:760px){.planPage{grid-template-columns:1fr 1fr;align-items:start}}
+.moneyIn{min-width:0}
+.moneyIn input,.expForm>input,.payer select{width:100%}
+.budgetForm>.moneyIn{flex:1 1 auto}
+.budgetForm>button{flex:0 0 auto}
+.planCard{min-width:0}
+.planStrip{flex-wrap:nowrap}
+.planStrip .psItem{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planStrip .psGo{flex:0 0 auto}
+.pcHead h2{font-size:17.5px}
+.payer select{padding-right:0}.pcHead h2{white-space:nowrap}
