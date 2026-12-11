@@ -1709,13 +1709,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           ['worlds', 'Spazi', `Spazi condivisi: ${activeSpaces.length}${worldInvites.length ? `, ${worldInvites.length} inviti` : ''}`, activeSpaces.length, worldInvites.length, 'hueSage'],
           ['gifts', 'Occasioni', `Occasioni e regali: ${occ.length} in arrivo`, occ.length, soon, 'hueOchre'],
         ];
+        const hueNow = parts.find(x => x[0] === circleTab)?.[5] || 'hueTerra';
+        const next = occ[0];
+        const banner = circleTab === 'friends' ? { eyebrow: 'More of me', title: 'Le persone che contano', line: accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${freshFriends ? ` · ${freshFriends} con novità` : ''}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''}` : 'Aggiungi il primo: le scoperte valgono di più in compagnia', art: <span className="faceStack">{accepted.slice(0, 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 3}</span>}{!accepted.length && <span className="av"><UsersRound size={20} /></span>}</span> }
+          : circleTab === 'worlds' ? { eyebrow: 'More of us', title: 'Da riempire insieme', line: activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}${worldInvites.length ? ` · ${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'}` : ''}` : 'Viaggi, cene, progetti: una raccolta a più mani', art: spaceFan(activeSpaces) }
+          : { eyebrow: 'For them', title: 'Le date che contano', line: next ? `${occ.length} ${occ.length === 1 ? 'occasione' : 'occasioni'} in calendario · la prossima ${whenLabel(next.n).toLowerCase()}` : 'Compleanni, feste e il regalo giusto per ognuno', art: fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '') };
         const pick = id => { setCircleTab(id); try { localStorage.setItem('mt-circle-tab', id); } catch { /* private mode */ } };
         return <>
-          <nav className="circleSeg" role="tablist" aria-label="Il tuo Circle" style={{ '--i': parts.findIndex(x => x[0] === circleTab) }}>
+          <nav className={'circleSeg ' + hueNow} role="tablist" aria-label="Il tuo Circle" style={{ '--i': parts.findIndex(x => x[0] === circleTab) }}>
             <span className="csThumb" aria-hidden="true" />
             {parts.map(([id, label, aria, n, badge, hue]) => <button key={id} type="button" role="tab" aria-selected={circleTab === id} aria-label={aria} className={(circleTab === id ? 'on ' : '') + hue} onClick={() => pick(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
           </nav>
-          <div key={circleTab} className={'circlePane ' + (circleTab === 'gifts' ? 'giftsPage discoverPage' : '')} role="tabpanel">
+          <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage discoverPage' : '')} role="tabpanel">
+            <header className={'cBanner ' + hueNow}>
+              <span className="cbText"><em>{banner.eyebrow}</em><strong>{banner.title}</strong><small>{banner.line}</small></span>
+              <span className="cbArt" aria-hidden="true">{banner.art}</span>
+            </header>
             {circleTab === 'friends' ? friendsBody() : circleTab === 'worlds' ? worldsBody() : giftsBody()}
           </div>
         </>;
