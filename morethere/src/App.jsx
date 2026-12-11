@@ -7,7 +7,7 @@ import {
   FolderPlus,
   Layers,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
-  Mic, Play, Pause, Lightbulb, Wallet, CalendarCheck,
+  Mic, Play, Pause, Lightbulb, Wallet, CalendarCheck, ThumbsUp,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -108,15 +108,7 @@ function Toggle({ checked, onChange, label, hint, icon }) {
 }
 
 // A voice note: play/pause, a waveform drawn from the file name (stable, its own shape), the time.
-// What a group can organise together: not only trips.
-const PLAN_KINDS = [
-  { k: 'trip', label: 'Viaggio', emoji: '✈️', when: 'Quando partite?', range: true, spend: 'Es. Volo, Hotel, Cena', placeHint: 'Dove andate' },
-  { k: 'dinner', label: 'Cena', emoji: '🍽️', when: 'Quando ci vediamo?', spend: 'Es. Cena, Vino, Taxi', placeHint: 'Ristorante o indirizzo' },
-  { k: 'concert', label: 'Concerto', emoji: '🎵', when: 'Quando è il concerto?', spend: 'Es. Biglietti, Treno, Parcheggio', placeHint: 'Locale o città' },
-  { k: 'event', label: 'Evento', emoji: '🎟️', when: 'Quando?', spend: 'Es. Biglietti, Regalo, Trasporto', placeHint: 'Dove' },
-  { k: 'other', label: 'Altro', emoji: '✨', when: 'Quando?', spend: 'Es. Spesa, Benzina, Biglietti', placeHint: 'Dove' },
-];
-const kindOf = k => PLAN_KINDS.find(x => x.k === k) || null;
+// A plan is the group's own: a free name, one day or several.
 const hhmm = t => (t ? String(t).slice(0, 5) : '');
 const fmtSecs = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 function AudioNote({ url, ms, seed = '' }) {
@@ -194,7 +186,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
   const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
   const [spaceSec, setSpaceSec] = useState('items'); const [spaceChat, setSpaceChat] = useState(null); const [spacePlan, setSpacePlan] = useState(null); const [spaceChats, setSpaceChats] = useState({ last: {}, unread: {} });
-  const [groupDraft, setGroupDraft] = useState(''); const [dateDraft, setDateDraft] = useState(null); const [spaceUpcoming, setSpaceUpcoming] = useState({ plans: [], dates: [] }); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const spaceIdRef = useRef(null);
+  const [groupDraft, setGroupDraft] = useState(''); const [dateDraft, setDateDraft] = useState(null); const [planTitle, setPlanTitle] = useState(null); const [planPlace, setPlanPlace] = useState(null); const [propDraft, setPropDraft] = useState(''); const [spaceUpcoming, setSpaceUpcoming] = useState({ plans: [], dates: [] }); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const spaceIdRef = useRef(null);
   const [rec, setRec] = useState(null); const recRef = useRef(null); const camInput = useRef(null); const libInput = useRef(null);
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
@@ -403,7 +395,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       world_share_collections: ['circle'], thoughts: ['thoughts'], worlds: ['worlds'], world_members: ['worlds', 'circle'],
       world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'], ask_messages: ['asks'], direct_messages: ['chats'],
       reactions: ['reactions'], gift_claims: ['reactions'],
-      world_messages: ['chats', 'space'], world_plans: ['space', 'chats'], world_expenses: ['space'], world_availability: ['space'], world_dates: ['space', 'chats'], 
+      world_messages: ['chats', 'space'], world_plans: ['space', 'chats'], world_expenses: ['space'], world_availability: ['space'], world_dates: ['space', 'chats'], world_proposals: ['space'], world_votes: ['space'], 
     };
     const flush = async () => {
       const todo = [...pending]; pending.clear();
@@ -1716,8 +1708,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     accepted.map(c => c.other).forEach(p => { const w = whereOf(p.id); if (!w || Date.now() - Date.parse(w.updated_at) > 3 * 864e5) return; L.push({ key: `wh-${p.id}-${w.updated_at}`, at: w.updated_at, who: p, icon: w.mode === 'going' ? '✈️' : '📍', text: <>{nm(p)} {w.mode === 'going' ? `va a ${w.place}` : `è a ${w.place}`}</>, sub: 'Hai un posto da consigliare?', open: () => openChat(p), acts: [['Consiglia', () => openChat(p), true]] }); });
     { const dIn = d => Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5);
       const wById = id => worlds.find(w => w.id === id && w.myStatus === 'active');
-      spaceUpcoming.plans.forEach(pl => { const w = wById(pl.world_id); if (!w) return; const K = kindOf(pl.kind); const n = dIn(pl.starts_on);
-        L.push({ key: `plan-${pl.world_id}-${pl.starts_on}`, soon: true, at: new Date().toISOString(), n, who: null, icon: K?.emoji || '📅', text: <>{whenLabel(n)}: {K && K.k !== 'other' ? K.label.toLowerCase() : 'il piano'} di <b>«{w.name}»</b></>, sub: [hhmm(pl.at_time) && `alle ${hhmm(pl.at_time)}`, pl.place].filter(Boolean).join(' · '), open: () => openWorld(w, { sec: 'plan' }), acts: [['Apri il piano', () => openWorld(w, { sec: 'plan' }), false]] }); });
+      spaceUpcoming.plans.forEach(pl => { const w = wById(pl.world_id); if (!w) return; const n = dIn(pl.starts_on);
+        L.push({ key: `plan-${pl.world_id}-${pl.starts_on}`, soon: true, at: new Date().toISOString(), n, who: null, icon: '📅', text: <>{whenLabel(n)}: <b>«{pl.title || w.name}»</b></>, sub: [hhmm(pl.at_time) && `alle ${hhmm(pl.at_time)}`, pl.place].filter(Boolean).join(' · '), open: () => openWorld(w, { sec: 'plan' }), acts: [['Apri il piano', () => openWorld(w, { sec: 'plan' }), false]] }); });
       spaceUpcoming.dates.forEach(d => { const w = wById(d.world_id); if (!w) return; const n = dIn(d.day);
         L.push({ key: `wd-${d.id}`, soon: true, at: new Date().toISOString(), n, who: null, icon: '📌', text: <>{whenLabel(n)}: {d.title}</>, sub: [hhmm(d.at_time) && `alle ${hhmm(d.at_time)}`, `in «${w.name}»`].filter(Boolean).join(' · '), open: () => openWorld(w, { sec: 'plan' }), acts: [['Apri', () => openWorld(w, { sec: 'plan' }), false]] }); }); }
     if (accepted.length) discoverData().occasions.filter(o => o.n <= 7).forEach(o => L.push({ key: `occ-${o.key}`, soon: true, at: new Date().toISOString(), n: o.n, who: o.kind === 'bday' ? o.people[0] : null, icon: o.emoji, text: o.kind === 'bday' ? <>{whenLabel(o.n)}: compleanno di {nm(o.people[0])}</> : <>{whenLabel(o.n)}: {o.title}</>, open: () => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key)), acts: [[o.kind === 'bday' ? 'Scegli il regalo' : 'Apri', () => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key)), false]] }));
@@ -1983,9 +1975,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {myMembership?.status === 'active' && <div className="coverTools"><button className="coverBtn" disabled={busy} aria-label={worldData.world.cover_path ? 'Cambia copertina' : 'Aggiungi una copertina'} onClick={() => coverInput.current?.click()}><Camera size={16} /><span>{worldData.world.cover_path ? 'Cambia copertina' : 'Copertina'}</span></button>{worldData.world.cover_path && <button className="coverBtn iconOnly" disabled={busy} aria-label="Togli la copertina" onClick={async () => { if (!window.confirm('Togliere la copertina? Tornerà il mosaico con le foto dello spazio.')) return; const ok = await run(() => api.removeWorldCover(selected.id, worldData.world.cover_path), 'Copertina tolta'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }}><X size={16} /></button>}<input ref={coverInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="cover-input" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; const ok = await run(() => api.setWorldCover(selected.id, file, worldData.world.cover_path), 'Copertina aggiornata'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }} /></div>}
             <div className="spaceHeroText"><span className="heroEyebrow">Spazio condiviso</span>
               <div className="heroTitle"><h1>{worldData.world.name}</h1>{isWorldOwner && <button className="iconbtn onDark" aria-label="Rinomina lo spazio" onClick={() => setRenameSpace(worldData.world.name)}><Pencil size={16} /></button>}</div>
-              <div className="heroMembers" role="button" tabIndex={0} aria-label="Vedi chi partecipa" onClick={() => setSpaceTab('people')} onKeyDown={e => { if (e.key === 'Enter') setSpaceTab('people'); }}>{memberStack(active.map(m => m.profile).filter(Boolean), 5)}<span>{others.length ? 'Tu e ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{invited.length ? ` · ${invited.length} ${invited.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</span></div></div>
+              <div className="heroMembers" role="button" tabIndex={0} aria-label={`Persone dello spazio: ${active.length}${invited.length ? `, ${invited.length} in attesa` : ''}`} onClick={() => setSpaceTab('people')} onKeyDown={e => { if (e.key === 'Enter') setSpaceTab('people'); }}>{memberStack(active.map(m => m.profile).filter(Boolean), 5)}<span>{others.length ? 'Tu e ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{invited.length ? ` · ${invited.length} ${invited.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</span></div></div>
           </div>
-          <div className="spaceActions"><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button><button className="pill outline iconOnly spacePeopleBtn" aria-label={`Persone dello spazio: ${active.length}${invited.length ? `, ${invited.length} in attesa` : ''}`} onClick={() => setSpaceTab('people')}><UsersRound size={18} /><span className="peopleN" aria-hidden="true">{active.length}</span></button><button className="pill outline iconOnly" aria-label="Trasferisci a AI" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportWorld(selected.id)), 'MORETHERE — SHARED SPACE CONTEXT', worldData.world.name)}><MessageSquareShare size={18} /></button></div>
           <nav className="spaceSeg" role="tablist" aria-label="Sezioni dello spazio" style={{ '--i': ['items', 'chat', 'plan'].indexOf(spaceSec) }}>
             <span className="ssThumb" aria-hidden="true" />
             {[['items', 'Scoperte', LayoutGrid, worldData.items.length], ['chat', 'Chat', MessageCircle, spaceChats.unread[selected.id] || 0], ['plan', 'Piano', CalendarCheck, 0]].map(([k, label, Ic, n]) => <button key={k} type="button" role="tab" aria-selected={spaceSec === k} aria-label={k === 'chat' && n ? `Chat del gruppo, ${n} da leggere` : k === 'chat' ? 'Chat del gruppo' : k === 'plan' ? 'Piano' : `Scoperte: ${n}`} onClick={() => setSpaceSec(k)}><Ic size={16} aria-hidden="true" /> {label}{k === 'chat' && n > 0 && <span className="ssBadge" aria-hidden="true">{n > 9 ? '9+' : n}</span>}</button>)}
@@ -2009,7 +2000,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 const opt = (key, text, n) => <button key={key} className={'chip ' + (spaceFilter === key ? 'active' : '')} aria-pressed={spaceFilter === key} onClick={() => { setSpaceFilter(key); setShowSpaceFilters(false); }}>{spaceFilter === key && <Check size={14} aria-hidden="true" />}{text}{n ? <span className="chipN" aria-hidden="true">{n}</span> : null}</button>;
                 const fgroups = [['Tipo', kinds.map(([k, text, n]) => opt('kind:' + k, text, n))], ['Aggiunte da', adders.length > 1 ? adders.map(([id, pr]) => opt('by:' + id, id === api.me ? 'Da te' : 'Da ' + nameOf(pr))) : []], ['Temi', cats.length > 1 ? cats.filter(c => !['Foto', 'Pagine', 'Appunti'].includes(c)).map(c => opt('cat:' + c, c)) : []]].filter(([, l]) => l.length);
                 return <>
-                <div className="spaceBar"><div className="sectionLabel">{label || (spaceView === 'date' ? 'Per data' : 'Le scoperte')}<small className="filterNote">{shown.length} {shown.length === 1 ? 'scoperta' : 'scoperte'}{label ? '' : spaceView === 'date' ? ' · dalla più vicina' : ' · le ultime aggiunte'}</small></div><div className="spaceBarTools">{label && <button className="chip active activePill" aria-label={`Togli il filtro ${label}`} onClick={() => setSpaceFilter('all')}>{label} <X size={14} /></button>}<button className="chip filtersBtn" aria-haspopup="dialog" onClick={() => setShowSpaceFilters(true)}><SlidersHorizontal size={15} /> Filtri{label && <span className="filterCount" aria-label="1 filtro attivo">1</span>}</button></div></div>
+                <div className="spaceBar"><div className="sectionLabel">{label || (spaceView === 'date' ? 'Per data' : 'Le scoperte')}<small className="filterNote">{shown.length} {shown.length === 1 ? 'scoperta' : 'scoperte'}{label ? '' : spaceView === 'date' ? ' · dalla più vicina' : ' · le ultime aggiunte'}</small></div><div className="spaceBarTools"><button className="chip spaceAddBtn" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={15} /> Aggiungi</button><button className="chip iconChip" aria-label="Trasferisci a AI" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportWorld(selected.id)), 'MORETHERE — SHARED SPACE CONTEXT', worldData.world.name)}><MessageSquareShare size={15} /></button>{label && <button className="chip active activePill" aria-label={`Togli il filtro ${label}`} onClick={() => setSpaceFilter('all')}>{label} <X size={14} /></button>}<button className="chip filtersBtn" aria-haspopup="dialog" onClick={() => setShowSpaceFilters(true)}><SlidersHorizontal size={15} /> Filtri{label && <span className="filterCount" aria-label="1 filtro attivo">1</span>}</button></div></div>
                 {showSpaceFilters && <div className="overlay" role="presentation" onClick={() => setShowSpaceFilters(false)}><div className="modal sheet filterSheet" role="dialog" aria-modal="true" aria-label="Filtri" onClick={e => e.stopPropagation()}>
                   <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Filtri</h2><button className="close" aria-label="Chiudi" onClick={() => setShowSpaceFilters(false)}><X /></button></div>
                   <section className="filterGroup"><div className="filterGroupHead">Mostra per</div><div className="filterWrap" role="group" aria-label="Mostra per">{[['recent', 'Recenti'], ['date', 'Per data']].map(([v, text]) => <button key={v} className={'chip ' + (spaceView === v ? 'active' : '')} aria-pressed={spaceView === v} onClick={() => { setSpaceView(v); setShowSpaceFilters(false); }}>{text}</button>)}</div></section>
@@ -2022,7 +2013,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 : <div className="cards">{ordered.map(spaceCard)}</div>}
             </>;
           })()
-            : <div className="spaceEmpty fanEmpty">{fan(emojiTiles(['📍', '🔗', '📷']), 'big')}<strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi dal tuo archivio</button></div>)}
+            : <div className="spaceEmpty fanEmpty">{fan(emojiTiles(['📍', '🔗', '📷']), 'big')}<strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button></div>)}
 
           {spaceSec === 'chat' && (() => {
             const sc = spaceChat?.id === selected.id ? spaceChat : null;
@@ -2041,7 +2032,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const plan = pl?.plan || {};
             return <section className="chatPage groupChat" aria-label="Chat del gruppo">
               <button type="button" className="planStrip" aria-label="Apri il piano" onClick={() => setSpaceSec('plan')}>
-                <span className="psItem">{kindOf(plan.kind) ? <span className="psKind" aria-hidden="true">{kindOf(plan.kind).emoji}</span> : <CalendarDays size={15} aria-hidden="true" />} {plan.starts_on ? (kindOf(plan.kind)?.range ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : [shortDate(plan.starts_on), hhmm(plan.at_time)].filter(Boolean).join(' · ')) : 'Data da decidere'}</span>
+                {plan.title && <span className="psItem psTitle">{plan.title}</span>}
+                <span className="psItem"><CalendarDays size={15} aria-hidden="true" /> {plan.starts_on ? (plan.kind === 'trip' ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : [shortDate(plan.starts_on), hhmm(plan.at_time)].filter(Boolean).join(' · ')) : 'Quando?'}</span>
                 {(() => { const t = isoDay(new Date()); const nx = (pl?.dates || []).find(d => d.day >= t); return nx ? <span className="psItem"><CalendarCheck size={15} aria-hidden="true" /> {nx.title.length > 18 ? nx.title.slice(0, 17) + '…' : nx.title} · {shortDate(nx.day)}</span> : null; })()}
                 <span className="psItem"><Wallet size={15} aria-hidden="true" /> {(() => { const nn = Math.max(1, active.length); const pp = Math.round(spent / nn); return plan.budget_cents ? `${euro(pp)} di ${euro(Number(plan.budget_cents))} a testa` : spent ? `${euro(pp)} a testa` : 'Budget da fissare'; })()}</span>
                 <ChevronRight size={16} aria-hidden="true" className="psGo" />
@@ -2085,7 +2077,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const people = active.map(m => ({ id: m.user_id, p: m.profile })).filter(x => x.p);
             const n = Math.max(1, people.length);
             const plan = pl.plan || {};
-            const K = kindOf(plan.kind); const range = !K || K.range;
+            const range = plan.kind === 'trip';
             const av = {}; pl.availability.forEach(a => { (av[a.day] ||= {})[a.user_id] = a.state; });
             const today = isoDay(new Date());
             const base = planMonth || (plan.starts_on && plan.starts_on >= today.slice(0, 7) ? plan.starts_on : today).slice(0, 7);
@@ -2111,11 +2103,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const debtors = bal.filter(b => b.v < -50).map(b => ({ ...b, v: -b.v })).sort((a, b) => b.v - a.v); const creditors = bal.filter(b => b.v > 50).sort((a, b) => b.v - a.v);
             const settle = []; { let i = 0, j = 0; const D = debtors.map(x => ({ ...x })), C = creditors.map(x => ({ ...x })); while (i < D.length && j < C.length) { const amt = Math.min(D[i].v, C[j].v); settle.push({ from: D[i], to: C[j], amt }); D[i].v -= amt; C[j].v -= amt; if (D[i].v <= 50) i++; if (C[j].v <= 50) j++; } }
             const nm = x => (x.id === api.me ? 'Tu' : firstName(x.p));
-            const cur = { kind: plan.kind || 'other', budgetCents: budget, startsOn: plan.starts_on, endsOn: plan.ends_on, atTime: hhmm(plan.at_time) || null, place: plan.place || null };
+            const cur = { title: plan.title || null, multi: range, budgetCents: budget, startsOn: plan.starts_on, endsOn: plan.ends_on, atTime: hhmm(plan.at_time) || null, place: plan.place || null };
             const savePlan = (patch, msg) => run(() => api.setSpacePlan(selected.id, { ...cur, ...patch }), msg).then(refreshSpace);
             const saveDates = async (a, b, extra = {}) => { if (!a) return toast(range ? 'Scegli il giorno di partenza' : 'Scegli il giorno'); const e = range && b && b >= a ? b : a; await savePlan({ startsOn: a, endsOn: e, ...extra }, range ? 'Date fissate' : 'Data fissata'); setDatesDraft(null); };
             const saveBudget = async () => { const c = parseEuro(budgetDraft); if (!c) return toast('Scrivi un importo, per esempio 1200'); await savePlan({ budgetCents: c }, 'Budget fissato'); setBudgetDraft(null); };
-            const pickKind = k => { if (k === plan.kind) return; const r = kindOf(k).range; savePlan({ kind: k, endsOn: r ? plan.ends_on : plan.starts_on }, `Organizzate: ${kindOf(k).label.toLowerCase()}`); };
+            const setMulti = v => { if (v === range) return; savePlan({ multi: v, endsOn: v ? plan.ends_on : plan.starts_on }, v ? 'Più giorni' : 'Un giorno'); };
+            const saveTitle = async () => { const t = (planTitle ?? '').trim(); setPlanTitle(null); if (t === (plan.title || '')) return; await savePlan({ title: t || null }, t ? 'Nome del piano salvato' : 'Nome tolto'); };
+            const savePlace = async () => { const t = (planPlace ?? '').trim(); setPlanPlace(null); if (t === (plan.place || '')) return; await savePlan({ place: t || null }, t ? 'Luogo deciso' : 'Luogo tolto'); };
+            const props = pl.proposals || []; const votes = pl.votes || [];
+            const votersOf = id => votes.filter(v => v.proposal_id === id).map(v => v.user_id);
+            const chosen = props.filter(x => x.chosen_at);
+            const openProps = props.filter(x => !x.chosen_at).map(x => ({ ...x, n: votersOf(x.id).length })).sort((a, b) => b.n - a.n || a.created_at.localeCompare(b.created_at));
+            const topN = openProps[0]?.n || 0;
+            const addProposal = async e => { e.preventDefault(); const t = propDraft.trim(); if (!t) return toast('Scrivi una proposta'); await run(() => api.addSpaceProposal(selected.id, t), 'Proposta aggiunta'); setPropDraft(''); refreshSpace(); };
+            const vote = async (x, on) => { await run(() => api.voteSpaceProposal(x.id, on)); refreshSpace(); };
+            const choose = async (x, on) => { await run(() => api.chooseSpaceProposal(x.id, on), on ? 'Deciso' : 'Riaperta'); refreshSpace(); };
+            const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             const dates = pl.dates || [];
             const addDate = async e => { e.preventDefault(); if (!dateDraft.title.trim()) return toast('Scrivi cosa ricordare'); if (!dateDraft.day) return toast('Scegli il giorno'); await run(() => api.addSpaceDate(selected.id, { title: dateDraft.title.trim(), day: dateDraft.day, atTime: dateDraft.time || null }), 'Data salvata'); setDateDraft(null); refreshSpace(); };
             const dayLong = d => dayOf(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -2123,18 +2126,28 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const fixedText = plan.starts_on ? (range ? `${rangeText(plan.starts_on, plan.ends_on || plan.starts_on)} · ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on)} ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on) === 1 ? 'giorno' : 'giorni'}` : [dayLong(plan.starts_on), hhmm(plan.at_time) && `alle ${hhmm(plan.at_time)}`].filter(Boolean).join(' ')) : null;
             const addExpense = async e => { e.preventDefault(); const c = parseEuro(expDraft.amount); if (!expDraft.title.trim()) return toast('Scrivi cosa avete pagato'); if (!c) return toast('Scrivi l’importo, per esempio 45,50'); await run(() => api.addSpaceExpense(selected.id, { title: expDraft.title.trim(), amountCents: c, paidBy: expDraft.paidBy || api.me }), 'Spesa aggiunta'); setExpDraft({ title: '', amount: '', paidBy: expDraft.paidBy }); refreshSpace(); };
             return <div className="planPage">
-              <section className="planKinds" aria-labelledby="plan-kind">
-                <h2 id="plan-kind">Cosa organizzate?</h2>
-                <div className="pkRow" role="radiogroup" aria-labelledby="plan-kind">{PLAN_KINDS.map(x => <button key={x.k} type="button" role="radio" aria-checked={plan.kind === x.k} className={'pkChip' + (plan.kind === x.k ? ' on' : '')} disabled={busy} onClick={() => pickKind(x.k)}><span className="pkEmoji" aria-hidden="true">{x.emoji}</span>{x.label}</button>)}</div>
+              <section className="planPoint" aria-label="Il punto">
+                <form className="ppTitle" onSubmit={e => { e.preventDefault(); saveTitle(); e.currentTarget.querySelector('input')?.blur(); }}>
+                  <input aria-label="Nome del piano" placeholder="Cosa organizzate?" maxLength={80} value={planTitle ?? plan.title ?? ''} onFocus={() => setPlanTitle(plan.title || '')} onChange={e => setPlanTitle(e.target.value)} onBlur={saveTitle} enterKeyHint="done" />
+                  <Pencil size={15} aria-hidden="true" className="ppPen" />
+                </form>
+                <p className="ppSub">{!plan.title ? 'Una cena, un weekend, un concerto: dategli un nome.' : (() => { const done = [plan.starts_on, plan.place, budget, chosen.length].filter(Boolean).length; return done === 4 ? 'Tutto deciso. Buon divertimento!' : `${done} di 4 decisi · il resto lo scegliete qui sotto`; })()}</p>
+                <ol className="ppSteps">
+                  <li className={plan.starts_on ? 'done' : ''}><button type="button" onClick={() => goTo('sec-when')}><span className="ppMark" aria-hidden="true">{plan.starts_on ? <Check size={13} /> : null}</span><span className="ppK">Quando</span><span className="ppV">{plan.starts_on ? (range ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : [shortDate(plan.starts_on), hhmm(plan.at_time)].filter(Boolean).join(' · ')) : whoMarked.length ? `${whoMarked.length} su ${n} hanno segnato i giorni` : 'Da decidere'}</span></button></li>
+                  <li className={plan.place ? 'done' : ''}>{planPlace !== null ? <form className="ppPlace" onSubmit={e => { e.preventDefault(); savePlace(); }}><span className="ppMark" aria-hidden="true" /><span className="ppK">Dove</span><input autoFocus aria-label="Dove" placeholder="Un posto, un indirizzo, una città" maxLength={120} value={planPlace} onChange={e => setPlanPlace(e.target.value)} onBlur={savePlace} enterKeyHint="done" /></form>
+                    : <button type="button" onClick={() => setPlanPlace(plan.place || '')}><span className="ppMark" aria-hidden="true">{plan.place ? <Check size={13} /> : null}</span><span className="ppK">Dove</span><span className="ppV">{plan.place || 'Scrivilo o sceglietelo tra le proposte'}</span></button>}</li>
+                  <li className={budget ? 'done' : ''}><button type="button" onClick={() => goTo('sec-budget')}><span className="ppMark" aria-hidden="true">{budget ? <Check size={13} /> : null}</span><span className="ppK">Budget</span><span className="ppV">{budget ? `${euro(budget)} a persona` : 'Da fissare'}</span></button></li>
+                  <li className={chosen.length ? 'done' : ''}><button type="button" onClick={() => goTo('sec-props')}><span className="ppMark" aria-hidden="true">{chosen.length ? <Check size={13} /> : null}</span><span className="ppK">Scelte</span><span className="ppV">{chosen.length ? chosen.map(x => x.body).join(' · ') : openProps.length ? `${openProps.length} ${openProps.length === 1 ? 'proposta' : 'proposte'} da votare` : 'Nessuna proposta ancora'}</span></button></li>
+                </ol>
               </section>
-              <section className="planCard hueSage" aria-labelledby="plan-when">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true">{K ? <span className="pcEmoji">{K.emoji}</span> : <CalendarDays size={18} />}</span><div><h2 id="plan-when">{K ? K.when : 'Quando?'}</h2><small>{fixedText ? <>{fixedText}{plan.place && <> · {plan.place}</>}</> : 'Segnate i giorni in cui siete liberi'}</small></div>
+              <section className="planCard hueSage" aria-labelledby="plan-when" id="sec-when">
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarDays size={18} /></span><div><h2 id="plan-when">Quando?</h2><small>{fixedText || 'Segnate i giorni in cui siete liberi'}</small></div>
                   {plan.starts_on && datesDraft === null && <button type="button" className="pill small outline" onClick={() => setDatesDraft({ a: plan.starts_on, b: plan.ends_on || plan.starts_on, time: hhmm(plan.at_time), place: plan.place || '' })}>Cambia</button>}</header>
-                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b, range ? { place: datesDraft.place?.trim() || plan.place || null } : { atTime: datesDraft.time || null, place: datesDraft.place?.trim() || null }); }}>
+                <div className="dayMode" role="radiogroup" aria-label="Durata"><button type="button" role="radio" aria-checked={!range} className={!range ? 'on' : ''} onClick={() => setMulti(false)}>Un giorno</button><button type="button" role="radio" aria-checked={range} className={range ? 'on' : ''} onClick={() => setMulti(true)}>Più giorni</button></div>
+                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b, range ? {} : { atTime: datesDraft.time || null }); }}>
                   <label><span>{range ? 'Partenza' : 'Giorno'}</span><input type="date" value={datesDraft.a || ''} onChange={e => setDatesDraft(v => ({ ...v, a: e.target.value }))} /></label>
                   {range ? <label><span>Ritorno</span><input type="date" value={datesDraft.b || ''} min={datesDraft.a || undefined} onChange={e => setDatesDraft(v => ({ ...v, b: e.target.value }))} /></label>
                     : <label><span>Ora</span><input type="time" value={datesDraft.time || ''} onChange={e => setDatesDraft(v => ({ ...v, time: e.target.value }))} /></label>}
-                  <label className="dfWide"><span>Dove</span><input aria-label="Dove" placeholder={K?.placeHint || 'Dove'} maxLength={120} value={datesDraft.place || ''} onChange={e => setDatesDraft(v => ({ ...v, place: e.target.value }))} /></label>
                   <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDatesDraft(null)}>Annulla</button><button type="submit" className="pill small dark">{range ? 'Fissa le date' : 'Fissa'}</button></div>
                 </form>}
                 <div className="calHead"><button type="button" className="calNav" aria-label="Mese precedente" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><strong>{new Date(Y, M - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</strong><button type="button" className="calNav" aria-label="Mese successivo" onClick={() => shift(1)}><ChevronRight size={18} /></button></div>
@@ -2153,6 +2166,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 {!plan.starts_on && datesDraft === null && <button type="button" className="textlink planManual" onClick={() => setDatesDraft({ a: '', b: '', time: '', place: plan.place || '' })}>{range ? 'Avete già le date? Scrivile' : 'Avete già il giorno? Scrivilo'}</button>}
               </section>
 
+              <section className="planCard hueTerra" aria-labelledby="plan-props" id="sec-props">
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><Lightbulb size={18} /></span><div><h2 id="plan-props">Proposte</h2><small>Un locale, una meta, un'attività: proponete e votate</small></div></header>
+                {chosen.length > 0 && <ul className="propList chosen">{chosen.map(x => { const vs = votersOf(x.id); return <li key={x.id}><span className="prDone" aria-hidden="true"><Check size={15} /></span><span className="prText"><strong>{x.body}</strong><small>Deciso · {vs.length} {vs.length === 1 ? 'voto' : 'voti'}</small></span><button type="button" className="pill small outline" aria-label={`Riapri ${x.body}`} onClick={() => choose(x, false)}>Riapri</button></li>; })}</ul>}
+                {openProps.length > 0 && <ul className="propList">{openProps.map(x => { const vs = votersOf(x.id); const mine = vs.includes(api.me); const lead = x.n > 0 && x.n === topN; const canDel = x.created_by === api.me || isWorldOwner;
+                  return <li key={x.id} className={lead ? 'lead' : ''}>
+                    <button type="button" className={'prVote' + (mine ? ' on' : '')} aria-pressed={mine} aria-label={`${mine ? 'Togli il voto a' : 'Vota'} ${x.body}: ${x.n} ${x.n === 1 ? 'voto' : 'voti'}`} onClick={() => vote(x, !mine)}><ThumbsUp size={15} aria-hidden="true" /><b>{x.n}</b></button>
+                    <span className="prText"><strong>{x.body}</strong><span className="prBar" aria-hidden="true"><i style={{ width: `${(x.n / n) * 100}%` }} /></span><small>{lead ? (x.n === n ? 'Piace a tutti' : 'In testa') + ' · ' : ''}{vs.map(id => (id === api.me ? 'tu' : firstName(people.find(q => q.id === id)?.p) || '…')).join(', ') || 'Nessun voto'}</small></span>
+                    <button type="button" className={'pill small ' + (lead ? 'dark' : 'outline')} aria-label={`Decidi: ${x.body}`} onClick={() => choose(x, true)}>Decidi</button>
+                    {canDel && <button type="button" className="exDel" aria-label={`Togli la proposta ${x.body}`} onClick={async () => { await run(() => api.deleteSpaceProposal(x.id), 'Proposta tolta'); refreshSpace(); }}><X size={14} /></button>}
+                  </li>; })}</ul>}
+                <form className="propForm" onSubmit={addProposal}><input aria-label="Nuova proposta" placeholder="Un posto, un'idea, una meta…" maxLength={120} value={propDraft} onChange={e => setPropDraft(e.target.value)} enterKeyHint="send" /><button type="submit" className="pill small dark" disabled={busy || !propDraft.trim()}><Plus size={14} /> Proponi</button></form>
+              </section>
+
               <section className="planCard hueSky" aria-labelledby="plan-dates">
                 <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarCheck size={18} /></span><div><h2 id="plan-dates">Date da ricordare</h2><small>{dates.length ? `${dates.filter(d => d.day >= today).length} in arrivo · le vedete tutti` : 'Concerti, prenotazioni, scadenze: le vedete tutti'}</small></div>
                   {dateDraft === null && <button type="button" className="pill small outline" onClick={() => setDateDraft({ title: '', day: '', time: '' })}><Plus size={14} /> Aggiungi</button>}</header>
@@ -2166,7 +2192,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                   return <li key={d.id} className={n < 0 ? 'past' : n <= 7 ? 'near' : ''}><span className="dTile" aria-hidden="true"><b>{dd.getDate()}</b><small>{dd.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span><span className="dText"><strong>{d.title}</strong><small>{dd.toLocaleDateString('it-IT', { weekday: 'long' })}{hhmm(d.at_time) && ` · ${hhmm(d.at_time)}`} · {n < 0 ? 'passata' : n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`}</small></span>{canDel && <button type="button" className="exDel" aria-label={`Togli la data ${d.title}`} onClick={async () => { await run(() => api.deleteSpaceDate(d.id), 'Data tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
               </section>
 
-              <section className="planCard hueOchre" aria-labelledby="plan-budget">
+              <section className="planCard hueOchre" aria-labelledby="plan-budget" id="sec-budget">
                 <header className="pcHead"><span className="pcIcon" aria-hidden="true"><Wallet size={18} /></span><div><h2 id="plan-budget">Budget</h2><small>{budget ? `${euro(budget)} a persona · ${euro(total)} in ${n}` : 'Quanto pensa di spendere ognuno?'}</small></div>
                   {budget && budgetDraft === null && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(String(budget / 100))}>Cambia</button>}</header>
                 {(budgetDraft !== null || !budget) && <form className="budgetForm" onSubmit={e => { e.preventDefault(); saveBudget(); }}><label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Budget a persona in euro" placeholder="300" value={budgetDraft ?? ''} onChange={e => setBudgetDraft(e.target.value)} /><span className="perHead" aria-hidden="true">a persona</span></label><button type="submit" className="pill small dark">Fissa</button>{budgetDraft !== null && budget && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(null)}>Annulla</button>}</form>}
@@ -2174,7 +2200,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                   {budget && <div className="bmBar" role="progressbar" aria-label="Budget a persona speso" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((share / budget) * 100))}><i style={{ width: `${Math.min(100, (share / budget) * 100)}%` }} className={share > budget ? 'over' : ''} /></div>}
                   {spent > 0 && <small className="bmTotal">In tutto {euro(spent)}{total ? ` di ${euro(total)}` : ''} · {n} {n === 1 ? 'persona' : 'persone'}</small>}</div>
                 <form className="expForm" onSubmit={addExpense}>
-                  <input aria-label="Cosa avete pagato" placeholder={`Cosa? ${(K || kindOf('other')).spend}`} value={expDraft.title} maxLength={120} onChange={e => setExpDraft(v => ({ ...v, title: e.target.value }))} />
+                  <input aria-label="Cosa avete pagato" placeholder="Cosa? Es. Biglietti, Cena, Benzina" value={expDraft.title} maxLength={120} onChange={e => setExpDraft(v => ({ ...v, title: e.target.value }))} />
                   <label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Importo in euro" placeholder="0" value={expDraft.amount} onChange={e => setExpDraft(v => ({ ...v, amount: e.target.value }))} /></label>
                   <label className="payer"><span>Ha pagato</span><select aria-label="Chi ha pagato" value={expDraft.paidBy || api.me} onChange={e => setExpDraft(v => ({ ...v, paidBy: e.target.value }))}>{people.map(x => <option key={x.id} value={x.id}>{x.id === api.me ? 'Tu' : nameOf(x.p)}</option>)}</select></label>
                   <button type="submit" className="pill small dark" disabled={busy}><Plus size={15} /> Aggiungi spesa</button>

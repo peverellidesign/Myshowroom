@@ -3358,3 +3358,64 @@ header.rootHead .headMore{align-self:center}
 /* budget a persona */
 .moneyIn .perHead{flex:none;color:#8e8e93;font-size:13px;font-weight:500;white-space:nowrap}
 .bmTotal{display:block;margin-top:8px;font-size:12.5px;color:#6e6e73}
+
+/* =====================================================================
+   Spazio condiviso, più chiaro: sotto la copertina solo tre schede
+   leggere con una lineetta, le azioni stanno dove servono. */
+.app nav.spaceSeg[role="tablist"]{background:none!important;padding:0!important;margin:18px 0 20px;border-bottom:1px solid #ececef;border-radius:0!important;box-shadow:none!important}
+.app nav.spaceSeg .ssThumb{top:auto;bottom:-1px;left:0;height:2px;width:calc(100% / 3);border-radius:2px;background:#1d1d1f;transition:transform .32s cubic-bezier(.3,.1,.2,1)}
+.app nav.spaceSeg[role="tablist"] button[role="tab"]{height:46px;color:#8e8e93!important;font-size:15px;font-weight:500}
+.app nav.spaceSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#1d1d1f!important;font-weight:600}
+.app nav.spaceSeg .ssBadge{background:#007aff}
+.spacePage .heroMembers{cursor:pointer}
+.spacePage .spaceAddBtn{background:var(--btn-ink,#4a4a4e)!important;border-color:var(--btn-ink,#4a4a4e)!important;color:#fff!important}
+.spacePage .iconChip{width:38px;padding:0!important;justify-content:center}
+
+/* Il punto: il nome del piano e cosa è deciso */
+.planPoint{display:grid;gap:6px;padding:4px 2px 6px}
+.ppTitle{position:relative;display:flex;align-items:center}
+.ppTitle input{flex:1;min-width:0;font:inherit;font-size:26px;font-weight:700;letter-spacing:-.5px;color:#1d1d1f;border:0;background:none;padding:2px 28px 2px 0;border-bottom:1px solid transparent;border-radius:0;outline:none;transition:border-color .2s}
+.ppTitle input::placeholder{color:#c7c7cc}
+.ppTitle input:focus{border-bottom-color:#d1d1d6}
+.ppPen{position:absolute;right:2px;color:#aeaeb2;pointer-events:none}
+.ppSub{margin:0 0 8px;color:#6e6e73;font-size:14px}
+.ppSteps{list-style:none;margin:0;padding:0;border-radius:18px;box-shadow:inset 0 0 0 1px #ececef;overflow:hidden}
+.ppSteps li+li{border-top:1px solid #f0f0f2}
+.ppSteps button,.ppPlace{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:10px 14px;border:0;background:#fff;font:inherit;text-align:left;cursor:pointer;color:#1d1d1f}
+.ppSteps button:active{background:#f6f6f8}
+.ppMark{flex:0 0 22px;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #c7c7cc;display:grid;place-items:center;color:#fff;transition:background .25s,box-shadow .25s}
+.ppSteps li.done .ppMark{background:#34a853;box-shadow:none}
+.ppK{flex:0 0 72px;font-size:13px;font-weight:600;color:#6e6e73;text-transform:uppercase;letter-spacing:.04em}
+.ppV{flex:1;min-width:0;font-size:15px;color:#8e8e93;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppSteps li.done .ppV{color:#1d1d1f;font-weight:500}
+.ppPlace input{flex:1;min-width:0;font:inherit;font-size:15px;border:0;border-bottom:1px solid #d1d1d6;padding:4px 0;outline:none;background:none}
+
+/* un giorno / più giorni */
+.dayMode{display:inline-grid;grid-template-columns:1fr 1fr;justify-self:start;padding:3px;border-radius:12px;background:#f2f2f4}
+.dayMode button{height:32px;padding:0 14px;border:0;border-radius:9px;background:none;font:inherit;font-size:13.5px;color:#6e6e73;cursor:pointer;transition:background .2s,color .2s}
+.dayMode button.on{background:#fff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+
+/* proposte da votare */
+.propList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.propList li{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:#f7f7f9;transition:background .25s,box-shadow .25s}
+.propList li.lead{background:var(--hs,#fbf6f2);box-shadow:inset 0 0 0 1.5px var(--h2,#e9cfc2)}
+.propList.chosen li{background:#eef7ee;box-shadow:inset 0 0 0 1px #cfe6cf}
+.prVote{flex:0 0 auto;display:grid;justify-items:center;gap:1px;width:46px;height:50px;border:1px solid #d1d1d6;border-radius:13px;background:#fff;color:#6e6e73;font:inherit;cursor:pointer;transition:transform .15s,background .2s,color .2s,border-color .2s;align-content:center}
+.prVote b{font-size:13px;font-variant-numeric:tabular-nums}
+.prVote:active{transform:scale(.92)}
+.prVote.on{background:var(--btn-ink,#4a4a4e);border-color:var(--btn-ink,#4a4a4e);color:#fff}
+.prDone{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#34a853;color:#fff;display:grid;place-items:center}
+.prText{flex:1;min-width:0;display:grid;gap:4px}
+.prText strong{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prText small{font-size:12.5px;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prBar{height:4px;border-radius:2px;background:#e5e5ea;overflow:hidden}
+.prBar i{display:block;height:100%;border-radius:2px;background:var(--hi,#4a4a4e);transition:width .4s cubic-bezier(.3,.1,.2,1)}
+.propForm{display:flex;gap:8px}
+.propForm input{flex:1;min-width:0;font:inherit;font-size:15px;padding:0 12px;height:42px;border-radius:12px;border:1px solid #d1d1d6;background:#fff}
+.planStrip .psTitle{font-weight:600;color:#1d1d1f;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planPoint{grid-template-columns:minmax(0,1fr);min-width:0}
+.ppSteps,.ppSteps li,.ppTitle{min-width:0}
+.planCard{grid-template-columns:minmax(0,1fr)}
+.planCard>*{min-width:0}
+.propList li .pill{flex:none}
+@media (max-width:380px){.propList li{gap:8px}.prVote{width:42px}}

@@ -862,8 +862,13 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   // The plan: both mark the same three days next month, the best dates appear, Alice fixes them.
   await alice.getByRole('tab', { name: 'Piano' }).click();
   await bob.getByRole('tab', { name: 'Piano' }).click();
-  await alice.getByRole('radio', { name: /Viaggio/ }).click();
-  await toast(alice, 'Organizzate: viaggio');
+  // A free name, no fixed categories; a trip is «Più giorni».
+  await alice.getByLabel('Nome del piano').fill('Weekend a Kyoto');
+  await alice.getByLabel('Nome del piano').press('Enter');
+  await toast(alice, 'Nome del piano salvato');
+  await bob.getByLabel('Nome del piano').and(bob.locator('[value="Weekend a Kyoto"]')).waitFor({ timeout: 10000 });
+  await alice.getByRole('radio', { name: 'Più giorni' }).click();
+  await toast(alice, 'Più giorni');
   for (const page of [alice, bob]) {
     await page.getByRole('button', { name: 'Mese successivo' }).click();
     for (const k of [9, 10, 11]) { await page.locator('.calDay:not([disabled])').nth(k).click(); await page.waitForTimeout(150); }
@@ -896,16 +901,31 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   // The chat shows the plan at a glance.
   await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
   await bob.locator('.planStrip', { hasText: /200\s€ di 600\s€ a testa/ }).waitFor({ timeout: 10000 });
-  // Not only trips: a dinner has one day, a time and a place; and a date to remember, for everyone.
-  await alice.getByRole('radio', { name: /Cena/ }).click();
-  await toast(alice, 'Organizzate: cena');
-  await alice.getByRole('heading', { name: 'Quando ci vediamo?' }).waitFor();
+  // Any plan: a dinner on one day, at a time; the place decided together through proposals and votes.
+  await alice.getByRole('tab', { name: 'Piano' }).click();
+  await bob.getByRole('tab', { name: 'Piano' }).click();
+  await alice.getByLabel('Nome del piano').fill('Cena di venerdì');
+  await alice.getByLabel('Nome del piano').press('Enter');
+  await toast(alice, 'Nome del piano salvato');
+  await alice.getByRole('radio', { name: 'Un giorno' }).click();
+  await toast(alice, 'Un giorno');
   await alice.locator('.planCard.hueSage').getByRole('button', { name: 'Cambia' }).click();
   await alice.locator('.datesForm input[type=time]').fill('20:30');
-  await alice.getByLabel('Dove').fill('Trattoria da Gigi');
   await alice.locator('.datesForm').getByRole('button', { name: 'Fissa' }).click();
   await toast(alice, 'Data fissata');
-  await alice.locator('.pcHead small', { hasText: /alle 20:30.*Trattoria da Gigi/ }).waitFor();
+  await alice.locator('.pcHead small', { hasText: /alle 20:30/ }).waitFor();
+  for (const idea of ['Trattoria da Gigi', 'Sushi Zen']) { await alice.getByLabel('Nuova proposta').fill(idea); await alice.getByRole('button', { name: 'Proponi' }).click(); await toast(alice, 'Proposta aggiunta'); }
+  await bob.getByRole('button', { name: /^Vota Trattoria da Gigi/ }).click({ timeout: 10000 });
+  await alice.locator('.propList li.lead', { hasText: 'Trattoria da Gigi' }).waitFor({ timeout: 10000 });
+  await alice.locator('.propList li.lead', { hasText: 'Piace a tutti' }).waitFor();
+  await shot(alice, '14e-plan-props');
+  await alice.getByRole('button', { name: 'Decidi: Trattoria da Gigi' }).click();
+  await toast(alice, 'Deciso');
+  await bob.locator('.ppSteps li.done', { hasText: 'Trattoria da Gigi' }).waitFor({ timeout: 10000 });
+  await alice.locator('.ppSteps').getByRole('button', { name: /^Dove/ }).click();
+  await alice.locator('.ppPlace input').fill('Via Roma 3, Firenze');
+  await alice.locator('.ppPlace input').press('Enter');
+  await toast(alice, 'Luogo deciso');
   await alice.locator('.planCard.hueSky').getByRole('button', { name: 'Aggiungi' }).click();
   await alice.getByLabel('Cosa ricordare').fill('Biglietti del concerto in vendita');
   const soon = new Date(Date.now() + 3 * 864e5); const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
@@ -914,7 +934,8 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await toast(alice, 'Data salvata');
   await alice.locator('.dateList li', { hasText: 'tra 3 giorni' }).waitFor();
   await shot(alice, '14e-plan-dinner');
-  await bob.locator('.planStrip', { hasText: '🍽️' }).waitFor({ timeout: 10000 });
+  await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
+  await bob.locator('.planStrip', { hasText: 'Cena di venerdì' }).waitFor({ timeout: 10000 });
   await bob.locator('.planStrip', { hasText: /Biglietti del con/ }).waitFor({ timeout: 10000 });
 });
 

@@ -78,6 +78,26 @@ test('group chat, dates, budget, expenses, availability: members only', async ()
   assert.equal(dinner.kind, 'dinner'); assert.equal(dinner.place, 'Trattoria da Gigi'); assert.equal(String(dinner.at_time).slice(0, 5), '20:30');
   assert.ok((await ada.client.rpc('save_world_plan', { p_world: w.id, p_kind: 'party', p_budget_cents: null, p_starts_on: null, p_ends_on: null, p_at_time: null, p_place: null })).error, 'bad kind');
   assert.ok((await cleo.client.rpc('save_world_plan', { p_world: w.id, p_kind: 'concert', p_budget_cents: null, p_starts_on: null, p_ends_on: null, p_at_time: null, p_place: null })).error, 'strangers cannot plan');
+  // A free name and the decisions taken together: proposals, votes, a choice.
+  const gp = ok(await ada.client.rpc('save_group_plan', { p_world: w.id, p_title: '  Cena di venerdì ', p_multi: false, p_budget_cents: 3000, p_starts_on: '2027-05-12', p_ends_on: '2027-05-20', p_at_time: '20:30', p_place: null }));
+  assert.equal(gp.title, 'Cena di venerdì'); assert.equal(gp.ends_on, gp.starts_on, 'one day is one day');
+  assert.ok((await cleo.client.rpc('save_group_plan', { p_world: w.id, p_title: 'x', p_multi: true, p_budget_cents: null, p_starts_on: null, p_ends_on: null, p_at_time: null, p_place: null })).error);
+  const pr = ok(await ada.client.rpc('add_world_proposal', { p_world: w.id, p_body: 'Trattoria da Gigi' }));
+  ok(await ben.client.rpc('vote_world_proposal', { p_id: pr, p_on: true }));
+  ok(await ben.client.rpc('vote_world_proposal', { p_id: pr, p_on: true }));
+  assert.equal(ok(await ben.client.from('world_votes').select('*').eq('proposal_id', pr)).length, 2, 'the author votes for it, one vote each');
+  assert.equal(ok(await cleo.client.from('world_proposals').select('*').eq('world_id', w.id)).length, 0);
+  assert.equal(ok(await cleo.client.from('world_votes').select('*').eq('world_id', w.id)).length, 0);
+  assert.ok((await cleo.client.rpc('vote_world_proposal', { p_id: pr, p_on: true })).error);
+  assert.ok((await cleo.client.rpc('add_world_proposal', { p_world: w.id, p_body: 'x' })).error);
+  assert.ok((await ada.client.rpc('add_world_proposal', { p_world: w.id, p_body: '   ' })).error);
+  assert.ok((await ben.client.from('world_votes').insert({ proposal_id: pr, user_id: ada.id, world_id: w.id })).error, 'no direct votes');
+  ok(await ben.client.rpc('choose_world_proposal', { p_id: pr, p_on: true }));
+  assert.ok(ok(await ada.client.from('world_proposals').select('chosen_at').eq('id', pr).single()).chosen_at);
+  assert.ok((await cleo.client.rpc('choose_world_proposal', { p_id: pr, p_on: false })).error);
+  assert.ok((await ben.client.rpc('delete_world_proposal', { p_id: pr })).error, 'only the author or the owner removes it');
+  ok(await ben.client.rpc('vote_world_proposal', { p_id: pr, p_on: false }));
+  ok(await ada.client.rpc('delete_world_proposal', { p_id: pr }));
   // Dates to remember: members add and see them, strangers neither; only the author or the owner removes one.
   const d1 = ok(await ben.client.rpc('add_world_date', { p_world: w.id, p_title: 'Concerto', p_day: '2027-06-01', p_at_time: '21:00' }));
   assert.equal(ok(await ada.client.from('world_dates').select('*').eq('world_id', w.id)).length, 1);
