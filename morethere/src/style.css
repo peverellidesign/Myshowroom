@@ -2927,3 +2927,24 @@ header.rootHead .headMore{align-self:center}
 .cOccEmoji{font-size:20px}
 @media (hover:hover){.cOcc:hover{background:#f7f7f9}.cAll:hover{border-color:#86868b}}
 .cRail{scroll-padding-inline:20px}
+
+/* Circle: Amici · Spazi · Occasioni nella stessa pagina */
+.circleSeg{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);margin:6px 0 18px;padding:4px;border-radius:15px;background:#f2f2f4;box-shadow:0 0 0 6px #fff}
+.csThumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:11px;background:var(--btn-ink,#4a4a4e);box-shadow:0 2px 8px -3px rgba(0,0,0,.35);transform:translateX(calc(var(--i) * 100%));transition:transform .34s cubic-bezier(.3,.8,.3,1)}
+.circleSeg button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:none;border-radius:11px;font:inherit;font-size:15px;color:#3a3a3c;cursor:pointer;transition:color .25s ease}
+.circleSeg button.on{color:#fff;font-weight:600}
+.csN{font-size:12.5px;font-weight:600;color:#8e8e93;font-variant-numeric:tabular-nums;transition:color .25s ease}
+.circleSeg button.on .csN{color:rgba(255,255,255,.7)}
+.csDot{position:absolute;top:8px;right:12%;width:8px;height:8px;border-radius:50%;background:#007aff;box-shadow:0 0 0 2px #f2f2f4}
+.circleSeg button.on .csDot{box-shadow:0 0 0 2px var(--btn-ink,#4a4a4e)}
+.circlePane{animation:paneIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.csThumb{transition:none}.circlePane{animation:none}}
+.circleSeg>button{border:0!important;background:none!important;box-shadow:none!important;padding:0 6px!important;min-height:44px!important;height:auto!important;border-radius:11px!important;margin:0!important;width:auto!important;color:#3a3a3c!important;transform:none!important}
+.circleSeg>button.on{color:#fff!important}
+.circleSeg>button:active{background:rgba(0,0,0,.04)!important}
+.circleSeg>button.on:active{background:none!important}
+.app nav.circleSeg[role="tablist"]{display:grid!important;grid-template-columns:repeat(3,1fr);gap:0!important;padding:4px!important;background:#f2f2f4!important;border-radius:15px!important;box-shadow:0 0 0 6px #fff!important;flex-wrap:nowrap}
+.app nav.circleSeg[role="tablist"] button[role="tab"]{flex:1 1 auto!important;border:0!important;background:none!important;box-shadow:none!important;padding:0 6px!important;min-height:44px!important;border-radius:11px!important;color:#3a3a3c!important;font-weight:400;transform:none!important}
+.app nav.circleSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#fff!important;font-weight:600;background:none!important}
+@media (hover:hover){.app nav.circleSeg[role="tablist"] button[role="tab"]:not([aria-selected="true"]):hover{background:rgba(0,0,0,.04)!important;color:#1d1d1f!important}}

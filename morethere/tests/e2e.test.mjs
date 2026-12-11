@@ -46,11 +46,11 @@ const shot = async (page, name) => {
 const turnOn = async (page, text) => { const t = page.locator('.toggle', { hasText: text }); if (!(await t.locator('input').isChecked())) await t.click(); };
 // Your Circle → I tuoi amici → a friend.
 const openFriendPage = async (page, name) => {
-  await page.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await page.getByRole('tab', { name: /^I tuoi amici/ }).click();
   await page.locator('.friendRow', { hasText: name }).first().click();
 };
 // Your Circle → Occasioni e regali (no longer a tab of its own).
-const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('button', { name: /^Occasioni e regali/ }).click(); await page.locator('main.giftsPage').first().waitFor(); };
+const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('tab', { name: /^Occasioni e regali/ }).click(); await page.locator('.giftsPage').first().waitFor(); };
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 10000 });
 const close = async page => {
   const exit = page.getByRole('button', { name: 'Chiudi procedura', exact: true });
@@ -365,8 +365,8 @@ test('More of me without anyone yet: add a person right there, by invite link', 
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await noWorld(alice);
   // One page: friends, spaces and occasions, each one tap away.
-  const door = alice.getByRole('button', { name: /^I tuoi amici/ });
-  await alice.getByRole('button', { name: 'More of us: nuovo spazio condiviso' }).waitFor();
+  const door = alice.getByRole('tab', { name: /^I tuoi amici/ });
+  await alice.getByRole('tab', { name: /^Occasioni e regali/ }).waitFor();
   await shot(alice, '09-circle-press');
   // Adding a friend lives in Amici.
   await door.click();
@@ -389,7 +389,7 @@ test('More of me without anyone yet: add a person right there, by invite link', 
   await shot(bob, '05-invite');
   await bob.getByRole('button', { name: 'Accetta' }).click();
   await toast(bob, 'Ora siete connessi');
-  await bob.getByRole('button', { name: /^I tuoi amici: 1/ }).waitFor();
+  await bob.getByRole('tab', { name: /^I tuoi amici: 1/ }).waitFor();
 
   // Reusing the link fails.
   await bob.goto(link);
@@ -444,7 +444,7 @@ test('revoking access is immediate', async () => {
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.getByRole('button', { name: 'Torna a Your Circle' }).click();
-  await alice.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await alice.getByRole('tab', { name: /^I tuoi amici/ }).click();
   await alice.getByRole('button', { name: /Cosa vedono di te/ }).click();
   await shot(alice, '06b-more-of-me-list');
   await alice.getByRole('button', { name: /^Bob Test: Vede Viaggi/ }).click();
@@ -660,12 +660,11 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   const backArrow = alice.getByRole('button', { name: /^Indietro/ });
   await alice.getByRole('button', { name: 'Indietro · Bob' }).click();
   await alice.getByRole('heading', { name: 'Bob Test', exact: true }).waitFor();
-  assert.equal(await backArrow.getAttribute('aria-label'), 'Indietro · Amici');
-  await backArrow.click();
-  await alice.getByLabel('Cerca tra i tuoi amici').waitFor();
+  // Friends live inside the Circle page now: back goes straight there, on «Amici».
   assert.equal(await backArrow.getAttribute('aria-label'), 'Indietro · Circle');
   await backArrow.click();
-  await alice.getByRole('button', { name: /^I tuoi amici/ }).waitFor();
+  await alice.getByLabel('Cerca tra i tuoi amici').waitFor();
+  await alice.getByRole('tab', { name: /^I tuoi amici/, selected: true }).waitFor();
   assert.equal(await backArrow.count(), 0, 'Circle is a section: no back arrow');
   await alice.getByRole('button', { name: 'Le mie scoperte' }).click();
   await alice.getByLabel('Cerca o incolla un link').waitFor();
@@ -682,9 +681,9 @@ test('More of us: as many shared spaces as you like, started from a person', asy
 
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /^Spazi condivisi/ }).waitFor();
+  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).waitFor();
   await shot(bob, '09b-circle-spaces-entry');
-  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await shot(bob, '09c-spaces-page');
   await bob.locator('.person', { hasText: 'Japan 2027' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Benvenuto nel vostro spazio');
@@ -703,9 +702,10 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.goto(APP);
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   // The spaces entry fans out the covers of the spaces.
-  await alice.locator('.cSpace .cArt img').first().waitFor({ timeout: 10000 });
+  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await alice.locator('.spaceCard img').first().waitFor({ timeout: 10000 });
   await shot(alice, '09d-circle-with-spaces');
-  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
   await shot(alice, '09e-spaces-list');
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
@@ -772,14 +772,14 @@ test('from a discovery straight into a shared space', async () => {
   await bob.goto(APP);
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Idea segreta' }).first().waitFor({ timeout: 10000 });
 
   // Straight into the space from outside the collection: a TikTok and a note.
   // Shared spaces live in Your Circle, under your friends.
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await alice.getByRole('button', { name: /Japan 2027/ }).click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
@@ -990,7 +990,7 @@ test('profile: edit, export data, sign out', async () => {
   const bob = people.bob.page;
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('button', { name: /^I tuoi amici/ }).click();
+  await bob.getByRole('tab', { name: /^I tuoi amici/ }).click();
   await bob.locator('.friendRow', { hasText: 'Alice' }).locator('img.faceImg').waitFor({ timeout: 10000 });
   // Faces load lazily: wait for the image to finish loading, then check it.
   const loaded = await bob.locator('.friendRow', { hasText: 'Alice' }).locator('img.faceImg').evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(img.naturalWidth > 0)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); }));
