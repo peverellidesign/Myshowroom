@@ -89,7 +89,7 @@ before(async () => {
   });
   await new Promise(r => pageServer.listen(0, '127.0.0.1', r));
   pageUrl = `http://127.0.0.1:${pageServer.address().port}/trattoria`;
-  browser = await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  browser = await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   for (const n of Object.keys(people)) {
     ctx[n] = await browser.newContext({ viewport: { width: Number(process.env.VW || 390), height: Number(process.env.VH || 844) }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] });
     // Trasferisci a AI opens Claude or ChatGPT in a new window: record where, offline.
@@ -297,9 +297,9 @@ test('drag and drop: your own order, kept on every device', async () => {
   if (await book.count()) {
     const before = await book.locator(':scope > .rediscover .rdTitle').textContent();
     // Freeze the turn a third of the way, for the picture.
-    const freeze = await page.addStyleTag({ content: '.rdLeaf,.rdFace::after,.rdHalf::after{animation-play-state:paused!important;animation-delay:-.24s!important}' });
+    const freeze = await page.addStyleTag({ content: '.rdPage,.rdGloss,.rdCast,.rdBook>.rediscover{animation-play-state:paused!important;animation-delay:-.2s!important}' });
     await book.getByRole('button', { name: "Sfoglia: un'altra scoperta" }).click();
-    await page.locator('.rdBook.flipping .rdLeaf').waitFor();
+    await page.locator('.rdBook.flipping .rdPage').waitFor();
     await book.screenshot({ path: SHOTS ? `${SHOTS}/05d-flip.png` : undefined });
     await freeze.evaluate(el => el.remove());
     await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
@@ -638,6 +638,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 15000 });
   await alice.locator('.msg.them .voiceNote:not(.loading)').waitFor({ timeout: 15000 });
   await alice.getByRole('button', { name: /^Ascolta il messaggio vocale/ }).waitFor();
+  // It really plays: the received voice note starts and its time runs.
+  await alice.getByRole('button', { name: /^Ascolta il messaggio vocale/ }).first().click();
+  await alice.waitForFunction(() => { const a = document.querySelector('.msg.them audio.vnAudio'); return a && (a.currentTime > 0.2 || a.ended); }, null, { timeout: 10000 });
+  assert.equal(await alice.locator('.msg.them .vnTime', { hasText: 'Non si apre' }).count(), 0);
   await shot(alice, '09d3-voice-sheet');
   // The bin throws a recording away.
   await bob.getByRole('button', { name: 'Registra un messaggio vocale' }).click();

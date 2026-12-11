@@ -126,13 +126,21 @@ function AudioNote({ url, ms, seed = '' }) {
   const [len, setLen] = useState(ms || 0);
   const bars = useMemo(() => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Array.from({ length: 28 }, (_, k) => { h = (h * 1103515245 + 12345) >>> 0; const env = Math.sin(Math.PI * (k + .5) / 28); return Math.round(22 + 78 * (.35 + .65 * env) * (.45 + (h % 1000) / 1800)); }); }, [seed]);
   useEffect(() => () => ref.current?.pause(), []);
-  const toggle = () => { const a = ref.current; if (!a || !url) return; if (a.paused) { document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); a.play().catch(() => {}); } else a.pause(); };
+  const [err, setErr] = useState(false);
+  const local = useRef(null);
+  useEffect(() => () => { if (local.current) URL.revokeObjectURL(local.current); }, []);
+  // Safari can refuse a signed link or a range request: then play a local copy of the file.
+  const viaBlob = async (a, play = true) => { const r = await fetch(url); if (!r.ok) throw new Error('fetch'); const b = await r.blob(); const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase(); const type = b.type && b.type !== 'application/octet-stream' ? b.type : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm'; local.current = URL.createObjectURL(new Blob([b], { type })); a.src = local.current; a.load(); if (play) await a.play(); };
+  const toggle = async () => { const a = ref.current; if (!a || !url) return; if (!a.paused) return a.pause();
+    document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); setErr(false);
+    try { if (a.readyState === 0) a.load(); await a.play(); }
+    catch (e) { if (e?.name === 'NotAllowedError') return; try { if (!local.current) await viaBlob(a); else throw e; } catch { setErr(true); } } };
   const pct = len ? Math.min(1, at / len) : 0;
   return <div className={'voiceNote' + (on ? ' playing' : '') + (url ? '' : ' loading')}>
     <button type="button" className="vnPlay" aria-label={on ? 'Pausa' : `Ascolta il messaggio vocale, ${fmtSecs(len)}`} onClick={toggle} disabled={!url}>{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
     <span className="vnWave" aria-hidden="true" onClick={e => { const a = ref.current; if (!a || !len) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * (len / 1000); setAt(a.currentTime * 1000); }}>{bars.map((h, k) => <i key={k} style={{ height: `${h}%` }} className={k / bars.length < pct ? 'done' : ''} />)}</span>
-    <span className="vnTime">{fmtSecs(on || at ? at : len)}</span>
-    {url && <audio ref={ref} className="vnAudio" src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
+    <span className="vnTime">{err ? 'Non si apre' : fmtSecs(on || at ? at : len)}</span>
+    {url && <audio ref={ref} className="vnAudio" src={url} preload="auto" playsInline onError={() => { const a = ref.current; if (a && !local.current && url && !url.startsWith('blob:')) viaBlob(a, false).catch(() => setErr(true)); }} onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
   </div>;
 }
 
@@ -1305,14 +1313,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch { return toast('Il microfono è spento per morethere: consentilo nelle impostazioni del browser'); }
-    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
     let ctx, raf; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.frequencyBinCount);
       const tick = () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); setRec(r => r && { ...r, level: m / 128, levels: [...r.levels.slice(-23), m / 128] }); raf = requestAnimationFrame(tick); }; tick(); } catch { /* the meter is a nicety */ }
     const start = Date.now();
     recRef.current = { mr, stream, chunks, start, target, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); } };
-    mr.start(250); setRec({ start, level: 0, levels: [], now: start });
+    mr.start(); setRec({ start, level: 0, levels: [], now: start });
   };
   const stopRec = (send) => {
     const r = recRef.current; if (!r) return; recRef.current = null; setRec(null);
@@ -1822,10 +1830,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <div className="chips quick"><button className="chip filtersBtn" aria-haspopup="dialog" onClick={() => setShowFilters(true)}><SlidersHorizontal size={15} /> Filtri{activeChips.length > 0 && <span className="filterCount" aria-label={activeChips.length === 1 ? '1 filtro attivo' : `${activeChips.length} filtri attivi`}>{activeChips.length}</span>}</button>{activeChips.map(c => <button key={c.key} className="chip active activePill" aria-label={`Togli il filtro ${c.label}`} onClick={() => toggleFilter(c.key)}>{c.label} <X size={14} /></button>)}{activeChips.length > 1 && <button className="chip clearFilters" onClick={() => setFilters([])}>Azzera</button>}{items.length > 1 && <button className={'chip gatherBtn' + (picking ? ' on' : '')} aria-label={picking ? 'Annulla la scelta' : 'Organizza: scegli le scoperte da raccogliere'} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? <><X size={15} /> Annulla</> : <><Layers size={15} /> Organizza</>}</button>}</div>
       {activeCollection && <div className="collectionTools"><button className="textlink" onClick={() => setCollectionDialog({ id: activeCollection.id, name: activeCollection.name })}><Pencil size={13} /> Rinomina</button><button className="textlink" onClick={() => startAI({ collection: activeCollection.name })}><MessageSquareShare size={13} /> Trasferisci a AI</button><button className="textlink danger" onClick={deleteCollection}><Trash2 size={13} /> Elimina raccolta</button></div>}{rediscover && filter === 'Tutti' && !entry.trim() && !activeCollection && (() => {
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next memory.
-        const turn = dir => { if (rdFlip) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: rediscover, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 720); } setRediscoverN(n => n + dir); };
+        const turn = dir => { if (rdFlip) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: rediscover, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } setRediscoverN(n => n + dir); };
         const card = (r, ghost) => { const img = photoUrls[r.image_path]; const host = r.url ? hostOf(r.url).replace(/^www\./, '') : ''; const open = () => { setSelected(r); setEdit(null); setScreen('detail'); };
           return <section className={'rediscover ' + hueFor(r.title) + (img ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Te lo ricordi?'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
-          <button type="button" className="rdMedia" aria-label={`Apri ${r.title}`} onClick={open}>{img ? <Photo url={img} /> : <span className="rdArt" aria-hidden="true"><b>{(r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</button>
+          <button type="button" className="rdMedia" aria-label={`Apri ${r.title}`} onClick={open}>{img ? (ghost ? <img src={img} alt="" decoding="sync" /> : <Photo url={img} />) : <span className="rdArt" aria-hidden="true"><b>{(r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</button>
           <div className="rdBody">
             <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> Te lo ricordi?</em>
             <button type="button" className="rdTitle" onClick={open}>{r.title}</button>
@@ -1837,14 +1845,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </div>
         </section>; };
         const f = rdFlip;
+        // A page of a book: forward, the current memory turns on its left edge and uncovers the next;
+        // back, the previous one comes back from the left and lands on top.
         return <div className={'rdBook' + (f ? ' flipping ' + (f.dir > 0 ? 'fwd' : 'bwd') : '')}
           onTouchStart={e => { rdTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-          onTouchEnd={e => { const t = rdTouch.current; rdTouch.current = null; if (!t) return; const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y; if (Math.abs(dy) > 46 && Math.abs(dy) > Math.abs(dx) * 1.3) turn(dy < 0 ? 1 : -1); }}>
+          onTouchEnd={e => { const t = rdTouch.current; rdTouch.current = null; if (!t) return; const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) turn(dx < 0 ? 1 : -1); }}>
           {card(rediscover)}
-          {f && <div key={f.k} className="rdPages" aria-hidden="true">
-            <div className="rdHalf rdTop">{card(f.dir > 0 ? f.from : rediscover, true)}</div>
-            <div className="rdHalf rdBottom">{card(f.dir > 0 ? rediscover : f.from, true)}</div>
-            <div className="rdLeaf"><div className="rdFace rdFront">{card(f.from, true)}</div><div className="rdFace rdBack">{card(rediscover, true)}</div></div>
+          {f && <i key={`c${f.k}`} className="rdCast" aria-hidden="true" />}
+          {f && <div key={f.k} className="rdTurn" aria-hidden="true">
+            {f.dir < 0 && <div className="rdUnder">{card(f.from, true)}</div>}
+            <div className="rdPage">
+              <div className="rdFace rdFront">{card(f.dir > 0 ? f.from : rediscover, true)}<i className="rdGloss" /></div>
+              <div className="rdFace rdBack"><i className="rdPaper" /></div>
+            </div>
           </div>}
         </div>; })()}{gatherHint && filter === 'Tutti' && !picking && !entry.trim() && <section className="gatherHint" aria-label="Suggerimento"><div className="ghTiles" aria-hidden="true">{gatherHint.items.slice(0, 3).map(i => <span key={i.id} className={'ghTile ' + hueFor(i.title)}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : (i.title[0] || '?').toUpperCase()}</span>)}</div><div className="ghText"><strong>Hai salvato {gatherHint.phrase}</strong><small>{collections.some(c => c.toLowerCase() === gatherHint.name.toLowerCase()) ? `Spostali nella raccolta «${gatherHint.name}».` : `Organizzali in una raccolta «${gatherHint.name}».`}</small></div><div className="ghActions"><button className="pill dark" disabled={busy} onClick={() => gatherInto(gatherHint.name, gatherHint.items.map(i => i.id))}>Organizza</button><button className="ghLater" aria-label="Non ora" onClick={() => dismissGather(gatherHint.name)}><X size={16} /></button></div></section>}<div className="sectionRow"><div className="sectionTop"><div className="sectionLabel">{picking ? 'Scegli le scoperte' : activeChips.length === 1 ? activeChips[0].label : activeChips.length > 1 ? activeChips.map(c => c.label).join(' · ') : 'La tua raccolta'}{!picking && activeChips.length > 0 && <small className="filterNote">{activeChips.length > 1 ? `${activeChips.length} filtri` : filter.startsWith('tema:') ? 'Tema' : filter.startsWith('fonte:') ? 'Fonte' : 'Raccolta'} · {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</small>}</div></div></div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className="shelf"><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}`}><span className={'shelfDot ' + hueFor(sh.name)} aria-hidden="true" /><h3>{sh.name}</h3><span className="count">{sh.items.length}</span><span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span></button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{groupBy === 'collection' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><div className="shelfRow cards">{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</div></SortableContext> : <div className="shelfRow cards">{sh.items.map(i => renderCard(i))}</div>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Il tuo mondo comincia da qui', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
 

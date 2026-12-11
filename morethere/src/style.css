@@ -3320,40 +3320,39 @@ header.rootHead .headMore{align-self:center}
 .planKinds,.pkRow{min-width:0;max-width:calc(100% + 32px)}
 .planKinds{max-width:100%}
 
-/* «Te lo ricordi?» si sfoglia come la pagina di un libro: la metà inferiore
-   si solleva sulla piega, passa sopra e scopre il ricordo successivo. */
-.rdBook{position:relative;margin:4px 0 22px;perspective:1400px;touch-action:pan-x pinch-zoom}
+/* «Te lo ricordi?» si sfoglia come la pagina di un libro: il ricordo gira sul
+   suo bordo sinistro, la carta prende luce e ombra, sotto compare il successivo. */
+.rdBook{position:relative;margin:4px 0 22px;perspective:1800px;perspective-origin:0 50%;touch-action:pan-y pinch-zoom}
 .rdBook .rediscover{margin:0!important}
-.rdBook.flipping>.rediscover{visibility:hidden}
-.rdPages{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
-.rdHalf,.rdFace{position:absolute;inset:0}
-.rdHalf>.rediscover,.rdFace>.rediscover{height:100%;box-sizing:border-box}
-.rdTop{clip-path:inset(0 0 50% 0)}
-.rdBottom{clip-path:inset(50% 0 0 0)}
-.rdLeaf{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 50%;will-change:transform}
+.rdTurn{position:absolute;top:0;left:0;right:0;pointer-events:none;transform-style:preserve-3d;z-index:2}
+.rdUnder,.rdFace{position:absolute;top:0;left:0;right:0;border-radius:26px;overflow:hidden}
+.rdFront{position:relative}
+.rdBack{bottom:0}
+.rdUnder>.rediscover,.rdFace>.rediscover{animation:none!important}
+.rdBook.bwd>.rediscover{visibility:hidden}
+.rdPage{position:relative;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
 .rdFace{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.fwd .rdFront{clip-path:inset(50% 0 0 0)}
-.fwd .rdBack{clip-path:inset(0 0 50% 0);transform:rotateX(180deg)}
-.bwd .rdFront{clip-path:inset(0 0 50% 0)}
-.bwd .rdBack{clip-path:inset(50% 0 0 0);transform:rotateX(180deg)}
-.fwd .rdLeaf{animation:rdTurnFwd .7s cubic-bezier(.45,.05,.2,1) both}
-.bwd .rdLeaf{animation:rdTurnBwd .7s cubic-bezier(.45,.05,.2,1) both}
-@keyframes rdTurnFwd{from{transform:rotateX(0)}to{transform:rotateX(180deg)}}
-@keyframes rdTurnBwd{from{transform:rotateX(0)}to{transform:rotateX(-180deg)}}
-/* paper light: the page darkens as it lifts, the half below catches its shadow */
-.rdFace::after,.rdHalf::after{content:"";position:absolute;inset:0;border-radius:26px;pointer-events:none;opacity:0}
-.fwd .rdFront::after{background:linear-gradient(to bottom,rgba(0,0,0,.28),rgba(0,0,0,0) 60%);animation:rdShadeOut .7s ease-in both}
-.fwd .rdBack::after{background:linear-gradient(to top,rgba(0,0,0,.22),rgba(0,0,0,0) 60%);animation:rdShadeIn .7s ease-out both}
-.fwd .rdBottom::after{background:linear-gradient(to bottom,rgba(0,0,0,.22),rgba(0,0,0,0) 45%);animation:rdShadeIn .7s ease-out both}
-.bwd .rdFront::after{background:linear-gradient(to top,rgba(0,0,0,.28),rgba(0,0,0,0) 60%);animation:rdShadeOut .7s ease-in both}
-.bwd .rdBack::after{background:linear-gradient(to bottom,rgba(0,0,0,.22),rgba(0,0,0,0) 60%);animation:rdShadeIn .7s ease-out both}
-.bwd .rdTop::after{background:linear-gradient(to top,rgba(0,0,0,.22),rgba(0,0,0,0) 45%);animation:rdShadeIn .7s ease-out both}
-@keyframes rdShadeOut{0%{opacity:0}50%{opacity:1}100%{opacity:1}}
-@keyframes rdShadeIn{0%{opacity:1}50%{opacity:1}100%{opacity:0}}
-/* the fold: a hairline across the middle while it turns */
-.rdPages::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:1px;background:rgba(0,0,0,.08);transform:translateZ(1px)}
-.rdLeaf .rediscover{box-shadow:0 1px 0 rgba(0,0,0,.04)}
-@media (prefers-reduced-motion:reduce){.rdPages{display:none}.rdBook.flipping>.rediscover{visibility:visible}}
+.rdBack{transform:rotateY(180deg)}
+/* the back of the page: plain paper, a little warm, lit from the spine */
+.rdPaper{position:absolute;inset:0;background:linear-gradient(90deg,#f3f1ec 0%,#fbfaf7 55%,#efece6 100%)}
+/* light running across the page as it bends */
+.rdGloss{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 40%,rgba(255,255,255,.32) 70%,rgba(0,0,0,.18) 100%)}
+/* the shadow the page casts on the memory below */
+.rdCast{position:absolute;inset:0;z-index:1;border-radius:26px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(0,0,0,.26) 0%,rgba(0,0,0,.08) 35%,rgba(0,0,0,0) 70%)}
+.fwd .rdPage{animation:rdPageFwd .86s cubic-bezier(.5,.08,.28,1) both}
+.fwd .rdGloss{animation:rdGloss .86s ease-in-out both}
+.fwd>.rdCast{animation:rdCastFwd .86s ease-out both}
+.fwd>.rediscover{animation:rdRise .86s cubic-bezier(.3,.1,.2,1) both!important}
+.bwd .rdPage{animation:rdPageBwd .86s cubic-bezier(.4,.05,.3,1) both}
+.bwd .rdGloss{animation:rdGloss .86s ease-in-out reverse both}
+.bwd>.rdCast{animation:rdCastBwd .86s ease-in both}
+@keyframes rdPageFwd{from{transform:rotateY(0)}to{transform:rotateY(-180deg)}}
+@keyframes rdPageBwd{from{transform:rotateY(-180deg)}to{transform:rotateY(0)}}
+@keyframes rdGloss{0%{opacity:0}45%{opacity:1}60%{opacity:.6}100%{opacity:0}}
+@keyframes rdCastFwd{0%{opacity:.9}50%{opacity:.6}100%{opacity:0}}
+@keyframes rdCastBwd{0%{opacity:0}50%{opacity:.6}100%{opacity:.0}}
+@keyframes rdRise{0%{transform:scale(.975);filter:brightness(.94)}100%{transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.rdTurn{display:none}.rdBook.bwd>.rediscover{visibility:visible}.fwd>.rediscover{animation:none!important}}
 
 /* budget a persona */
 .moneyIn .perHead{flex:none;color:#8e8e93;font-size:13px;font-weight:500;white-space:nowrap}
