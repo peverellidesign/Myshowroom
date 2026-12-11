@@ -89,9 +89,9 @@ before(async () => {
   });
   await new Promise(r => pageServer.listen(0, '127.0.0.1', r));
   pageUrl = `http://127.0.0.1:${pageServer.address().port}/trattoria`;
-  browser = await playwright.chromium.launch();
+  browser = await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   for (const n of Object.keys(people)) {
-    ctx[n] = await browser.newContext({ viewport: { width: Number(process.env.VW || 390), height: Number(process.env.VH || 844) }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write'] });
+    ctx[n] = await browser.newContext({ viewport: { width: Number(process.env.VW || 390), height: Number(process.env.VH || 844) }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] });
     // Trasferisci a AI opens Claude or ChatGPT in a new window: record where, offline.
     await ctx[n].addInitScript(() => { window.open = u => { window.__opened = String(u); return {}; }; });
     people[n].page = await ctx[n].newPage();
@@ -589,6 +589,44 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByLabel('Scrivi un messaggio').press('Enter');
   await bob.locator('.msg.me .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor();
   await alice.locator('.msg.them .bubble', { hasText: 'Ciao Alice, grazie!' }).waitFor({ timeout: 10000 });
+  // A photo from the phone's library: Bob sees it at once, Alice gets it live and opens it full screen.
+  await bob.getByRole('button', { name: 'Manda una foto' }).click();
+  const photoSheet = bob.getByRole('dialog', { name: 'Manda una foto' });
+  await shot(bob, '09d0-photo-sheet');
+  const [chooser] = await Promise.all([bob.waitForEvent('filechooser'), photoSheet.getByRole('button', { name: 'Scegli dalla libreria' }).click()]);
+  assert.equal(chooser.isMultiple(), true, 'more photos at once from the library');
+  await chooser.setFiles(PHOTO);
+  await photoSheet.waitFor({ state: 'detached' });
+  await bob.locator('.msg.me .photoBubble img').waitFor();
+  await bob.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 15000 });
+  const gotPhoto = alice.locator('.msg.them .photoBubble img');
+  await gotPhoto.waitFor({ timeout: 15000 });
+  assert.match(await gotPhoto.getAttribute('src'), /^https?:.*\/chat\//, 'a private, signed link');
+  await alice.getByRole('button', { name: 'Foto di Bob' }).click();
+  await alice.locator('.photoViewer img').waitFor();
+  await shot(alice, '09d1-photo-viewer-sheet');
+  await alice.locator('.photoViewer').getByRole('button', { name: 'Chiudi' }).click();
+  // "Scatta una foto" opens the camera.
+  await bob.getByRole('button', { name: 'Manda una foto' }).click();
+  assert.equal(await bob.locator('input[aria-label="Scatta una foto"]').getAttribute('capture'), 'environment');
+  await bob.getByRole('dialog', { name: 'Manda una foto' }).getByRole('button', { name: 'Annulla' }).click();
+  // A voice note: tap the microphone, speak, send.
+  await bob.getByRole('button', { name: 'Registra un messaggio vocale' }).click();
+  await bob.locator('.recBar').waitFor();
+  await bob.waitForTimeout(1600);
+  await shot(bob, '09d2-recording-sheet');
+  await bob.getByRole('button', { name: 'Manda il messaggio vocale' }).click();
+  await bob.locator('.msg.me .voiceNote').waitFor();
+  await bob.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 15000 });
+  await alice.locator('.msg.them .voiceNote:not(.loading)').waitFor({ timeout: 15000 });
+  await alice.getByRole('button', { name: /^Ascolta il messaggio vocale/ }).waitFor();
+  await shot(alice, '09d3-voice-sheet');
+  // The bin throws a recording away.
+  await bob.getByRole('button', { name: 'Registra un messaggio vocale' }).click();
+  await bob.locator('.recBar').waitFor();
+  await bob.getByRole('button', { name: 'Annulla il messaggio vocale' }).click();
+  await bob.locator('.recBar').waitFor({ state: 'detached' });
+  assert.equal(await bob.locator('.msg.me .voiceNote').count(), 1, 'a cancelled recording is not sent');
   await shot(bob, '09d-answers');
   await bob.locator('.chatCard', { hasText: chosen[0] }).click();
   await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
@@ -602,7 +640,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   assert.equal(await bob.getByText('Le tue richieste').count(), 0, 'Circle stays simple: requests live in Consigli');
   await bob.getByRole('button', { name: /^Apri le chat/ }).click();
-  await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: Ciao Alice/).waitFor();
+  await bob.locator('.chatRow', { hasText: 'Alice Test' }).getByText(/Tu: 🎤 Messaggio vocale/).waitFor();
   assert.equal(await bob.locator('.chatRow.unread').count(), 0, 'read chats are not bold');
   assert.equal(await bob.getByText(/nuov[oi] consigl[io] per te/).count(), 0, 'seen answers are no longer news');
   // Without a connection a message says so, and goes once it is back.

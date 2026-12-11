@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
   FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
@@ -6,6 +7,7 @@ import {
   FolderPlus,
   Layers,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
+  Mic, Play, Pause,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -105,6 +107,25 @@ function Toggle({ checked, onChange, label, hint, icon }) {
   );
 }
 
+// A voice note: play/pause, a waveform drawn from the file name (stable, its own shape), the time.
+const fmtSecs = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function AudioNote({ url, ms, seed = '' }) {
+  const ref = useRef(null);
+  const [on, setOn] = useState(false);
+  const [at, setAt] = useState(0);
+  const [len, setLen] = useState(ms || 0);
+  const bars = useMemo(() => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Array.from({ length: 28 }, (_, k) => { h = (h * 1103515245 + 12345) >>> 0; const env = Math.sin(Math.PI * (k + .5) / 28); return Math.round(22 + 78 * (.35 + .65 * env) * (.45 + (h % 1000) / 1800)); }); }, [seed]);
+  useEffect(() => () => ref.current?.pause(), []);
+  const toggle = () => { const a = ref.current; if (!a || !url) return; if (a.paused) { document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); a.play().catch(() => {}); } else a.pause(); };
+  const pct = len ? Math.min(1, at / len) : 0;
+  return <div className={'voiceNote' + (on ? ' playing' : '') + (url ? '' : ' loading')}>
+    <button type="button" className="vnPlay" aria-label={on ? 'Pausa' : `Ascolta il messaggio vocale, ${fmtSecs(len)}`} onClick={toggle} disabled={!url}>{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
+    <span className="vnWave" aria-hidden="true" onClick={e => { const a = ref.current; if (!a || !len) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * (len / 1000); setAt(a.currentTime * 1000); }}>{bars.map((h, k) => <i key={k} style={{ height: `${h}%` }} className={k / bars.length < pct ? 'done' : ''} />)}</span>
+    <span className="vnTime">{fmtSecs(on || at ? at : len)}</span>
+    {url && <audio ref={ref} className="vnAudio" src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
+  </div>;
+}
+
 function Photo({ url, alt = '', className = '' }) {
   if (!url) return null;
   return <img className={className} src={url} alt={alt} loading="lazy" decoding="async" />;
@@ -153,6 +174,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
   const [chatsReady, setChatsReady] = useState(false);
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
+  const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(false); const [viewPhoto, setViewPhoto] = useState(null);
+  const [rec, setRec] = useState(null); const recRef = useRef(null); const camInput = useRef(null); const libInput = useRef(null);
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
   const [syncTick, setSyncTick] = useState(0);
@@ -1248,9 +1271,45 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // A message shows at once, quietly faded until the server has it; if it fails it says so and can be sent again.
   const deliver = async m => {
     setPending(v => [...v.filter(x => x.id !== m.id), { ...m, failed: false }]);
-    try { await api.sendDirectMessage(m.to, m.body); await refreshChats(); setPending(v => v.filter(x => x.id !== m.id)); }
+    try { if (m.kind === 'photo') await api.sendChatPhoto(m.to, m.file); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms); else await api.sendDirectMessage(m.to, m.body); await refreshChats(); setPending(v => v.filter(x => x.id !== m.id)); }
     catch (e) { console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
   };
+  // Photos: taken now or chosen from the library, shown at once while they upload.
+  const sendPhotos = (p, files) => {
+    setPhotoMenu(false);
+    [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)).slice(0, 10).forEach((file, k) => {
+      deliver({ id: `tmp-ph-${Date.now()}-${k}`, to: p.id, kind: 'photo', file, preview: URL.createObjectURL(file), body: '📷 Foto', at: new Date(Date.now() + k).toISOString() });
+    });
+  };
+  // Voice notes: tap the microphone, speak, tap send (or the bin to throw it away). Two minutes at most.
+  const startRec = async p => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Questo browser non registra audio: aggiorna il telefono o usa Safari o Chrome');
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { return toast('Il microfono è spento per morethere: consentilo nelle impostazioni del browser'); }
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+    let ctx, raf; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.frequencyBinCount);
+      const tick = () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); setRec(r => r && { ...r, level: m / 128, levels: [...r.levels.slice(-23), m / 128] }); raf = requestAnimationFrame(tick); }; tick(); } catch { /* the meter is a nicety */ }
+    const start = Date.now();
+    recRef.current = { mr, stream, chunks, start, to: p.id, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); } };
+    mr.start(250); setRec({ start, level: 0, levels: [], now: start });
+  };
+  const stopRec = (send) => {
+    const r = recRef.current; if (!r) return; recRef.current = null; setRec(null);
+    r.mr.onstop = () => { r.stop(); const ms = Date.now() - r.start; if (!send) return; if (ms < 700) return toast('Tieni il microfono un po’ di più'); const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }); deliver({ id: `tmp-au-${Date.now()}`, to: r.to, kind: 'audio', blob, ms, preview: URL.createObjectURL(blob), body: '🎤 Messaggio vocale', at: new Date().toISOString() }); };
+    try { r.mr.stop(); } catch { r.stop(); }
+  };
+  useEffect(() => { if (!rec) return; const t = setInterval(() => { const r = recRef.current; if (!r) return; if (Date.now() - r.start >= 120000) stopRec(true); else setRec(x => x && { ...x, now: Date.now() }); }, 250); return () => clearInterval(t); }, [!!rec]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { const r = recRef.current; if (r) { recRef.current = null; try { r.mr.stop(); } catch { /* gone */ } r.stop(); } }, []);
+  useEffect(() => { if (screen !== 'chat' && recRef.current) stopRec(false); }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signed links for the photos and voice notes in the open chat.
+  useEffect(() => {
+    if (screen !== 'chat' || !chatWith) return;
+    const want = chats.messages.filter(m => m.media_path && !mediaUrls[m.media_path] && (m.sender_id === chatWith.id || m.recipient_id === chatWith.id)).map(m => m.media_path);
+    if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {});
+  }, [screen, chatWith, chats.messages]); // eslint-disable-line react-hooks/exhaustive-deps
   // "+" → a link you want to send as a discovery: saved in your collection, then attached.
   const [attachLink, setAttachLink] = useState('');
   const attachNewLink = async () => {
@@ -1937,8 +1996,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const openCard = chatCardId && thoughts.received.find(t => t.id === chatCardId);
       // Real messages plus the ones on their way (hidden once the server copy has arrived).
       const mine = dmWith(p.id).filter(m => m.sender_id === api.me);
-      const waiting = pending.filter(x => x.to === p.id && !(!x.failed && mine.some(m => m.body === x.body && new Date(m.created_at) >= new Date(x.at) - 60000)));
-      const all = [...rows, ...waiting.map(x => ({ kind: 'msg', key: x.id, from: api.me, at: x.at, m: { id: x.id, body: x.body }, tmp: x }))];
+      const waiting = pending.filter(x => x.to === p.id && (x.kind || !(!x.failed && mine.some(m => m.body === x.body && new Date(m.created_at) >= new Date(x.at) - 60000))));
+      const all = [...rows, ...waiting.map(x => ({ kind: 'msg', key: x.id, from: api.me, at: x.at, m: { id: x.id, body: x.body, media_kind: x.kind, media_ms: x.ms }, tmp: x }))];
       const day = at => new Date(at).toDateString();
       const dayLabel = at => { const d = new Date(at); const now = new Date(); if (day(d) === day(now)) return 'Oggi'; if (day(d) === day(Date.now() - 86400000)) return 'Ieri'; const l = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }); return l.charAt(0).toUpperCase() + l.slice(1); };
       const clock = at => new Date(at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -1955,7 +2014,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
           const sep = (!prev || day(prev.at) !== day(r.at)) && <div key={`d-${r.key}`} className="daySep" role="separator"><span>{dayLabel(r.at)}</span></div>;
           const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '') + (k === all.length - 1 && Date.now() - new Date(r.at) < 15000 ? ' arrive' : '');
-          if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody"><div className="bubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{linkify(r.m.body)}</div>{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
+          if (r.kind === 'msg') return [sep, <div key={r.key} className={cls}><div className="msgBody">{r.m.media_kind === 'photo' ? (() => { const u = r.tmp?.preview || mediaUrls[r.m.media_path]; return <button type="button" className="bubble photoBubble" aria-label={me ? 'La tua foto' : `Foto di ${first}`} onClick={() => u && setViewPhoto(u)} {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{u ? <img src={u} alt="" loading="lazy" decoding="async" /> : <span className="phWait" />}</button>; })()
+              : r.m.media_kind === 'audio' ? <div className="bubble audioBubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}><AudioNote url={r.tmp?.preview || mediaUrls[r.m.media_path]} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
+              : <div className="bubble" {...(!me && r.m?.id && !r.tmp ? reportPress(p, r.m) : {})}>{linkify(r.m.body)}</div>}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
           if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Signpost size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
             <small className="msgWho">{when}</small></div></div>];
@@ -1974,13 +2035,35 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {chatAskQ && <p className="askPreview"><small>Chiederai</small><strong>«{chatAskQ}»</strong></p>}
           </div>}
           {!chatAsk && !ansItems.length && ranked.length > 0 && <div className="chatSuggest"><small><Sparkle size={12} className="inline" /> {reply.place ? `I tuoi posti a ${reply.place}` : `Per «${reply.title}»`}</small><div className="suggestRow">{ranked.slice(0, 8).map(i => <button key={i.id} type="button" className="suggestChip" aria-label={`Allega ${i.title}`} onClick={() => setAnsItems(v => [...v, i.id])}>{thumb(i)}<span>{i.title}</span><Plus size={14} aria-hidden="true" /></button>)}</div></div>}
+          {rec ? <div className="recBar" role="group" aria-label="Registrazione del messaggio vocale">
+            <button type="button" className="recCancel" aria-label="Annulla il messaggio vocale" onClick={() => stopRec(false)}><Trash2 size={19} /></button>
+            <span className="recDot" aria-hidden="true" /><span className="recTime" aria-live="off">{fmtSecs(rec.now - rec.start)}</span>
+            <span className="recWave" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => { const v = rec.levels[rec.levels.length - 24 + k]; return <i key={k} style={{ height: `${v == null ? 8 : Math.max(8, Math.min(100, v * 260))}%` }} />; })}</span>
+            <small className="recHint">Max 2:00</small>
+            <button type="button" className="composerSend ready recSend" aria-label="Manda il messaggio vocale" onClick={() => stopRec(true)}><ArrowUp size={18} strokeWidth={2.2} /></button>
+          </div> :
           <form className={'composer chatBar' + (chatAsk ? ' asking' : '')} onSubmit={e => { e.preventDefault(); const ta = e.currentTarget.querySelector('textarea'); if (ta) ta.style.height = ''; if (chatAsk) sendChatAsk(p); else sendChat(p); }}>
             {!chatAsk && <button type="button" className="attachBtn" aria-label="Manda scoperte dalle tue raccolte" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={20} /></button>}
             <button type="button" className={'attachBtn askBtn' + (chatAsk ? ' on' : '')} aria-label={chatAsk ? 'Annulla la richiesta di consiglio' : 'Chiedi un consiglio'} aria-pressed={chatAsk} onClick={() => { setChatAsk(v => !v); setAskWhat(''); }}>{chatAsk ? <X size={18} /> : <Signpost size={18} />}</button>
             <textarea rows={1} aria-label={chatAsk ? 'La tua richiesta' : 'Scrivi un messaggio'} enterKeyHint="send" autoCapitalize="sentences" placeholder={chatAsk ? (askPlace ? `Cosa cerchi a ${askPlace}?` : 'Dove vai? Cosa cerchi?') : `Scrivi a ${first}`} value={ansDraft} onChange={e => { setAnsDraft(e.target.value); const t = e.target; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px`; }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-            <button type="submit" className={'composerSend' + ((chatAsk ? chatAskQ : (ansDraft.trim() || ansItems.length)) ? ' ready' : '')} aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} strokeWidth={2.2} /></button>
-          </form>
+            {!chatAsk && !ansDraft.trim() && <button type="button" className="inCam" aria-label="Manda una foto" aria-expanded={photoMenu} onClick={() => setPhotoMenu(true)}><Camera size={20} strokeWidth={1.8} /></button>}
+            {!chatAsk && !ansDraft.trim() && !ansItems.length
+              ? <button type="button" className="composerSend micBtn" aria-label="Registra un messaggio vocale" onClick={() => startRec(p)}><Mic size={19} strokeWidth={2} /></button>
+              : <button type="submit" className={'composerSend' + ((chatAsk ? chatAskQ : (ansDraft.trim() || ansItems.length)) ? ' ready' : '')} aria-label={chatAsk ? 'Chiedi' : 'Manda'} disabled={busy || (chatAsk ? !chatAskQ : (!ansDraft.trim() && !ansItems.length))}><ArrowUp size={18} strokeWidth={2.2} /></button>}
+          </form>}
+          <input ref={camInput} type="file" accept="image/*" capture="environment" hidden aria-label="Scatta una foto" onChange={e => { sendPhotos(p, e.target.files); e.target.value = ''; }} />
+          <input ref={libInput} type="file" accept="image/*" multiple hidden aria-label="Foto dalla libreria" onChange={e => { sendPhotos(p, e.target.files); e.target.value = ''; }} />
         </div>
+        {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(false)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
+          <div className="sheetGrab" aria-hidden="true" />
+          <div className="asWho"><span className="av" aria-hidden="true">{face(p)}</span><span><strong>Manda una foto a {first}</strong><small>La vedete solo voi due</small></span></div>
+          <div className="asGroup">
+            <button type="button" className="asRow" onClick={() => camInput.current?.click()}><Camera size={20} /> Scatta una foto</button>
+            <button type="button" className="asRow" onClick={() => libInput.current?.click()}><ImageIcon size={20} /> Scegli dalla libreria</button>
+          </div>
+          <button type="button" className="asCancel" onClick={() => setPhotoMenu(false)}>Annulla</button>
+        </div></div></div>, document.body)}
+        {viewPhoto && createPortal(<div className="photoViewer" role="dialog" aria-modal="true" aria-label="Foto" onClick={() => setViewPhoto(null)}><img src={viewPhoto} alt="" /><button type="button" className="pvClose" aria-label="Chiudi" onClick={() => setViewPhoto(null)}><X size={22} /></button></div>, document.body)}
         {openCard && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={openCard.item?.title || openCard.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(openCard, { grouped: true })}</div></div>}
         {attachOpen && <div className="overlay" role="presentation" onClick={() => setAttachOpen(false)}><div className="modal sheet tall attachSheet" role="dialog" aria-modal="true" aria-label="Manda le tue scoperte" onClick={e => e.stopPropagation()}>
           <div className="attachHead">{attachCol ? <button type="button" className="textlink backLink" onClick={() => setAttachCol(null)}><ChevronLeft size={16} /> Raccolte</button> : <strong>Manda a {first}</strong>}<button className="close" aria-label="Chiudi" onClick={() => setAttachOpen(false)}><X /></button></div>

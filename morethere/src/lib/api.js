@@ -576,6 +576,28 @@ export function createRemoteApi(user) {
       return { messages: msgs.data || [], readAt: Object.fromEntries((reads.data || []).map(r => [r.other_id, r.read_at])) };
     },
     async sendDirectMessage(to, body) { return must(await supabase.rpc('send_direct_message', { p_to: to, p_body: body })); },
+    // Photos and voice notes: uploaded to the private "chat" bucket, then sent as a message.
+    async sendChatPhoto(to, file) {
+      const blob = await resizeImage(file, 1600, 0.82);
+      const path = `${me}/${to}/${crypto.randomUUID()}.jpg`;
+      must(await supabase.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      try { return must(await supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'photo' })); }
+      catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    async sendChatAudio(to, blob, ms) {
+      const type = (blob.type || 'audio/webm').split(';')[0];
+      const ext = type.includes('mp4') || type.includes('aac') || type.includes('m4a') ? 'm4a' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : 'webm';
+      const contentType = ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm';
+      const path = `${me}/${to}/${crypto.randomUUID()}.${ext}`;
+      must(await supabase.storage.from('chat').upload(path, blob, { contentType, upsert: false }));
+      try { return must(await supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) })); }
+      catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    async chatMediaUrls(paths) {
+      if (!paths.length) return {};
+      const { data } = await supabase.storage.from('chat').createSignedUrls(paths, 3600);
+      return Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+    },
     async markChatRead(other) { const r = await supabase.rpc('mark_chat_read', { p_other: other }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async sendAskMessage(askId, body) { return must(await supabase.rpc('send_ask_message', { p_ask: askId, p_body: body })); },
     async markAskRead(askId) { const r = await supabase.rpc('mark_ask_read', { p_ask: askId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
