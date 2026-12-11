@@ -3419,3 +3419,17 @@ header.rootHead .headMore{align-self:center}
 .planCard>*{min-width:0}
 .propList li .pill{flex:none}
 @media (max-width:380px){.propList li{gap:8px}.prVote{width:42px}}
+
+/* =====================================================================
+   Barre ferme durante lo scroll: aderiscono al bordo della pagina e
+   hanno un fondo pieno tutto intorno, così niente si vede passare
+   sopra, sotto o ai lati. (La pagina ha 20px di margine in alto.) */
+.app>main .circleSeg{top:-20px;background:none!important;box-shadow:none!important;isolation:isolate}
+.app>main .circleSeg::before{content:"";position:absolute;z-index:-2;left:-28px;right:-28px;top:-6px;bottom:-12px;background:#fff}
+.app>main .circleSeg::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:15px;background:var(--hs,#f2f2f4);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h2,#e5e5ea) 60%,transparent);transition:background .3s}
+.app>main.homePage .chips.quick{top:-20px;box-shadow:0 -14px 0 #fff,-40px 0 0 #fff,40px 0 0 #fff,-40px -14px 0 #fff,40px -14px 0 #fff}
+.spacePage .spaceQuick,.spacePage .spaceBar{top:-18px;box-shadow:0 -14px 0 #fff}
+.friendWhere{top:-20px;box-shadow:0 0 0 8px #fff,0 -16px 0 8px #fff}
+/* the group chat's writing bar sits on the very bottom edge, nothing shows below it */
+.spacePage .chatPage.groupChat .chatComposer{bottom:-28px!important;box-shadow:0 28px 0 #fff}
+.spacePage .chatPage.groupChat{overflow-x:visible!important}

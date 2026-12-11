@@ -782,6 +782,13 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
   await shot(alice, '09e-spaces-list');
+  // Scrolled down, the sticky switch keeps a clean white band: nothing shows through around it.
+  const vp0 = alice.viewportSize(); await alice.setViewportSize({ width: vp0.width, height: 560 });
+  await alice.locator('.app>main').evaluate(m => m.scrollTo(0, 260));
+  await alice.waitForTimeout(250);
+  await shot(alice, '09f-circle-scrolled-sheet');
+  await alice.locator('.app>main').evaluate(m => m.scrollTo(0, 0));
+  await alice.setViewportSize(vp0);
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(alice, 'Bob');
   await alice.getByRole('button', { name: /Japan 2027/ }).waitFor();
@@ -858,6 +865,9 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await chooser.setFiles(PHOTO);
   await alice.locator('.msg.them .photoBubble img').waitFor({ timeout: 15000 });
   await shot(alice, '14b-group-chat');
+  await alice.locator('.app>main').evaluate(m => m.scrollTo(0, m.scrollHeight));
+  await alice.waitForTimeout(250);
+  await shot(alice, '14b2-group-chat-bottom-sheet');
 
   // The plan: both mark the same three days next month, the best dates appear, Alice fixes them.
   await alice.getByRole('tab', { name: 'Piano' }).click();
