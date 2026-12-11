@@ -5,7 +5,7 @@ import {
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers,
-  Flag, Ban, Ellipsis, UserMinus, Share2,
+  Flag, Ban, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import { judge } from './lib/judge.js';
@@ -2010,21 +2010,33 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           return { p, last: x.at, preview, fresh: chatUnread(p.id), disc }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));
         const unreadAll = rows.reduce((n, r) => n + r.fresh, 0);
-        const dial = [...rows.map(r => r.p), ...quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y)))];
         const cq = fold(chatQ.trim()); const hit = p => !cq || fold(nameOf(p)).includes(cq) || fold(p.handle || '').includes(cq);
         const shown = rows.filter(r => hit(r.p));
-        return <>{friends.length > 0 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
-          {friends.length > 0 && <nav className="chatDial" aria-label="Scrivi a">
-            <button type="button" className="dialItem dialNew" aria-label="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><span className="dialAv"><SquarePen size={22} aria-hidden="true" /></span><span className="dialName">Nuova</span></button>
-            {dial.filter(hit).map(p => { const f = chatUnread(p.id); return <button key={p.id} type="button" className={'dialItem' + (f ? ' fresh' : '')} aria-label={`Apri la chat con ${firstName(p)}${f ? `, ${f} da leggere` : ''}`} onClick={() => openChat(p)}><span className="dialAv"><span className="av">{face(p)}</span></span><span className="dialName">{firstName(p)}</span></button>; })}
-          </nav>}
-          <section className="block chatBlock"><div className="blockHead"><h2>Messaggi</h2>{unreadAll > 0 && <span className="msgNew">{unreadAll} {unreadAll === 1 ? 'da leggere' : 'da leggere'}</span>}</div>
-          {rows.length ? <div className="chatList">{shown.map(({ p, last, preview, fresh, disc }) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
+        // In primo piano: the conversation waiting for you (or the latest one); the others follow in one even rhythm.
+        const lead = !cq && (rows.find(r => r.fresh) || rows[0]);
+        const rest = shown.filter(r => r !== lead);
+        const rowEl = ({ p, last, preview, fresh, disc }, k) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} style={{ '--k': k }} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
-            <span className="frText"><strong>{nameOf(p)}</strong><small><span className="cPrev">{fresh > 1 ? `${fresh} messaggi nuovi` : preview}</span><span className="cWhen"> · {fmtAgo(last)}</span></small></span>
-            {fresh > 0 ? <span className="unreadDot" aria-hidden="true" /> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}
-          </button>)}</div> : fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', friends.length ? 'Tocca «Nuova chat» per scrivere a un amico e mandargli le tue scoperte.' : 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', friends.length ? <button type="button" className="pill dark" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={16} /> Nuova chat</button> : <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
+            <span className="frText"><span className="cTop"><strong>{nameOf(p)}</strong><span className="cWhen">{fmtAgo(last)}</span></span><small><span className="cPrev">{fresh > 1 ? `${fresh} messaggi nuovi` : preview}</span>{fresh > 0 ? <span className="unreadDot" aria-hidden="true" /> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}</small></span>
+          </button>;
+        const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+        return <>
+          <p className="chDate">{today[0].toUpperCase() + today.slice(1)}{unreadAll > 0 && <> · <b>{unreadAll} {unreadAll === 1 ? 'messaggio da leggere' : 'messaggi da leggere'}</b></>}</p>
+          {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
+          <section className="block chatBlock">
+          {lead && <button type="button" className={'chatRow chHero' + (lead.fresh ? ' unread' : '')} style={{ '--h': hueOf(lead.p) }} aria-label={`Chat con ${nameOf(lead.p)}: ${lead.preview}`} onClick={() => openChat(lead.p)}>
+            <span className="chBand" aria-hidden="true" />
+            <span className="chFace" aria-hidden="true"><span className="av">{face(lead.p)}</span></span>
+            <span className="chEyebrow">{lead.fresh ? (lead.fresh === 1 ? 'Ti ha scritto' : `${lead.fresh} messaggi nuovi`) : 'Ultima conversazione'} · {fmtAgo(lead.last)}</span>
+            <strong className="chName">{nameOf(lead.p)}</strong>
+            <span className="chQuote">{lead.preview}</span>
+            <span className="chGo">{lead.fresh ? 'Leggi e rispondi' : 'Continua'} <ArrowRight size={16} aria-hidden="true" /></span>
+          </button>}
+          {rest.length > 0 && <><div className="blockHead chListHead"><h2>{lead ? 'Le altre conversazioni' : 'Conversazioni'}</h2></div><div className="chatList">{rest.map(rowEl)}</div></>}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
+          {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
+          {quiet.length > 0 && <div className="chQuiet"><h2>{rows.length ? 'Non vi siete ancora scritti' : 'Inizia da qui'}</h2><p>{rows.length ? 'Mandagli la prima scoperta.' : 'Scegli a chi scrivere: la prima scoperta comincia una conversazione.'}</p>
+            <div className="chQuietList">{quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y))).map(p => <button key={p.id} type="button" className="chQuietBtn" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}</span><span>{firstName(p)}</span></button>)}</div></div>}
           {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
             return <div className="overlay" role="presentation" onClick={() => setNewChatOpen(false)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Nuova chat" onClick={e => e.stopPropagation()}>
               <div className="sheetHead"><h2>Nuova chat</h2><button className="close" aria-label="Chiudi" onClick={() => setNewChatOpen(false)}><X /></button></div>
@@ -2230,16 +2242,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {blockedList.length ? <div className="friendList">{blockedList.map(b => <div key={b.id} className="friendRow"><span className="av" aria-hidden="true">{face(b)}</span><span className="frText"><strong>{nameOf(b)}</strong><small>@{b.handle}</small></span><button type="button" className="pill outline small" aria-label={`Sblocca ${nameOf(b)}`} onClick={async () => { const ok = await run(() => api.unblockUser(b.id), `Hai sbloccato ${nameOf(b)}`); if (ok !== undefined) setBlockedList(l => l.filter(x => x.id !== b.id)); }}>Sblocca</button></div>)}</div> : <div className="empty compact">Non hai bloccato nessuno.</div>}
       <p className="hint">Sbloccare non vi rende di nuovo amici: dovrete riaggiungervi.</p>
     </div></div>}
-    {showFilters && <div className="overlay" role="presentation" onClick={() => setShowFilters(false)}><div className="modal sheet filterSheet" role="dialog" aria-modal="true" aria-label="Filtri" onClick={e => e.stopPropagation()}>
-      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Filtri</h2><button className="close" aria-label="Chiudi" onClick={() => setShowFilters(false)}><X /></button></div>
-      <section className="filterGroup"><div className="filterGroupHead">Mostra per</div><div className="filterWrap" role="group" aria-label="Mostra per">{[['shelves', 'Raccolte'], ['recent', 'Recenti'], ['date', 'Per data']].map(([v, label]) => <button key={v} className={'chip ' + (view === v ? 'active' : '')} aria-pressed={view === v} onClick={() => { chooseView(v); setShowFilters(false); }}>{label}</button>)}</div></section>
-      {[['Temi', chips.filter(c => c.key.startsWith('tema:'))], ['Fonti', chips.filter(c => c.source)], ['Raccolte', chips.filter(c => c.collection)]].map(([name, list]) => (list.length > 0 || name === 'Raccolte') && <section key={name} className="filterGroup"><div className="filterGroupHead">{name}</div><div className="filterWrap">
-        {list.map(c => <button key={c.key} className={'chip ' + (filters.includes(c.key) ? 'active' : '') + (c.collection ? ' collection' : '')} aria-label={c.aria} aria-pressed={filters.includes(c.key)} onClick={() => toggleFilter(c.key)}>{filters.includes(c.key) && <Check size={14} aria-hidden="true" />}{c.label}{c.n ? <span className="chipN" aria-hidden="true">{c.n}</span> : null}</button>)}
-        {name === 'Raccolte' && <button className="chip" onClick={() => { setShowFilters(false); setShowAddCollection(true); }}><Plus size={15} /> Nuova raccolta</button>}
-      </div></section>)}
-      <p className="hint filterHint">Puoi sceglierne più di uno: tra temi diversi basta che ne abbia uno, tra temi, fonti e raccolte deve averli tutti.</p>
-      <div className="filterActions">{filters.length > 0 && <button className="pill outline" onClick={() => setFilters([])}>Azzera</button>}<button className="pill primary showResults" onClick={() => setShowFilters(false)}>Mostra {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</button></div>
-    </div></div>}
+    {showFilters && (() => {
+      const THEME_ICON = { economy: TrendingUp, tech: Cpu, sport: Trophy, design: Armchair, travel: Plane, food: UtensilsCrossed, art: Palette, fashion: Shirt, world: Globe };
+      const SOURCE_ICON = { photo: ImageIcon, note: StickyNote };
+      const iconOf = c => { const id = c.key.split(':')[1]; const I = c.source ? (SOURCE_ICON[id] || Link2) : (THEME_ICON[id] || Sparkle); return <I size={18} />; };
+      const groupsF = [['Temi', 'Di cosa parlano', chips.filter(c => c.key.startsWith('tema:'))], ['Fonti', 'Da dove arrivano', chips.filter(c => c.source)]];
+      const picked = list => list.filter(c => filters.includes(c.key)).length;
+      const tile = c => { const on = filters.includes(c.key); return <button key={c.key} className={'fTile' + (on ? ' on' : '')} aria-label={c.aria} aria-pressed={on} onClick={() => toggleFilter(c.key)}><span className="fIco" aria-hidden="true">{on ? <Check size={18} strokeWidth={2.4} /> : iconOf(c)}</span><span className="fName">{c.label}</span><span className="fN" aria-hidden="true">{c.n}</span></button>; };
+      const cols = chips.filter(c => c.collection);
+      return <div className="overlay" role="presentation" onClick={() => setShowFilters(false)}><div className="modal sheet tall filterSheet fs2" role="dialog" aria-modal="true" aria-label="Filtri" onClick={e => e.stopPropagation()}>
+        <div className="sheetGrab" aria-hidden="true" />
+        <div className="fsHead"><div><h2>Filtri</h2><p>{filters.length ? `${filters.length} ${filters.length === 1 ? 'filtro attivo' : 'filtri attivi'} · ${filtered.length} ${filtered.length === 1 ? 'scoperta' : 'scoperte'}` : `Tutte le ${items.length} scoperte`}</p></div>{filters.length > 0 && <button type="button" className="fsReset" onClick={() => setFilters([])}>Azzera</button>}<button className="close" aria-label="Chiudi" onClick={() => setShowFilters(false)}><X /></button></div>
+        <section className="fsSec"><div className="fsSecHead"><h3>Mostra per</h3></div>
+          <div className="fsSeg" role="group" aria-label="Mostra per" style={{ '--i': ['shelves', 'recent', 'date'].indexOf(view) }}><span className="fsThumb" aria-hidden="true" />{[['shelves', 'Raccolte', Layers], ['recent', 'Recenti', Clock], ['date', 'Per data', CalendarDays]].map(([v, label, I]) => <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => { chooseView(v); setShowFilters(false); }}><I size={16} aria-hidden="true" />{label}</button>)}</div></section>
+        {groupsF.map(([name, sub, list]) => list.length > 0 && <section key={name} className="fsSec"><div className="fsSecHead"><h3>{name}</h3><small>{picked(list) ? `${picked(list)} ${picked(list) === 1 ? 'scelto' : 'scelti'}` : sub}</small></div><div className="fGrid">{list.map(tile)}</div></section>)}
+        <section className="fsSec"><div className="fsSecHead"><h3>Raccolte</h3><small>{picked(cols) ? `${picked(cols)} ${picked(cols) === 1 ? 'scelta' : 'scelte'}` : 'Le tue raccolte'}</small></div>
+          <div className="fList">{cols.map(c => { const on = filters.includes(c.key); return <button key={c.key} className={'fRow' + (on ? ' on' : '')} aria-label={c.label} aria-pressed={on} onClick={() => toggleFilter(c.key)}><span className={'fCov ' + hueFor(c.label)} aria-hidden="true">{[...c.label.trim()][0]?.toUpperCase()}</span><span className="fName">{c.label}</span><span className="fN">{c.n}</span><span className="fCheck" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}
+            <button className="fRow fAdd" onClick={() => { setShowFilters(false); setShowAddCollection(true); }}><span className="fCov" aria-hidden="true"><Plus size={18} /></span><span className="fName">Nuova raccolta</span></button></div></section>
+        <p className="fsNote">Puoi sceglierne più di uno. Tra temi (o tra fonti) basta che ne abbia uno; tra gruppi diversi deve averli tutti.</p>
+        <div className="fsFoot"><button className="pill primary showResults" onClick={() => setShowFilters(false)}>Mostra {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</button></div>
+      </div></div>; })()}
     {bigFace && <div className="overlay faceView" role="dialog" aria-modal="true" aria-label={`Foto di ${bigFace.name}`} onClick={() => setBigFace(null)} onKeyDown={e => e.key === 'Escape' && setBigFace(null)}><img src={bigFace.url} alt={`Foto di ${bigFace.name}`} /><span className="faceName">{bigFace.name}</span><button className="faceClose" aria-label="Chiudi" autoFocus onClick={() => setBigFace(null)}><X size={20} /></button></div>}
     {invite && <div className="overlay" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-label="Invito"><UserRoundCheck size={28} />{invite.invalid ? <><h2>Invito non disponibile</h2><p className="muted">Questo link non è valido, è scaduto o è già stato usato. Chiedi un nuovo invito.</p><button className="pill dark wide" onClick={() => { setInvite(null); onInviteHandled?.(); }}>Ok</button></> : <><h2>{invite.inviter_name} ti invita nel suo Circle</h2><p className="muted">Accettando diventerete connessi. Nessuno dei due vedrà nulla dell'altro finché non sceglierete di condividerlo.</p><button className="pill dark wide" disabled={busy} onClick={acceptInvite}>Accetta</button><button className="pill outline wide" onClick={() => { setInvite(null); onInviteHandled?.(); }}>Non ora</button></>}</div></div>}
 

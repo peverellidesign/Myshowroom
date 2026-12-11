@@ -614,7 +614,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.msg.me:not(.failed):not(.sending) .bubble', { hasText: 'Ci vediamo alle otto' }).waitFor({ timeout: 15000 });
   
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
-  await alice.locator('.chatList').waitFor();
+  await alice.locator('.chatBlock .chatRow').first().waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
@@ -1092,8 +1092,16 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   const [aliceId, carolId] = [await idOf(people.alice.email), await idOf(people.carol.email)];
   await admin.from('connections').insert({ requester_id: aliceId, addressee_id: carolId, status: 'accepted', responded_at: new Date().toISOString() });
   await admin.from('direct_messages').insert({ sender_id: aliceId, recipient_id: carolId, body: 'Questo è un messaggio molesto' });
+  if (SHOTS) { // a second, older conversation, so the page shows its whole rhythm
+    const bobId = await idOf(people.bob.email);
+    await admin.from('connections').insert({ requester_id: bobId, addressee_id: carolId, status: 'accepted', responded_at: new Date(Date.now() - 864e5).toISOString() });
+    await admin.from('direct_messages').insert({ sender_id: carolId, recipient_id: bobId, body: 'Domenica al mercato delle Pulci?', created_at: new Date(Date.now() - 36e5 * 5).toISOString() });
+  }
   await page.goto(APP);
   await page.getByRole('button', { name: /^Apri le chat/ }).click();
+  await page.locator('.chatRow', { hasText: 'Alice' }).waitFor();
+  await page.waitForTimeout(700);
+  await shot(page, '13a-chat-home');
   await page.locator('.chatRow', { hasText: 'Alice' }).click();
   await page.getByRole('button', { name: /^Altre azioni per Alice/ }).waitFor();
   await page.locator('.msg.them .bubble', { hasText: 'messaggio molesto' }).click({ button: 'right' });
