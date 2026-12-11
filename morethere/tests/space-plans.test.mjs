@@ -73,6 +73,26 @@ test('group chat, dates, budget, expenses, availability: members only', async ()
   assert.ok((await ada.client.rpc('set_world_plan', { p_world: w.id, p_budget_cents: 1, p_starts_on: '2027-05-10', p_ends_on: '2027-05-01' })).error, 'return after departure');
   assert.ok((await ada.client.rpc('set_world_plan', { p_world: w.id, p_budget_cents: -5, p_starts_on: null, p_ends_on: null })).error, 'no negative budget');
 
+  // Any kind of plan: a dinner with a time and a place, not only trips.
+  const dinner = ok(await ben.client.rpc('save_world_plan', { p_world: w.id, p_kind: 'dinner', p_budget_cents: 8000, p_starts_on: '2027-05-12', p_ends_on: '2027-05-12', p_at_time: '20:30', p_place: '  Trattoria da Gigi ' }));
+  assert.equal(dinner.kind, 'dinner'); assert.equal(dinner.place, 'Trattoria da Gigi'); assert.equal(String(dinner.at_time).slice(0, 5), '20:30');
+  assert.ok((await ada.client.rpc('save_world_plan', { p_world: w.id, p_kind: 'party', p_budget_cents: null, p_starts_on: null, p_ends_on: null, p_at_time: null, p_place: null })).error, 'bad kind');
+  assert.ok((await cleo.client.rpc('save_world_plan', { p_world: w.id, p_kind: 'concert', p_budget_cents: null, p_starts_on: null, p_ends_on: null, p_at_time: null, p_place: null })).error, 'strangers cannot plan');
+  // Dates to remember: members add and see them, strangers neither; only the author or the owner removes one.
+  const d1 = ok(await ben.client.rpc('add_world_date', { p_world: w.id, p_title: 'Concerto', p_day: '2027-06-01', p_at_time: '21:00' }));
+  assert.equal(ok(await ada.client.from('world_dates').select('*').eq('world_id', w.id)).length, 1);
+  assert.equal(ok(await cleo.client.from('world_dates').select('*').eq('world_id', w.id)).length, 0);
+  assert.ok((await cleo.client.rpc('add_world_date', { p_world: w.id, p_title: 'x', p_day: '2027-06-01' })).error);
+  assert.ok((await ada.client.rpc('add_world_date', { p_world: w.id, p_title: '  ', p_day: '2027-06-01' })).error, 'a title is needed');
+  assert.ok((await ada.client.rpc('add_world_date', { p_world: w.id, p_title: 'x', p_day: '2040-01-01' })).error, 'too far');
+  assert.ok((await ada.client.from('world_dates').insert({ world_id: w.id, created_by: ada.id, title: 'x', day: '2027-06-02' })).error, 'no direct writes');
+  assert.ok((await cleo.client.rpc('delete_world_date', { p_id: d1 })).error);
+  const d2 = ok(await ada.client.rpc('add_world_date', { p_world: w.id, p_title: 'Prenotazione', p_day: '2027-06-02' }));
+  assert.ok((await ben.client.rpc('delete_world_date', { p_id: d2 })).error, "only the author or the owner");
+  ok(await ada.client.rpc('delete_world_date', { p_id: d2 }));
+  ok(await ada.client.rpc('delete_world_date', { p_id: d1 }));
+  assert.equal(ok(await ben.client.from('world_dates').select('*').eq('world_id', w.id)).length, 0);
+
   // Expenses: paid by a member only; strangers cannot add or delete.
   const e1 = ok(await ada.client.rpc('add_world_expense', { p_world: w.id, p_title: 'Volo', p_amount_cents: 30000, p_paid_by: null }));
   ok(await ada.client.rpc('add_world_expense', { p_world: w.id, p_title: 'Hotel', p_amount_cents: 10000, p_paid_by: ben.id }));

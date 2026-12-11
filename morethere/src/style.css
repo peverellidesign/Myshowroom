@@ -3288,3 +3288,73 @@ header.rootHead .headMore{align-self:center}
 .ccImg{position:relative}
 .ccKind{position:absolute;left:8px;bottom:7px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:#3a3a3c;font-size:10.5px;font-weight:600;text-transform:capitalize;letter-spacing:.01em;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatsPage .chatList,.chatsPage .chatBlock{overflow:visible!important}.rowRibbon{left:-9px}.openActs .pill{flex:1 1 140px;justify-content:center}
+
+/* Piano trasversale: cosa organizzate, date da ricordare */
+.planKinds{display:grid;gap:10px}
+.planKinds h2{margin:0;font-size:13px;font-weight:600;color:#6e6e73;text-transform:uppercase;letter-spacing:.05em}
+.pkRow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.pkRow::-webkit-scrollbar{display:none}
+.pkChip{flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 11px;border-radius:999px;border:1px solid #d1d1d6;background:#fff;color:#3a3a3c;font:inherit;font-size:14.5px;cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.pkChip:active{transform:scale(.96)}
+.pkChip.on{background:var(--btn-ink,#4a4a4e);border-color:var(--btn-ink,#4a4a4e);color:#fff}
+.pkEmoji{font-size:17px;line-height:1}
+.pcEmoji{font-size:19px;line-height:1}
+.psKind{font-size:14px;line-height:1}
+.datesForm .dfWide{grid-column:1/-1}
+.dateForm{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px;border-radius:14px;background:#f6f6f8}
+.dateForm>input{grid-column:1/-1}
+.dateForm label{display:grid;gap:4px;font-size:12.5px;color:#6e6e73}
+.dateForm input{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid #d1d1d6;background:#fff;color:#1d1d1f;min-width:0}
+.dateList{list-style:none;margin:0;padding:0;display:grid}
+.dateList li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f0f0f2}
+.dateList li:last-child{border-bottom:0}
+.dTile{flex:0 0 46px;height:50px;border-radius:13px;background:var(--h1);color:var(--hi);display:grid;place-content:center;text-align:center;line-height:1}
+.dTile b{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.dTile small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-top:3px}
+.dText{flex:1;min-width:0;display:grid;gap:2px}
+.dText strong{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dText small{font-size:12.5px;color:#6e6e73}
+.dateList li.near .dText small{color:#007aff;font-weight:500}
+.dateList li.past{opacity:.5}
+.planPage{grid-template-columns:minmax(0,1fr)}
+.planKinds,.pkRow{min-width:0;max-width:calc(100% + 32px)}
+.planKinds{max-width:100%}
+
+/* «Te lo ricordi?» si sfoglia come la pagina di un libro: la metà inferiore
+   si solleva sulla piega, passa sopra e scopre il ricordo successivo. */
+.rdBook{position:relative;margin:4px 0 22px;perspective:1400px;touch-action:pan-x pinch-zoom}
+.rdBook .rediscover{margin:0!important}
+.rdBook.flipping>.rediscover{visibility:hidden}
+.rdPages{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.rdHalf,.rdFace{position:absolute;inset:0}
+.rdHalf>.rediscover,.rdFace>.rediscover{height:100%;box-sizing:border-box}
+.rdTop{clip-path:inset(0 0 50% 0)}
+.rdBottom{clip-path:inset(50% 0 0 0)}
+.rdLeaf{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 50%;will-change:transform}
+.rdFace{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fwd .rdFront{clip-path:inset(50% 0 0 0)}
+.fwd .rdBack{clip-path:inset(0 0 50% 0);transform:rotateX(180deg)}
+.bwd .rdFront{clip-path:inset(0 0 50% 0)}
+.bwd .rdBack{clip-path:inset(50% 0 0 0);transform:rotateX(180deg)}
+.fwd .rdLeaf{animation:rdTurnFwd .7s cubic-bezier(.45,.05,.2,1) both}
+.bwd .rdLeaf{animation:rdTurnBwd .7s cubic-bezier(.45,.05,.2,1) both}
+@keyframes rdTurnFwd{from{transform:rotateX(0)}to{transform:rotateX(180deg)}}
+@keyframes rdTurnBwd{from{transform:rotateX(0)}to{transform:rotateX(-180deg)}}
+/* paper light: the page darkens as it lifts, the half below catches its shadow */
+.rdFace::after,.rdHalf::after{content:"";position:absolute;inset:0;border-radius:26px;pointer-events:none;opacity:0}
+.fwd .rdFront::after{background:linear-gradient(to bottom,rgba(0,0,0,.28),rgba(0,0,0,0) 60%);animation:rdShadeOut .7s ease-in both}
+.fwd .rdBack::after{background:linear-gradient(to top,rgba(0,0,0,.22),rgba(0,0,0,0) 60%);animation:rdShadeIn .7s ease-out both}
+.fwd .rdBottom::after{background:linear-gradient(to bottom,rgba(0,0,0,.22),rgba(0,0,0,0) 45%);animation:rdShadeIn .7s ease-out both}
+.bwd .rdFront::after{background:linear-gradient(to top,rgba(0,0,0,.28),rgba(0,0,0,0) 60%);animation:rdShadeOut .7s ease-in both}
+.bwd .rdBack::after{background:linear-gradient(to bottom,rgba(0,0,0,.22),rgba(0,0,0,0) 60%);animation:rdShadeIn .7s ease-out both}
+.bwd .rdTop::after{background:linear-gradient(to top,rgba(0,0,0,.22),rgba(0,0,0,0) 45%);animation:rdShadeIn .7s ease-out both}
+@keyframes rdShadeOut{0%{opacity:0}50%{opacity:1}100%{opacity:1}}
+@keyframes rdShadeIn{0%{opacity:1}50%{opacity:1}100%{opacity:0}}
+/* the fold: a hairline across the middle while it turns */
+.rdPages::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:1px;background:rgba(0,0,0,.08);transform:translateZ(1px)}
+.rdLeaf .rediscover{box-shadow:0 1px 0 rgba(0,0,0,.04)}
+@media (prefers-reduced-motion:reduce){.rdPages{display:none}.rdBook.flipping>.rediscover{visibility:visible}}
+
+/* budget a persona */
+.moneyIn .perHead{flex:none;color:#8e8e93;font-size:13px;font-weight:500;white-space:nowrap}
+.bmTotal{display:block;margin-top:8px;font-size:12.5px;color:#6e6e73}

@@ -292,6 +292,19 @@ test('drag and drop: your own order, kept on every device', async () => {
   await shot(page, '05c-filters');
   await page.getByRole('button', { name: 'Azzera', exact: true }).click();
   await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
+  // «Te lo ricordi?» turns like the page of a book.
+  const book = page.locator('.rdBook');
+  if (await book.count()) {
+    const before = await book.locator(':scope > .rediscover .rdTitle').textContent();
+    // Freeze the turn a third of the way, for the picture.
+    const freeze = await page.addStyleTag({ content: '.rdLeaf,.rdFace::after,.rdHalf::after{animation-play-state:paused!important;animation-delay:-.24s!important}' });
+    await book.getByRole('button', { name: "Sfoglia: un'altra scoperta" }).click();
+    await page.locator('.rdBook.flipping .rdLeaf').waitFor();
+    await book.screenshot({ path: SHOTS ? `${SHOTS}/05d-flip.png` : undefined });
+    await freeze.evaluate(el => el.remove());
+    await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
+    assert.notEqual(await book.locator(':scope > .rediscover .rdTitle').textContent(), before, 'another memory after the flip');
+  }
   // Your own order: in Raccolte, inside each collection's row.
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();
@@ -517,6 +530,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('dialog', { name: 'Nuova chat' }).getByLabel('Cerca un amico').fill('ali');
   await bob.getByRole('button', { name: 'Scrivi a Alice Test' }).click();
   await bob.getByRole('button', { name: 'Allega' }).click();
+  await bob.getByRole('dialog', { name: 'Allega' }).waitFor();
+  await shot(bob, '09d-plus-sheet');
   await bob.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Chiedi un consiglio' }).click();
   await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a0-here');
@@ -841,8 +856,10 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await shot(alice, '14b-group-chat');
 
   // The plan: both mark the same three days next month, the best dates appear, Alice fixes them.
-  await alice.getByRole('tab', { name: 'Piano del viaggio' }).click();
-  await bob.getByRole('tab', { name: 'Piano del viaggio' }).click();
+  await alice.getByRole('tab', { name: 'Piano' }).click();
+  await bob.getByRole('tab', { name: 'Piano' }).click();
+  await alice.getByRole('radio', { name: /Viaggio/ }).click();
+  await toast(alice, 'Organizzate: viaggio');
   for (const page of [alice, bob]) {
     await page.getByRole('button', { name: 'Mese successivo' }).click();
     for (const k of [9, 10, 11]) { await page.locator('.calDay:not([disabled])').nth(k).click(); await page.waitForTimeout(150); }
@@ -855,10 +872,10 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await toast(alice, 'Date fissate');
   await alice.locator('#plan-when + small, .pcHead small', { hasText: '3 giorni' }).first().waitFor();
   // Budget and expenses, split equally: Alice paid 300, Bob 100 → Bob gives Alice 100.
-  await alice.getByLabel('Budget totale in euro').fill('1.200');
+  await alice.getByLabel('Budget a persona in euro').fill('600');
   await alice.locator('.budgetForm').getByRole('button', { name: 'Fissa' }).click();
   await toast(alice, 'Budget fissato');
-  await alice.getByText(/600\s€ a testa/).waitFor();
+  await alice.getByText(/600\s€ a persona · 1200\s€ in 2|600\s€ a persona · 1\.200\s€ in 2/).waitFor();
   await alice.getByLabel('Cosa avete pagato').fill('Volo');
   await alice.getByLabel('Importo in euro').fill('300');
   await alice.getByRole('button', { name: 'Aggiungi spesa' }).click();
@@ -869,11 +886,32 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await toast(bob, 'Spesa aggiunta');
   await bob.locator('.stRow', { hasText: /Tu dai 100\s€ a Alice/ }).waitFor({ timeout: 10000 });
   await alice.locator('.stRow', { hasText: /Bob dà 100\s€ a te/ }).waitFor({ timeout: 10000 });
-  await alice.locator('.bmNums', { hasText: /400\s€/ }).waitFor();
+  await alice.locator('.bmNums', { hasText: /200\s€/ }).waitFor();
+  await alice.locator('.bmTotal', { hasText: /In tutto 400\s€/ }).waitFor();
   await shot(alice, '14d-plan-budget');
   // The chat shows the plan at a glance.
   await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
-  await bob.locator('.planStrip', { hasText: /400\s€ di 1200\s€|400\s€ di 1\.200\s€/ }).waitFor({ timeout: 10000 });
+  await bob.locator('.planStrip', { hasText: /200\s€ di 600\s€ a testa/ }).waitFor({ timeout: 10000 });
+  // Not only trips: a dinner has one day, a time and a place; and a date to remember, for everyone.
+  await alice.getByRole('radio', { name: /Cena/ }).click();
+  await toast(alice, 'Organizzate: cena');
+  await alice.getByRole('heading', { name: 'Quando ci vediamo?' }).waitFor();
+  await alice.locator('.planCard.hueSage').getByRole('button', { name: 'Cambia' }).click();
+  await alice.locator('.datesForm input[type=time]').fill('20:30');
+  await alice.getByLabel('Dove').fill('Trattoria da Gigi');
+  await alice.locator('.datesForm').getByRole('button', { name: 'Fissa' }).click();
+  await toast(alice, 'Data fissata');
+  await alice.locator('.pcHead small', { hasText: /alle 20:30.*Trattoria da Gigi/ }).waitFor();
+  await alice.locator('.planCard.hueSky').getByRole('button', { name: 'Aggiungi' }).click();
+  await alice.getByLabel('Cosa ricordare').fill('Biglietti del concerto in vendita');
+  const soon = new Date(Date.now() + 3 * 864e5); const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
+  await alice.getByLabel('Giorno da ricordare').fill(iso);
+  await alice.getByRole('button', { name: 'Salva la data' }).click();
+  await toast(alice, 'Data salvata');
+  await alice.locator('.dateList li', { hasText: 'tra 3 giorni' }).waitFor();
+  await shot(alice, '14e-plan-dinner');
+  await bob.locator('.planStrip', { hasText: '🍽️' }).waitFor({ timeout: 10000 });
+  await bob.locator('.planStrip', { hasText: /Biglietti del con/ }).waitFor({ timeout: 10000 });
 });
 
 test('from a discovery straight into a shared space', async () => {
