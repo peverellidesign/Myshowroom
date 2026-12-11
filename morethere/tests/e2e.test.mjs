@@ -502,16 +502,17 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.route('**/api/where**', route => { asked = route.request().url(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ place: 'Firenze', area: 'Toscana', country: 'Italia' }) }); });
   await bob.getByRole('button', { name: /^Apri le chat/ }).click();
   await bob.getByRole('heading', { name: 'Chat' }).waitFor();
-  await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
-  await shot(bob, '09a0-here');
-  assert.match(asked, /lat=43\.77.*lon=11\.25/);
-  // The location stays on the Chat page; asking for advice happens inside the chat with a friend.
+  // No location box on the Chat page: the place is asked for only when you ask for advice.
+  assert.equal(await bob.getByRole('button', { name: 'Sei a Firenze' }).count(), 0);
   assert.equal(await bob.locator('.askComposer').count(), 0, 'no separate request form');
   // «Nuova chat» lists every friend, whether you already talk or not.
   await bob.getByRole('button', { name: 'Nuova chat' }).first().click();
   await bob.getByRole('dialog', { name: 'Nuova chat' }).getByLabel('Cerca un amico').fill('ali');
   await bob.getByRole('button', { name: 'Scrivi a Alice Test' }).click();
   await bob.getByRole('button', { name: 'Chiedi un consiglio' }).click();
+  await bob.getByRole('button', { name: 'Sei a Firenze' }).waitFor();
+  await shot(bob, '09a0-here');
+  assert.match(asked, /lat=43\.77.*lon=11\.25/);
   // A chip turns the place into a clear question.
   await bob.getByRole('button', { name: /Dove mangiare/ }).click();
   await bob.locator('.askPreview', { hasText: 'Dove mangiare a Firenze' }).waitFor();

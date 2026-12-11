@@ -2985,3 +2985,12 @@ header.rootHead .headMore{align-self:center}
 .app .friendActs .friendAct:active strong{color:#fff}
 .app .friendActs .friendAct{min-width:0!important;width:100%!important;max-width:100%;flex:none!important;gap:7px;padding:0 10px 0 7px!important}.app .friendActs .friendAct strong{font-size:14px!important;letter-spacing:-.15px}.app .friendActs{width:100%;max-width:100%}
 .app .friendActs .friendAct .faIcon{width:26px!important;height:26px!important;min-width:26px}
+
+/* Dove sei: dentro la richiesta di consiglio, solo quando serve */
+.askWhere{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 2px}
+.askWhere .hereNow,.askWhere .hereAdd{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px 0 11px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.askWhere .hereNow{border:0;background:#e9f2ff;color:#0a5ad4;font-weight:600}
+.askWhere .hereAdd{border:1px solid var(--btn-line,#a9a9ae);background:#fff;color:var(--btn-text,#3a3a3c)}
+.askWhere .hereAdd:active{background:var(--btn-ink,#4a4a4e);color:#fff}
+.askWhereOff{border:0;background:none;padding:4px 2px;font:inherit;font-size:13.5px;color:#86868b;text-decoration:underline;cursor:pointer}
+.askWhereHint{flex-basis:100%;font-size:12.5px;color:#86868b}

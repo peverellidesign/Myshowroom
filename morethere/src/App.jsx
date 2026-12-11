@@ -1152,13 +1152,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // never stored). If you said no to the position, it stays off; tap "Sei a…" to remove it.
   const autoLocated = useRef(false);
   useEffect(() => {
-    if (screen !== 'advice' || !social || autoLocated.current || askPlace) return;
+    if (!chatAsk || !social || autoLocated.current || askPlace) return;
     autoLocated.current = true;
     (async () => {
       try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (st?.state === 'denied') return; } catch { /* no Permissions API: just try */ }
       locateMe({ quiet: true });
     })();
-  }, [screen, social]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chatAsk, social]); // eslint-disable-line react-hooks/exhaustive-deps
   const sendAsk = async () => {
     if (!askQuestion || !askTo.length) return;
     const names = askTo.map(id => firstName(personById(id)));
@@ -1924,7 +1924,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
           {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Signpost size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
           {chatAsk && <div className="askInChat">
-            <small><Signpost size={12} className="inline" /> Chiedi un consiglio a {first}{askPlace ? ` · 📍 ${askPlace}` : ''}</small>
+            <small><Signpost size={12} className="inline" /> Chiedi un consiglio a {first}</small>
+            <div className="askWhere">{askPlace
+              ? <><button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}><MapPin size={14} aria-hidden="true" /> {hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button><button type="button" className="askWhereOff" onClick={() => setAskPlace('')}>Togli</button><span className="askWhereHint">{first} vede solo la città</span></>
+              : <><button type="button" className="hereAdd" disabled={hereBusy} onClick={() => locateMe()}><MapPin size={14} aria-hidden="true" /> {hereBusy ? 'Cerco dove sei…' : 'Aggiungi dove sei'}</button><span className="askWhereHint">Per consigli sul posto: {first} vedrà solo la città</span></>}</div>
             <div className="askChips" role="group" aria-label="Cosa cerchi">{ASK_INTENTS.map(([k, e, l]) => <button key={k} type="button" className={'askChip' + (askWhat === k ? ' on' : '')} aria-pressed={askWhat === k} onClick={() => setAskWhat(w => (w === k ? '' : k))}><span aria-hidden="true">{e}</span> {l}</button>)}</div>
             {chatAskQ && <p className="askPreview"><small>Chiederai</small><strong>«{chatAskQ}»</strong></p>}
           </div>}
@@ -2068,7 +2071,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const cq = fold(chatQ.trim()); const hit = p => !cq || fold(nameOf(p)).includes(cq) || fold(p.handle || '').includes(cq);
         const shown = rows.filter(r => hit(r.p));
         // In primo piano: the conversation waiting for you (or the latest one); the others follow in one even rhythm.
-        const lead = !cq && (rows.find(r => r.fresh) || rows[0]);
+        const lead = !cq && rows.find(r => r.fresh);
         const rest = shown.filter(r => r !== lead);
         const rowEl = ({ p, last, preview, fresh, disc }, k) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} style={{ '--k': k }} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
@@ -2082,7 +2085,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {lead && <button type="button" className={'chatRow chHero' + (lead.fresh ? ' unread' : '')} style={{ '--h': hueOf(lead.p) }} aria-label={`Chat con ${nameOf(lead.p)}: ${lead.preview}`} onClick={() => openChat(lead.p)}>
             <span className="chBand" aria-hidden="true" />
             <span className="chFace" aria-hidden="true"><span className="av">{face(lead.p)}</span></span>
-            <span className="chEyebrow">{lead.fresh ? (lead.fresh === 1 ? 'Ti ha scritto' : `${lead.fresh} messaggi nuovi`) : 'Ultima conversazione'} · {fmtAgo(lead.last)}</span>
+            <span className="chEyebrow">Da leggere · {lead.fresh === 1 ? 'un messaggio nuovo' : `${lead.fresh} messaggi nuovi`} · {fmtAgo(lead.last)}</span>
             <strong className="chName">{nameOf(lead.p)}</strong>
             <span className="chQuote">{lead.preview}</span>
             <span className="chGo">{lead.fresh ? 'Leggi e rispondi' : 'Continua'} <ArrowRight size={16} aria-hidden="true" /></span>
@@ -2102,12 +2105,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </div></div>; })()}
         </section></>;
       })()}
-      {social && <div className={'hereBar' + (askPlace ? ' on' : '')}>
-        <span className="hereIcon" aria-hidden="true"><MapPin size={18} /></span>
-        <span className="frText">{askPlace ? <button type="button" className="hereNow" aria-label={`Sei a ${askPlace}`} disabled={hereBusy} onClick={() => locateMe()}>{hereBusy ? 'Cerco dove sei…' : `Sei a ${askPlace}`}</button> : <strong>{hereBusy ? 'Cerco dove sei…' : 'Posizione non attiva'}</strong>}
-          <small>{askPlace ? 'Dentro ogni chat puoi chiedere un consiglio: i tuoi amici vedono solo la città.' : 'Attivala per chiedere consigli su dove sei. Gli amici vedono solo la città.'}</small></span>
-        {askPlace ? <button type="button" className="textlink hereOff" onClick={() => setAskPlace('')}>Togli</button> : <button type="button" className="pill small dark" disabled={hereBusy} onClick={() => locateMe()}>Attiva</button>}
-      </div>}
     </main>}
 
     {screen === 'gifts' && <main className="giftsPage discoverPage">{giftsBody()}</main>}
