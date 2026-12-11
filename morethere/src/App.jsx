@@ -1577,8 +1577,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // The three parts of the Circle, shown in the Circle page itself and on their own pages.
   const friendsBody = () => <>
       <div className="friendActs">
-        <button type="button" className="friendAct" onClick={() => setShowAddPerson(true)}><span className="faIcon" aria-hidden="true"><UserRoundPlus size={20} /></span><span><strong>Aggiungi un amico</strong><small>Per nome o invito</small></span></button>
-        <button type="button" className="friendAct" onClick={() => startMoreOfMe()}><span className="faIcon" aria-hidden="true"><Eye size={19} /></span><span><strong>Cosa vedono di te</strong><small>Scegli cosa condividi</small></span></button>
+        <button type="button" className="friendAct" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="faIcon" aria-hidden="true"><UserRoundPlus size={20} /></span><span><strong>Aggiungi</strong><small>Per nome o invito</small></span></button>
+        <button type="button" className="friendAct" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><span className="faIcon" aria-hidden="true"><Eye size={19} /></span><span><strong>Cosa vedono di te</strong><small>Scegli cosa condividi</small></span></button>
       </div>
       <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>
       {accepted.length || outgoing.length ? <div className="friendList">

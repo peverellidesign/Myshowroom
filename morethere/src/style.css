@@ -2972,3 +2972,16 @@ header.rootHead .headMore{align-self:center}
 .circlePane .friendRow .av,.circlePane .spaceCard .scArt{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--h2)}
 .circlePane h2{color:#1d1d1f}
 @media (prefers-reduced-motion:reduce){.cBanner,.cbArt{animation:none}.app nav.circleSeg .csThumb{transition:none}}
+
+/* Amici: azioni in proporzione — due pulsanti bassi, icona e testo in riga */
+.app .friendActs{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin:0 0 12px}
+.app .friendActs .friendAct{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:8px;min-height:46px!important;height:46px;padding:0 12px 0 8px!important;border:1px solid var(--btn-line,#a9a9ae)!important;border-radius:999px!important;background:#fff!important;box-shadow:none!important;text-align:left}
+.app .friendActs .friendAct .faIcon{width:30px!important;height:30px!important;min-width:30px;border-radius:50%!important;display:grid;place-items:center;margin:0!important}
+.app .friendActs .friendAct .faIcon svg{width:16px;height:16px}
+.app .friendActs .friendAct strong{font-size:14.5px!important;font-weight:600!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .friendActs .friendAct small{display:none!important}
+.app .friendActs .friendAct>span:last-child{min-width:0;display:block}
+.app .friendActs .friendAct:active{background:var(--btn-ink,#4a4a4e)!important;color:#fff!important}
+.app .friendActs .friendAct:active strong{color:#fff}
+.app .friendActs .friendAct{min-width:0!important;width:100%!important;max-width:100%;flex:none!important;gap:7px;padding:0 10px 0 7px!important}.app .friendActs .friendAct strong{font-size:14px!important;letter-spacing:-.15px}.app .friendActs{width:100%;max-width:100%}
+.app .friendActs .friendAct .faIcon{width:26px!important;height:26px!important;min-width:26px}
