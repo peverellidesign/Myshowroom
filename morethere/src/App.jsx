@@ -149,6 +149,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [worlds, setWorlds] = useState([]);
   const [asks, setAsks] = useState({ mine: [], incoming: [], messages: [], readAt: {} }); // Chiedi consigli
   const [chats, setChats] = useState({ messages: [], readAt: {} }); // one chat per friend
+  const [whereabouts, setWhereabouts] = useState({}); // user_id -> { place, mode, starts_on, expires_at }
+  const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
   const [chatsReady, setChatsReady] = useState(false);
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
@@ -334,7 +336,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const refreshWorlds = useCallback(async () => { if (social) setWorlds(await api.loadWorlds()); }, [api, social]);
   const refreshProfile = useCallback(async () => { if (social) setProfile(await api.loadProfile()); }, [api, social]);
   const refreshAsks = useCallback(async () => { if (social) setAsks(await api.loadAsks()); }, [api, social]);
-  const refreshChats = useCallback(async () => { if (social) { setChats(await api.loadChats()); setChatsReady(true); } }, [api, social]);
+  const refreshChats = useCallback(async () => { if (social) { const [c, w] = await Promise.all([api.loadChats(), api.loadWhereabouts()]); setChats(c); setWhereabouts(Object.fromEntries(w.map(x => [x.user_id, x]))); setChatsReady(true); } }, [api, social]);
 
   useEffect(() => {
     let alive = true;
@@ -1141,19 +1143,27 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const askSmart = askFriends.some(f => f.k) ? askFriends.filter(f => f.k).map(f => f.p.id) : askFriends.map(f => f.p.id);
   const askTo = askPicked ? askPeople : askSmart;
   // "Sono qui": read the position once and write the city; only the name is kept.
+  // Dove sei / dove vai, as your friends read it.
+  const whereOf = id => { const w = whereabouts[id]; return w && new Date(w.expires_at) > new Date() ? w : null; };
+  const shortDay = d => new Date(`${d}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const whereText = (w, who) => { if (!w) return ''; if (w.mode === 'here') return who ? `${who} è a ${w.place}` : `Sei a ${w.place}`; const when = w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''; return who ? `${who} va a ${w.place}${when}` : `Vai a ${w.place}${when}`; };
+  const saveWhere = async (place, mode, startsOn = null) => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') setAskPlace(row.place); } };
+  const clearWhere = async () => { await run(() => api.clearWhereabouts(), 'Posizione tolta'); setWhereabouts(m => { const n = { ...m }; delete n[api.me]; return n; }); };
+  const imHere = async () => { setHereBusy(true); try { const w = await api.whereAmI(); await saveWhere(w.place, 'here'); } catch (e) { setGeoTarget('status'); setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setHereBusy(false); } };
   const locateMe = async ({ quiet = false } = {}) => {
     setHereBusy(true);
     try {
       const w = await api.whereAmI();
       setAskPlace(w.place);
       setAskTitle(t => (/^A .+, adesso$/.test(t) ? '' : t));
-    } catch (e) { if (!quiet) { setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } } finally { setHereBusy(false); }
+    } catch (e) { if (!quiet) { setGeoTarget('ask'); setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } } finally { setHereBusy(false); }
   };
   // By default Consigli knows where you are: the city is read once per visit (only the name,
   // never stored). If you said no to the position, it stays off; tap "Sei a…" to remove it.
   const autoLocated = useRef(false);
   useEffect(() => {
     if (!chatAsk || !social || autoLocated.current || askPlace) return;
+    const mine = whereOf(api.me); if (mine) { setAskPlace(mine.place); return; }
     autoLocated.current = true;
     (async () => {
       try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (st?.state === 'denied') return; } catch { /* no Permissions API: just try */ }
@@ -1909,6 +1919,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000 && x.kind !== 'ask' && y.kind !== 'ask';
       return <main className="chatPage">
         <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub">Il vostro mondo di scoperte · <u>Apri il profilo</u></span></button>
+        {(() => { const w = whereOf(p.id); const mine = whereOf(api.me); return <>
+          {w && <div className={'friendWhere ' + (w.mode === 'going' ? 'going' : 'here')}><span className="fwIcon" aria-hidden="true">{w.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span><span className="fwText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span><button type="button" className="pill small dark" aria-label="Consiglia un posto" onClick={() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }}>Consiglia</button></div>}
+          {mine && <p className="myWhereNote">{firstName(p)} vede che {mine.mode === 'here' ? `sei a ${mine.place}` : `vai a ${mine.place}`}.</p>}
+        </>; })()}
         {!chatsReady && <div className="chatSkel" aria-busy="true" aria-label="Carico la conversazione"><i /><i /><i /></div>}
         {all.map((r, k) => { const me = r.from === api.me; const prev = all[k - 1], next = all[k + 1];
           const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
@@ -2076,11 +2090,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const rest = shown.filter(r => r !== lead);
         const rowEl = ({ p, last, preview, fresh, disc }, k) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} style={{ '--k': k }} aria-label={`Chat con ${nameOf(p)}: ${preview}`} onClick={() => openChat(p)}>
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
-            <span className="frText"><span className="cTop"><strong>{nameOf(p)}</strong><span className="cWhen">{fmtAgo(last)}</span></span><small><span className="cPrev">{fresh > 1 ? `${fresh} messaggi nuovi` : preview}</span>{fresh > 0 ? <span className="unreadDot" aria-hidden="true" /> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}</small></span>
+            <span className="frText"><span className="cTop"><strong>{nameOf(p)}</strong>{whereOf(p.id) && <span className="cWhere">{whereOf(p.id).mode === 'going' ? '✈️' : '📍'} {whereOf(p.id).place}</span>}<span className="cWhen">{fmtAgo(last)}</span></span><small><span className="cPrev">{fresh > 1 ? `${fresh} messaggi nuovi` : preview}</span>{fresh > 0 ? <span className="unreadDot" aria-hidden="true" /> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}</small></span>
           </button>;
         const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         return <>
           <p className="chDate">{today[0].toUpperCase() + today.slice(1)}{unreadAll > 0 && <> · <b>{unreadAll} {unreadAll === 1 ? 'messaggio da leggere' : 'messaggi da leggere'}</b></>}</p>
+          {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingOpen(true); };
+            return <section className={'meWhere' + (mine ? ' on' : '')} aria-label="Dove sei">
+              <span className="mwIcon" aria-hidden="true">{mine?.mode === 'going' ? <Plane size={20} /> : <MapPin size={20} />}</span>
+              <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei? Dove vai?'}</strong><small>{mine ? 'I tuoi amici lo vedono nelle chat e possono consigliarti posti lì.' : 'Fallo sapere ai tuoi amici: potranno consigliarti posti lì.'}</small></span>
+              <span className="mwActs">{mine ? <><button type="button" className="pill small outline" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwOff" onClick={clearWhere}>Togli</button></>
+                : <><button type="button" className="pill small dark" disabled={hereBusy} onClick={imHere}><MapPin size={15} aria-hidden="true" /> {hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="pill small outline" onClick={() => edit('going')}><Plane size={15} aria-hidden="true" /> Sto andando…</button></>}</span>
+            </section>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className="block chatBlock">
           {lead && <button type="button" className={'chatRow chHero' + (lead.fresh ? ' unread' : '')} style={{ '--h': hueOf(lead.p) }} aria-label={`Chat con ${nameOf(lead.p)}: ${lead.preview}`} onClick={() => openChat(lead.p)}>
@@ -2088,6 +2109,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <span className="chFace" aria-hidden="true"><span className="av">{face(lead.p)}</span></span>
             <span className="chEyebrow">Da leggere · {lead.fresh === 1 ? 'un messaggio nuovo' : `${lead.fresh} messaggi nuovi`} · {fmtAgo(lead.last)}</span>
             <strong className="chName">{nameOf(lead.p)}</strong>
+            {whereOf(lead.p.id) && <span className="cWhere big">{whereOf(lead.p.id).mode === 'going' ? '✈️' : '📍'} {whereText(whereOf(lead.p.id), firstName(lead.p)).replace(`${firstName(lead.p)} `, '')}</span>}
             <span className="chQuote">{lead.preview}</span>
             <span className="chGo">{lead.fresh ? 'Leggi e rispondi' : 'Continua'} <ArrowRight size={16} aria-hidden="true" /></span>
           </button>}
@@ -2234,8 +2256,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
+    {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
+      return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet whereSheet" role="dialog" aria-modal="true" aria-label="Dove sei o dove vai" onClick={e => e.stopPropagation()}>
+        <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+        <div className="fsSeg whereSeg" role="group" aria-label="Sono qui o sto andando" style={{ '--i': goingMode === 'here' ? 0 : 1 }}><span className="fsThumb" aria-hidden="true" />{[['here', 'Sono qui', MapPin], ['going', 'Sto andando', Plane]].map(([m, l, I]) => <button key={m} type="button" className={goingMode === m ? 'on' : ''} aria-pressed={goingMode === m} onClick={() => setGoingMode(m)}><I size={16} aria-hidden="true" />{l}</button>)}</div>
+        <form onSubmit={e => { e.preventDefault(); if (!goingPlace.trim()) return; saveWhere(goingPlace, goingMode, goingMode === 'going' ? goingDate : null); close(); }}>
+          <label htmlFor="wPlace">Città</label>
+          <div className="geoRow"><input id="wPlace" placeholder={goingMode === 'here' ? 'Es. Firenze' : 'Es. Lisbona'} autoCapitalize="words" value={goingPlace} onChange={e => setGoingPlace(e.target.value)} />{goingMode === 'here' && <button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); imHere(); }}><MapPin size={15} aria-hidden="true" /> Trova</button>}</div>
+          {goingMode === 'going' && <><label htmlFor="wDate">Quando (facoltativo)</label><input id="wDate" type="date" min={today} value={goingDate} onChange={e => setGoingDate(e.target.value)} /></>}
+          <p className="hint">{goingMode === 'here' ? 'Resta visibile fino a domani.' : goingDate ? 'Resta visibile fino a una settimana dopo la partenza.' : 'Resta visibile per due settimane.'} I tuoi amici vedono solo la città.</p>
+          <button type="submit" className="pill dark wide" disabled={busy || !goingPlace.trim()}>Fallo sapere agli amici</button>
+        </form>
+      </div></div>; })()}
     {geoHelp && (() => { const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document); const chromeIos = /CriOS/.test(ua); const close = () => setGeoHelp(null);
-      const usePlace = () => { const v = placeDraft.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return; setAskPlace(v[0].toUpperCase() + v.slice(1)); close(); };
+      const usePlace = () => { const v = placeDraft.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return; if (geoTarget === 'status') saveWhere(v, 'here'); else setAskPlace(v[0].toUpperCase() + v.slice(1)); close(); };
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet geoSheet" role="dialog" aria-modal="true" aria-label="Dove sei" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{geoHelp === 'denied' ? 'La posizione è spenta per morethere' : 'Non riesco a capire dove sei'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
         {geoHelp === 'denied' ? <>
@@ -2252,7 +2286,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </>}</ol>
         </> : <p className="muted">Il segnale non basta o ci vuole troppo. Riprova all'aperto, oppure scrivi la città.</p>}
         <form className="geoManual" onSubmit={e => { e.preventDefault(); usePlace(); }}><label htmlFor="geoCity">Oppure scrivi la città</label><div className="geoRow"><input id="geoCity" placeholder="Es. Firenze" autoCapitalize="words" value={placeDraft} onChange={e => setPlaceDraft(e.target.value)} /><button type="submit" className="pill dark" disabled={!placeDraft.trim()}>Usa</button></div></form>
-        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); locateMe(); }}>Riprova</button></div>
+        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
         <p className="hint">I tuoi amici vedono solo il nome della città, mai la posizione precisa.</p>
       </div></div>; })()}
     {personMenu && (() => { const p = personMenu; const close = () => setPersonMenu(null); const act = f => () => { close(); f(); };

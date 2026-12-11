@@ -550,6 +550,10 @@ export function createRemoteApi(user) {
       if (place) await supabase.rpc('set_ask_place', { p_ask: id, p_place: place }); // best effort: the request is already sent
       return id;
     },
+    // Dove sei / dove vai: the city your friends see in the chats (yours and theirs, while valid).
+    async loadWhereabouts() { const { data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, expires_at, updated_at'); if (error) return []; return data || []; },
+    async setWhereabouts({ place, mode, startsOn = null }) { return must(await supabase.rpc('set_whereabouts', { p_place: place, p_mode: mode, p_starts_on: startsOn })); },
+    async clearWhereabouts() { must(await supabase.rpc('clear_whereabouts')); },
     // "Sono qui": the phone's position (read once, with consent) -> the city name.
     async whereAmI() {
       if (!navigator.geolocation) throw new Error('geo_unavailable');

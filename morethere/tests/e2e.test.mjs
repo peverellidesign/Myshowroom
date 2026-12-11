@@ -504,6 +504,11 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.getByRole('heading', { name: 'Chat' }).waitFor();
   // No location box on the Chat page: the place is asked for only when you ask for advice.
   assert.equal(await bob.getByRole('button', { name: 'Sei a Firenze' }).count(), 0);
+  // «Dove sei? Dove vai?»: one tap and his friends see the city in their chats.
+  await bob.getByRole('button', { name: 'Sono qui' }).click();
+  await toast(bob, 'I tuoi amici sanno dove sei');
+  await bob.locator('.meWhere', { hasText: 'Sei a Firenze' }).waitFor();
+  await shot(bob, '09a00-where');
   assert.equal(await bob.locator('.askComposer').count(), 0, 'no separate request form');
   // «Nuova chat» lists every friend, whether you already talk or not.
   await bob.getByRole('button', { name: 'Nuova chat' }).first().click();
@@ -613,7 +618,14 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
+  await alice.locator('.chatRow', { hasText: 'Bob' }).locator('.cWhere', { hasText: 'Firenze' }).waitFor();
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
+  // Bob is in Florence: the chat says so, and offers to suggest a place there.
+  const where = alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' });
+  await where.waitFor();
+  await shot(alice, '09c6-friend-where');
+  await where.getByRole('button', { name: 'Consiglia un posto' }).click();
+  await alice.keyboard.press('Escape');
   // ⋯ in the chat header: profile, report, block, remove — like any social app.
   await alice.getByRole('button', { name: /^Altre azioni per Bob/ }).click();
   const menu = alice.getByRole('dialog', { name: /^Azioni per Bob/ });

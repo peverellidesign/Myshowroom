@@ -3001,3 +3001,39 @@ header.rootHead .headMore{align-self:center}
 .geoRow input{flex:1;min-width:0}
 .geoActs{margin-top:14px}
 .geoActs .pill{width:100%;justify-content:center}
+
+/* =====================================================================
+   Dove sei / dove vai: la città che gli amici vedono nelle chat.
+   Ha il suo colore, l'azzurro delle cartoline (hueSky), per riconoscerla
+   subito tra i messaggi.
+   ===================================================================== */
+.meWhere{--w1:#e8f0fa;--w2:#cfe0f3;--wi:#2c5b94;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;margin:0 0 22px;padding:16px;border:1px solid #e3e3e7;border-radius:22px;background:#fff;animation:chRise .45s cubic-bezier(.2,.8,.2,1) both}
+.meWhere.on{border-color:var(--w2);background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.45) 14px 28px),var(--w1)}
+.mwIcon{grid-row:span 1;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--w1);color:var(--wi)}
+.meWhere.on .mwIcon{background:#fff;box-shadow:0 6px 14px -8px rgba(44,91,148,.5)}
+.mwText{min-width:0;display:flex;flex-direction:column;gap:2px}
+.mwText strong{font-size:17px;font-weight:700;letter-spacing:-.3px;color:#1d1d1f}
+.meWhere.on .mwText strong{color:var(--wi)}
+.mwText small{font-size:13.5px;line-height:1.4;color:#6e6e73}
+.mwActs{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.mwActs .pill{display:inline-flex;align-items:center;gap:6px}
+.mwOff{border:0;background:none;padding:6px 4px;font:inherit;font-size:14px;color:#6e6e73;text-decoration:underline;cursor:pointer}
+.cWhere{flex:0 1 auto;min-width:0;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 9px;border-radius:999px;background:#e8f0fa;color:#2c5b94;font-size:12px;font-weight:600;letter-spacing:0}
+.cWhere.big{display:inline-block;max-width:100%;margin-top:6px;padding:4px 11px;font-size:13.5px}
+.friendWhere{position:sticky;top:6px;z-index:5;display:flex;align-items:center;gap:12px;margin:6px 0 10px;padding:12px 12px 12px 14px;border:1px solid #cfe0f3;border-radius:18px;background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 12px,rgba(255,255,255,.5) 12px 24px),#e8f0fa;box-shadow:0 10px 24px -18px rgba(44,91,148,.6);animation:chRise .45s cubic-bezier(.2,.8,.2,1) both}
+.fwIcon{flex:0 0 auto;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#fff;color:#2c5b94}
+.fwText{flex:1;min-width:0;display:flex;flex-direction:column}
+.fwText strong{font-size:15.5px;font-weight:700;color:#2c5b94;letter-spacing:-.2px}
+.fwText small{font-size:13px;color:#5a6f8a}
+.friendWhere .pill{flex:0 0 auto;white-space:nowrap}
+.myWhereNote{margin:0 0 8px;text-align:center;font-size:12.5px;color:#86868b}
+.whereSheet .whereSeg{grid-template-columns:repeat(2,1fr);margin:4px 0 16px}
+.whereSheet .whereSeg .fsThumb{display:block;width:calc((100% - 8px)/2)}
+.whereSheet label{display:block;margin:12px 0 6px;font-size:14px;font-weight:600}
+.whereSheet .pill.wide{margin-top:8px}
+@media (max-width:380px){.friendWhere{flex-wrap:wrap}.friendWhere .pill{width:100%;justify-content:center}}
+.fwText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mwActs .pill.outline{background:#fff!important;color:var(--btn-text,#3a3a3c)!important;border:1px solid var(--btn-line,#a9a9ae)!important}
+.mwActs .pill.outline:active{background:var(--btn-ink,#4a4a4e)!important;color:#fff!important}
+@media (max-width:380px){.friendWhere{flex-wrap:nowrap}.friendWhere .pill{width:auto}}
+.app .meWhere .mwActs button.pill.outline{background:#fff!important;color:var(--btn-text,#3a3a3c)!important;border:1px solid var(--btn-line,#a9a9ae)!important}
