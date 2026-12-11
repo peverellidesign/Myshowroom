@@ -479,14 +479,16 @@ test('More for you arrives in real time', async () => {
   await toast(alice, 'Mandato a Bob');
   await sheet.waitFor({ state: 'detached' });
   // Bob has not reloaded: the badge comes from realtime sync.
-  await bob.locator('.tab .badge').waitFor({ timeout: 10000 });
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('heading', { name: 'Novità' }).waitFor();
-  await bob.getByText('Ci andiamo insieme?').waitFor();
-  await shot(bob, '09-circle');
-  await bob.getByRole('button', { name: '+ Salva nel mio archivio' }).click();
+  await bob.getByRole('button', { name: /^Notifiche, \d+ nuov/ }).click({ timeout: 10000 });
+  await bob.getByRole('heading', { name: 'Da fare' }).waitFor();
+  const note = bob.locator('.nRow', { hasText: 'Ci andiamo insieme?' });
+  await note.waitFor();
+  await shot(bob, '09-notifications');
+  await note.getByRole('button', { name: /^(Apri|Rispondi)$/ }).click();
+  await bob.locator('.chatCard', { hasText: 'example.org' }).first().click();
+  await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
   await toast(bob, 'Salvato nel tuo archivio');
-  await close(bob);
+  await bob.goto(APP);
   await bob.locator('.item', { hasText: 'example.org' }).waitFor();
 });
 
@@ -537,13 +539,12 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.getByPlaceholder('Cerca o incolla un link…').fill('Gelateria dei Neri, Firenze');
   await alice.getByRole('button', { name: 'Salva come nota', exact: true }).click();
   await alice.locator('.item', { hasText: 'Gelateria dei Neri' }).waitFor();
-  await alice.locator('.tab .badge').waitFor({ timeout: 10000 });
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.getByRole('heading', { name: 'Novità' }).waitFor();
-  await alice.getByText('Firenze, a maggio').waitFor();
-  await alice.getByText('Bob è a Firenze').waitFor();
+  await alice.getByRole('button', { name: /^Notifiche, \d+ nuov/ }).click({ timeout: 10000 });
+  const askRow = alice.locator('.nRow', { hasText: 'Firenze, a maggio' });
+  await askRow.waitFor();
+  await alice.locator('.nRow', { hasText: 'Bob Test è a Firenze' }).first().waitFor();
   await shot(alice, '09b-asked');
-  await alice.getByRole('button', { name: 'Consiglia' }).click();
+  await askRow.getByRole('button', { name: 'Consiglia' }).click();
   await alice.getByText('Bob ti chiede un consiglio').first().waitFor();
   // Smart: her place in Florence is one tap away.
   await alice.locator('.chatSuggest', { hasText: 'I tuoi posti a Firenze' }).waitFor();
@@ -870,10 +871,9 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   const memory = bob.locator('.noteCard', { hasText: 'example.org' }).first();
   await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).click();
   await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).and(bob.locator('[aria-pressed="true"]')).waitFor();
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.locator('.reactNews', { hasText: 'Bob ha reagito' }).waitFor({ timeout: 10000 });
+  await alice.getByRole('button', { name: /^Notifiche/ }).click();
+  await alice.locator('.nRow', { hasText: 'Bob Test ha reagito' }).waitFor({ timeout: 10000 });
   await shot(alice, '12b-reaction-news');
-  await alice.locator('.reactNews').getByRole('button', { name: 'Visto' }).click();
   // Match: Alice's discovery that Bob wants too, with a way to propose it to him.
   await openOccasions(alice);
   await alice.getByRole('button', { name: /^Tu e Bob Test: 1 cosa in comune/ }).click();

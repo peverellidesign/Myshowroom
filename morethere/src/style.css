@@ -3037,3 +3037,40 @@ header.rootHead .headMore{align-self:center}
 .mwActs .pill.outline:active{background:var(--btn-ink,#4a4a4e)!important;color:#fff!important}
 @media (max-width:380px){.friendWhere{flex-wrap:nowrap}.friendWhere .pill{width:auto}}
 .app .meWhere .mwActs button.pill.outline{background:#fff!important;color:var(--btn-text,#3a3a3c)!important;border:1px solid var(--btn-line,#a9a9ae)!important}
+
+/* =====================================================================
+   Notifiche: la campanella in alto in ogni sezione e la pagina dedicata
+   ===================================================================== */
+.headBell{position:relative;flex:0 0 auto;margin-left:auto;align-self:center;width:44px;height:44px;margin-right:-6px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:#1d1d1f;cursor:pointer;transition:background .15s ease,transform .15s ease}
+.headBell:active{background:#f0f0f2;transform:scale(.94)}
+@media (hover:hover){.headBell:hover{background:#f5f5f7}}
+.headBell+.headMore{margin-left:0}
+.headBell.on svg{animation:bellRing .9s ease 1}
+.bellBadge{position:absolute;top:5px;right:3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
+@keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}
+.notifPage{padding-top:6px}
+.nSec{margin-bottom:24px}
+.nHead{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}
+.nHead h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.3px;color:#1d1d1f}
+.nCount{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ff3b30;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.nList{display:grid;gap:0}
+.nRow{display:flex;flex-direction:column;gap:8px;padding:12px 8px 12px;margin:0 -8px;border-radius:16px;animation:chRise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 35ms);border-bottom:1px solid #f0f0f2}
+.nRow:last-child{border-bottom:0}
+.nRow.todo{background:#fff}
+.nRow.fresh{background:#f4f8ff}
+.nMain{display:flex;align-items:flex-start;gap:12px;width:100%;border:0;background:none;padding:0;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.nMain:disabled{cursor:default;opacity:1}
+.nFace{position:relative;flex:0 0 auto;width:46px;height:46px}
+.nFace .av{width:46px!important;height:46px!important;border-radius:15px!important;overflow:hidden;font-size:18px}
+.nFace .av .ini,.nFace .av img{border-radius:inherit;width:100%;height:100%;object-fit:cover}
+.nEmoji{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:#f2f2f4;font-size:22px}
+.nIcon{position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.nText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.nLine{font-size:15px;line-height:1.4;color:#1d1d1f}
+.nLine b{font-weight:650}
+.nSub{font-size:13.5px;line-height:1.4;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nWhen{font-size:12.5px;color:#8e8e93}
+.nRow.todo .nWhen{color:#007aff;font-weight:600}
+.nActs{display:flex;flex-wrap:wrap;gap:8px;padding-left:58px}
+.nActs .pill{min-height:34px!important}
+@media (prefers-reduced-motion:reduce){.nRow{animation:none}.headBell.on svg{animation:none}}
