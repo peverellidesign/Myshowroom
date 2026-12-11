@@ -282,6 +282,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [aiMode, setAiMode] = useState('all'); const [aiCols, setAiCols] = useState([]); const [aiQuery, setAiQuery] = useState('');
   const [aiPicked, setAiPicked] = useState([]); const [aiSkip, setAiSkip] = useState([]); const [aiAsk, setAiAsk] = useState('');
   const [askPlace, setAskPlace] = useState(''); const [hereBusy, setHereBusy] = useState(false);
+  const [geoHelp, setGeoHelp] = useState(null); const [placeDraft, setPlaceDraft] = useState('');
   const [openAskId, setOpenAskId] = useState(null);
   const [attachOpen, setAttachOpen] = useState(false); const [attachCol, setAttachCol] = useState(null); const [chatCardId, setChatCardId] = useState(null);
   const [answering, setAnswering] = useState(null);
@@ -1146,7 +1147,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const w = await api.whereAmI();
       setAskPlace(w.place);
       setAskTitle(t => (/^A .+, adesso$/.test(t) ? '' : t));
-    } catch (e) { if (!quiet) toast(friendlyError(e)); } finally { setHereBusy(false); }
+    } catch (e) { if (!quiet) { setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } } finally { setHereBusy(false); }
   };
   // By default Consigli knows where you are: the city is read once per visit (only the name,
   // never stored). If you said no to the position, it stays off; tap "Sei a…" to remove it.
@@ -2233,6 +2234,27 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
+    {geoHelp && (() => { const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document); const chromeIos = /CriOS/.test(ua); const close = () => setGeoHelp(null);
+      const usePlace = () => { const v = placeDraft.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return; setAskPlace(v[0].toUpperCase() + v.slice(1)); close(); };
+      return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet geoSheet" role="dialog" aria-modal="true" aria-label="Dove sei" onClick={e => e.stopPropagation()}>
+        <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{geoHelp === 'denied' ? 'La posizione è spenta per morethere' : 'Non riesco a capire dove sei'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+        {geoHelp === 'denied' ? <>
+          <p className="muted">Il telefono non dà la posizione a morethere. Per attivarla:</p>
+          <ol className="geoSteps">{ios ? <>
+            <li>Apri <b>Impostazioni</b> › <b>Privacy e sicurezza</b> › <b>Localizzazione</b>: deve essere attiva.</li>
+            <li>Nello stesso elenco tocca <b>{chromeIos ? 'Chrome' : 'Siti web di Safari'}</b> e scegli <b>Mentre usi l'app</b>.</li>
+            {!chromeIos && <li>In Safari, su questa pagina: tocca <b>aA</b> nella barra › <b>Impostazioni sito web</b> › <b>Posizione</b> › <b>Consenti</b>.</li>}
+            <li>Torna qui e tocca di nuovo <b>Aggiungi dove sei</b>.</li>
+          </> : <>
+            <li>Tocca il lucchetto accanto all'indirizzo › <b>Autorizzazioni</b> › <b>Posizione</b> › <b>Consenti</b>.</li>
+            <li>Controlla che la <b>posizione</b> del telefono sia accesa.</li>
+            <li>Torna qui e tocca di nuovo <b>Aggiungi dove sei</b>.</li>
+          </>}</ol>
+        </> : <p className="muted">Il segnale non basta o ci vuole troppo. Riprova all'aperto, oppure scrivi la città.</p>}
+        <form className="geoManual" onSubmit={e => { e.preventDefault(); usePlace(); }}><label htmlFor="geoCity">Oppure scrivi la città</label><div className="geoRow"><input id="geoCity" placeholder="Es. Firenze" autoCapitalize="words" value={placeDraft} onChange={e => setPlaceDraft(e.target.value)} /><button type="submit" className="pill dark" disabled={!placeDraft.trim()}>Usa</button></div></form>
+        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); locateMe(); }}>Riprova</button></div>
+        <p className="hint">I tuoi amici vedono solo il nome della città, mai la posizione precisa.</p>
+      </div></div>; })()}
     {personMenu && (() => { const p = personMenu; const close = () => setPersonMenu(null); const act = f => () => { close(); f(); };
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet actionSheet" role="dialog" aria-modal="true" aria-label={`Azioni per ${nameOf(p)}`} onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" />

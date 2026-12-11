@@ -2994,3 +2994,10 @@ header.rootHead .headMore{align-self:center}
 .askWhere .hereAdd:active{background:var(--btn-ink,#4a4a4e);color:#fff}
 .askWhereOff{border:0;background:none;padding:4px 2px;font:inherit;font-size:13.5px;color:#86868b;text-decoration:underline;cursor:pointer}
 .askWhereHint{flex-basis:100%;font-size:12.5px;color:#86868b}
+.geoSheet .geoSteps{margin:8px 0 18px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.45;color:#1d1d1f}
+.geoSheet .geoSteps b{font-weight:600}
+.geoManual label{display:block;font-size:14px;font-weight:600;margin:0 0 8px}
+.geoRow{display:flex;gap:8px}
+.geoRow input{flex:1;min-width:0}
+.geoActs{margin-top:14px}
+.geoActs .pill{width:100%;justify-content:center}

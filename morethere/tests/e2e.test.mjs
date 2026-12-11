@@ -1100,6 +1100,14 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await shot(page, '13a-chat-home');
   await page.locator('.chatRow', { hasText: 'Alice' }).click();
   await page.getByRole('button', { name: /^Altre azioni per Alice/ }).waitFor();
+  // No position from the phone: a clear sheet with the steps, and the city written by hand.
+  await page.getByRole('button', { name: 'Chiedi un consiglio' }).click();
+  await page.getByRole('button', { name: 'Aggiungi dove sei' }).click();
+  const geo = page.getByRole('dialog', { name: 'Dove sei' });
+  await geo.getByLabel('Oppure scrivi la città').fill('como');
+  await shot(page, '13b-geo-help');
+  await geo.getByRole('button', { name: 'Usa' }).click();
+  await page.getByRole('button', { name: 'Sei a Como' }).waitFor();
   await page.locator('.msg.them .bubble', { hasText: 'messaggio molesto' }).click({ button: 'right' });
   const sheet = page.getByRole('dialog', { name: 'Segnala' });
   await sheet.getByText('Questo è un messaggio molesto').waitFor();
