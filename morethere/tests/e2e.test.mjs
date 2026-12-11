@@ -1205,6 +1205,9 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   const idOf = async email => { const { data } = await admin.auth.admin.listUsers({ perPage: 1000 }); return data.users.find(u => u.email === email).id; };
   const [aliceId, carolId] = [await idOf(people.alice.email), await idOf(people.carol.email)];
   await admin.from('connections').insert({ requester_id: aliceId, addressee_id: carolId, status: 'accepted', responded_at: new Date().toISOString() });
+  // A discovery that is only a note, with no link: it says so and offers a search.
+  const { data: note } = await admin.from('items').insert({ owner_id: aliceId, title: 'Post Navedano', note: 'Da provare', category: 'Appunti' }).select().single();
+  await admin.from('thoughts').insert({ sender_id: aliceId, recipient_id: carolId, item_title: 'Post Navedano', item_note: 'Da provare', source_item_id: note.id, message: '', created_at: new Date(Date.now() - 60000).toISOString() });
   await admin.from('direct_messages').insert({ sender_id: aliceId, recipient_id: carolId, body: 'Questo è un messaggio molesto' });
   if (SHOTS) { // a second, older conversation, so the page shows its whole rhythm
     const bobId = await idOf(people.bob.email);
@@ -1215,9 +1218,20 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await page.getByRole('button', { name: /^Apri le chat/ }).click();
   await page.locator('.chatRow', { hasText: 'Alice' }).waitFor();
   await page.waitForTimeout(700);
+  // New messages: the row stays like the others, with a ribbon and a count; no big card on top.
+  const fresh = page.locator('.chatRow.unread', { hasText: 'Alice' });
+  await fresh.locator('.rowRibbon').waitFor();
+  assert.match(await fresh.locator('.unreadCount').innerText(), /^[1-9]/);
+  assert.equal(await page.locator('.chHero').count(), 0, 'no big card for new messages');
   await shot(page, '13a-chat-home');
   await page.locator('.chatRow', { hasText: 'Alice' }).click();
   await page.getByRole('button', { name: /^Altre azioni per Alice/ }).waitFor();
+  await page.locator('.chatCard', { hasText: 'Post Navedano' }).click();
+  const noteSheet = page.getByRole('dialog', { name: 'Post Navedano' });
+  await noteSheet.getByText('una nota, senza link').waitFor();
+  assert.match(await noteSheet.getByRole('link', { name: 'Cerca su Maps' }).getAttribute('href'), /maps\/search\/\?api=1&query=Navedano$/);
+  await shot(page, '13a0-note-card-sheet');
+  await noteSheet.getByRole('button', { name: 'Chiudi' }).click();
   // No position from the phone: a clear sheet with the steps, and the city written by hand.
   await page.getByRole('button', { name: 'Allega' }).click();
   await page.getByRole('dialog', { name: 'Allega' }).getByRole('button', { name: 'Chiedi un consiglio' }).click();

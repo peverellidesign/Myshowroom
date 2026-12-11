@@ -3265,3 +3265,26 @@ header.rootHead .headMore{align-self:center}
 .planStrip .psGo{flex:0 0 auto}
 .pcHead h2{font-size:17.5px}
 .payer select{padding-right:0}.pcHead h2{white-space:nowrap}
+
+/* =====================================================================
+   Chat: un messaggio nuovo si riconosce senza alzare la voce.
+   La riga resta uguale alle altre; a sinistra compare un nastro a fasce
+   nel colore dell'amico (le stesse fasce delle scoperte), il nome in
+   grassetto, l'anteprima in nero e il numero in blu.
+   ===================================================================== */
+.chatsPage .chatList .chatRow{position:relative}
+.rowRibbon{position:absolute;left:-12px;top:14px;bottom:14px;width:4px;border-radius:4px;background:repeating-linear-gradient(180deg,hsl(var(--h,210) 52% 58%) 0 5px,hsl(var(--h,210) 60% 82%) 5px 10px);transform-origin:top;animation:ribbonIn .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ribbonIn{from{transform:scaleY(0);opacity:0}}
+.unreadCount{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#007aff;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.chatsPage .chatList .chatRow.unread .av{box-shadow:0 0 0 2px #fff,0 0 0 3.5px hsl(var(--h,210) 52% 62%)}
+.chatsPage .chatList .chatRow.unread .cPrev{color:#1d1d1f;font-weight:500}
+@media (prefers-reduced-motion:reduce){.rowRibbon{animation:none}}
+
+/* a discovery that is only a note: say so, and offer a search */
+.openActs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}
+.openActs .pill{display:inline-flex;align-items:center;gap:6px;text-decoration:none;min-height:40px}
+.oaNote{flex:1 0 100%;display:flex;align-items:center;gap:6px;font-size:13px;color:#6e6e73}
+.ccNoteArt{display:grid;place-items:center;width:100%;height:100%;color:#6e6e73}
+.ccImg{position:relative}
+.ccKind{position:absolute;left:8px;bottom:7px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:#3a3a3c;font-size:10.5px;font-weight:600;text-transform:capitalize;letter-spacing:.01em;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatsPage .chatList,.chatsPage .chatBlock{overflow:visible!important}.rowRibbon{left:-9px}.openActs .pill{flex:1 1 140px;justify-content:center}
