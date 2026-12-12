@@ -701,6 +701,11 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(alice, '09c5-person-menu');
   await menu.getByRole('button', { name: 'Annulla' }).click();
   await menu.waitFor({ state: 'detached' });
+  // The name at the top of a chat opens that person's profile.
+  await alice.getByRole('button', { name: /^Apri il profilo di Bob/ }).click();
+  await alice.locator('.personHero.heroBand').waitFor();
+  await alice.getByRole('button', { name: /^Indietro/ }).click();
+  await alice.getByRole('button', { name: /^Apri il profilo di Bob/ }).waitFor();
   await close(bob);
 });
 
