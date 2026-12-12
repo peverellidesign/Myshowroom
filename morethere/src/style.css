@@ -3651,3 +3651,14 @@ header.rootHead .headMore{align-self:center}
 .dhMine .dh-no.on{background:linear-gradient(180deg,#9a9aa0,#7d7d83)}
 @media (prefers-reduced-motion:reduce){.calHub .calDay{animation:none}.whoBar i{transition:none}}
 .calHub header.chTop{border:0!important;box-shadow:none!important;background:none!important;position:static!important;padding:0 4px!important;margin:0!important;min-height:0!important}
+
+/* Titoli del Piano: niente maiuscoletto con la linea. Un titolo vero, in tondo,
+   preceduto dalla piccola tessera a fasce di morethere nel colore della sezione. */
+.hubBlock h3{display:flex;align-items:center;gap:10px;margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em;text-transform:none;color:#1d1d1f}
+.hubBlock h3::after{content:none}
+.hubBlock h3::before{content:"";flex:0 0 auto;width:16px;height:20px;border-radius:5px;background:repeating-linear-gradient(90deg,var(--sw1) 0 3px,var(--sw2) 3px 6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 5px -3px rgba(0,0,0,.35)}
+.hubBlock[aria-labelledby="plan-who"]{--sw1:#4f6d47;--sw2:#cfe0c8}
+.hubBlock[aria-labelledby="plan-agenda"]{--sw1:#3f6f9f;--sw2:#cfe0f0}
+.hubBlock[aria-labelledby="plan-budget"]{--sw1:#b88a2e;--sw2:#f1e2bd}
+.chEyebrow{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:600}
+.dhBlock>small{text-transform:none;letter-spacing:-.005em;font-size:15px;font-weight:600;color:#1d1d1f}
