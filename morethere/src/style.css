@@ -3433,3 +3433,13 @@ header.rootHead .headMore{align-self:center}
 /* the group chat's writing bar sits on the very bottom edge, nothing shows below it */
 .spacePage .chatPage.groupChat .chatComposer{bottom:-28px!important;box-shadow:0 28px 0 #fff}
 .spacePage .chatPage.groupChat{overflow-x:visible!important}
+
+/* Piano: un nome libero in cima, poi Quando, Budget, Date da ricordare */
+.planName{display:grid;gap:6px;padding:2px 2px 4px}
+.planName label{font-size:13px;font-weight:600;color:#6e6e73;text-transform:uppercase;letter-spacing:.05em}
+.pnField{display:flex;align-items:center;gap:8px;height:50px;padding:0 14px;border-radius:14px;background:#f6f6f8;color:#aeaeb2;transition:box-shadow .2s,background .2s}
+.pnField:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px #c7c7cc}
+.pnField input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:18px;font-weight:600;color:#1d1d1f}
+.pnField input::placeholder{color:#aeaeb2;font-weight:500}
+.datesForm label i{font-style:normal;color:#aeaeb2}
+.planCard .dayMode{margin-top:-2px}

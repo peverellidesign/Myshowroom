@@ -111,28 +111,44 @@ function Toggle({ checked, onChange, label, hint, icon }) {
 // A plan is the group's own: a free name, one day or several.
 const hhmm = t => (t ? String(t).slice(0, 5) : '');
 const fmtSecs = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+// iPhone: after the microphone, sound may go to the earpiece; ask for the loudspeaker again.
+const audioSession = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* not supported */ } };
 function AudioNote({ url, ms, seed = '' }) {
   const ref = useRef(null);
   const [on, setOn] = useState(false);
   const [at, setAt] = useState(0);
   const [len, setLen] = useState(ms || 0);
+  const [err, setErr] = useState(false);
+  // The file is small: fetch it before the tap and play a local copy. iPhone refuses to start
+  // a sound after a wait, so nothing may be awaited between the tap and play().
+  const [src, setSrc] = useState(url && url.startsWith('blob:') ? url : null);
+  useEffect(() => {
+    if (!url) return undefined;
+    if (url.startsWith('blob:')) { setSrc(url); return undefined; }
+    let alive = true, made = null;
+    (async () => {
+      try {
+        const r = await fetch(url); if (!r.ok) throw new Error('fetch');
+        const b = await r.blob();
+        const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase();
+        const type = ext === 'm4a' || ext === 'mp4' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : ext === 'webm' ? 'audio/webm' : (b.type || 'audio/mp4');
+        made = URL.createObjectURL(new Blob([b], { type }));
+        if (alive) setSrc(made); else URL.revokeObjectURL(made);
+      } catch { if (alive) setSrc(url); }
+    })();
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
+  }, [url]);
   const bars = useMemo(() => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Array.from({ length: 28 }, (_, k) => { h = (h * 1103515245 + 12345) >>> 0; const env = Math.sin(Math.PI * (k + .5) / 28); return Math.round(22 + 78 * (.35 + .65 * env) * (.45 + (h % 1000) / 1800)); }); }, [seed]);
   useEffect(() => () => ref.current?.pause(), []);
-  const [err, setErr] = useState(false);
-  const local = useRef(null);
-  useEffect(() => () => { if (local.current) URL.revokeObjectURL(local.current); }, []);
-  // Safari can refuse a signed link or a range request: then play a local copy of the file.
-  const viaBlob = async (a, play = true) => { const r = await fetch(url); if (!r.ok) throw new Error('fetch'); const b = await r.blob(); const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase(); const type = b.type && b.type !== 'application/octet-stream' ? b.type : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm'; local.current = URL.createObjectURL(new Blob([b], { type })); a.src = local.current; a.load(); if (play) await a.play(); };
-  const toggle = async () => { const a = ref.current; if (!a || !url) return; if (!a.paused) return a.pause();
-    document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); setErr(false);
-    try { if (a.readyState === 0) a.load(); await a.play(); }
-    catch (e) { if (e?.name === 'NotAllowedError') return; try { if (!local.current) await viaBlob(a); else throw e; } catch { setErr(true); } } };
+  const toggle = () => { const a = ref.current; if (!a || !src) return; if (!a.paused) { a.pause(); return; }
+    document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); setErr(false); audioSession('playback');
+    const p = a.play(); if (p?.catch) p.catch(e => { if (e?.name !== 'AbortError') setErr(true); }); };
   const pct = len ? Math.min(1, at / len) : 0;
-  return <div className={'voiceNote' + (on ? ' playing' : '') + (url ? '' : ' loading')}>
-    <button type="button" className="vnPlay" aria-label={on ? 'Pausa' : `Ascolta il messaggio vocale, ${fmtSecs(len)}`} onClick={toggle} disabled={!url}>{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
+  return <div className={'voiceNote' + (on ? ' playing' : '') + (src ? '' : ' loading')}>
+    <button type="button" className="vnPlay" aria-label={on ? 'Pausa' : `Ascolta il messaggio vocale, ${fmtSecs(len)}`} onClick={toggle} disabled={!src}>{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
     <span className="vnWave" aria-hidden="true" onClick={e => { const a = ref.current; if (!a || !len) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * (len / 1000); setAt(a.currentTime * 1000); }}>{bars.map((h, k) => <i key={k} style={{ height: `${h}%` }} className={k / bars.length < pct ? 'done' : ''} />)}</span>
     <span className="vnTime">{err ? 'Non si apre' : fmtSecs(on || at ? at : len)}</span>
-    {url && <audio ref={ref} className="vnAudio" src={url} preload="auto" playsInline onError={() => { const a = ref.current; if (a && !local.current && url && !url.startsWith('blob:')) viaBlob(a, false).catch(() => setErr(true)); }} onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
+    {src && <audio ref={ref} className="vnAudio" src={src} preload="auto" playsInline onError={() => setErr(true)} onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
   </div>;
 }
 
@@ -1303,15 +1319,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const startRec = async target => {
     if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Questo browser non registra audio: aggiorna il telefono o usa Safari o Chrome');
     let stream;
+    audioSession('play-and-record');
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch { return toast('Il microfono è spento per morethere: consentilo nelle impostazioni del browser'); }
+    catch { audioSession('playback'); return toast('Il microfono è spento per morethere: consentilo nelle impostazioni del browser'); }
     const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
     let ctx, raf; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.frequencyBinCount);
       const tick = () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); setRec(r => r && { ...r, level: m / 128, levels: [...r.levels.slice(-23), m / 128] }); raf = requestAnimationFrame(tick); }; tick(); } catch { /* the meter is a nicety */ }
     const start = Date.now();
-    recRef.current = { mr, stream, chunks, start, target, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); } };
+    recRef.current = { mr, stream, chunks, start, target, stop: () => { cancelAnimationFrame(raf); ctx?.close?.(); stream.getTracks().forEach(t => t.stop()); audioSession('playback'); } };
     mr.start(); setRec({ start, level: 0, levels: [], now: start });
   };
   const stopRec = (send) => {
@@ -2109,16 +2126,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const saveBudget = async () => { const c = parseEuro(budgetDraft); if (!c) return toast('Scrivi un importo, per esempio 1200'); await savePlan({ budgetCents: c }, 'Budget fissato'); setBudgetDraft(null); };
             const setMulti = v => { if (v === range) return; savePlan({ multi: v, endsOn: v ? plan.ends_on : plan.starts_on }, v ? 'Più giorni' : 'Un giorno'); };
             const saveTitle = async () => { const t = (planTitle ?? '').trim(); setPlanTitle(null); if (t === (plan.title || '')) return; await savePlan({ title: t || null }, t ? 'Nome del piano salvato' : 'Nome tolto'); };
-            const savePlace = async () => { const t = (planPlace ?? '').trim(); setPlanPlace(null); if (t === (plan.place || '')) return; await savePlan({ place: t || null }, t ? 'Luogo deciso' : 'Luogo tolto'); };
-            const props = pl.proposals || []; const votes = pl.votes || [];
-            const votersOf = id => votes.filter(v => v.proposal_id === id).map(v => v.user_id);
-            const chosen = props.filter(x => x.chosen_at);
-            const openProps = props.filter(x => !x.chosen_at).map(x => ({ ...x, n: votersOf(x.id).length })).sort((a, b) => b.n - a.n || a.created_at.localeCompare(b.created_at));
-            const topN = openProps[0]?.n || 0;
-            const addProposal = async e => { e.preventDefault(); const t = propDraft.trim(); if (!t) return toast('Scrivi una proposta'); await run(() => api.addSpaceProposal(selected.id, t), 'Proposta aggiunta'); setPropDraft(''); refreshSpace(); };
-            const vote = async (x, on) => { await run(() => api.voteSpaceProposal(x.id, on)); refreshSpace(); };
-            const choose = async (x, on) => { await run(() => api.chooseSpaceProposal(x.id, on), on ? 'Deciso' : 'Riaperta'); refreshSpace(); };
-            const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             const dates = pl.dates || [];
             const addDate = async e => { e.preventDefault(); if (!dateDraft.title.trim()) return toast('Scrivi cosa ricordare'); if (!dateDraft.day) return toast('Scegli il giorno'); await run(() => api.addSpaceDate(selected.id, { title: dateDraft.title.trim(), day: dateDraft.day, atTime: dateDraft.time || null }), 'Data salvata'); setDateDraft(null); refreshSpace(); };
             const dayLong = d => dayOf(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -2126,28 +2133,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const fixedText = plan.starts_on ? (range ? `${rangeText(plan.starts_on, plan.ends_on || plan.starts_on)} · ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on)} ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on) === 1 ? 'giorno' : 'giorni'}` : [dayLong(plan.starts_on), hhmm(plan.at_time) && `alle ${hhmm(plan.at_time)}`].filter(Boolean).join(' ')) : null;
             const addExpense = async e => { e.preventDefault(); const c = parseEuro(expDraft.amount); if (!expDraft.title.trim()) return toast('Scrivi cosa avete pagato'); if (!c) return toast('Scrivi l’importo, per esempio 45,50'); await run(() => api.addSpaceExpense(selected.id, { title: expDraft.title.trim(), amountCents: c, paidBy: expDraft.paidBy || api.me }), 'Spesa aggiunta'); setExpDraft({ title: '', amount: '', paidBy: expDraft.paidBy }); refreshSpace(); };
             return <div className="planPage">
-              <section className="planPoint" aria-label="Il punto">
-                <form className="ppTitle" onSubmit={e => { e.preventDefault(); saveTitle(); e.currentTarget.querySelector('input')?.blur(); }}>
-                  <input aria-label="Nome del piano" placeholder="Cosa organizzate?" maxLength={80} value={planTitle ?? plan.title ?? ''} onFocus={() => setPlanTitle(plan.title || '')} onChange={e => setPlanTitle(e.target.value)} onBlur={saveTitle} enterKeyHint="done" />
-                  <Pencil size={15} aria-hidden="true" className="ppPen" />
-                </form>
-                <p className="ppSub">{!plan.title ? 'Una cena, un weekend, un concerto: dategli un nome.' : (() => { const done = [plan.starts_on, plan.place, budget, chosen.length].filter(Boolean).length; return done === 4 ? 'Tutto deciso. Buon divertimento!' : `${done} di 4 decisi · il resto lo scegliete qui sotto`; })()}</p>
-                <ol className="ppSteps">
-                  <li className={plan.starts_on ? 'done' : ''}><button type="button" onClick={() => goTo('sec-when')}><span className="ppMark" aria-hidden="true">{plan.starts_on ? <Check size={13} /> : null}</span><span className="ppK">Quando</span><span className="ppV">{plan.starts_on ? (range ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : [shortDate(plan.starts_on), hhmm(plan.at_time)].filter(Boolean).join(' · ')) : whoMarked.length ? `${whoMarked.length} su ${n} hanno segnato i giorni` : 'Da decidere'}</span></button></li>
-                  <li className={plan.place ? 'done' : ''}>{planPlace !== null ? <form className="ppPlace" onSubmit={e => { e.preventDefault(); savePlace(); }}><span className="ppMark" aria-hidden="true" /><span className="ppK">Dove</span><input autoFocus aria-label="Dove" placeholder="Un posto, un indirizzo, una città" maxLength={120} value={planPlace} onChange={e => setPlanPlace(e.target.value)} onBlur={savePlace} enterKeyHint="done" /></form>
-                    : <button type="button" onClick={() => setPlanPlace(plan.place || '')}><span className="ppMark" aria-hidden="true">{plan.place ? <Check size={13} /> : null}</span><span className="ppK">Dove</span><span className="ppV">{plan.place || 'Scrivilo o sceglietelo tra le proposte'}</span></button>}</li>
-                  <li className={budget ? 'done' : ''}><button type="button" onClick={() => goTo('sec-budget')}><span className="ppMark" aria-hidden="true">{budget ? <Check size={13} /> : null}</span><span className="ppK">Budget</span><span className="ppV">{budget ? `${euro(budget)} a persona` : 'Da fissare'}</span></button></li>
-                  <li className={chosen.length ? 'done' : ''}><button type="button" onClick={() => goTo('sec-props')}><span className="ppMark" aria-hidden="true">{chosen.length ? <Check size={13} /> : null}</span><span className="ppK">Scelte</span><span className="ppV">{chosen.length ? chosen.map(x => x.body).join(' · ') : openProps.length ? `${openProps.length} ${openProps.length === 1 ? 'proposta' : 'proposte'} da votare` : 'Nessuna proposta ancora'}</span></button></li>
-                </ol>
-              </section>
+              <form className="planName" onSubmit={e => { e.preventDefault(); saveTitle(); e.currentTarget.querySelector('input')?.blur(); }}>
+                <label htmlFor="plan-name">Cosa organizzate?</label>
+                <div className="pnField"><input id="plan-name" aria-label="Nome del piano" placeholder="Una cena, un weekend, un concerto…" maxLength={80} value={planTitle ?? plan.title ?? ''} onFocus={() => setPlanTitle(plan.title || '')} onChange={e => setPlanTitle(e.target.value)} onBlur={saveTitle} enterKeyHint="done" /><Pencil size={15} aria-hidden="true" /></div>
+              </form>
               <section className="planCard hueSage" aria-labelledby="plan-when" id="sec-when">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarDays size={18} /></span><div><h2 id="plan-when">Quando?</h2><small>{fixedText || 'Segnate i giorni in cui siete liberi'}</small></div>
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarDays size={18} /></span><div><h2 id="plan-when">Quando?</h2><small>{fixedText ? <>{fixedText}{plan.place && <> · {plan.place}</>}</> : 'Ognuno tocca i giorni in cui è libero'}</small></div>
                   {plan.starts_on && datesDraft === null && <button type="button" className="pill small outline" onClick={() => setDatesDraft({ a: plan.starts_on, b: plan.ends_on || plan.starts_on, time: hhmm(plan.at_time), place: plan.place || '' })}>Cambia</button>}</header>
                 <div className="dayMode" role="radiogroup" aria-label="Durata"><button type="button" role="radio" aria-checked={!range} className={!range ? 'on' : ''} onClick={() => setMulti(false)}>Un giorno</button><button type="button" role="radio" aria-checked={range} className={range ? 'on' : ''} onClick={() => setMulti(true)}>Più giorni</button></div>
-                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b, range ? {} : { atTime: datesDraft.time || null }); }}>
+                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b, { place: datesDraft.place?.trim() || null, ...(range ? {} : { atTime: datesDraft.time || null }) }); }}>
                   <label><span>{range ? 'Partenza' : 'Giorno'}</span><input type="date" value={datesDraft.a || ''} onChange={e => setDatesDraft(v => ({ ...v, a: e.target.value }))} /></label>
                   {range ? <label><span>Ritorno</span><input type="date" value={datesDraft.b || ''} min={datesDraft.a || undefined} onChange={e => setDatesDraft(v => ({ ...v, b: e.target.value }))} /></label>
                     : <label><span>Ora</span><input type="time" value={datesDraft.time || ''} onChange={e => setDatesDraft(v => ({ ...v, time: e.target.value }))} /></label>}
+                  <label className="dfWide"><span>Dove <i>(se lo sapete)</i></span><input aria-label="Dove" placeholder="Un posto, un indirizzo, una città" maxLength={120} value={datesDraft.place || ''} onChange={e => setDatesDraft(v => ({ ...v, place: e.target.value }))} /></label>
                   <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDatesDraft(null)}>Annulla</button><button type="submit" className="pill small dark">{range ? 'Fissa le date' : 'Fissa'}</button></div>
                 </form>}
                 <div className="calHead"><button type="button" className="calNav" aria-label="Mese precedente" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><strong>{new Date(Y, M - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</strong><button type="button" className="calNav" aria-label="Mese successivo" onClick={() => shift(1)}><ChevronRight size={18} /></button></div>
@@ -2161,35 +2159,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                     </button>; })}
                 </div>
                 <p className="calLegend"><span><i className="yes" /> Libero</span><span><i className="maybe" /> Forse</span><span><i className="no" /> No</span><span className="clTip">Tocca un giorno per cambiare</span></p>
-                {best.length > 0 ? <div className="bestDates"><small>{range ? 'Le date migliori' : 'I giorni migliori'}</small>{best.map(r => <div key={r.from} className={'bdRow ' + r.level}><span><strong>{range ? rangeText(r.from, r.to) : dayLong(r.from)}</strong><small>{range && <>{daysBetween(r.from, r.to)} {daysBetween(r.from, r.to) === 1 ? 'giorno' : 'giorni'} · </>}{r.level === 'all' ? `tutti liberi (${n}/${n})` : 'nessuno ha detto no'}</small></span>{plan.starts_on === r.from && plan.ends_on === r.to ? <span className="bdOn"><Check size={14} /> Fissate</span> : <button type="button" className="pill small dark" onClick={() => saveDates(r.from, r.to)}>Fissa</button>}</div>)}</div>
+                {best.length > 0 ? <div className="bestDates"><small>{range ? 'Le date migliori' : 'I giorni migliori'}</small>{best.map(r => <div key={r.from} className={'bdRow ' + r.level}><span><strong>{range ? rangeText(r.from, r.to) : dayLong(r.from)}</strong><small>{range && <>{daysBetween(r.from, r.to)} {daysBetween(r.from, r.to) === 1 ? 'giorno' : 'giorni'} · </>}{r.level === 'all' ? `tutti liberi (${n}/${n})` : 'nessuno ha detto no'}</small></span>{plan.starts_on === r.from && plan.ends_on === r.to ? <span className="bdOn"><Check size={14} /> {range ? 'Fissate' : 'Fissato'}</span> : <button type="button" className="pill small dark" onClick={() => saveDates(r.from, r.to)}>Fissa</button>}</div>)}</div>
                   : <p className="planHint">{whoMarked.length < n ? `Hanno segnato i giorni: ${whoMarked.length ? whoMarked.map(nm).join(', ') : 'ancora nessuno'}. Quando lo fanno tutti, qui compaiono le date in cui siete liberi insieme.` : 'Non c’è ancora un periodo in cui siete tutti liberi.'}</p>}
                 {!plan.starts_on && datesDraft === null && <button type="button" className="textlink planManual" onClick={() => setDatesDraft({ a: '', b: '', time: '', place: plan.place || '' })}>{range ? 'Avete già le date? Scrivile' : 'Avete già il giorno? Scrivilo'}</button>}
-              </section>
-
-              <section className="planCard hueTerra" aria-labelledby="plan-props" id="sec-props">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><Lightbulb size={18} /></span><div><h2 id="plan-props">Proposte</h2><small>Un locale, una meta, un'attività: proponete e votate</small></div></header>
-                {chosen.length > 0 && <ul className="propList chosen">{chosen.map(x => { const vs = votersOf(x.id); return <li key={x.id}><span className="prDone" aria-hidden="true"><Check size={15} /></span><span className="prText"><strong>{x.body}</strong><small>Deciso · {vs.length} {vs.length === 1 ? 'voto' : 'voti'}</small></span><button type="button" className="pill small outline" aria-label={`Riapri ${x.body}`} onClick={() => choose(x, false)}>Riapri</button></li>; })}</ul>}
-                {openProps.length > 0 && <ul className="propList">{openProps.map(x => { const vs = votersOf(x.id); const mine = vs.includes(api.me); const lead = x.n > 0 && x.n === topN; const canDel = x.created_by === api.me || isWorldOwner;
-                  return <li key={x.id} className={lead ? 'lead' : ''}>
-                    <button type="button" className={'prVote' + (mine ? ' on' : '')} aria-pressed={mine} aria-label={`${mine ? 'Togli il voto a' : 'Vota'} ${x.body}: ${x.n} ${x.n === 1 ? 'voto' : 'voti'}`} onClick={() => vote(x, !mine)}><ThumbsUp size={15} aria-hidden="true" /><b>{x.n}</b></button>
-                    <span className="prText"><strong>{x.body}</strong><span className="prBar" aria-hidden="true"><i style={{ width: `${(x.n / n) * 100}%` }} /></span><small>{lead ? (x.n === n ? 'Piace a tutti' : 'In testa') + ' · ' : ''}{vs.map(id => (id === api.me ? 'tu' : firstName(people.find(q => q.id === id)?.p) || '…')).join(', ') || 'Nessun voto'}</small></span>
-                    <button type="button" className={'pill small ' + (lead ? 'dark' : 'outline')} aria-label={`Decidi: ${x.body}`} onClick={() => choose(x, true)}>Decidi</button>
-                    {canDel && <button type="button" className="exDel" aria-label={`Togli la proposta ${x.body}`} onClick={async () => { await run(() => api.deleteSpaceProposal(x.id), 'Proposta tolta'); refreshSpace(); }}><X size={14} /></button>}
-                  </li>; })}</ul>}
-                <form className="propForm" onSubmit={addProposal}><input aria-label="Nuova proposta" placeholder="Un posto, un'idea, una meta…" maxLength={120} value={propDraft} onChange={e => setPropDraft(e.target.value)} enterKeyHint="send" /><button type="submit" className="pill small dark" disabled={busy || !propDraft.trim()}><Plus size={14} /> Proponi</button></form>
-              </section>
-
-              <section className="planCard hueSky" aria-labelledby="plan-dates">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarCheck size={18} /></span><div><h2 id="plan-dates">Date da ricordare</h2><small>{dates.length ? `${dates.filter(d => d.day >= today).length} in arrivo · le vedete tutti` : 'Concerti, prenotazioni, scadenze: le vedete tutti'}</small></div>
-                  {dateDraft === null && <button type="button" className="pill small outline" onClick={() => setDateDraft({ title: '', day: '', time: '' })}><Plus size={14} /> Aggiungi</button>}</header>
-                {dateDraft !== null && <form className="dateForm" onSubmit={addDate}>
-                  <input aria-label="Cosa ricordare" placeholder="Es. Concerto, prenotazione del tavolo, biglietti in vendita" maxLength={120} value={dateDraft.title} onChange={e => setDateDraft(v => ({ ...v, title: e.target.value }))} />
-                  <label><span>Giorno</span><input type="date" aria-label="Giorno da ricordare" value={dateDraft.day} onChange={e => setDateDraft(v => ({ ...v, day: e.target.value }))} /></label>
-                  <label><span>Ora</span><input type="time" aria-label="Ora, se c’è" value={dateDraft.time} onChange={e => setDateDraft(v => ({ ...v, time: e.target.value }))} /></label>
-                  <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDateDraft(null)}>Annulla</button><button type="submit" className="pill small dark" disabled={busy}>Salva la data</button></div>
-                </form>}
-                {dates.length > 0 && <ul className="dateList">{dates.map(d => { const n = inDays(d.day); const canDel = d.created_by === api.me || isWorldOwner; const dd = dayOf(d.day);
-                  return <li key={d.id} className={n < 0 ? 'past' : n <= 7 ? 'near' : ''}><span className="dTile" aria-hidden="true"><b>{dd.getDate()}</b><small>{dd.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span><span className="dText"><strong>{d.title}</strong><small>{dd.toLocaleDateString('it-IT', { weekday: 'long' })}{hhmm(d.at_time) && ` · ${hhmm(d.at_time)}`} · {n < 0 ? 'passata' : n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`}</small></span>{canDel && <button type="button" className="exDel" aria-label={`Togli la data ${d.title}`} onClick={async () => { await run(() => api.deleteSpaceDate(d.id), 'Data tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
               </section>
 
               <section className="planCard hueOchre" aria-labelledby="plan-budget" id="sec-budget">
@@ -2207,6 +2179,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 </form>
                 {expenses.length > 0 && <ul className="expList">{expenses.map(e => { const payer = people.find(x => x.id === e.paid_by); const canDel = e.created_by === api.me || e.paid_by === api.me || isWorldOwner; return <li key={e.id}><span className="exFace av" aria-hidden="true">{face(payer?.p || profOf2(worldData, e.paid_by))}</span><span className="exText"><strong>{e.title}</strong><small>{payer ? (payer.id === api.me ? 'Hai pagato tu' : `Ha pagato ${firstName(payer.p)}`) : 'Pagato'} · {new Date(e.created_at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></span><span className="exAmt">{euro(Number(e.amount_cents))}</span>{canDel && <button type="button" className="exDel" aria-label={`Togli la spesa ${e.title}`} onClick={async () => { await run(() => api.deleteSpaceExpense(e.id), 'Spesa tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
                 {spent > 0 && <div className="settle"><small>Per pareggiare · {euro(Math.round(share))} a testa</small>{settle.length ? settle.map((x, k) => <div key={k} className="stRow"><span className="av" aria-hidden="true">{face(x.from.p)}</span><span><strong>{nm(x.from)}</strong> {x.from.id === api.me ? 'dai' : 'dà'} <strong>{euro(Math.round(x.amt))}</strong> a <strong>{x.to.id === api.me ? 'te' : firstName(x.to.p)}</strong></span></div>) : <div className="stRow even"><Check size={16} /> Siete pari</div>}</div>}
+              </section>
+
+              <section className="planCard hueSky" aria-labelledby="plan-dates">
+                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarCheck size={18} /></span><div><h2 id="plan-dates">Date da ricordare</h2><small>{dates.length ? `${dates.filter(d => d.day >= today).length} in arrivo · le vedete tutti` : 'Concerti, prenotazioni, scadenze: le vedete tutti'}</small></div>
+                  {dateDraft === null && <button type="button" className="pill small outline" onClick={() => setDateDraft({ title: '', day: '', time: '' })}><Plus size={14} /> Aggiungi</button>}</header>
+                {dateDraft !== null && <form className="dateForm" onSubmit={addDate}>
+                  <input aria-label="Cosa ricordare" placeholder="Es. Concerto, prenotazione del tavolo, biglietti in vendita" maxLength={120} value={dateDraft.title} onChange={e => setDateDraft(v => ({ ...v, title: e.target.value }))} />
+                  <label><span>Giorno</span><input type="date" aria-label="Giorno da ricordare" value={dateDraft.day} onChange={e => setDateDraft(v => ({ ...v, day: e.target.value }))} /></label>
+                  <label><span>Ora</span><input type="time" aria-label="Ora, se c’è" value={dateDraft.time} onChange={e => setDateDraft(v => ({ ...v, time: e.target.value }))} /></label>
+                  <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDateDraft(null)}>Annulla</button><button type="submit" className="pill small dark" disabled={busy}>Salva la data</button></div>
+                </form>}
+                {dates.length > 0 && <ul className="dateList">{dates.map(d => { const n = inDays(d.day); const canDel = d.created_by === api.me || isWorldOwner; const dd = dayOf(d.day);
+                  return <li key={d.id} className={n < 0 ? 'past' : n <= 7 ? 'near' : ''}><span className="dTile" aria-hidden="true"><b>{dd.getDate()}</b><small>{dd.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span><span className="dText"><strong>{d.title}</strong><small>{dd.toLocaleDateString('it-IT', { weekday: 'long' })}{hhmm(d.at_time) && ` · ${hhmm(d.at_time)}`} · {n < 0 ? 'passata' : n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`}</small></span>{canDel && <button type="button" className="exDel" aria-label={`Togli la data ${d.title}`} onClick={async () => { await run(() => api.deleteSpaceDate(d.id), 'Data tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
               </section>
             </div>;
           })()}

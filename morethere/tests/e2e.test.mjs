@@ -921,21 +921,10 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await toast(alice, 'Un giorno');
   await alice.locator('.planCard.hueSage').getByRole('button', { name: 'Cambia' }).click();
   await alice.locator('.datesForm input[type=time]').fill('20:30');
+  await alice.getByLabel('Dove').fill('Trattoria da Gigi');
   await alice.locator('.datesForm').getByRole('button', { name: 'Fissa' }).click();
   await toast(alice, 'Data fissata');
-  await alice.locator('.pcHead small', { hasText: /alle 20:30/ }).waitFor();
-  for (const idea of ['Trattoria da Gigi', 'Sushi Zen']) { await alice.getByLabel('Nuova proposta').fill(idea); await alice.getByRole('button', { name: 'Proponi' }).click(); await toast(alice, 'Proposta aggiunta'); }
-  await bob.getByRole('button', { name: /^Vota Trattoria da Gigi/ }).click({ timeout: 10000 });
-  await alice.locator('.propList li.lead', { hasText: 'Trattoria da Gigi' }).waitFor({ timeout: 10000 });
-  await alice.locator('.propList li.lead', { hasText: 'Piace a tutti' }).waitFor();
-  await shot(alice, '14e-plan-props');
-  await alice.getByRole('button', { name: 'Decidi: Trattoria da Gigi' }).click();
-  await toast(alice, 'Deciso');
-  await bob.locator('.ppSteps li.done', { hasText: 'Trattoria da Gigi' }).waitFor({ timeout: 10000 });
-  await alice.locator('.ppSteps').getByRole('button', { name: /^Dove/ }).click();
-  await alice.locator('.ppPlace input').fill('Via Roma 3, Firenze');
-  await alice.locator('.ppPlace input').press('Enter');
-  await toast(alice, 'Luogo deciso');
+  await alice.locator('.pcHead small', { hasText: /alle 20:30.*Trattoria da Gigi/ }).waitFor();
   await alice.locator('.planCard.hueSky').getByRole('button', { name: 'Aggiungi' }).click();
   await alice.getByLabel('Cosa ricordare').fill('Biglietti del concerto in vendita');
   const soon = new Date(Date.now() + 3 * 864e5); const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
