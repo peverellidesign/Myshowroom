@@ -643,6 +643,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.waitForFunction(() => { const a = document.querySelector('.msg.them audio.vnAudio'); return a && (a.currentTime > 0.2 || a.ended); }, null, { timeout: 10000 });
   assert.equal(await alice.locator('.msg.them .vnTime', { hasText: 'Non si apre' }).count(), 0);
   await shot(alice, '09d3-voice-sheet');
+  // When the phone's player refuses the file (iPhone), the audio engine plays it instead.
+  await alice.getByRole('button', { name: 'Pausa' }).click().catch(() => {});
+  await alice.evaluate(() => { HTMLMediaElement.prototype.play = function () { return Promise.reject(Object.assign(new Error('no'), { name: 'NotSupportedError' })); }; });
+  await alice.getByRole('button', { name: /^Ascolta il messaggio vocale/ }).first().click();
+  await alice.locator('.msg.them .voiceNote.playing').waitFor({ timeout: 10000 });
+  assert.equal(await alice.locator('.msg.them .vnTime', { hasText: 'Non si apre' }).count(), 0);
+  await alice.getByRole('button', { name: 'Pausa' }).click();
   // The bin throws a recording away.
   await bob.getByRole('button', { name: 'Registra un messaggio vocale' }).click();
   await bob.locator('.recBar').waitFor();

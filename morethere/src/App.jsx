@@ -113,42 +113,64 @@ const hhmm = t => (t ? String(t).slice(0, 5) : '');
 const fmtSecs = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 // iPhone: after the microphone, sound may go to the earpiece; ask for the loudspeaker again.
 const audioSession = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* not supported */ } };
+// A second way to play: the system's audio engine decodes the file itself (on iPhone it reads
+// the phone's own recordings even when the plain player refuses them).
+let sharedCtx = null;
+const audioCtx = () => { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!sharedCtx || sharedCtx.state === 'closed') sharedCtx = new C(); return sharedCtx; };
 function AudioNote({ url, ms, seed = '' }) {
   const ref = useRef(null);
   const [on, setOn] = useState(false);
   const [at, setAt] = useState(0);
   const [len, setLen] = useState(ms || 0);
   const [err, setErr] = useState(false);
-  // The file is small: fetch it before the tap and play a local copy. iPhone refuses to start
-  // a sound after a wait, so nothing may be awaited between the tap and play().
   const [src, setSrc] = useState(url && url.startsWith('blob:') ? url : null);
+  const bytes = useRef(null); const bad = useRef(false); const wa = useRef(null);
+  // Fetch the small file before any tap: iPhone refuses to start a sound after a wait.
   useEffect(() => {
     if (!url) return undefined;
-    if (url.startsWith('blob:')) { setSrc(url); return undefined; }
-    let alive = true, made = null;
+    let alive = true, made = null; bad.current = false;
     (async () => {
       try {
         const r = await fetch(url); if (!r.ok) throw new Error('fetch');
-        const b = await r.blob();
+        const b = await r.blob(); bytes.current = await b.arrayBuffer();
+        if (url.startsWith('blob:')) { if (alive) setSrc(url); return; }
         const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase();
         const type = ext === 'm4a' || ext === 'mp4' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : ext === 'webm' ? 'audio/webm' : (b.type || 'audio/mp4');
         made = URL.createObjectURL(new Blob([b], { type }));
         if (alive) setSrc(made); else URL.revokeObjectURL(made);
       } catch { if (alive) setSrc(url); }
     })();
-    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [url]);
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); stopWa(); };
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
   const bars = useMemo(() => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Array.from({ length: 28 }, (_, k) => { h = (h * 1103515245 + 12345) >>> 0; const env = Math.sin(Math.PI * (k + .5) / 28); return Math.round(22 + 78 * (.35 + .65 * env) * (.45 + (h % 1000) / 1800)); }); }, [seed]);
-  useEffect(() => () => ref.current?.pause(), []);
-  const toggle = () => { const a = ref.current; if (!a || !src) return; if (!a.paused) { a.pause(); return; }
-    document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); setErr(false); audioSession('playback');
-    const p = a.play(); if (p?.catch) p.catch(e => { if (e?.name !== 'AbortError') setErr(true); }); };
+  useEffect(() => () => { ref.current?.pause(); stopWa(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  function stopWa() { const w = wa.current; if (!w) return; wa.current = null; cancelAnimationFrame(w.raf); try { w.node.onended = null; w.node.stop(); } catch { /* done */ } setOn(false); }
+  // Plays through the audio engine; the context is resumed inside the tap, so iPhone allows it.
+  const playWa = (from = 0) => {
+    const ctx = audioCtx(); if (!ctx || !bytes.current) { setErr(true); return; }
+    const resumed = ctx.resume?.();
+    const go = buf => { stopWa(); const node = ctx.createBufferSource(); node.buffer = buf; node.connect(ctx.destination); const t0 = ctx.currentTime - from; node.start(0, from);
+      const w = { node, raf: 0, buf }; wa.current = w; setOn(true); setErr(false); setLen(buf.duration * 1000);
+      const tick = () => { if (wa.current !== w) return; setAt((ctx.currentTime - t0) * 1000); w.raf = requestAnimationFrame(tick); }; tick();
+      node.onended = () => { if (wa.current === w) { wa.current = null; cancelAnimationFrame(w.raf); setOn(false); setAt(0); } }; };
+    if (decoded()) { go(decoded()); return; }
+    Promise.resolve(resumed).then(() => new Promise((ok, ko) => { const p = ctx.decodeAudioData(bytes.current.slice(0), ok, ko); if (p?.then) p.then(ok, ko); })).then(buf => { bad.current = buf; go(buf); }).catch(() => setErr(true));
+  };
+  const decoded = () => (bad.current instanceof AudioBuffer ? bad.current : null);
+  const toggle = () => {
+    if (wa.current) { const t = at; stopWa(); setAt(t); return; }
+    audioSession('playback');
+    if (bad.current) { playWa(decoded() && at < len - 50 ? at / 1000 : 0); return; }
+    const a = ref.current; if (!a || !src) return; if (!a.paused) { a.pause(); return; }
+    document.querySelectorAll('audio.vnAudio').forEach(x => x !== a && x.pause()); setErr(false);
+    const p = a.play(); if (p?.catch) p.catch(e => { if (e?.name === 'AbortError') return; bad.current = true; playWa(); });
+  };
   const pct = len ? Math.min(1, at / len) : 0;
   return <div className={'voiceNote' + (on ? ' playing' : '') + (src ? '' : ' loading')}>
     <button type="button" className="vnPlay" aria-label={on ? 'Pausa' : `Ascolta il messaggio vocale, ${fmtSecs(len)}`} onClick={toggle} disabled={!src}>{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
-    <span className="vnWave" aria-hidden="true" onClick={e => { const a = ref.current; if (!a || !len) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * (len / 1000); setAt(a.currentTime * 1000); }}>{bars.map((h, k) => <i key={k} style={{ height: `${h}%` }} className={k / bars.length < pct ? 'done' : ''} />)}</span>
+    <span className="vnWave" aria-hidden="true" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; if (bad.current) { audioSession('playback'); playWa(f * (len / 1000)); return; } const a = ref.current; if (!a || !len) return; a.currentTime = f * (len / 1000); setAt(a.currentTime * 1000); }}>{bars.map((h, k) => <i key={k} style={{ height: `${h}%` }} className={k / bars.length < pct ? 'done' : ''} />)}</span>
     <span className="vnTime">{err ? 'Non si apre' : fmtSecs(on || at ? at : len)}</span>
-    {src && <audio ref={ref} className="vnAudio" src={src} preload="auto" playsInline onError={() => setErr(true)} onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => setAt(e.currentTarget.currentTime * 1000)} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
+    {src && <audio ref={ref} className="vnAudio" src={src} preload="auto" playsInline onError={() => { bad.current = bad.current || true; }} onPlay={() => setOn(true)} onPause={() => { if (!wa.current) setOn(false); }} onEnded={() => { setOn(false); setAt(0); }} onTimeUpdate={e => { if (!wa.current) setAt(e.currentTarget.currentTime * 1000); }} onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }} />}
   </div>;
 }
 
