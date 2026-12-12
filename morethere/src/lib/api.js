@@ -740,9 +740,10 @@ export function createRemoteApi(user) {
         items: it.map(x => ({ ...x, url: x.url || '', adder: people[x.added_by] })),
       };
     },
-    async createWorld(name) {
-      return must(await supabase.from('worlds').insert({ name }).select().single());
+    async createWorld(name, purpose = 'svago') {
+      return must(await supabase.from('worlds').insert({ name, purpose: purpose === 'lavoro' ? 'lavoro' : 'svago' }).select().single());
     },
+    async setWorldPurpose(id, purpose) { must(await supabase.from('worlds').update({ purpose }).eq('id', id)); },
     // Cover photo of a shared space: any member can set or remove it.
     async setWorldCover(worldId, file, oldPath) {
       const blob = await resizeImage(file, 1600, 0.82);

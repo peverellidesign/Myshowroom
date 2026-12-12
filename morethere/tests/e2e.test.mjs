@@ -760,10 +760,14 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(alice, 'Bob');
   await alice.getByRole('button', { name: /More of us/ }).click();
+  // A space for work: chosen when it's created, then the list splits by kind.
+  await alice.getByRole('radio', { name: /^Lavoro/ }).click();
+  await alice.getByRole('radio', { name: /^Lavoro/, checked: true }).waitFor();
   await alice.getByLabel('COME LO CHIAMIAMO?').fill('Ristoranti a Milano');
   await alice.getByRole('button', { name: 'Crea lo spazio' }).click();
   await toast(alice, 'Lo spazio è pronto');
   await alice.getByRole('heading', { name: 'Ristoranti a Milano' }).waitFor();
+  await alice.locator('.heroKind', { hasText: 'Lavoro' }).waitFor();
 
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
@@ -777,6 +781,12 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).locator('img').waitFor({ timeout: 10000 });
   await bob.locator('.person', { hasText: 'Ristoranti a Milano' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Benvenuto nel vostro spazio');
+  // Leisure and work, split in the list.
+  await bob.getByRole('tab', { name: /^Lavoro/ }).click();
+  await bob.locator('.spaceCard', { hasText: 'Ristoranti a Milano' }).locator('.kindTag').waitFor();
+  assert.equal(await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).count(), 0);
+  await shot(bob, '09c2-spaces-work');
+  await bob.getByRole('tab', { name: /^Tutti/ }).click();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Aggiunto da Alice' }).waitFor();
   await bob.getByRole('button', { name: 'Aggiungi', exact: true }).click();
