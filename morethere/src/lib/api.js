@@ -641,19 +641,21 @@ export function createRemoteApi(user) {
     },
     async markSpaceChatRead(worldId) { const r = await supabase.rpc('mark_world_chat_read', { p_world: worldId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async loadSpacePlan(worldId) {
-      const [plan, expenses, avail, dates, props, votes] = await Promise.all([
+      const [plan, expenses, avail, dates, props, votes, budgets] = await Promise.all([
         supabase.from('world_plans').select('*').eq('world_id', worldId).maybeSingle(),
         supabase.from('world_expenses').select('*').eq('world_id', worldId).order('created_at', { ascending: false }),
         supabase.from('world_availability').select('user_id, day, state').eq('world_id', worldId),
         supabase.from('world_dates').select('*').eq('world_id', worldId).order('day', { ascending: true }),
         supabase.from('world_proposals').select('*').eq('world_id', worldId).order('created_at', { ascending: true }),
         supabase.from('world_votes').select('proposal_id, user_id').eq('world_id', worldId),
+        supabase.from('world_budgets').select('user_id, amount_cents').eq('world_id', worldId),
       ]);
-      return { plan: plan.data || null, expenses: expenses.data || [], availability: avail.data || [], dates: dates.data || [], proposals: props.data || [], votes: votes.data || [] };
+      return { plan: plan.data || null, expenses: expenses.data || [], availability: avail.data || [], dates: dates.data || [], proposals: props.data || [], votes: votes.data || [], budgets: budgets.data || [] };
     },
     async setSpacePlan(worldId, { title = null, multi = false, budgetCents = null, startsOn = null, endsOn = null, atTime = null, place = null }) {
       return must(await supabase.rpc('save_group_plan', { p_world: worldId, p_title: title || null, p_multi: !!multi, p_budget_cents: budgetCents, p_starts_on: startsOn || null, p_ends_on: endsOn || null, p_at_time: atTime || null, p_place: place || null }));
     },
+    async setMyBudget(worldId, cents) { return must(await supabase.rpc('set_my_world_budget', { p_world: worldId, p_cents: cents || null })); },
     async addSpaceProposal(worldId, body) { return must(await supabase.rpc('add_world_proposal', { p_world: worldId, p_body: body })); },
     async voteSpaceProposal(id, on) { return must(await supabase.rpc('vote_world_proposal', { p_id: id, p_on: !!on })); },
     async chooseSpaceProposal(id, on) { return must(await supabase.rpc('choose_world_proposal', { p_id: id, p_on: !!on })); },
@@ -822,7 +824,7 @@ export function createRemoteApi(user) {
     // what it missed; if the channel fails we rejoin with a growing pause.
     subscribe(onChange, onLive = () => {}) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims', 'world_messages', 'world_plans', 'world_proposals', 'world_votes', 'world_expenses', 'world_availability', 'world_dates'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims', 'world_messages', 'world_plans', 'world_proposals', 'world_votes', 'world_expenses', 'world_availability', 'world_dates', 'world_budgets'];
       let channel = null; let retry = null; let wait = 1000; let stopped = false;
       const join = () => {
         if (stopped) return;

@@ -886,39 +886,54 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await bob.getByLabel('Nome del piano').and(bob.locator('[value="Weekend a Kyoto"]')).waitFor({ timeout: 10000 });
   await alice.getByRole('radio', { name: 'Più giorni' }).click();
   await toast(alice, 'Più giorni');
+  // The calendar is the centre: tap a day, say you're in.
   for (const page of [alice, bob]) {
     await page.getByRole('button', { name: 'Mese successivo' }).click();
-    for (const k of [9, 10, 11]) { await page.locator('.calDay:not([disabled])').nth(k).click(); await page.waitForTimeout(150); }
+    for (const k of [9, 10, 11]) {
+      await page.locator('.calDay:not([disabled])').nth(k).click();
+      const sheet = page.locator('.dayHub'); await sheet.waitFor();
+      await sheet.getByRole('radio', { name: 'Ci sono' }).click();
+      await sheet.getByRole('radio', { name: 'Ci sono', checked: true }).waitFor();
+      if (page === alice && k === 9) await shot(alice, '14b3-plan-day-sheet');
+      await sheet.getByRole('button', { name: 'Chiudi' }).click(); await sheet.waitFor({ state: 'detached' });
+    }
     await page.locator('.calDay.yes').nth(2).waitFor();
   }
-  const best = alice.locator('.bdRow', { hasText: 'tutti liberi' }).first();
+  const best = alice.locator('.bestChip', { hasText: 'Tutti liberi' }).first();
   await best.waitFor({ timeout: 10000 });
   await shot(alice, '14c-plan-dates');
-  await best.getByRole('button', { name: 'Fissa' }).click();
+  await best.click();
   await toast(alice, 'Date fissate');
-  await alice.locator('#plan-when + small, .pcHead small', { hasText: '3 giorni' }).first().waitFor();
-  // Budget and expenses, split equally: Alice paid 300, Bob 100 → Bob gives Alice 100.
-  await alice.getByLabel('Budget a persona in euro').fill('600');
-  await alice.locator('.budgetForm').getByRole('button', { name: 'Fissa' }).click();
-  await toast(alice, 'Budget fissato');
-  await alice.getByText(/600\s€ a persona · 1200\s€ in 2|600\s€ a persona · 1\.200\s€ in 2/).waitFor();
+  await alice.locator('#plan-when', { hasText: '3 giorni' }).waitFor();
+  await alice.locator('.whoList li', { hasText: 'Bob' }).locator('.whoState', { hasText: 'C’è' }).first().waitFor({ timeout: 10000 });
+  // Budget: everyone writes their own amount; the lowest works for all.
+  await alice.getByLabel('Il tuo budget in euro').fill('600');
+  await alice.getByLabel('Il tuo budget in euro').press('Enter');
+  await toast(alice, 'Budget salvato');
+  await bob.getByLabel('Il tuo budget in euro').fill('300');
+  await bob.getByLabel('Il tuo budget in euro').press('Enter');
+  await toast(bob, 'Budget salvato');
+  await alice.locator('.bsLead', { hasText: /fino a 300\s€/ }).waitFor({ timeout: 10000 });
+  await alice.locator('.bsList li', { hasText: 'Bob' }).locator('.bsVal', { hasText: /300\s€/ }).waitFor();
+  // Shared expenses, split equally: Alice paid 300, Bob 100 → Bob gives Alice 100.
+  await alice.locator('.spese summary').click();
   await alice.getByLabel('Cosa avete pagato').fill('Volo');
   await alice.getByLabel('Importo in euro').fill('300');
   await alice.getByRole('button', { name: 'Aggiungi spesa' }).click();
   await toast(alice, 'Spesa aggiunta');
+  await bob.locator('.spese[open]').waitFor({ timeout: 10000 });
   await bob.getByLabel('Cosa avete pagato').fill('Hotel');
   await bob.getByLabel('Importo in euro').fill('100');
   await bob.getByRole('button', { name: 'Aggiungi spesa' }).click();
   await toast(bob, 'Spesa aggiunta');
   await bob.locator('.stRow', { hasText: /Tu dai 100\s€ a Alice/ }).waitFor({ timeout: 10000 });
   await alice.locator('.stRow', { hasText: /Bob dà 100\s€ a te/ }).waitFor({ timeout: 10000 });
-  await alice.locator('.bmNums', { hasText: /200\s€/ }).waitFor();
-  await alice.locator('.bmTotal', { hasText: /In tutto 400\s€/ }).waitFor();
+  await alice.locator('.spese summary', { hasText: /400\s€ · 200\s€ a testa/ }).waitFor();
   await shot(alice, '14d-plan-budget');
   // The chat shows the plan at a glance.
   await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
-  await bob.locator('.planStrip', { hasText: /200\s€ di 600\s€ a testa/ }).waitFor({ timeout: 10000 });
-  // Any plan: a dinner on one day, at a time; the place decided together through proposals and votes.
+  await bob.locator('.planStrip', { hasText: /200\s€ di 300\s€ a testa/ }).waitFor({ timeout: 10000 });
+  // Any plan: a dinner on one day, at a time and a place, set from the day itself.
   await alice.getByRole('tab', { name: 'Piano' }).click();
   await bob.getByRole('tab', { name: 'Piano' }).click();
   await alice.getByLabel('Nome del piano').fill('Cena di venerdì');
@@ -926,19 +941,22 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await toast(alice, 'Nome del piano salvato');
   await alice.getByRole('radio', { name: 'Un giorno' }).click();
   await toast(alice, 'Un giorno');
-  await alice.locator('.planCard.hueSage').getByRole('button', { name: 'Cambia' }).click();
-  await alice.locator('.datesForm input[type=time]').fill('20:30');
-  await alice.getByLabel('Dove').fill('Trattoria da Gigi');
-  await alice.locator('.datesForm').getByRole('button', { name: 'Fissa' }).click();
+  await alice.locator('.calDay.trip').first().click();
+  const day = alice.locator('.dayHub'); await day.waitFor();
+  await day.locator('input[type=time]').first().fill('20:30');
+  await day.getByLabel('Dove').fill('Trattoria da Gigi');
+  await day.getByRole('button', { name: 'Salva', exact: true }).click();
   await toast(alice, 'Data fissata');
-  await alice.locator('.pcHead small', { hasText: /alle 20:30.*Trattoria da Gigi/ }).waitFor();
-  await alice.locator('.planCard.hueSky').getByRole('button', { name: 'Aggiungi' }).click();
-  await alice.getByLabel('Cosa ricordare').fill('Biglietti del concerto in vendita');
-  const soon = new Date(Date.now() + 3 * 864e5); const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
-  await alice.getByLabel('Giorno da ricordare').fill(iso);
-  await alice.getByRole('button', { name: 'Salva la data' }).click();
+  await alice.locator('#plan-when', { hasText: 'alle 20:30' }).waitFor();
+  await alice.locator('.chTop small', { hasText: 'Trattoria da Gigi' }).waitFor();
+  await day.getByRole('button', { name: 'Aggiungi una data da ricordare' }).click();
+  await day.getByLabel('Cosa ricordare').fill('Biglietti del concerto in vendita');
+  await day.getByRole('button', { name: 'Salva la data' }).click();
   await toast(alice, 'Data salvata');
-  await alice.locator('.dateList li', { hasText: 'tra 3 giorni' }).waitFor();
+  await day.locator('.dateList li', { hasText: 'Biglietti del concerto' }).waitFor();
+  await day.getByRole('button', { name: 'Chiudi' }).click();
+  await alice.locator('.agendaList li', { hasText: 'Biglietti del concerto' }).waitFor();
+  await alice.locator('.calDay.trip .cdPin').first().waitFor();
   await shot(alice, '14e-plan-dinner');
   await bob.getByRole('tab', { name: /^Chat del gruppo/ }).click();
   await bob.locator('.planStrip', { hasText: 'Cena di venerdì' }).waitFor({ timeout: 10000 });

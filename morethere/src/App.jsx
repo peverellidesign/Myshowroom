@@ -224,7 +224,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
   const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
   const [spaceSec, setSpaceSec] = useState('items'); const [spaceChat, setSpaceChat] = useState(null); const [spacePlan, setSpacePlan] = useState(null); const [spaceChats, setSpaceChats] = useState({ last: {}, unread: {} });
-  const [groupDraft, setGroupDraft] = useState(''); const [dateDraft, setDateDraft] = useState(null); const [planTitle, setPlanTitle] = useState(null); const [planPlace, setPlanPlace] = useState(null); const [propDraft, setPropDraft] = useState(''); const [spaceUpcoming, setSpaceUpcoming] = useState({ plans: [], dates: [] }); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const spaceIdRef = useRef(null);
+  const [groupDraft, setGroupDraft] = useState(''); const [dateDraft, setDateDraft] = useState(null); const [planTitle, setPlanTitle] = useState(null); const [planPlace, setPlanPlace] = useState(null); const [propDraft, setPropDraft] = useState(''); const [spaceUpcoming, setSpaceUpcoming] = useState({ plans: [], dates: [] }); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const [planDay, setPlanDay] = useState(null); const spaceIdRef = useRef(null);
   const [rec, setRec] = useState(null); const recRef = useRef(null); const camInput = useRef(null); const libInput = useRef(null);
   const [chatWith, setChatWith] = useState(null); const [replyAsk, setReplyAsk] = useState(null);
   const [notes, setNotes] = useState(readNotes); // thoughts shared outside morethere (device only)
@@ -433,7 +433,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       world_share_collections: ['circle'], thoughts: ['thoughts'], worlds: ['worlds'], world_members: ['worlds', 'circle'],
       world_items: ['worlds'], profiles: ['circle', 'profile', 'thoughts', 'asks'], asks: ['asks'], ask_recipients: ['asks'], ask_messages: ['asks'], direct_messages: ['chats'],
       reactions: ['reactions'], gift_claims: ['reactions'],
-      world_messages: ['chats', 'space'], world_plans: ['space', 'chats'], world_expenses: ['space'], world_availability: ['space'], world_dates: ['space', 'chats'], world_proposals: ['space'], world_votes: ['space'], 
+      world_messages: ['chats', 'space'], world_plans: ['space', 'chats'], world_expenses: ['space'], world_availability: ['space'], world_dates: ['space', 'chats'], world_budgets: ['space', 'chats'], world_proposals: ['space'], world_votes: ['space'], 
     };
     const flush = async () => {
       const todo = [...pending]; pending.clear();
@@ -2074,7 +2074,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 {plan.title && <span className="psItem psTitle">{plan.title}</span>}
                 <span className="psItem"><CalendarDays size={15} aria-hidden="true" /> {plan.starts_on ? (plan.kind === 'trip' ? rangeText(plan.starts_on, plan.ends_on || plan.starts_on) : [shortDate(plan.starts_on), hhmm(plan.at_time)].filter(Boolean).join(' · ')) : 'Quando?'}</span>
                 {(() => { const t = isoDay(new Date()); const nx = (pl?.dates || []).find(d => d.day >= t); return nx ? <span className="psItem"><CalendarCheck size={15} aria-hidden="true" /> {nx.title.length > 18 ? nx.title.slice(0, 17) + '…' : nx.title} · {shortDate(nx.day)}</span> : null; })()}
-                <span className="psItem"><Wallet size={15} aria-hidden="true" /> {(() => { const nn = Math.max(1, active.length); const pp = Math.round(spent / nn); return plan.budget_cents ? `${euro(pp)} di ${euro(Number(plan.budget_cents))} a testa` : spent ? `${euro(pp)} a testa` : 'Budget da fissare'; })()}</span>
+                <span className="psItem"><Wallet size={15} aria-hidden="true" /> {(() => { const nn = Math.max(1, active.length); const pp = Math.round(spent / nn); const bs = (pl?.budgets || []).map(b => Number(b.amount_cents)); const gb = bs.length ? Math.min(...bs) : Number(plan.budget_cents || 0); return gb ? `${euro(pp)} di ${euro(gb)} a testa` : spent ? `${euro(pp)} a testa` : 'Budget da fissare'; })()}</span>
                 <ChevronRight size={16} aria-hidden="true" className="psGo" />
               </button>
               {!sc && <div className="chatSkel" aria-busy="true" aria-label="Carico la chat"><i /><i /><i /></div>}
@@ -2145,7 +2145,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const cur = { title: plan.title || null, multi: range, budgetCents: budget, startsOn: plan.starts_on, endsOn: plan.ends_on, atTime: hhmm(plan.at_time) || null, place: plan.place || null };
             const savePlan = (patch, msg) => run(() => api.setSpacePlan(selected.id, { ...cur, ...patch }), msg).then(refreshSpace);
             const saveDates = async (a, b, extra = {}) => { if (!a) return toast(range ? 'Scegli il giorno di partenza' : 'Scegli il giorno'); const e = range && b && b >= a ? b : a; await savePlan({ startsOn: a, endsOn: e, ...extra }, range ? 'Date fissate' : 'Data fissata'); setDatesDraft(null); };
-            const saveBudget = async () => { const c = parseEuro(budgetDraft); if (!c) return toast('Scrivi un importo, per esempio 1200'); await savePlan({ budgetCents: c }, 'Budget fissato'); setBudgetDraft(null); };
+            const budgets = pl.budgets || []; const myBudget = budgets.find(x => x.user_id === api.me)?.amount_cents;
+            const setBudgets = budgets.filter(x => people.some(p => p.id === x.user_id)).map(x => Number(x.amount_cents));
+            const groupBudget = setBudgets.length ? Math.min(...setBudgets) : (budget || null);
+            const saveBudget = async () => { const raw = (budgetDraft ?? '').trim(); const c = raw ? parseEuro(raw) : null; if (raw && !c) return toast('Scrivi un importo, per esempio 300'); await run(() => api.setMyBudget(selected.id, c), c ? 'Budget salvato' : 'Budget tolto'); setBudgetDraft(null); refreshSpace(); };
             const setMulti = v => { if (v === range) return; savePlan({ multi: v, endsOn: v ? plan.ends_on : plan.starts_on }, v ? 'Più giorni' : 'Un giorno'); };
             const saveTitle = async () => { const t = (planTitle ?? '').trim(); setPlanTitle(null); if (t === (plan.title || '')) return; await savePlan({ title: t || null }, t ? 'Nome del piano salvato' : 'Nome tolto'); };
             const dates = pl.dates || [];
@@ -2154,67 +2157,104 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const inDays = d => Math.round((dayOf(d) - dayOf(today)) / 864e5);
             const fixedText = plan.starts_on ? (range ? `${rangeText(plan.starts_on, plan.ends_on || plan.starts_on)} · ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on)} ${daysBetween(plan.starts_on, plan.ends_on || plan.starts_on) === 1 ? 'giorno' : 'giorni'}` : [dayLong(plan.starts_on), hhmm(plan.at_time) && `alle ${hhmm(plan.at_time)}`].filter(Boolean).join(' ')) : null;
             const addExpense = async e => { e.preventDefault(); const c = parseEuro(expDraft.amount); if (!expDraft.title.trim()) return toast('Scrivi cosa avete pagato'); if (!c) return toast('Scrivi l’importo, per esempio 45,50'); await run(() => api.addSpaceExpense(selected.id, { title: expDraft.title.trim(), amountCents: c, paidBy: expDraft.paidBy || api.me }), 'Spesa aggiunta'); setExpDraft({ title: '', amount: '', paidBy: expDraft.paidBy }); refreshSpace(); };
-            return <div className="planPage">
+            const fixedDays = d => plan.starts_on && d >= plan.starts_on && d <= (plan.ends_on || plan.starts_on);
+            const fixedList = plan.starts_on ? (() => { const o = []; for (let d = plan.starts_on; d <= (plan.ends_on || plan.starts_on); d = isoDay(new Date(dayOf(d).getTime() + 864e5))) o.push(d); return o; })() : [];
+            // Who is in for the fixed day(s): free on all of them, maybe, can't, or no answer yet.
+            const stateFor = x => { if (!fixedList.length) return null; const st = fixedList.map(d => av[d]?.[x.id]); if (st.some(v => v === 'no')) return 'no'; if (st.every(v => v === 'yes')) return 'yes'; if (st.some(v => v)) return 'maybe'; return 'none'; };
+            const STATE_TXT = { yes: 'C’è', maybe: 'Forse', no: 'Non può', none: 'Non ha risposto' };
+            const pinsOn = d => dates.filter(x => x.day === d);
+            const agenda = [...(plan.starts_on && (plan.ends_on || plan.starts_on) >= today ? [{ key: 'plan', day: plan.starts_on, title: plan.title || (range ? 'Si parte' : 'Il giorno fissato'), sub: [fixedText, plan.place].filter(Boolean).join(' · '), plan: true }] : []),
+              ...dates.filter(x => x.day >= today).map(x => ({ key: x.id, day: x.day, title: x.title, sub: [dayLong(x.day), hhmm(x.at_time)].filter(Boolean).join(' · ') }))].sort((a, b) => a.day.localeCompare(b.day));
+            const openDay = d => { setPlanDay(d); setDateDraft(null); setDatesDraft(plan.starts_on && fixedDays(d) ? { time: hhmm(plan.at_time), place: plan.place || '' } : null); };
+            return <div className="planPage hub">
               <form className="planName" onSubmit={e => { e.preventDefault(); saveTitle(); e.currentTarget.querySelector('input')?.blur(); }}>
                 <label htmlFor="plan-name">Cosa organizzate?</label>
                 <div className="pnField"><input id="plan-name" aria-label="Nome del piano" placeholder="Una cena, un weekend, un concerto…" maxLength={80} value={planTitle ?? plan.title ?? ''} onFocus={() => setPlanTitle(plan.title || '')} onChange={e => setPlanTitle(e.target.value)} onBlur={saveTitle} enterKeyHint="done" /><Pencil size={15} aria-hidden="true" /></div>
               </form>
-              <section className="planCard hueSage" aria-labelledby="plan-when" id="sec-when">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarDays size={18} /></span><div><h2 id="plan-when">Quando?</h2><small>{fixedText ? <>{fixedText}{plan.place && <> · {plan.place}</>}</> : 'Ognuno tocca i giorni in cui è libero'}</small></div>
-                  {plan.starts_on && datesDraft === null && <button type="button" className="pill small outline" onClick={() => setDatesDraft({ a: plan.starts_on, b: plan.ends_on || plan.starts_on, time: hhmm(plan.at_time), place: plan.place || '' })}>Cambia</button>}</header>
-                <div className="dayMode" role="radiogroup" aria-label="Durata"><button type="button" role="radio" aria-checked={!range} className={!range ? 'on' : ''} onClick={() => setMulti(false)}>Un giorno</button><button type="button" role="radio" aria-checked={range} className={range ? 'on' : ''} onClick={() => setMulti(true)}>Più giorni</button></div>
-                {datesDraft !== null && <form className="datesForm" onSubmit={e => { e.preventDefault(); saveDates(datesDraft.a, datesDraft.b, { place: datesDraft.place?.trim() || null, ...(range ? {} : { atTime: datesDraft.time || null }) }); }}>
-                  <label><span>{range ? 'Partenza' : 'Giorno'}</span><input type="date" value={datesDraft.a || ''} onChange={e => setDatesDraft(v => ({ ...v, a: e.target.value }))} /></label>
-                  {range ? <label><span>Ritorno</span><input type="date" value={datesDraft.b || ''} min={datesDraft.a || undefined} onChange={e => setDatesDraft(v => ({ ...v, b: e.target.value }))} /></label>
-                    : <label><span>Ora</span><input type="time" value={datesDraft.time || ''} onChange={e => setDatesDraft(v => ({ ...v, time: e.target.value }))} /></label>}
-                  <label className="dfWide"><span>Dove <i>(se lo sapete)</i></span><input aria-label="Dove" placeholder="Un posto, un indirizzo, una città" maxLength={120} value={datesDraft.place || ''} onChange={e => setDatesDraft(v => ({ ...v, place: e.target.value }))} /></label>
-                  <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDatesDraft(null)}>Annulla</button><button type="submit" className="pill small dark">{range ? 'Fissa le date' : 'Fissa'}</button></div>
-                </form>}
+
+              <section className="calHub" aria-labelledby="plan-when" id="sec-when">
+                <header className="chTop">
+                  <div><h2 id="plan-when">{fixedText ? fixedText : 'Quando?'}</h2><small>{fixedText ? (plan.place || 'Tocca il giorno per ora e luogo') : 'Tocca un giorno: dici se ci sei e vedi chi c’è'}</small></div>
+                  <div className="dayMode" role="radiogroup" aria-label="Durata"><button type="button" role="radio" aria-checked={!range} className={!range ? 'on' : ''} onClick={() => setMulti(false)}>Un giorno</button><button type="button" role="radio" aria-checked={range} className={range ? 'on' : ''} onClick={() => setMulti(true)}>Più giorni</button></div>
+                </header>
+                {best.length > 0 && !plan.starts_on && <div className="bestRow" aria-label={range ? 'Le date migliori' : 'I giorni migliori'}>{best.map(r => <button key={r.from} type="button" className={'bestChip ' + r.level} onClick={() => saveDates(r.from, r.to)}><Check size={14} aria-hidden="true" /><span><strong>{range ? rangeText(r.from, r.to) : dayOf(r.from).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })}</strong><small>{r.level === 'all' ? 'Tutti liberi · fissa' : 'Nessuno ha detto no · fissa'}</small></span></button>)}</div>}
                 <div className="calHead"><button type="button" className="calNav" aria-label="Mese precedente" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><strong>{new Date(Y, M - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</strong><button type="button" className="calNav" aria-label="Mese successivo" onClick={() => shift(1)}><ChevronRight size={18} /></button></div>
-                <div className="cal" role="grid" aria-label="Disponibilità">
+                <div className="cal" role="grid" aria-label="Calendario del piano">
                   {['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, k) => <span key={`h${k}`} className="calDow" aria-hidden="true">{d}</span>)}
-                  {cells.map((d, k) => { if (!d) return <span key={`e${k}`} />; const mine = av[d]?.[api.me]; const y = count(d, 'yes'), mb = count(d, 'maybe'); const all = y === n && n > 0; const past = d < today;
-                    return <button key={d} type="button" role="gridcell" disabled={past} className={'calDay' + (mine ? ' ' + mine : '') + (all ? ' allFree' : '') + (inTrip(d) ? ' trip' : '') + (d === today ? ' today' : '')} aria-label={`${dayOf(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}: ${mine === 'yes' ? 'sei libero' : mine === 'maybe' ? 'forse' : mine === 'no' ? 'non puoi' : 'non segnato'}, ${y} su ${n} liberi`} onClick={() => markDay(selected.id, d)}>
+                  {cells.map((d, k) => { if (!d) return <span key={`e${k}`} />; const mine = av[d]?.[api.me]; const y = count(d, 'yes'); const all = y === n && n > 0; const past = d < today; const pins = pinsOn(d);
+                    return <button key={d} type="button" role="gridcell" disabled={past && !pins.length && !inTrip(d)} className={'calDay' + (mine ? ' ' + mine : '') + (all ? ' allFree' : '') + (inTrip(d) ? ' trip' : '') + (d === today ? ' today' : '') + (past ? ' past' : '')} aria-label={`${dayLong(d)}: ${mine === 'yes' ? 'ci sei' : mine === 'maybe' ? 'forse' : mine === 'no' ? 'non puoi' : 'non hai risposto'}, ${y} su ${n} liberi${inTrip(d) ? ', data fissata' : ''}${pins.length ? `, ${pins.length} da ricordare` : ''}`} onClick={() => openDay(d)}>
                       <span className="cdNum">{dayOf(d).getDate()}</span>
                       <span className="cdDots" aria-hidden="true">{people.filter(x => x.id !== api.me && av[d]?.[x.id]).slice(0, 4).map(x => <i key={x.id} className={av[d][x.id]} />)}</span>
-                      {(y > 0 || mb > 0) && <span className="cdCount" aria-hidden="true">{y}/{n}</span>}
+                      {pins.length > 0 && <span className="cdPin" aria-hidden="true" />}
                     </button>; })}
                 </div>
-                <p className="calLegend"><span><i className="yes" /> Libero</span><span><i className="maybe" /> Forse</span><span><i className="no" /> No</span><span className="clTip">Tocca un giorno per cambiare</span></p>
-                {best.length > 0 ? <div className="bestDates"><small>{range ? 'Le date migliori' : 'I giorni migliori'}</small>{best.map(r => <div key={r.from} className={'bdRow ' + r.level}><span><strong>{range ? rangeText(r.from, r.to) : dayLong(r.from)}</strong><small>{range && <>{daysBetween(r.from, r.to)} {daysBetween(r.from, r.to) === 1 ? 'giorno' : 'giorni'} · </>}{r.level === 'all' ? `tutti liberi (${n}/${n})` : 'nessuno ha detto no'}</small></span>{plan.starts_on === r.from && plan.ends_on === r.to ? <span className="bdOn"><Check size={14} /> {range ? 'Fissate' : 'Fissato'}</span> : <button type="button" className="pill small dark" onClick={() => saveDates(r.from, r.to)}>Fissa</button>}</div>)}</div>
-                  : <p className="planHint">{whoMarked.length < n ? `Hanno segnato i giorni: ${whoMarked.length ? whoMarked.map(nm).join(', ') : 'ancora nessuno'}. Quando lo fanno tutti, qui compaiono le date in cui siete liberi insieme.` : 'Non c’è ancora un periodo in cui siete tutti liberi.'}</p>}
-                {!plan.starts_on && datesDraft === null && <button type="button" className="textlink planManual" onClick={() => setDatesDraft({ a: '', b: '', time: '', place: plan.place || '' })}>{range ? 'Avete già le date? Scrivile' : 'Avete già il giorno? Scrivilo'}</button>}
+                <p className="calLegend"><span><i className="yes" /> Ci sei</span><span><i className="maybe" /> Forse</span><span><i className="no" /> No</span><span><i className="pin" /> Da ricordare</span></p>
               </section>
 
-              <section className="planCard hueOchre" aria-labelledby="plan-budget" id="sec-budget">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><Wallet size={18} /></span><div><h2 id="plan-budget">Budget</h2><small>{budget ? `${euro(budget)} a persona · ${euro(total)} in ${n}` : 'Quanto pensa di spendere ognuno?'}</small></div>
-                  {budget && budgetDraft === null && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(String(budget / 100))}>Cambia</button>}</header>
-                {(budgetDraft !== null || !budget) && <form className="budgetForm" onSubmit={e => { e.preventDefault(); saveBudget(); }}><label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Budget a persona in euro" placeholder="300" value={budgetDraft ?? ''} onChange={e => setBudgetDraft(e.target.value)} /><span className="perHead" aria-hidden="true">a persona</span></label><button type="submit" className="pill small dark">Fissa</button>{budgetDraft !== null && budget && <button type="button" className="pill small outline" onClick={() => setBudgetDraft(null)}>Annulla</button>}</form>}
-                <div className="budgetMeter"><div className="bmNums"><strong>{euro(Math.round(share))}</strong><span>{budget ? `a persona su ${euro(budget)}` : 'a persona finora'}</span>{budget && <em className={share > budget ? 'over' : ''}>{share > budget ? `${euro(Math.round(share - budget))} oltre` : `${euro(Math.round(budget - share))} rimasti`}</em>}</div>
-                  {budget && <div className="bmBar" role="progressbar" aria-label="Budget a persona speso" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((share / budget) * 100))}><i style={{ width: `${Math.min(100, (share / budget) * 100)}%` }} className={share > budget ? 'over' : ''} /></div>}
-                  {spent > 0 && <small className="bmTotal">In tutto {euro(spent)}{total ? ` di ${euro(total)}` : ''} · {n} {n === 1 ? 'persona' : 'persone'}</small>}</div>
-                <form className="expForm" onSubmit={addExpense}>
-                  <input aria-label="Cosa avete pagato" placeholder="Cosa? Es. Biglietti, Cena, Benzina" value={expDraft.title} maxLength={120} onChange={e => setExpDraft(v => ({ ...v, title: e.target.value }))} />
-                  <label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Importo in euro" placeholder="0" value={expDraft.amount} onChange={e => setExpDraft(v => ({ ...v, amount: e.target.value }))} /></label>
-                  <label className="payer"><span>Ha pagato</span><select aria-label="Chi ha pagato" value={expDraft.paidBy || api.me} onChange={e => setExpDraft(v => ({ ...v, paidBy: e.target.value }))}>{people.map(x => <option key={x.id} value={x.id}>{x.id === api.me ? 'Tu' : nameOf(x.p)}</option>)}</select></label>
-                  <button type="submit" className="pill small dark" disabled={busy}><Plus size={15} /> Aggiungi spesa</button>
-                </form>
-                {expenses.length > 0 && <ul className="expList">{expenses.map(e => { const payer = people.find(x => x.id === e.paid_by); const canDel = e.created_by === api.me || e.paid_by === api.me || isWorldOwner; return <li key={e.id}><span className="exFace av" aria-hidden="true">{face(payer?.p || profOf2(worldData, e.paid_by))}</span><span className="exText"><strong>{e.title}</strong><small>{payer ? (payer.id === api.me ? 'Hai pagato tu' : `Ha pagato ${firstName(payer.p)}`) : 'Pagato'} · {new Date(e.created_at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></span><span className="exAmt">{euro(Number(e.amount_cents))}</span>{canDel && <button type="button" className="exDel" aria-label={`Togli la spesa ${e.title}`} onClick={async () => { await run(() => api.deleteSpaceExpense(e.id), 'Spesa tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
-                {spent > 0 && <div className="settle"><small>Per pareggiare · {euro(Math.round(share))} a testa</small>{settle.length ? settle.map((x, k) => <div key={k} className="stRow"><span className="av" aria-hidden="true">{face(x.from.p)}</span><span><strong>{nm(x.from)}</strong> {x.from.id === api.me ? 'dai' : 'dà'} <strong>{euro(Math.round(x.amt))}</strong> a <strong>{x.to.id === api.me ? 'te' : firstName(x.to.p)}</strong></span></div>) : <div className="stRow even"><Check size={16} /> Siete pari</div>}</div>}
+              <section className="hubBlock" aria-labelledby="plan-who">
+                <h3 id="plan-who">Chi c’è</h3>
+                <ul className="whoList">{people.map(x => { const st = stateFor(x); const daysMarked = Object.keys(av).filter(d => d >= today && av[d][x.id] === 'yes').length;
+                  return <li key={x.id} className={st ? 'w-' + st : ''}><span className="av" aria-hidden="true">{face(x.p)}</span><strong>{nm(x)}</strong><span className="whoState">{st ? STATE_TXT[st] : daysMarked ? `${daysMarked} ${daysMarked === 1 ? 'giorno libero' : 'giorni liberi'}` : 'Non ha segnato giorni'}</span></li>; })}</ul>
               </section>
 
-              <section className="planCard hueSky" aria-labelledby="plan-dates">
-                <header className="pcHead"><span className="pcIcon" aria-hidden="true"><CalendarCheck size={18} /></span><div><h2 id="plan-dates">Date da ricordare</h2><small>{dates.length ? `${dates.filter(d => d.day >= today).length} in arrivo · le vedete tutti` : 'Concerti, prenotazioni, scadenze: le vedete tutti'}</small></div>
-                  {dateDraft === null && <button type="button" className="pill small outline" onClick={() => setDateDraft({ title: '', day: '', time: '' })}><Plus size={14} /> Aggiungi</button>}</header>
-                {dateDraft !== null && <form className="dateForm" onSubmit={addDate}>
-                  <input aria-label="Cosa ricordare" placeholder="Es. Concerto, prenotazione del tavolo, biglietti in vendita" maxLength={120} value={dateDraft.title} onChange={e => setDateDraft(v => ({ ...v, title: e.target.value }))} />
-                  <label><span>Giorno</span><input type="date" aria-label="Giorno da ricordare" value={dateDraft.day} onChange={e => setDateDraft(v => ({ ...v, day: e.target.value }))} /></label>
-                  <label><span>Ora</span><input type="time" aria-label="Ora, se c’è" value={dateDraft.time} onChange={e => setDateDraft(v => ({ ...v, time: e.target.value }))} /></label>
-                  <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDateDraft(null)}>Annulla</button><button type="submit" className="pill small dark" disabled={busy}>Salva la data</button></div>
-                </form>}
-                {dates.length > 0 && <ul className="dateList">{dates.map(d => { const n = inDays(d.day); const canDel = d.created_by === api.me || isWorldOwner; const dd = dayOf(d.day);
-                  return <li key={d.id} className={n < 0 ? 'past' : n <= 7 ? 'near' : ''}><span className="dTile" aria-hidden="true"><b>{dd.getDate()}</b><small>{dd.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span><span className="dText"><strong>{d.title}</strong><small>{dd.toLocaleDateString('it-IT', { weekday: 'long' })}{hhmm(d.at_time) && ` · ${hhmm(d.at_time)}`} · {n < 0 ? 'passata' : n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`}</small></span>{canDel && <button type="button" className="exDel" aria-label={`Togli la data ${d.title}`} onClick={async () => { await run(() => api.deleteSpaceDate(d.id), 'Data tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
+              <section className="hubBlock" aria-labelledby="plan-agenda">
+                <h3 id="plan-agenda">In agenda</h3>
+                {agenda.length ? <ul className="agendaList">{agenda.map(x => { const dd = dayOf(x.day); const k = inDays(x.day);
+                  return <li key={x.key}><button type="button" className={x.plan ? 'isPlan' : ''} onClick={() => { setPlanMonth(x.day.slice(0, 7)); openDay(x.day); }}><span className="dTile" aria-hidden="true"><b>{dd.getDate()}</b><small>{dd.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span><span className="dText"><strong>{x.title}</strong><small>{x.sub}</small></span><em className={k <= 7 ? 'near' : ''}>{k === 0 ? 'oggi' : k === 1 ? 'domani' : `tra ${k} giorni`}</em></button></li>; })}</ul>
+                  : <p className="planHint">Fissate il giorno o aggiungete una data da ricordare toccando il calendario.</p>}
               </section>
+
+              <section className="hubBlock budgetSimple" aria-labelledby="plan-budget" id="sec-budget">
+                <h3 id="plan-budget">Budget</h3>
+                <p className="bsLead">{groupBudget ? <>Va bene per tutti: <strong>fino a {euro(groupBudget)}</strong> a testa</> : 'Ognuno scrive quanto vuole spendere.'}</p>
+                <ul className="bsList">{people.map(x => { const v = budgets.find(b => b.user_id === x.id)?.amount_cents; const me = x.id === api.me;
+                  return <li key={x.id} className={me ? 'me' : ''}><span className="av" aria-hidden="true">{face(x.p)}</span><strong>{nm(x)}</strong>
+                    {me ? <form className="bsMine" onSubmit={e => { e.preventDefault(); saveBudget(); e.currentTarget.querySelector('input')?.blur(); }}><label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" enterKeyHint="done" aria-label="Il tuo budget in euro" placeholder="—" value={budgetDraft ?? (myBudget ? String(Number(myBudget) / 100) : '')} onFocus={() => setBudgetDraft(myBudget ? String(Number(myBudget) / 100) : '')} onChange={e => setBudgetDraft(e.target.value)} onBlur={() => { if (budgetDraft !== null && (parseEuro(budgetDraft) || null) !== (myBudget ? Number(myBudget) : null)) saveBudget(); else setBudgetDraft(null); }} /></label></form>
+                      : <span className="bsVal">{v ? euro(Number(v)) : 'Non ancora'}</span>}</li>; })}</ul>
+                <details className="spese" open={expenses.length > 0 || undefined}>
+                  <summary><span>Spese condivise</span><em>{spent ? `${euro(spent)} · ${euro(Math.round(share))} a testa` : 'nessuna'}</em></summary>
+                  {groupBudget && spent > 0 && <div className="bmBar" role="progressbar" aria-label="Speso a testa sul budget" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((share / groupBudget) * 100))}><i style={{ width: `${Math.min(100, (share / groupBudget) * 100)}%` }} className={share > groupBudget ? 'over' : ''} /></div>}
+                  <form className="expForm" onSubmit={addExpense}>
+                    <input aria-label="Cosa avete pagato" placeholder="Cosa? Es. Biglietti, Cena" value={expDraft.title} maxLength={120} onChange={e => setExpDraft(v => ({ ...v, title: e.target.value }))} />
+                    <label className="moneyIn"><span aria-hidden="true">€</span><input inputMode="decimal" aria-label="Importo in euro" placeholder="0" value={expDraft.amount} onChange={e => setExpDraft(v => ({ ...v, amount: e.target.value }))} /></label>
+                    <label className="payer"><span>Ha pagato</span><select aria-label="Chi ha pagato" value={expDraft.paidBy || api.me} onChange={e => setExpDraft(v => ({ ...v, paidBy: e.target.value }))}>{people.map(x => <option key={x.id} value={x.id}>{x.id === api.me ? 'Tu' : nameOf(x.p)}</option>)}</select></label>
+                    <button type="submit" className="pill small dark" disabled={busy}><Plus size={15} /> Aggiungi spesa</button>
+                  </form>
+                  {expenses.length > 0 && <ul className="expList">{expenses.map(e => { const payer = people.find(x => x.id === e.paid_by); const canDel = e.created_by === api.me || e.paid_by === api.me || isWorldOwner; return <li key={e.id}><span className="exFace av" aria-hidden="true">{face(payer?.p || profOf2(worldData, e.paid_by))}</span><span className="exText"><strong>{e.title}</strong><small>{payer ? (payer.id === api.me ? 'Hai pagato tu' : `Ha pagato ${firstName(payer.p)}`) : 'Pagato'}</small></span><span className="exAmt">{euro(Number(e.amount_cents))}</span>{canDel && <button type="button" className="exDel" aria-label={`Togli la spesa ${e.title}`} onClick={async () => { await run(() => api.deleteSpaceExpense(e.id), 'Spesa tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
+                  {spent > 0 && <div className="settle">{settle.length ? settle.map((x, k) => <div key={k} className="stRow"><span className="av" aria-hidden="true">{face(x.from.p)}</span><span><strong>{nm(x.from)}</strong> {x.from.id === api.me ? 'dai' : 'dà'} <strong>{euro(Math.round(x.amt))}</strong> a <strong>{x.to.id === api.me ? 'te' : firstName(x.to.p)}</strong></span></div>) : <div className="stRow even"><Check size={16} /> Siete pari</div>}</div>}
+                </details>
+              </section>
+
+              {planDay && (() => { const d = planDay; const mine = av[d]?.[api.me]; const isFixed = fixedDays(d); const pins = pinsOn(d); const past = d < today;
+                const setMine = async st => { const next = st === mine ? null : st; setSpacePlan(v => v && { ...v, availability: [...v.availability.filter(a => !(a.day === d && a.user_id === api.me)), ...(next ? [{ user_id: api.me, day: d, state: next }] : [])] }); try { await api.setSpaceAvailability(selected.id, [d], next); } catch (e) { toast(friendlyError(e)); refreshSpace(); } };
+                return createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPlanDay(null)}><div className="modal sheet dayHub" role="dialog" aria-modal="true" aria-label={dayLong(d)} onClick={e => e.stopPropagation()}>
+                  <div className="sheetGrab" aria-hidden="true" />
+                  <div className="sheetHead"><h2>{dayLong(d).replace(/^./, c => c.toUpperCase())}</h2><button className="close" aria-label="Chiudi" onClick={() => setPlanDay(null)}><X /></button></div>
+                  {!past && <div className="dhBlock"><small>Tu ci sei?</small><div className="dhMine" role="radiogroup" aria-label="La tua disponibilità">{[['yes', 'Ci sono'], ['maybe', 'Forse'], ['no', 'No']].map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={mine === k} className={'dh-' + k + (mine === k ? ' on' : '')} onClick={() => setMine(k)}>{t}</button>)}</div></div>}
+                  <div className="dhBlock"><small>Il gruppo · {count(d, 'yes')} su {n} liberi</small><ul className="whoList compact">{people.map(x => { const st = av[d]?.[x.id] || 'none'; return <li key={x.id} className={'w-' + st}><span className="av" aria-hidden="true">{face(x.p)}</span><strong>{nm(x)}</strong><span className="whoState">{STATE_TXT[st]}</span></li>; })}</ul></div>
+                  {!past && <div className="dhBlock">
+                    {isFixed ? <>
+                      <small>{range ? `Date fissate · ${rangeText(plan.starts_on, plan.ends_on || plan.starts_on)}` : 'È il giorno fissato'}</small>
+                      <form className="dhFixed" onSubmit={e => { e.preventDefault(); saveDates(plan.starts_on, plan.ends_on, { place: (datesDraft?.place ?? plan.place ?? '').trim() || null, ...(range ? {} : { atTime: (datesDraft?.time ?? hhmm(plan.at_time)) || null }) }); }}>
+                        {!range && <label><span>Ora</span><input type="time" value={datesDraft?.time ?? hhmm(plan.at_time) ?? ''} onChange={e => setDatesDraft(v => ({ ...(v || {}), time: e.target.value }))} /></label>}
+                        <label className="dfWide"><span>Dove</span><input aria-label="Dove" placeholder="Un posto, un indirizzo, una città" maxLength={120} value={datesDraft?.place ?? plan.place ?? ''} onChange={e => setDatesDraft(v => ({ ...(v || {}), place: e.target.value }))} /></label>
+                        <div className="dfActs"><button type="button" className="pill small outline danger" onClick={async () => { await savePlan({ startsOn: null, endsOn: null, atTime: null }, 'Data tolta'); setPlanDay(null); }}>Togli la data</button><button type="submit" className="pill small dark">Salva</button></div>
+                      </form>
+                    </> : range ? <div className="dhActs">
+                      <button type="button" className="pill dark" onClick={() => saveDates(d, plan.ends_on && plan.ends_on >= d ? plan.ends_on : d)}>Si parte questo giorno</button>
+                      {plan.starts_on && d > plan.starts_on && <button type="button" className="pill outline" onClick={() => saveDates(plan.starts_on, d)}>Si torna questo giorno</button>}
+                    </div> : <div className="dhActs"><button type="button" className="pill dark" onClick={() => saveDates(d, d)}>Fissa questo giorno</button></div>}
+                  </div>}
+                  <div className="dhBlock"><small>Da ricordare</small>
+                    {pins.length > 0 && <ul className="dateList">{pins.map(x => { const canDel = x.created_by === api.me || isWorldOwner; return <li key={x.id}><span className="dText"><strong>{x.title}</strong><small>{hhmm(x.at_time) || 'tutto il giorno'}</small></span>{canDel && <button type="button" className="exDel" aria-label={`Togli la data ${x.title}`} onClick={async () => { await run(() => api.deleteSpaceDate(x.id), 'Data tolta'); refreshSpace(); }}><X size={14} /></button>}</li>; })}</ul>}
+                    {dateDraft === null ? <button type="button" className="pill small outline dhAdd" onClick={() => setDateDraft({ title: '', day: d, time: '' })}><Plus size={14} /> Aggiungi una data da ricordare</button>
+                      : <form className="dateForm" onSubmit={addDate}>
+                        <input aria-label="Cosa ricordare" placeholder="Es. Concerto, prenotazione, biglietti in vendita" maxLength={120} value={dateDraft.title} onChange={e => setDateDraft(v => ({ ...v, title: e.target.value }))} autoFocus />
+                        <label><span>Ora</span><input type="time" aria-label="Ora, se c’è" value={dateDraft.time} onChange={e => setDateDraft(v => ({ ...v, time: e.target.value }))} /></label>
+                        <div className="dfActs"><button type="button" className="pill small outline" onClick={() => setDateDraft(null)}>Annulla</button><button type="submit" className="pill small dark" disabled={busy}>Salva la data</button></div>
+                      </form>}
+                  </div>
+                </div></div></div>, document.body); })()}
             </div>;
           })()}
 
