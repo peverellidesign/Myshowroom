@@ -913,7 +913,7 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   await bob.getByLabel('Il tuo budget in euro').fill('300');
   await bob.getByLabel('Il tuo budget in euro').press('Enter');
   await toast(bob, 'Budget salvato');
-  await alice.locator('.bsLead', { hasText: /fino a 300\s€/ }).waitFor({ timeout: 10000 });
+  await alice.locator('.bsFig', { hasText: /300\s€/ }).waitFor({ timeout: 10000 });
   await alice.locator('.bsList li', { hasText: 'Bob' }).locator('.bsVal', { hasText: /300\s€/ }).waitFor();
   // Shared expenses, split equally: Alice paid 300, Bob 100 → Bob gives Alice 100.
   await alice.locator('.spese summary').click();
