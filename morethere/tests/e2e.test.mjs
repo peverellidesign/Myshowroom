@@ -304,6 +304,14 @@ test('drag and drop: your own order, kept on every device', async () => {
     await freeze.evaluate(el => el.remove());
     await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
     assert.notEqual(await book.locator(':scope > .rediscover .rdTitle').textContent(), before, 'another memory after the flip');
+    // Every page has the same size, with a photo or without.
+    const sizes = new Set();
+    for (let k = 0; k < 5; k++) {
+      const b = await book.locator(':scope > .rediscover').boundingBox(); sizes.add(`${Math.round(b.width)}x${Math.round(b.height)}`);
+      await book.getByRole('button', { name: "Sfoglia: un'altra scoperta" }).click();
+      await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
+    }
+    assert.equal(sizes.size, 1, `same size for every page: ${[...sizes].join(', ')}`);
   }
   // Your own order: in Raccolte, inside each collection's row.
   await page.getByRole('button', { name: 'Filtri' }).click();
