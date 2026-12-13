@@ -38,6 +38,7 @@ const shot = async (page, name) => {
   await page.waitForTimeout(700);
   // The app scrolls inside its frame: for a full-page picture, let the page grow for a moment.
   const full = !/sheet/.test(name);
+  if (process.env.OVERFLOW_DEBUG) { const o = await page.evaluate(() => { const m = document.querySelector('.app>main'); const W = window.innerWidth; const bad = [...document.querySelectorAll('.app *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed'; }).filter(e => !e.closest('[style*="overflow"]')).slice(0, 6).map(e => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} ${Math.round(e.getBoundingClientRect().left)}..${Math.round(e.getBoundingClientRect().right)}`); return { sw: m?.scrollWidth, cw: m?.clientWidth, dw: document.documentElement.scrollWidth, W, bad }; }); if (o.sw > o.cw || o.dw > o.W) console.log('OVERFLOW', name, JSON.stringify(o)); }
   if (full) await page.addStyleTag({ content: 'html,body,#root,.app{height:auto!important;overflow:visible!important}.app>main{overflow:visible!important}', }).then(h => h.evaluate(n => n.setAttribute('data-shot', '1')));
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
   if (full) await page.evaluate(() => document.querySelectorAll('style[data-shot]').forEach(n => n.remove()));
@@ -95,6 +96,8 @@ before(async () => {
     // Trasferisci a AI opens Claude or ChatGPT in a new window: record where, offline.
     await ctx[n].addInitScript(() => { window.open = u => { window.__opened = String(u); return {}; }; });
     people[n].page = await ctx[n].newPage();
+    people[n].page.on('pageerror', e => console.log('PAGEERROR', n, e.message));
+    people[n].page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_|WebSocket|net::|404|400|401|403|429/.test(m.text())) console.log('CONSOLEERR', n, m.text().slice(0, 200)); });
     people[n].page.on('pageerror', e => console.error(`[${n}] pageerror`, e.message));
   }
 });

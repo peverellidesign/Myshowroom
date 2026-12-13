@@ -3722,3 +3722,17 @@ header.rootHead .headMore{align-self:center}
 .chatsBanner .meWhere.on .mwIcon{background:repeating-linear-gradient(90deg,#4f6d47 0 4px,#5f7f56 4px 8px)!important}
 /* one line between conversations, not two */
 .chatsPage .chatRow+.chatRow::before{content:none!important}
+
+/* Controllo generale: niente pagine che scorrono di lato sul telefono */
+.app>main{overflow-x:hidden}
+.app>main .circleSeg::before{left:-20px;right:-20px}
+.toggle{position:relative}
+.toggle input{width:1px!important;height:1px!important;min-width:0!important;left:0;top:0;padding:0!important;margin:0!important;border:0!important}
+.matchCard{min-width:0;overflow:hidden;box-sizing:border-box}
+.matchCard>*{min-width:0;max-width:100%;box-sizing:border-box}
+.matchCard .wishImg{width:100%!important}
+.matchCard .matchAct{width:100%;overflow:hidden}
+.matchCard .matchAct>span:not(.av){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Spazio: il titolo della barra resta su una riga, il dettaglio sparisce sul telefono */
+.spacePage .spaceBar .sectionLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){.spacePage .spaceBar .sectionLabel .filterNote{display:none}.spacePage .spaceBar{gap:8px}}
