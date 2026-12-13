@@ -2532,14 +2532,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </button>;
         const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         return <>
-          <p className="chDate">{today[0].toUpperCase() + today.slice(1)}{unreadAll > 0 && <> · <b>{unreadAll} {unreadAll === 1 ? 'messaggio da leggere' : 'messaggi da leggere'}</b></>}</p>
           {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingOpen(true); };
-            return <section className={'meWhere' + (mine ? ' on' : '')} aria-label="Dove sei">
-              <span className="mwIcon" aria-hidden="true">{mine?.mode === 'going' ? <Plane size={20} /> : <MapPin size={20} />}</span>
-              <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei? Dove vai?'}</strong><small>{mine ? 'I tuoi amici lo vedono nelle chat e possono consigliarti posti lì.' : 'Fallo sapere ai tuoi amici: potranno consigliarti posti lì.'}</small></span>
-              <span className="mwActs">{mine ? <><button type="button" className="pill small outline" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwOff" onClick={clearWhere}>Togli</button></>
-                : <><button type="button" className="pill small dark" disabled={hereBusy} onClick={imHere}><MapPin size={15} aria-hidden="true" /> {hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="pill small outline" onClick={() => edit('going')}><Plane size={15} aria-hidden="true" /> Sto andando…</button></>}</span>
-            </section>; })()}
+            const faces = rows.slice(0, 3).map(r => r.p);
+            return <header className="cBanner hueSky chatsBanner" aria-label="Le tue chat">
+              <div className="chbTop">
+                <span className="cbText"><em>{today[0].toUpperCase() + today.slice(1)}</em><strong>{unreadAll > 0 ? `${unreadAll} ${unreadAll === 1 ? 'messaggio' : 'messaggi'} da leggere` : rows.length ? 'Tutto letto' : 'Le vostre parole'}</strong><small>{unreadAll > 0 ? 'Ti aspettano qui sotto, con il nastro colorato.' : rows.length ? 'A chi mandi la prossima scoperta?' : 'Scrivi a un amico o mandagli una scoperta.'}</small></span>
+                {faces.length > 0 && <span className="cbArt" aria-hidden="true"><span className="faceStack">{faces.map(p => <span key={p.id} className="av">{face(p)}</span>)}</span></span>}
+              </div>
+              <section className={'meWhere' + (mine ? ' on' : '')} aria-label="Dove sei">
+                <span className="mwIcon" aria-hidden="true">{mine?.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span>
+                <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei? Dove vai?'}</strong><small>{mine ? 'I tuoi amici lo vedono e possono consigliarti posti lì.' : 'I tuoi amici potranno consigliarti posti lì.'}</small></span>
+                <span className="mwActs">{mine ? <><button type="button" className="pill small outline" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwOff" onClick={clearWhere}>Togli</button></>
+                  : <><button type="button" className="pill small dark" disabled={hereBusy} onClick={imHere}><MapPin size={15} aria-hidden="true" /> {hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="pill small outline" onClick={() => edit('going')}><Plane size={15} aria-hidden="true" /> Sto andando…</button></>}</span>
+              </section>
+            </header>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className="block chatBlock">
           {rest.length > 0 && <><div className="blockHead chListHead"><h2>{lead ? 'Le altre conversazioni' : 'Conversazioni'}</h2></div><div className="chatList">{rest.map(rowEl)}</div></>}
