@@ -138,11 +138,18 @@ test('on-device prototype data is imported only after consent', async () => {
   assert.equal(await page.evaluate(() => localStorage.getItem('mt_items')), null, 'device copy removed');
 });
 
+async function leaveInIdee(page) {
+  const sheet = page.getByRole('dialog', { name: 'Metti in una raccolta' });
+  await sheet.getByRole('heading', { name: 'In quale raccolta la metti?' }).waitFor();
+  await sheet.getByRole('button', { name: 'Lascia in «Idee»' }).click();
+  await toast(page, 'Lasciata in «Idee»');
+}
+
 test('saving a link and a note works as in the prototype', async () => {
   const { page } = people.alice;
   await page.getByPlaceholder('Cerca o incolla un link…').fill('https://www.example.org/ristorante');
   await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
-  await toast(page, 'Salvato nella tua raccolta');
+  await leaveInIdee(page);
   await page.locator('.item', { hasText: 'example.org' }).waitFor();
   await page.getByPlaceholder('Cerca o incolla un link…').fill('kyoto');
   assert.equal(await page.locator('.item').count(), 1);
@@ -157,7 +164,7 @@ test('link preview: real page title and cover image, stored as a private photo',
   const { page } = people.alice;
   await page.getByPlaceholder('Cerca o incolla un link…').fill(pageUrl);
   await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
-  await toast(page, 'Salvato nella tua raccolta');
+  await leaveInIdee(page);
   const card = page.locator('.item', { hasText: 'Trattoria da Mario — Milano' });
   await card.waitFor({ timeout: 15000 });
   await card.locator('.preview img').waitFor({ timeout: 15000 });
@@ -175,7 +182,7 @@ test('link preview: real page title and cover image, stored as a private photo',
   // A second link about the same place gets its own judgment too.
   await page.getByPlaceholder('Cerca o incolla un link…').fill(`${pageUrl}-bis`);
   await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
-  await toast(page, 'Salvato nella tua raccolta');
+  await leaveInIdee(page);
   // Read the saved note (the server keeps it), then remove the extra copy.
   let again;
   for (let k = 0; k < 90 && !again; k++) {
@@ -565,6 +572,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.goto(APP);
   await alice.getByPlaceholder('Cerca o incolla un link…').fill('Gelateria dei Neri, Firenze');
   await alice.getByRole('button', { name: 'Salva come nota', exact: true }).click();
+  await leaveInIdee(alice);
   await alice.locator('.item', { hasText: 'Gelateria dei Neri' }).waitFor();
   await alice.getByRole('button', { name: /^Notifiche, \d+ nuov/ }).click({ timeout: 10000 });
   const askRow = alice.locator('.nRow', { hasText: 'Firenze, a maggio' });
@@ -1259,6 +1267,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   const save = async (url, n) => {
     await page.getByPlaceholder('Cerca o incolla un link…').fill(url);
     await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
+    await leaveInIdee(page);
     await page.locator('.item').nth(n).waitFor();
   };
   await save('https://www.example.org/hotel-splendido-portofino', 0);
@@ -1311,6 +1320,17 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByRole('button', { name: 'Crea' }).click();
   await toast(page, 'Spostata in «Liguria»');
   assert.equal(await page.getByLabel('Raccolta').inputValue(), 'Liguria');
+  await close(page);
+  // Right after saving, the app asks where it goes: a guess or one you already have.
+  await page.getByPlaceholder('Cerca o incolla un link…').fill('https://www.example.org/ristorante-da-provare');
+  await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
+  const fresh = page.getByRole('dialog', { name: 'Metti in una raccolta' });
+  await fresh.getByRole('heading', { name: 'In quale raccolta la metti?' }).waitFor();
+  await fresh.getByText('Salvata').waitFor();
+  await shot(page, '22d-after-save');
+  await fresh.getByRole('button', { name: /Weekend in Toscana/ }).click();
+  await toast(page, 'Spostata in «Weekend in Toscana»');
+  await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(2).waitFor();
 });
 
 test('Segnala e blocca: a message from a friend, reported and blocked in one go, then unblocked', async () => {
