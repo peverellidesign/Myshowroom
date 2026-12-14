@@ -54,6 +54,7 @@ export function createLocalApi() {
         for (const k of ['title', 'note', 'url', 'category']) if (k in patch) n[k] = patch[k];
         if ('memory_date' in patch) n.memory_date = patch.memory_date || undefined;
         if ('image_path' in patch) n.image = patch.image_path || undefined;
+        if ('done_at' in patch) n.done_at = patch.done_at || null;
         return n;
       });
       persist();

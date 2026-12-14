@@ -118,6 +118,7 @@ const toItem = (row, collectionsById) => ({
   image_path: row.image_path || null,
   memory_date: row.memory_date || null,
   wish: !!row.wish,
+  done_at: row.done_at || null,
   created: Date.parse(row.created_at),
   position: row.position ?? -Date.parse(row.created_at),
 });
@@ -130,15 +131,17 @@ let photosSupported = true;
 let datesSupported = true;
 let orderSupported = true; // items.position arrives with the eighth migration
 let wishSupported = true; // "Lo vorrei in regalo" arrives with the gift-ideas migration
-const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '');
+let doneSupported = true; // «Provata» arrives with the items_done migration
+const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '');
 const missingColumn = (error, col) => error && error.code === '42703' && (error.message || '').includes(col);
 async function selectItems(build) {
   let res = await build(itemCols());
-  for (let k = 0; k < 4 && res.error?.code === '42703'; k++) {
+  for (let k = 0; k < 5 && res.error?.code === '42703'; k++) {
     if (missingColumn(res.error, 'image_path')) photosSupported = false;
     else if (missingColumn(res.error, 'memory_date')) datesSupported = false;
     else if (missingColumn(res.error, 'position')) orderSupported = false;
     else if (missingColumn(res.error, 'wish')) wishSupported = false;
+    else if (missingColumn(res.error, 'done_at')) doneSupported = false;
     else break;
     res = await build(itemCols());
   }
@@ -209,6 +212,7 @@ export function createRemoteApi(user) {
       if ('collection_id' in patch) row.collection_id = patch.collection_id || null;
       for (const k of ['title', 'note', 'url', 'category', 'image_path', 'wish']) if (k in patch) row[k] = patch[k];
       if ('memory_date' in patch && datesSupported) row.memory_date = patch.memory_date || null;
+      if ('done_at' in patch && doneSupported) row.done_at = patch.done_at || null;
       if ('url' in row) row.url = row.url || null;
       must(await supabase.from('items').update(row).eq('id', id));
     },

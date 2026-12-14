@@ -3747,3 +3747,17 @@ header.rootHead .headMore{align-self:center}
 /* «Lascia in «Idee»» is the quiet way out, not the main action */
 .app .gatherSheet .gsLater,.photoLayer .gatherSheet .gsLater{background:transparent!important;color:var(--btn-ink,#4a4a4e)!important;border:1px solid #d2d2d7!important;box-shadow:none!important}
 .app .gatherSheet .gsLater:active{background:#f2f2f4!important}
+
+/* =====================================================================
+   Salvare, come su Pinterest e Instagram: «Provata», «Ultima usata».
+   ===================================================================== */
+.triedBtn{display:inline-flex;align-items:center;gap:7px;margin:10px 0 4px;height:38px;padding:0 15px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;color:var(--btn-ink,#4a4a4e);font:500 14px/1 var(--sans);cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.triedBtn:active{transform:scale(.97)}
+.triedBtn.on{background:#eaf4ec;border-color:#bcdcc3;color:#2f6b3b}
+.triedBtn.on svg{animation:triedPop .35s cubic-bezier(.2,.8,.3,1.4)}
+@keyframes triedPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.discMedia{position:relative}
+.triedBadge{position:absolute;left:8px;top:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:999px;background:rgba(255,255,255,.94);color:#2f6b3b;font:600 11.5px/1 var(--sans);box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none}
+.gsRow.gsLast{background:#f6f6f7;border-radius:14px}
+.gsLastTag{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:999px;background:#e8f0fe;color:#007aff;font:600 11px/1.2 var(--sans);font-style:normal;vertical-align:2px}
+@media (prefers-reduced-motion:reduce){.triedBtn.on svg{animation:none}}

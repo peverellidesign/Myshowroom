@@ -1331,6 +1331,34 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await fresh.getByRole('button', { name: /Weekend in Toscana/ }).click();
   await toast(page, 'Spostata in «Weekend in Toscana»');
   await page.locator('.shelf', { hasText: 'Weekend in Toscana' }).locator('.item').nth(2).waitFor();
+  // Next time, the collection you used last is on top.
+  await page.getByPlaceholder('Cerca o incolla un link…').fill('https://www.example.org/un-altro-posto');
+  await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
+  const again = page.getByRole('dialog', { name: 'Metti in una raccolta' });
+  await again.locator('.gsRow').first().getByText('Ultima usata').waitFor();
+  assert.match(await again.locator('.gsRow').first().innerText(), /Weekend in Toscana/);
+  await again.getByRole('button', { name: 'Lascia in «Idee»' }).click();
+  // The same link again (with tracking bits): no copy, it opens the one you have.
+  await page.getByPlaceholder('Cerca o incolla un link…').fill('https://example.org/ristorante-da-provare/?utm_source=ig');
+  await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
+  await toast(page, "Ce l'hai già, in «Weekend in Toscana»");
+  await page.getByRole('heading', { name: 'example.org' }).waitFor();
+  // «Provata», as on Pinterest.
+  await page.getByRole('button', { name: 'Segna come provata' }).click();
+  await toast(page, 'Segnata come provata');
+  await page.getByRole('button', { name: /^Provata/ }).waitFor();
+  await shot(page, '22e-tried');
+  await close(page);
+  await page.locator('.item', { hasText: 'example.org' }).locator('.triedBadge').first().waitFor();
+  await page.getByRole('button', { name: /^Filtri/ }).click();
+  await page.getByRole('button', { name: 'Stato: provate' }).click();
+  await page.getByRole('button', { name: /^Mostra 1 scoperta/ }).click();
+  assert.equal(await page.locator('.item.disc').count(), 1, 'only the tried one');
+  await page.getByRole('button', { name: /^Filtri/ }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Azzera' }).click();
+  await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Chiudi' }).click();
+  await page.reload();
+  await page.locator('.item .triedBadge').first().waitFor();
 });
 
 test('Segnala e blocca: a message from a friend, reported and blocked in one go, then unblocked', async () => {
