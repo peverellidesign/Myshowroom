@@ -3941,3 +3941,21 @@ html body .app nav.circleSeg{background:#f2f2f4!important;box-shadow:none!import
 html body .app nav.circleSeg .csThumb{background:var(--accent)!important;box-shadow:0 6px 14px -10px rgba(36,74,158,.8)!important}
 /* blu più profondo ed elegante anche nelle tessere delle scoperte */
 html body .hueTerra,html body .hueSky,html body .hueSage,html body .hueOchre{--h1:#eef1f7!important;--h2:#d5dced!important;--hi:#24407f!important;--hs:#f6f7fa!important}
+
+/* Chat, in alto: niente testata. Una riga sola quando c'è da leggere,
+   e «Dove sei?» come una riga d'elenco, sobria. */
+.chUnread{display:flex;align-items:center;gap:8px;margin:-4px 0 18px;font-size:15px;font-weight:600;color:var(--accent)}
+.chUnread .chDot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+html body .chatsPage .meWhere{display:flex!important;align-items:center;gap:12px;margin:0 0 26px!important;padding:12px 14px!important;border-radius:16px!important;background:#f5f5f7!important;box-shadow:none!important;border:0!important;flex-wrap:nowrap!important}
+html body .chatsPage .meWhere .mwIcon{flex:none;width:36px;height:36px;border-radius:50%!important;display:grid;place-items:center;background:#fff!important;color:var(--accent)!important;box-shadow:0 1px 2px rgba(0,0,0,.06)!important}
+html body .chatsPage .meWhere .mwText{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+html body .chatsPage .meWhere .mwText strong{font-size:15.5px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .chatsPage .meWhere .mwText small{font-size:13px;color:#86868b}
+html body .chatsPage .meWhere .mwActs{flex:none;display:flex;gap:2px;margin:0!important;width:auto!important}
+.mwLink{border:0;background:none;padding:8px 8px;font:inherit;font-size:14.5px;font-weight:600;color:var(--accent);cursor:pointer;border-radius:10px;white-space:nowrap}
+.mwLink:active{background:rgba(43,76,155,.08)}
+.mwLink:disabled{opacity:.5}
+.mwLink.mwOff{color:#86868b}
+html body .chatsPage .meWhere.on .mwIcon{background:var(--accent)!important;color:#fff!important}
+html body .chatsPage .meWhere .mwText small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .chatsPage .meWhere .mwLink{text-decoration:none!important;padding:8px 6px}
