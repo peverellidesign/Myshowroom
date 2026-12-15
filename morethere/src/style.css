@@ -3959,3 +3959,11 @@ html body .chatsPage .meWhere .mwActs{flex:none;display:flex;gap:2px;margin:0!im
 html body .chatsPage .meWhere.on .mwIcon{background:var(--accent)!important;color:#fff!important}
 html body .chatsPage .meWhere .mwText small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body .chatsPage .meWhere .mwLink{text-decoration:none!important;padding:8px 6px}
+
+/* Nuovo spazio: la prima scheda dell'elenco, della stessa forma degli spazi */
+html body .newSpaceCard{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;text-align:left;background:#fff;cursor:pointer}
+.newSpaceCard .nsArt{flex:none;width:80px;height:58px;border-radius:14px;display:grid;place-items:center;color:#fff;background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 9px,rgba(255,255,255,.1) 9px 18px),linear-gradient(160deg,#3558ab,var(--accent));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 16px -12px rgba(36,74,158,.9);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.newSpaceCard .scBody strong{color:#1d1d1f}
+.newSpaceCard .scBody small{color:#86868b}
+.newSpaceCard:active .nsArt{transform:scale(.92) rotate(-3deg)}
+.circlePane .newSpaceCard .nsArt{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 16px -12px rgba(36,74,158,.9)!important}
