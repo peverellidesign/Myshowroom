@@ -452,8 +452,8 @@ test('More of me: the person sees exactly the chosen collection', async () => {
   await noWorld(bob);
   await bob.getByRole('button', { name: 'Salva Kyoto inspiration' }).waitFor();
   // The photo in the shared collection is visible to Bob, through a signed URL.
-  await bob.locator('.shared img.thumb').first().waitFor();
-  assert.ok(await bob.locator('.shared img.thumb').first().evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'shared photo loads');
+  await bob.locator('.scItem .scThumb img').first().waitFor();
+  assert.ok(await bob.locator('.scItem .scThumb img').first().evaluate(img => (img.complete && img.naturalWidth > 0) || new Promise(r => { img.addEventListener('load', () => r(true)); img.addEventListener('error', () => r(false)); setTimeout(() => r(img.naturalWidth > 0), 8000); })), 'shared photo loads');
   assert.equal(await bob.getByText('Idea segreta').count(), 0, 'private item not visible');
   assert.equal(await bob.getByText('example.org').count(), 0, 'item outside the grant not visible');
   await shot(bob, '07-person');
