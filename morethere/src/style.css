@@ -3819,3 +3819,4 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 /* 4. «Apri la fonte»: lo stesso bordo grigio degli altri pulsanti. */
 .outlink{border-color:#d2d2d7!important;color:var(--btn-ink,#4a4a4e)!important;font-weight:500!important}
 .outlink:active{background:var(--btn-ink,#4a4a4e);color:#fff!important}
+.ixCap{letter-spacing:0!important;font-size:13.5px!important;font-weight:600!important}
