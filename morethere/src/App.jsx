@@ -2549,20 +2549,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const rowEl = ({ p, last, preview, fresh, disc }, k) => <button key={p.id} className={'chatRow' + (fresh ? ' unread' : '')} style={{ '--k': k, '--h': hueOf(p) }} aria-label={`Chat con ${nameOf(p)}: ${fresh ? `${fresh} ${fresh === 1 ? 'messaggio nuovo' : 'messaggi nuovi'}, ` : ''}${preview}`} onClick={() => openChat(p)}>
             {fresh > 0 && <span className="rowRibbon" aria-hidden="true" />}
             <span className="chatAv" aria-hidden="true"><span className="av">{face(p)}</span></span>
-            <span className="frText"><span className="cTop"><strong>{nameOf(p)}</strong>{whereOf(p.id) && <span className="cWhere">{whereOf(p.id).mode === 'going' ? '✈️' : '📍'} {whereOf(p.id).place}</span>}<span className="cWhen">{fmtAgo(last)}</span></span><small><span className="cPrev">{preview}</span>{fresh > 0 ? <span className="unreadCount" aria-hidden="true">{fresh > 9 ? '9+' : fresh}</span> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}</small></span>
+            <span className="frText"><span className="cTop"><strong>{nameOf(p)}</strong><span className="cWhen">{fmtAgo(last)}</span></span><small><span className="cPrev">{preview}</span>{fresh > 0 ? <span className="unreadCount" aria-hidden="true">{fresh > 9 ? '9+' : fresh}</span> : disc && <span className={'chatThumb ' + hueFor(disc)} aria-hidden="true">{[...disc.trim()][0]?.toUpperCase()}</span>}</small></span>
           </button>;
         const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         return <>
           {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingOpen(true); };
             const faces = rows.slice(0, 3).map(r => r.p);
             return <>
-              {unreadAll > 0 && <p className="chUnread"><span className="chDot" aria-hidden="true" />{unreadAll} {unreadAll === 1 ? 'messaggio da leggere' : 'messaggi da leggere'}</p>}
               <section className={'meWhere' + (mine ? ' on' : '')} aria-label="Dove sei">
                 <span className="mwIcon" aria-hidden="true">{mine?.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span>
-                <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei?'}</strong><small>{mine ? 'Gli amici lo vedono' : 'Per i consigli degli amici'}</small></span>
+                <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei?'}</strong>{mine && <small>Gli amici lo vedono</small>}</span>
                 <span className="mwActs">{mine ? <><button type="button" className="mwLink" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwLink mwOff" onClick={clearWhere}>Togli</button></>
                   : <><button type="button" className="mwLink" disabled={hereBusy} onClick={imHere}>{hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="mwLink" onClick={() => edit('going')}>Sto andando…</button></>}</span>
               </section>
+              {(() => { const out = friends.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).sort((a, b) => String(b.w.updated_at).localeCompare(String(a.w.updated_at)));
+                if (!out.length) return null;
+                const advise = (p, w) => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); };
+                return <section className="outAbout" aria-label="Amici in giro"><h2>Amici in giro</h2><div className="oaList">{out.map(({ p, w }) => <div key={p.id} className="oaRow">
+                  <button type="button" className="oaWho" onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}<span className="oaPin">{w.mode === 'going' ? <Plane size={11} /> : <MapPin size={11} />}</span></span><span className="oaText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span></button>
+                  <button type="button" className="mwLink" aria-label={`Consiglia un posto a ${firstName(p)}`} onClick={() => advise(p, w)}>Consiglia</button>
+                </div>)}</div></section>; })()}
             </>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className="block chatBlock">

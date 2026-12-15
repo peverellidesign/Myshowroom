@@ -705,7 +705,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
-  await alice.locator('.chatRow', { hasText: 'Bob' }).locator('.cWhere', { hasText: 'Firenze' }).waitFor();
+  // «Amici in giro»: Bob is in Florence, one tap on «Consiglia» opens the chat with discoveries for Florence.
+  await alice.locator('.outAbout .oaRow', { hasText: 'Bob è a Firenze' }).waitFor();
+  await alice.getByRole('button', { name: 'Consiglia un posto a Bob' }).click();
+  await alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' }).waitFor();
+  await alice.keyboard.press('Escape');
+  await alice.getByRole('button', { name: /^Apri le chat/ }).click();
+  await alice.locator('.chatBlock .chatRow').first().waitFor();
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
   // Bob is in Florence: the chat says so, and offers to suggest a place there.
   const where = alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' });
