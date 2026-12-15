@@ -3928,3 +3928,14 @@ html body .hueTerra,html body .hueSky,html body .hueSage,html body .hueOchre{--h
 /* ritratti con iniziale, nastri e fasce personali: tutti nella stessa scala di blu */
 html body{--h:221!important}
 html body [style*="--h"]{--h:221!important}
+
+/* Circle: la testata è una superficie chiara e pulita, senza righe.
+   Il blu resta solo in un filo a sinistra e nella piccola scritta. */
+html body .circlePage .cBanner{background:linear-gradient(180deg,#fbfbfc 0%,#f4f5f7 100%)!important;color:#1d1d1f!important;box-shadow:inset 0 0 0 1px rgba(29,29,31,.06),0 1px 2px rgba(0,0,0,.03)!important}
+html body .circlePage .cBanner::before{content:"";position:absolute;left:0;top:22px;bottom:22px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+html body .circlePage .cbText em{color:var(--accent);opacity:1}
+html body .circlePage .cbText strong{color:#1d1d1f}
+html body .circlePage .cbText small{color:#6e6e73}
+html body .circlePage .cbArt .faceStack .av.more{color:#1d1d1f}
+html body .app nav.circleSeg{background:#f2f2f4!important;box-shadow:none!important}
+html body .app nav.circleSeg .csThumb{background:var(--accent)!important;box-shadow:0 6px 14px -10px rgba(36,74,158,.8)!important}
