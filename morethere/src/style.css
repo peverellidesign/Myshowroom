@@ -3886,3 +3886,8 @@ input:focus,textarea:focus,select:focus{outline-color:var(--accent)}
 .addTile .atPlus{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 8px 18px -8px rgba(31,127,107,.6);margin-bottom:4px}
 .addTile .atText{font:650 16px/1.2 var(--sans);color:var(--accent-ink,#165c4d)}
 .addTile small{font:400 12.5px/1.35 var(--sans);color:#5f7f76;max-width:150px}
+/* The add tile is a card like the others: same square, same caption. */
+.addItem .addTile{aspect-ratio:auto;min-height:0;width:100%;padding:0;gap:0;border-radius:inherit;display:grid;place-items:center;border:1px solid var(--accent-line,#b9ddd2);background:linear-gradient(180deg,#f3faf7,var(--accent-soft,#e4f2ed));box-shadow:none!important}
+.addItem .atPlus{width:52px;height:52px;margin:0}
+.addItem .atTitle{color:var(--accent-ink,#165c4d)!important}
+.addItem .atSub{display:block;margin-top:2px;font:400 12.5px/1.35 var(--sans);color:#6e8a82}
