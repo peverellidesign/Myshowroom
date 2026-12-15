@@ -3981,3 +3981,4 @@ html body .newSpaceCard{display:flex;align-items:center;gap:14px;width:100%;marg
 .oaText strong{font-size:15.5px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oaText small{font-size:13px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .outAbout .mwLink{flex:none;text-decoration:none}
+.oaEmpty{margin:2px 0 0;font-size:14px;line-height:1.45;color:#86868b}

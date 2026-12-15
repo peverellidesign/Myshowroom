@@ -2563,7 +2563,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                   : <><button type="button" className="mwLink" disabled={hereBusy} onClick={imHere}>{hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="mwLink" onClick={() => edit('going')}>Sto andando…</button></>}</span>
               </section>
               {(() => { const out = friends.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).sort((a, b) => String(b.w.updated_at).localeCompare(String(a.w.updated_at)));
-                if (!out.length) return null;
+                if (!out.length) return <section className="outAbout" aria-label="Amici in giro"><h2>Amici in giro</h2><p className="oaEmpty">Nessuno, per ora. Quando un amico dice dove va, lo trovi qui e puoi consigliargli un posto.</p></section>;
                 const advise = (p, w) => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); };
                 return <section className="outAbout" aria-label="Amici in giro"><h2>Amici in giro</h2><div className="oaList">{out.map(({ p, w }) => <div key={p.id} className="oaRow">
                   <button type="button" className="oaWho" onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}<span className="oaPin">{w.mode === 'going' ? <Plane size={11} /> : <MapPin size={11} />}</span></span><span className="oaText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span></button>
