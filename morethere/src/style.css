@@ -3820,3 +3820,23 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 .outlink{border-color:#d2d2d7!important;color:var(--btn-ink,#4a4a4e)!important;font-weight:500!important}
 .outlink:active{background:var(--btn-ink,#4a4a4e);color:#fff!important}
 .ixCap{letter-spacing:0!important;font-size:13.5px!important;font-weight:600!important}
+
+/* =====================================================================
+   Aggiungi a uno spazio: una sola schermata.
+   In alto scrivi o incolli, sotto tre tasti grandi (Scatta, Foto, File),
+   poi le tue scoperte da toccare.
+   ===================================================================== */
+.addComposer{margin:4px 0 0}
+.addComposer input{font-size:16px}
+.addQuick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px}
+.addQuick button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border:1px solid #e5e5ea;border-radius:20px;background:#fff;font:500 14px/1.1 var(--sans);color:#1d1d1f;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
+.addQuick button:active{transform:scale(.96);background:#f6f6f7}
+.addQuick .aqIco{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;color:var(--btn-ink,#4a4a4e);background:repeating-linear-gradient(180deg,#f2f3f6 0 6px,#e8eaef 6px 12px)}
+.addQuick button:nth-child(1) .aqIco{background:repeating-linear-gradient(180deg,#e9f1ff 0 6px,#d9e7ff 6px 12px);color:#1d5fc7}
+.addQuick button:nth-child(2) .aqIco{background:repeating-linear-gradient(180deg,#edf2e6 0 6px,#d3e0c8 6px 12px);color:#4f6d47}
+.addQuick button:nth-child(3) .aqIco{background:repeating-linear-gradient(180deg,#f9ebe3 0 6px,#efcfbf 6px 12px);color:#a24a33}
+.addBusy{margin:4px 0 0;font:500 13px/1.3 var(--sans);color:#8e8e93;text-align:center}
+.addMineHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:18px 0 10px;padding-top:16px;border-top:1px solid #f0f0f3}
+.addMineHead h3{margin:0;font:650 17px/1.2 var(--sans);color:#1d1d1f}
+.addMineHead small{font:400 12.5px/1.2 var(--sans);color:#8e8e93}
+.addNote{margin:12px 0 4px;font:400 12.5px/1.45 var(--sans);color:#8e8e93}

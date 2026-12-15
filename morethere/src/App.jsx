@@ -310,7 +310,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [editOpen, setEditOpen] = useState(false);
   const [friendSearch, setFriendSearch] = useState('');
   const friendMatch = p => { const q = friendSearch.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!q) return true; const t = `${nameOf(p)} ${p.first_name || ''} ${p.last_name || ''} ${p.handle || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return q.split(/\s+/).every(w => t.includes(w)); };
-  const [spaceAddTab, setSpaceAddTab] = useState('mine');
   // Files in spaces (PDF, DWG, PNG): signed links for the PNG previews on screen.
   const spaceFile = useRef();
   const [fileUrls, setFileUrls] = useState({});
@@ -333,6 +332,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [railOpen, setRailOpen] = useState(() => { try { return localStorage.getItem('mt-rail') === '1'; } catch { return false; } });
   const toggleRail = () => setRailOpen(v => { try { localStorage.setItem('mt-rail', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
   const spacePhoto = useRef();
+  const spaceCam = useRef();
   const [spaceSearch, setSpaceSearch] = useState('');
   const [memTab, setMemTab] = useState('got');
   const [spaceFilter, setSpaceFilter] = useState('all'); // 'all' | 'cat:<category>' | 'by:<user id>'
@@ -2294,22 +2294,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </div></div>}
 
           {showSpaceAdd && <div className="overlay" role="presentation" onClick={() => setShowSpaceAdd(false)}><div className="modal sheet tall" role="dialog" aria-modal="true" aria-label="Aggiungi allo spazio" onClick={e => e.stopPropagation()}><div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Aggiungi a {worldData.world.name}</h2><button className="close" aria-label="Chiudi" onClick={() => setShowSpaceAdd(false)}><X /></button></div>
-            <div className="addTabs" role="tablist" aria-label="Da dove">
-              <button role="tab" aria-selected={spaceAddTab === 'mine'} className={spaceAddTab === 'mine' ? 'on' : ''} onClick={() => setSpaceAddTab('mine')}><LayoutGrid size={18} /><span><strong>Dalle mie scoperte</strong><small>Quello che hai già salvato</small></span></button>
-              <button role="tab" aria-selected={spaceAddTab === 'outside'} className={spaceAddTab === 'outside' ? 'on' : ''} onClick={() => setSpaceAddTab('outside')}><Link2 size={18} /><span><strong>Da fuori</strong><small>Link, foto, file o note</small></span></button>
+            {/* One screen, no tabs: write or paste at the top, a photo or a file in one tap, then what you already saved. */}
+            <form className="composer addComposer" onSubmit={e => { e.preventDefault(); addOutsideToSpace(); }}><input aria-label="Incolla un link o scrivi una nota per lo spazio" enterKeyHint="send" autoCapitalize="sentences" placeholder="Incolla un link o scrivi una nota" value={spaceDraft} onChange={e => setSpaceDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi allo spazio" disabled={busy || !spaceDraft.trim()}><ArrowUp size={18} /></button></form>
+            <div className="addQuick">
+              <button type="button" disabled={busy} onClick={() => spaceCam.current?.click()}><span className="aqIco" aria-hidden="true"><Camera size={22} /></span>Scatta</button>
+              <button type="button" disabled={busy} onClick={() => spacePhoto.current?.click()}><span className="aqIco" aria-hidden="true"><ImageIcon size={22} /></span>Foto</button>
+              <button type="button" disabled={busy} onClick={() => spaceFile.current?.click()}><span className="aqIco" aria-hidden="true"><FileText size={22} /></span>File</button>
             </div>
-            {spaceAddTab === 'outside' ? <section className="spaceOutside">
-              <form className="composer" onSubmit={e => { e.preventDefault(); addOutsideToSpace(); }}><input aria-label="Incolla un link o scrivi una nota per lo spazio" enterKeyHint="send" autoCapitalize="sentences" placeholder="Incolla un link (TikTok, Instagram…) o scrivi" value={spaceDraft} onChange={e => setSpaceDraft(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi allo spazio" disabled={busy || !spaceDraft.trim()}><ArrowUp size={18} /></button></form>
-              <div className="outsideBtns"><button type="button" className="pill outline" disabled={busy} onClick={() => spacePhoto.current?.click()}><Camera size={18} /> Una foto</button><button type="button" className="pill outline" disabled={busy} onClick={() => spaceFile.current?.click()}><FileText size={18} /> Un file</button></div>
-              <input ref={spaceFile} type="file" accept=".pdf,.dwg,.png,application/pdf,image/png,image/vnd.dwg,application/acad" hidden aria-hidden="true" data-testid="space-file-input" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFileToSpace(f); }} />
-              <small className="hint">File PDF, DWG (AutoCAD) o PNG, fino a 50 MB: li aprono e scaricano solo i membri dello spazio.</small>
-              <input ref={spacePhoto} type="file" accept="image/*" hidden aria-hidden="true" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addOutsideToSpace(f); }} />
-              <p className="hint">{busy ? 'Aggiungo…' : 'Link da TikTok, Instagram, Facebook, YouTube, Maps o qualsiasi sito. Finisce nello spazio e anche nella tua raccolta.'}</p>
-            </section> : <>
-            <div className="search"><Search size={19} /><input aria-label="Cerca nel tuo archivio" placeholder="Cerca nel tuo archivio..." value={spaceSearch} onChange={e => setSpaceSearch(e.target.value)} /></div>
+            <input ref={spaceCam} type="file" accept="image/*" capture="environment" hidden aria-hidden="true" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addOutsideToSpace(f); }} />
+            <input ref={spacePhoto} type="file" accept="image/*" hidden aria-hidden="true" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addOutsideToSpace(f); }} />
+            <input ref={spaceFile} type="file" accept=".pdf,.dwg,.png,application/pdf,image/png,image/vnd.dwg,application/acad" hidden aria-hidden="true" data-testid="space-file-input" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFileToSpace(f); }} />
+            {busy && <p className="addBusy" role="status">Aggiungo…</p>}
+            <div className="addMineHead"><h3>Dalle tue scoperte</h3><small>Un tocco e la vedono tutti</small></div>
+            {items.length > 8 && <div className="search"><Search size={19} /><input aria-label="Cerca nel tuo archivio" placeholder="Cerca tra le tue scoperte" value={spaceSearch} onChange={e => setSpaceSearch(e.target.value)} /></div>}
             <div className="pickGrid">{pickable.map(i => { const added = worldSourceIds.has(i.id); return <button key={i.id} className={'pickTile' + (added ? ' added' : '')} disabled={busy || added} aria-label={`${added ? 'Già aggiunto: ' : 'Aggiungi '}${i.title}`} onClick={async () => { const r = await run(() => api.addItemToWorld(selected.id, i.id), 'Aggiunto al vostro spazio'); if (r !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }}><span className="ptImg">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.url ? <Link2 size={20} /> : <PenLine size={20} />)}{added && <span className="ptCheck"><Check size={14} /></span>}</span><span className="ptTitle">{i.title}</span></button>; })}</div>
             {!pickable.length && <div className="empty compact">{items.length ? 'Nessun risultato.' : 'Il tuo archivio è vuoto: salva prima qualcosa dalla home.'}</div>}
-            </>}
+            <p className="addNote">I link e le foto finiscono anche nella tua raccolta. I file (PDF, DWG o PNG, fino a 50 MB) li aprono solo i membri dello spazio.</p>
             <button className="pill dark wide" onClick={() => setShowSpaceAdd(false)}>Fatto</button></div></div>}
 
           {spaceItem && <div className="overlay" role="presentation" onClick={() => setSpaceItem(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={spaceItem.title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setSpaceItem(null)}><X /></button>{photoUrls[spaceItem.image_path] && <Photo className="hero" url={photoUrls[spaceItem.image_path]} alt={spaceItem.title} />}{spaceItem.file_kind === 'png' && fileUrls[spaceItem.file_path] && <Photo className="hero" url={fileUrls[spaceItem.file_path]} alt={spaceItem.title} />}<div className="eyebrow">{spaceItem.file_kind ? `File ${spaceItem.file_kind.toUpperCase()} · ${fmtSize(spaceItem.file_size)}` : spaceItem.category}{spaceItem.memory_date ? <> · {fmtMemory(spaceItem.memory_date)}</> : null}</div><h2>{spaceItem.title}</h2>{spaceItem.note && <p className="notebody">{spaceItem.note}</p>}{safeUrl(spaceItem.url || '') && <a className="outlink" href={spaceItem.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}{spaceItem.file_path && <div className="fileActions">{spaceItem.file_kind !== 'dwg' && <button className="pill outline" onClick={() => openFile(spaceItem)}><ExternalLink size={17} /> Apri</button>}<button className="pill dark" onClick={() => openFile(spaceItem, true)}><Download size={17} /> Scarica · {fmtSize(spaceItem.file_size)}</button></div>}{spaceItem.file_kind === 'dwg' && <small className="hint">I file DWG si aprono con AutoCAD o con un visualizzatore DWG dopo averli scaricati.</small>}<small className="byline">{spaceItem.added_by === api.me ? 'Aggiunto da te' : 'Aggiunto da ' + nameOf(spaceItem.adder)} · {fmtDate(spaceItem.created_at)}</small>{(spaceItem.added_by === api.me || isWorldOwner) && <button className="textlink danger" onClick={async () => { await run(() => api.removeWorldItem(spaceItem.id), 'Tolto dallo spazio'); setSpaceItem(null); reloadWorld(selected.id); refreshWorlds(); }}>Togli dallo spazio</button>}</div></div>}

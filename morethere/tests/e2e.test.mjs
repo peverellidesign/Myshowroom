@@ -1024,7 +1024,6 @@ test('from a discovery straight into a shared space', async () => {
   await alice.getByRole('button', { name: /Japan 2027/ }).click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
-  await add.getByRole('tab', { name: /Da fuori/ }).click();
   const field = add.getByLabel('Incolla un link o scrivi una nota per lo spazio');
   await field.fill('https://www.tiktok.com/@tokyofood/video/7311111111111111111');
   await field.press('Enter');
