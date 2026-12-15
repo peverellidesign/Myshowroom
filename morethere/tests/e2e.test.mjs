@@ -848,7 +848,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByRole('button', { name: 'Filtri' }).click();
   await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Per data', exact: true }).click();
   await alice.locator('.spacePage .monthLabel').first().waitFor();
-  assert.equal(await alice.locator('.spacePage .item').count(), 2, 'both back');
+  assert.equal(await alice.locator('.spacePage .item:not(.addItem)').count(), 2, 'both back');
   await shot(alice, '10f-space-by-date');
   await alice.getByRole('button', { name: 'Filtri' }).click();
   await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Recenti', exact: true }).click();
