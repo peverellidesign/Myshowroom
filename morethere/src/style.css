@@ -3870,3 +3870,7 @@ input:focus,textarea:focus,select:focus{outline-color:var(--accent)}
 .spacePage .spaceBarTools{gap:8px}
 .spacePage main,.app>main.spacePage{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){.spaceFab{animation:none}}
+/* The chat pages had their own warm accent: they follow the one colour too. */
+.chatsPage,.chatPage,.app:has(>main.chatPage),.app:has(>main.chatsPage){--accent:#1f7f6b!important;--accent-soft:#e4f2ed!important}
+.app nav.spaceSeg .ssThumb{background:var(--accent)!important}
+.app nav.spaceSeg button[aria-selected="true"]{color:var(--accent)!important}
