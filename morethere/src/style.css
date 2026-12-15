@@ -3795,3 +3795,8 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 .safetyLink:active{color:#1d1d1f}
 .scCover[class*="hue"]{background:repeating-linear-gradient(180deg,var(--h1) 0 7px,var(--h2) 7px 14px);color:var(--hi)}
 .scThumb[class*="hue"]{background:repeating-linear-gradient(180deg,var(--h1) 0 5px,var(--h2) 5px 10px);color:var(--hi)}
+/* The photo of a discovery opens its source, as on Pinterest. */
+.heroLink{position:relative;display:block;border-radius:inherit;-webkit-tap-highlight-color:transparent}
+.heroLink:active .hero{transform:scale(.985)}
+.heroLink .hero{transition:transform .2s}
+.heroGo{position:absolute;right:12px;bottom:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.92);color:#1d1d1f;font:600 12.5px/1 var(--sans);box-shadow:0 2px 8px rgba(0,0,0,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
