@@ -3891,3 +3891,4 @@ input:focus,textarea:focus,select:focus{outline-color:var(--accent)}
 .addItem .atPlus{width:52px;height:52px;margin:0}
 .addItem .atTitle{color:var(--accent-ink,#165c4d)!important}
 .addItem .atSub{display:block;margin-top:2px;font:400 12.5px/1.35 var(--sans);color:#6e8a82}
+.item.addItem{border:0!important;background:none!important;box-shadow:none!important;padding:0!important}
