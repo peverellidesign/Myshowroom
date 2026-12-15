@@ -406,7 +406,7 @@ test('More of me without anyone yet: add a person right there, by invite link', 
   const sheet = alice.getByRole('dialog', { name: 'Aggiungi una persona' });
   // As in a social network: typing a name lists the people it matches.
   await sheet.getByPlaceholder('Cerca per nome o @nomeutente').fill('Bo');
-  await sheet.getByRole('button', { name: /^Aggiungi Bob Test \(@/ }).waitFor();
+  await sheet.getByRole('button', { name: new RegExp(`^Aggiungi Bob Test \\(@bob\\.${run}`) }).waitFor();
   await shot(alice, '04a-find-people-sheet');
   await sheet.getByPlaceholder('Cerca per nome o @nomeutente').fill('');
   await sheet.getByRole('button', { name: 'Invita con un link' }).click();
