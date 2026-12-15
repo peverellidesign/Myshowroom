@@ -3763,3 +3763,35 @@ header.rootHead .headMore{align-self:center}
 @media (prefers-reduced-motion:reduce){.triedBtn.on svg{animation:none}}
 html body .gatherSheet button.pill.outline.gsLater{background:#fff!important;color:var(--btn-ink,#4a4a4e)!important;border:1px solid #d2d2d7!important;box-shadow:none!important}
 html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!important}
+
+/* =====================================================================
+   Pagina di un amico, più raccolta: raccolte condivise come elenchi
+   con copertina piccola, azioni secondarie leggere, sicurezza in una riga.
+   ===================================================================== */
+.sharedCols{display:grid;gap:14px}
+.sharedCol{border:1px solid #e8e8ed;border-radius:20px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.scHead{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #f0f0f3}
+.scCover{flex:none;width:52px;height:52px;border-radius:15px;overflow:hidden;display:grid;place-items:center;font:700 20px/1 var(--sans);color:var(--ink2,#3a3a3c);background:repeating-linear-gradient(180deg,var(--sw1,#eef0f4) 0 7px,var(--sw2,#e4e7ee) 7px 14px)}
+.scCover img{width:100%;height:100%;object-fit:cover}
+.scName{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.scName small{font:500 12px/1.2 var(--sans);color:#8e8e93}
+.scName strong{font:650 17px/1.25 var(--sans);color:#1d1d1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scN{flex:none;font:500 13px/1 var(--sans);color:#8e8e93}
+.scItems{display:flex;flex-direction:column}
+.scItem{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:60px}
+.scItem+.scItem{border-top:1px solid #f4f4f6}
+.scThumb{flex:none;width:40px;height:40px;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#6e6e73;background:repeating-linear-gradient(180deg,var(--sw1,#f2f2f5) 0 5px,var(--sw2,#e9e9ee) 5px 10px)}
+.scThumb img{width:100%;height:100%;object-fit:cover}
+.scTitle{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:550 15px/1.3 var(--sans);color:#1d1d1f;text-decoration:none;overflow:hidden}
+.scTitle,.scTitle>small{white-space:nowrap;text-overflow:ellipsis}
+.scTitle small{font:400 12.5px/1.2 var(--sans);color:#8e8e93;overflow:hidden}
+.scSave{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;color:var(--btn-ink,#4a4a4e);font:500 13px/1 var(--sans);cursor:pointer;transition:background .15s,color .15s}
+.scSave:active{background:var(--btn-ink,#4a4a4e);color:#fff}
+.shareFoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:12px}
+.shareFoot .aiBtn{height:34px!important;padding:0 14px!important;font-size:13.5px!important}
+.shareNote{flex:1 1 220px;margin:0;font:400 12.5px/1.45 var(--sans);color:#8e8e93}
+.quietEmpty{margin:4px 0 0;padding:14px 16px;border-radius:16px;background:#f6f6f7;font:400 14px/1.45 var(--sans);color:#6e6e73}
+.safetyLink{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:26px 0 8px;padding:12px;border:0;background:none;font:500 13.5px/1 var(--sans);color:#8e8e93;cursor:pointer}
+.safetyLink:active{color:#1d1d1f}
+.scCover[class*="hue"]{background:repeating-linear-gradient(180deg,var(--h1) 0 7px,var(--h2) 7px 14px);color:var(--hi)}
+.scThumb[class*="hue"]{background:repeating-linear-gradient(180deg,var(--h1) 0 5px,var(--h2) 5px 10px);color:var(--hi)}
