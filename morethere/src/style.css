@@ -3874,3 +3874,15 @@ input:focus,textarea:focus,select:focus{outline-color:var(--accent)}
 .chatsPage,.chatPage,.app:has(>main.chatPage),.app:has(>main.chatsPage){--accent:#1f7f6b!important;--accent-soft:#e4f2ed!important}
 .app nav.spaceSeg .ssThumb{background:var(--accent)!important}
 .app nav.spaceSeg button[aria-selected="true"]{color:var(--accent)!important}
+/* A step-by-step inside a page (no back arrow up top): its own way back. */
+.wizBackInline{display:inline-flex;align-items:center;gap:2px;margin:2px 0 10px -6px;padding:6px 10px 6px 4px;border:0;border-radius:999px;background:none;color:var(--accent);font:500 15px/1 var(--sans);cursor:pointer}
+.wizBackInline:active{background:var(--accent-soft)}
+/* Spazio: «Aggiungi» è la prima tessera della griglia, al posto di una
+   scoperta. Si vede subito, si capisce cosa fa e non copre niente. */
+.spaceFab{display:none!important}
+.addTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:100%;aspect-ratio:1/1.32;padding:14px 10px;border:1px solid var(--accent-line,#b9ddd2);border-radius:22px;background:linear-gradient(180deg,#f3faf7,var(--accent-soft,#e4f2ed));color:var(--accent);text-align:center;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.addTile:active{transform:scale(.97)}
+@media (hover:hover){.addTile:hover{box-shadow:0 10px 24px -14px rgba(31,127,107,.5)}}
+.addTile .atPlus{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 8px 18px -8px rgba(31,127,107,.6);margin-bottom:4px}
+.addTile .atText{font:650 16px/1.2 var(--sans);color:var(--accent-ink,#165c4d)}
+.addTile small{font:400 12.5px/1.35 var(--sans);color:#5f7f76;max-width:150px}

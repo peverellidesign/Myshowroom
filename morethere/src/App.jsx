@@ -1617,6 +1617,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   wizBack.current = null;
   const wizard = ({ n, total, question, hint, children, canNext = true, onNext, nextLabel = 'Avanti', onBack }) => { wizBack.current = onBack || null; return (
     <div className="wiz">
+      {isRoot && onBack && <button type="button" className="wizBackInline" onClick={onBack}><ChevronLeft size={18} aria-hidden="true" />{n === 1 ? 'Annulla' : 'Indietro'}</button>}
       <div className="wizTop"><span className="wizCount">{n} di {total}</span><span className="wizBar" aria-hidden="true">{Array.from({ length: total }, (_, k) => <i key={k} className={k < n ? 'on' : ''} />)}</span></div>
       <h2 className="wizQ">{question}</h2>{hint && <p className="wizHint">{hint}</p>}
       <div className="wizBody">{children}</div>
@@ -1817,7 +1818,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const worldsBody = () => <>
       {!social && signInHint}
       {social && (usCreating ? <>
-        {usStep === 1 && wizard({ n: 1, total: 2, question: 'Con chi?', hint: 'Puoi scegliere più persone, oppure nessuna e invitarle dopo.', onBack: activeSpaces.length ? () => setUsCreating(false) : undefined, onNext: () => setUsStep(2), children: peoplePicker(spaceMembers, id => setSpaceMembers(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]))) })}
+        {usStep === 1 && wizard({ n: 1, total: 2, question: 'Con chi?', hint: 'Puoi scegliere più persone, oppure nessuna e invitarle dopo.', onBack: () => { setUsCreating(false); setUsStep(1); }, onNext: () => setUsStep(2), children: peoplePicker(spaceMembers, id => setSpaceMembers(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]))) })}
         {usStep === 2 && wizard({ n: 2, total: 2, question: 'Per cosa e come lo chiamate?', hint: spaceMembers.length ? `Con ${accepted.filter(c => spaceMembers.includes(c.other.id)).map(c => nameOf(c.other)).join(', ')}. Riceveranno un invito.` : 'Per ora solo tu: potrai invitare qualcuno quando vuoi.', canNext: !!worldName.trim(), onBack: () => setUsStep(1), onNext: createWorld, nextLabel: 'Crea lo spazio', children: <>
           <div className="purposePick" role="radiogroup" aria-label="Per cosa è lo spazio">{[['svago', 'Svago e amici', 'Viaggi, cene, uscite, idee', PartyPopper], ['lavoro', 'Lavoro', 'Progetti, clienti, riunioni', Briefcase]].map(([k, t, sub, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={'ppTile pp-' + k + (worldPurpose === k ? ' on' : '')} onClick={() => setWorldPurpose(k)}><span className="ppIcon" aria-hidden="true"><Ic size={20} /></span><strong>{t}</strong><small>{sub}</small></button>)}</div>
           <input id="wname" aria-label="COME LO CHIAMIAMO?" placeholder={worldPurpose === 'lavoro' ? 'Il progetto, il cliente, il cantiere…' : 'Il nostro prossimo viaggio, Posti da provare…'} value={worldName} onChange={e => setWorldName(e.target.value)} />
@@ -2042,7 +2043,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <span className="ssThumb" aria-hidden="true" />
             {[['items', 'Scoperte', LayoutGrid, worldData.items.length], ['chat', 'Chat', MessageCircle, spaceChats.unread[selected.id] || 0], ['plan', 'Piano', CalendarCheck, 0]].map(([k, label, Ic, n]) => <button key={k} type="button" role="tab" aria-selected={spaceSec === k} aria-label={k === 'chat' && n ? `Chat del gruppo, ${n} da leggere` : k === 'chat' ? 'Chat del gruppo' : k === 'plan' ? 'Piano' : `Scoperte: ${n}`} onClick={() => setSpaceSec(k)}><Ic size={16} aria-hidden="true" /> {label}{k === 'chat' && n > 0 && <span className="ssBadge" aria-hidden="true">{n > 9 ? '9+' : n}</span>}</button>)}
           </nav>
-          {spaceSec === 'items' && worldData.items.length > 0 && myMembership?.status === 'active' && <button type="button" className="spaceFab" aria-label="Aggiungi" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={20} strokeWidth={2.4} aria-hidden="true" /><span>Aggiungi</span></button>}
 
           {spaceSec === 'items' && (worldData.items.length ? (() => {
             // Filter by category or by who added it; order by recency or by the date of the memory.
@@ -2071,8 +2071,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 </div></div>}
                 </>; })()}
               {!shown.length ? <div className="empty compact">Nessuna scoperta con questo filtro.</div>
-                : spaceView === 'date' ? groups.map(g => <section key={g.key} className="monthGroup"><h3 className="monthLabel">{g.label}</h3><div className="cards">{g.items.map(spaceCard)}</div></section>)
-                : <div className="cards">{ordered.map(spaceCard)}</div>}
+                : spaceView === 'date' ? groups.map(g => <section key={g.key} className="monthGroup"><h3 className="monthLabel">{g.label}</h3><div className="cards">{g === groups[0] && (myMembership?.status === 'active' ? <button type="button" key="__add" className="addTile" aria-label="Aggiungi" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><span className="atPlus" aria-hidden="true"><Plus size={26} strokeWidth={2} /></span><span className="atText">Aggiungi</span><small>Link, foto, file o una tua scoperta</small></button> : null)}{g.items.map(spaceCard)}</div></section>)
+                : <div className="cards">{(myMembership?.status === 'active' ? <button type="button" key="__add" className="addTile" aria-label="Aggiungi" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><span className="atPlus" aria-hidden="true"><Plus size={26} strokeWidth={2} /></span><span className="atText">Aggiungi</span><small>Link, foto, file o una tua scoperta</small></button> : null)}{ordered.map(spaceCard)}</div>}
             </>;
           })()
             : <div className="spaceEmpty fanEmpty">{fan(emojiTiles(['📍', '🔗', '📷']), 'big')}<strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button></div>)}
