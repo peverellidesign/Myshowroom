@@ -538,6 +538,13 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // No location box on the Chat page: the place is asked for only when you ask for advice.
   assert.equal(await bob.getByRole('button', { name: 'Sei a Firenze' }).count(), 0);
   // «Dove sei? Dove vai?»: one tap and his friends see the city in their chats.
+  // «Sto andando…» opens the sheet on «Sto andando», not on «Sono qui».
+  await bob.getByRole('button', { name: 'Sto andando…' }).click();
+  const goSheet = bob.getByRole('dialog', { name: 'Dove sei o dove vai' });
+  await goSheet.getByRole('heading', { name: 'Dove stai andando?' }).waitFor();
+  assert.equal(await goSheet.getByRole('button', { name: 'Sto andando' }).getAttribute('aria-pressed'), 'true');
+  await shot(bob, '09a00-going-sheet');
+  await goSheet.getByRole('button', { name: 'Chiudi' }).click();
   await bob.getByRole('button', { name: 'Sono qui' }).click();
   await toast(bob, 'I tuoi amici sanno dove sei');
   await bob.locator('.meWhere', { hasText: 'Sei a Firenze' }).waitFor();
@@ -1324,6 +1331,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByLabel('Nome della raccolta').fill('Liguria');
   await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByRole('button', { name: 'Crea' }).click();
   await toast(page, 'Spostata in «Liguria»');
+  for (let t = 0; t < 30 && await page.getByLabel('Raccolta').inputValue() !== 'Liguria'; t++) await page.waitForTimeout(100);
   assert.equal(await page.getByLabel('Raccolta').inputValue(), 'Liguria');
   await close(page);
   // Right after saving, the app asks where it goes: a guess or one you already have.

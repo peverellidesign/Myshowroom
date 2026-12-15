@@ -3982,3 +3982,7 @@ html body .newSpaceCard{display:flex;align-items:center;gap:14px;width:100%;marg
 .oaText small{font-size:13px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .outAbout .mwLink{flex:none;text-decoration:none}
 .oaEmpty{margin:2px 0 0;font-size:14px;line-height:1.45;color:#86868b}
+/* «Sono qui» e «Sto andando…»: due bersagli ben separati per il dito */
+html body .chatsPage .meWhere .mwActs{gap:6px}
+html body .chatsPage .meWhere .mwLink{min-height:40px;padding:0 12px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px rgba(29,29,31,.08)}
+html body .chatsPage .meWhere .mwLink.mwOff{background:none;box-shadow:none}
