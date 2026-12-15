@@ -3986,3 +3986,7 @@ html body .newSpaceCard{display:flex;align-items:center;gap:14px;width:100%;marg
 html body .chatsPage .meWhere .mwActs{gap:6px}
 html body .chatsPage .meWhere .mwLink{min-height:40px;padding:0 12px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px rgba(29,29,31,.08)}
 html body .chatsPage .meWhere .mwLink.mwOff{background:none;box-shadow:none}
+html body .chatsPage .meWhere{gap:10px!important;padding:10px 10px 10px 12px!important}
+html body .chatsPage .meWhere .mwLink{padding:0 10px;font-size:14px}
+html body .chatsPage .meWhere .mwText strong{overflow:visible;text-overflow:clip}
+html body .chatsPage .meWhere:not(.on) .mwText{flex:1 0 auto}
