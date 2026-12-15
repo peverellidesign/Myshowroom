@@ -2306,18 +2306,18 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 
 /* a filter on: the title says what you are looking at, «Filtri» carries a count */
 .homePage .sectionRow .sectionLabel .filterNote{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:3px;letter-spacing:0}
-.filtersBtn .filterCount{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#007aff;color:#fff;font-size:11.5px;font-weight:600;margin-left:2px}
-.homePage .chips.quick .activePill{background:#007aff!important;border-color:#007aff!important;color:#fff!important}
+.filtersBtn .filterCount{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:600;margin-left:2px}
+.homePage .chips.quick .activePill{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
 .homePage .chips.quick .activePill .chipN{color:#fff;opacity:.75}
 
 /* the tick on a chosen discovery: Apple blue, white ring, impossible to miss */
 .pickMark{width:30px;height:30px;top:8px;right:8px;background:#ffffffe6;border:2px solid #fff;box-shadow:0 1px 6px #00000040,inset 0 0 0 1.5px #0000002e}
-.item.disc.picked .pickMark{background:#007aff!important;border-color:#fff!important;box-shadow:0 2px 8px #007aff73;color:#fff!important;transform:scale(1.08)}
-.item.disc.picked .preview{box-shadow:0 0 0 3px #007aff!important}
-.item.disc.picked .preview::after{content:"";position:absolute;inset:0;background:#007aff14;border-radius:inherit;pointer-events:none}
+.item.disc.picked .pickMark{background:var(--accent)!important;border-color:#fff!important;box-shadow:0 2px 8px var(--accent)73;color:#fff!important;transform:scale(1.08)}
+.item.disc.picked .preview{box-shadow:0 0 0 3px var(--accent)!important}
+.item.disc.picked .preview::after{content:"";position:absolute;inset:0;background:var(--accent)14;border-radius:inherit;pointer-events:none}
 .item.disc.picked .preview{position:relative}
-.item.disc.picked .itemtitle{color:#007aff}
-.filterSheet .filterGroup:not(:first-of-type) .chip.active{background:#007aff!important;border-color:#007aff!important;color:#fff!important}
+.item.disc.picked .itemtitle{color:var(--accent)}
+.filterSheet .filterGroup:not(:first-of-type) .chip.active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
 
 /* the camera follows the buttons: a round outline in graphite, filled when pressed */
 .homePage .omni .square{background:transparent!important;border:1px solid var(--btn-line)!important;color:var(--btn-text)!important;box-shadow:none!important}
@@ -2540,18 +2540,18 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .dialItem{all:unset;cursor:pointer;flex:0 0 auto;width:68px;display:grid;justify-items:center;gap:7px;scroll-snap-align:start;-webkit-tap-highlight-color:transparent}
 .dialAv{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 1px #e5e5ea;background:#fff;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}
 .dialAv .av{width:56px!important;height:56px!important;font-size:22px!important;margin:0!important}
-.dialItem.fresh .dialAv{box-shadow:0 0 0 2px #007aff}
+.dialItem.fresh .dialAv{box-shadow:0 0 0 2px var(--accent)}
 .dialNew .dialAv{background:#f5f5f7;color:var(--btn-ink);box-shadow:inset 0 0 0 1px var(--btn-line)}
 .dialName{font-size:12.5px;color:#3a3a3c;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dialItem.fresh .dialName{color:#1d1d1f;font-weight:600}
 .dialItem:active .dialAv{transform:scale(.94)}
 @media (hover:hover){.dialItem:hover .dialAv{box-shadow:0 0 0 1px var(--btn-line),0 6px 16px -10px rgba(0,0,0,.35)}}
-.dialItem:focus-visible .dialAv{outline:2px solid #007aff;outline-offset:3px}
+.dialItem:focus-visible .dialAv{outline:2px solid var(--accent);outline-offset:3px}
 .chatsPage .chatRow{position:relative}
 .chatsPage .chatThumb{flex:0 0 auto;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--hi);background:var(--bands),var(--h1);margin-left:4px}
 .chatsPage .chatRow.unread strong{font-weight:700}
-.chatsPage .chatRow.unread .countNew{background:#007aff!important;color:#fff!important}
-.chatsPage .chatRow.unread .chatSide small{color:#007aff!important}
+.chatsPage .chatRow.unread .countNew{background:var(--accent)!important;color:#fff!important}
+.chatsPage .chatRow.unread .chatSide small{color:var(--accent)!important}
 .chatsPage .hereBar{--h1:#fff;--h2:#e5e5ea;--hi:#4a4a4e;background:#fff!important;box-shadow:0 0 0 1px #e5e5ea!important;margin:28px 0 8px!important;padding:10px 12px!important}
 .chatsPage .hereBar .hereIcon{background:#f5f5f7!important;color:var(--btn-ink)!important}
 .chatsPage .hereBar .frText strong{font-size:14px}
@@ -2664,7 +2664,7 @@ main.chatsPage{background:#fff!important}
 .reportReason .rrDot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #c7c7cc;flex:0 0 auto}
 .reportReason.on{box-shadow:inset 0 0 0 1.5px var(--btn-ink)}
 .reportReason.on .rrDot{box-shadow:inset 0 0 0 5px var(--btn-ink)}
-.reportReason:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.reportReason:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .reportDetails{width:100%;box-sizing:border-box;border:1px solid #d1d1d6;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;resize:vertical;margin:0 0 12px}
 .reportSheet .pill.wide{margin-top:8px}
 
@@ -2708,7 +2708,7 @@ header.rootHead .headMore{align-self:center}
 .igName{margin:14px 0 0;font-size:17px;font-weight:700;letter-spacing:-.3px;line-height:1.25;text-align:left}
 .igHandle{margin:1px 0 0;color:#86868b;font-size:14px}
 .igBio{margin:8px 0 0;font-size:15px;line-height:1.45;color:#1d1d1f;max-width:46ch}
-.igHead .idBioAdd{margin:8px 0 0;padding:0;border:0;background:none;color:#007aff;font:inherit;font-size:14.5px;cursor:pointer}
+.igHead .idBioAdd{margin:8px 0 0;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14.5px;cursor:pointer}
 .igActs{display:flex;gap:8px;margin-top:16px}
 .igActs .pill{flex:1;min-height:38px!important;padding:0 12px!important;font-size:14.5px!important;justify-content:center}
 .igActs .pill.igIcon{flex:0 0 38px;width:38px;padding:0!important}
@@ -2731,12 +2731,12 @@ header.rootHead .headMore{align-self:center}
 .chatsPage .chatDial{gap:16px!important;padding-bottom:6px;margin-bottom:6px}
 .chatsPage .dialAv,.chatsPage .dialAv .av{width:66px!important;height:66px!important}
 .chatsPage .dialAv .av{font-size:24px}
-.chatsPage .dialItem.fresh .dialAv{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #007aff!important}
+.chatsPage .dialItem.fresh .dialAv{box-shadow:0 0 0 2px #fff,0 0 0 4.5px var(--accent)!important}
 .chatsPage .dialName{font-size:12.5px;color:#3a3a3c;margin-top:6px}
 .chatBlock{margin-top:12px}
 .chatBlock .blockHead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
 .chatBlock .blockHead h2{font-size:17px!important;font-weight:700;letter-spacing:-.3px}
-.msgNew{font-size:14px;color:#007aff;font-weight:600}
+.msgNew{font-size:14px;color:var(--accent);font-weight:600}
 .chatsPage .chatList{border:0!important;background:none!important;box-shadow:none!important;display:grid;gap:0}
 .chatsPage .chatRow{display:flex!important;align-items:center;gap:14px;padding:9px 6px!important;margin:0 -6px;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;min-height:76px;text-align:left;transition:background .15s ease}
 .chatsPage .chatRow:active{background:#f2f2f4!important}
@@ -2749,7 +2749,7 @@ header.rootHead .headMore{align-self:center}
 .cWhen{flex:0 0 auto;white-space:nowrap}
 .chatsPage .chatRow.unread .frText strong{font-weight:700}
 .chatsPage .chatRow.unread .frText small{color:#1d1d1f;font-weight:600}
-.unreadDot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#007aff;margin-right:4px}
+.unreadDot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--accent);margin-right:4px}
 .chatsPage .chatThumb{position:static!important;flex:0 0 auto;width:44px!important;height:44px!important;border-radius:10px!important}
 .chatsPage .hereBar{margin-top:22px}
 .profilePage .setGroup{overflow:visible!important}
@@ -2766,13 +2766,13 @@ header.rootHead .headMore{align-self:center}
 .fsHead>div{flex:1;min-width:0}
 .fsHead h2{margin:0;font-size:24px;font-weight:700;letter-spacing:-.5px;line-height:1.15}
 .fsHead p{margin:3px 0 0;font-size:14px;color:#86868b;font-variant-numeric:tabular-nums}
-.fsReset{border:0;background:none;color:#007aff;font:inherit;font-size:15px;font-weight:600;padding:8px 4px;margin-top:2px;cursor:pointer}
+.fsReset{border:0;background:none;color:var(--accent);font:inherit;font-size:15px;font-weight:600;padding:8px 4px;margin-top:2px;cursor:pointer}
 .fsHead .close{margin-top:-2px}
 .fsSec{margin-top:24px}
 .fsSecHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 10px}
 .fsSecHead h3{margin:0;font-size:16px;font-weight:650;letter-spacing:-.25px;color:#1d1d1f}
 .fsSecHead small{font-size:13px;color:#86868b}
-.fsSec:has(.on) .fsSecHead small{color:#007aff;font-weight:600}
+.fsSec:has(.on) .fsSecHead small{color:var(--accent);font-weight:600}
 .fsSeg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:14px;background:#f2f2f4}
 .fsSeg:not([style*="--i: -1"]) .fsThumb{display:block}
 .fsThumb{display:none;position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:10px;background:var(--btn-ink,#4a4a4e);box-shadow:0 2px 8px -3px rgba(0,0,0,.35);transform:translateX(calc(var(--i) * 100%));transition:transform .32s cubic-bezier(.3,.8,.3,1)}
@@ -2785,9 +2785,9 @@ header.rootHead .headMore{align-self:center}
 .fIco{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:#f2f2f4;color:#3a3a3c;transition:background .18s ease,color .18s ease}
 .fName{flex:1;min-width:0;font-size:15px;color:#1d1d1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fN{flex:0 0 auto;font-size:13px;color:#8e8e93;font-variant-numeric:tabular-nums}
-.fTile.on{border-color:#007aff;background:#f2f7ff}
-.fTile.on .fIco{background:#007aff;color:#fff;animation:fPop .28s cubic-bezier(.3,1.5,.5,1)}
-.fTile.on .fN{color:#007aff}
+.fTile.on{border-color:var(--accent);background:#f2f7ff}
+.fTile.on .fIco{background:var(--accent);color:#fff;animation:fPop .28s cubic-bezier(.3,1.5,.5,1)}
+.fTile.on .fN{color:var(--accent)}
 @keyframes fPop{0%{transform:scale(.7)}100%{transform:scale(1)}}
 .fList{border:1px solid #e3e3e7;border-radius:16px;overflow:hidden;background:#fff}
 .fRow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 14px 9px 10px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;transition:background .15s ease}
@@ -2795,7 +2795,7 @@ header.rootHead .headMore{align-self:center}
 .fRow:active{background:#f5f5f7}
 .fCov{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--bands),var(--h1,#f2f2f4);color:var(--hi,#3a3a3c)}
 .fCheck{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1.5px solid #c7c7cc;display:grid;place-items:center;color:#fff;transition:background .18s ease,border-color .18s ease}
-.fRow.on .fCheck{background:#007aff;border-color:#007aff;animation:fPop .28s cubic-bezier(.3,1.5,.5,1)}
+.fRow.on .fCheck{background:var(--accent);border-color:var(--accent);animation:fPop .28s cubic-bezier(.3,1.5,.5,1)}
 .fRow.on .fName{font-weight:600}
 .fAdd .fCov{background:#f2f2f4;color:#3a3a3c}
 .fAdd .fName{color:#3a3a3c}
@@ -2812,7 +2812,7 @@ header.rootHead .headMore{align-self:center}
    ===================================================================== */
 .chatsPage .chatDial{display:none!important}
 .chDate{margin:-6px 0 18px;font-size:14px;color:#86868b}
-.chDate b{color:#007aff;font-weight:600}
+.chDate b{color:var(--accent);font-weight:600}
 .chatsPage .chatBlock{margin-top:0}
 .chatsPage .av{border-radius:30%!important;overflow:hidden}
 .chatsPage .av .ini,.chatsPage .av img{border-radius:inherit}
@@ -2824,7 +2824,7 @@ header.rootHead .headMore{align-self:center}
 .chFace{margin-top:-38px}
 .chFace .av{width:76px!important;height:76px!important;font-size:28px;border-radius:24px!important;box-shadow:0 0 0 4px #fff,0 10px 22px -12px rgba(0,0,0,.35)}
 .chEyebrow{margin-top:14px;font-size:13px;color:#86868b}
-.chHero.unread .chEyebrow{color:#007aff;font-weight:600}
+.chHero.unread .chEyebrow{color:var(--accent);font-weight:600}
 .chName{margin-top:2px;font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.2;color:#1d1d1f}
 .chQuote{margin-top:10px;font-size:17px;line-height:1.5;color:#3a3a3c;max-width:34ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .chHero.unread .chQuote{color:#1d1d1f}
@@ -2846,7 +2846,7 @@ header.rootHead .headMore{align-self:center}
 .cTop .cWhen{flex:0 0 auto;padding:0!important;font-size:13px;color:#8e8e93;font-variant-numeric:tabular-nums}
 .chatsPage .chatList .frText small{display:flex!important;align-items:center;gap:10px;margin-top:3px;font-size:14.5px!important;color:#86868b;font-weight:400!important}
 .chatsPage .chatList .chatRow.unread .cTop strong{font-weight:700!important}
-.chatsPage .chatList .chatRow.unread .cTop .cWhen{color:#007aff;font-weight:600}
+.chatsPage .chatList .chatRow.unread .cTop .cWhen{color:var(--accent);font-weight:600}
 .chatsPage .chatList .chatRow.unread small{color:#1d1d1f!important}
 .chatsPage .chatList .cPrev{flex:1}
 .chatsPage .chatList .unreadDot{margin:0}
@@ -2871,7 +2871,7 @@ header.rootHead .headMore{align-self:center}
 .chatsPage .chatRow.chHero .chFace .av .ini,.chatsPage .chatRow.chHero .chFace .av img{width:100%;height:100%;object-fit:cover}
 .chatsPage .chatRow.chHero .chName{display:block;margin-top:2px;font-size:23px!important;font-weight:700!important;letter-spacing:-.5px;line-height:1.2;color:#1d1d1f}
 .chatsPage .chatRow.chHero .chEyebrow{display:block;margin-top:14px;font-size:13px!important;color:#86868b}
-.chatsPage .chatRow.chHero.unread .chEyebrow{color:#007aff;font-weight:600}
+.chatsPage .chatRow.chHero.unread .chEyebrow{color:var(--accent);font-weight:600}
 .chatsPage .chatRow.chHero .chQuote{font-size:17px!important;margin-top:8px}
 .chatsPage .chatRow.chHero .chBand{display:block}
 .chatsPage .chatBlock .blockHead.chListHead{margin:34px 2px 6px!important;padding:0!important}
@@ -2900,7 +2900,7 @@ header.rootHead .headMore{align-self:center}
 .cAdd .cFace{border:1.5px dashed #c7c7cc;color:#3a3a3c;background:#fafafa}
 .cName{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#3a3a3c}
 .cPerson.fresh .cName{color:#1d1d1f;font-weight:600}
-.cDot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#007aff;box-shadow:0 0 0 2.5px #fff}
+.cDot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2.5px #fff}
 .cLinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cLink{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px;border:1px solid #e3e3e7;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;color:#3a3a3c;cursor:pointer}
 .cLink:active{background:#f2f2f4}
@@ -2935,7 +2935,7 @@ header.rootHead .headMore{align-self:center}
 .circleSeg button.on{color:#fff;font-weight:600}
 .csN{font-size:12.5px;font-weight:600;color:#8e8e93;font-variant-numeric:tabular-nums;transition:color .25s ease}
 .circleSeg button.on .csN{color:rgba(255,255,255,.7)}
-.csDot{position:absolute;top:8px;right:12%;width:8px;height:8px;border-radius:50%;background:#007aff;box-shadow:0 0 0 2px #f2f2f4}
+.csDot{position:absolute;top:8px;right:12%;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #f2f2f4}
 .circleSeg button.on .csDot{box-shadow:0 0 0 2px var(--btn-ink,#4a4a4e)}
 .circlePane{animation:paneIn .32s cubic-bezier(.2,.8,.2,1) both}
 @keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -3070,7 +3070,7 @@ header.rootHead .headMore{align-self:center}
 .nLine b{font-weight:650}
 .nSub{font-size:13.5px;line-height:1.4;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nWhen{font-size:12.5px;color:#8e8e93}
-.nRow.todo .nWhen{color:#007aff;font-weight:600}
+.nRow.todo .nWhen{color:var(--accent);font-weight:600}
 .nActs{display:flex;flex-wrap:wrap;gap:8px;padding-left:58px}
 .nActs .pill{min-height:34px!important}
 @media (prefers-reduced-motion:reduce){.nRow{animation:none}.headBell.on svg{animation:none}}
@@ -3275,7 +3275,7 @@ header.rootHead .headMore{align-self:center}
 .chatsPage .chatList .chatRow{position:relative}
 .rowRibbon{position:absolute;left:-12px;top:14px;bottom:14px;width:4px;border-radius:4px;background:repeating-linear-gradient(180deg,hsl(var(--h,210) 52% 58%) 0 5px,hsl(var(--h,210) 60% 82%) 5px 10px);transform-origin:top;animation:ribbonIn .5s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ribbonIn{from{transform:scaleY(0);opacity:0}}
-.unreadCount{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#007aff;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.unreadCount{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
 .chatsPage .chatList .chatRow.unread .av{box-shadow:0 0 0 2px #fff,0 0 0 3.5px hsl(var(--h,210) 52% 62%)}
 .chatsPage .chatList .chatRow.unread .cPrev{color:#1d1d1f;font-weight:500}
 @media (prefers-reduced-motion:reduce){.rowRibbon{animation:none}}
@@ -3314,7 +3314,7 @@ header.rootHead .headMore{align-self:center}
 .dText{flex:1;min-width:0;display:grid;gap:2px}
 .dText strong{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dText small{font-size:12.5px;color:#6e6e73}
-.dateList li.near .dText small{color:#007aff;font-weight:500}
+.dateList li.near .dText small{color:var(--accent);font-weight:500}
 .dateList li.past{opacity:.5}
 .planPage{grid-template-columns:minmax(0,1fr)}
 .planKinds,.pkRow{min-width:0;max-width:calc(100% + 32px)}
@@ -3366,7 +3366,7 @@ header.rootHead .headMore{align-self:center}
 .app nav.spaceSeg .ssThumb{top:auto;bottom:-1px;left:0;height:2px;width:calc(100% / 3);border-radius:2px;background:#1d1d1f;transition:transform .32s cubic-bezier(.3,.1,.2,1)}
 .app nav.spaceSeg[role="tablist"] button[role="tab"]{height:46px;color:#8e8e93!important;font-size:15px;font-weight:500}
 .app nav.spaceSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#1d1d1f!important;font-weight:600}
-.app nav.spaceSeg .ssBadge{background:#007aff}
+.app nav.spaceSeg .ssBadge{background:var(--accent)}
 .spacePage .heroMembers{cursor:pointer}
 .spacePage .spaceAddBtn{background:var(--btn-ink,#4a4a4e)!important;border-color:var(--btn-ink,#4a4a4e)!important;color:#fff!important}
 .spacePage .iconChip{width:38px;padding:0!important;justify-content:center}
@@ -3478,9 +3478,9 @@ header.rootHead .headMore{align-self:center}
 .calHub .calDay:active{transform:scale(.94)}
 .calHub .calDay.past{opacity:.45}
 .calHub .calDay .cdCount{display:none}
-.calDay .cdPin{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#007aff;box-shadow:0 0 0 2px #fff}
+.calDay .cdPin{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #fff}
 .calDay.trip .cdPin{box-shadow:0 0 0 2px #4f6d47}
-.calLegend i.pin{background:#007aff!important;border-color:#007aff!important;border-radius:50%!important}
+.calLegend i.pin{background:var(--accent)!important;border-color:var(--accent)!important;border-radius:50%!important}
 .calHub .calLegend{margin:0;padding:0 2px}
 
 .hubBlock{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
@@ -3508,7 +3508,7 @@ header.rootHead .headMore{align-self:center}
 .agendaList .dText strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agendaList .dText small{font-size:12.5px;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agendaList em{font-style:normal;font-size:12.5px;color:#8e8e93;white-space:nowrap}
-.agendaList em.near{color:#007aff;font-weight:600}
+.agendaList em.near{color:var(--accent);font-weight:600}
 
 .budgetSimple .bsLead{margin:0;font-size:15.5px;color:#3a3a3c;line-height:1.4}
 .budgetSimple .bsLead strong{color:#1d1d1f}
@@ -3759,7 +3759,7 @@ header.rootHead .headMore{align-self:center}
 .discMedia{position:relative}
 .triedBadge{position:absolute;left:8px;top:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:999px;background:rgba(255,255,255,.94);color:#2f6b3b;font:600 11.5px/1 var(--sans);box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none}
 .gsRow.gsLast{background:#f6f6f7;border-radius:14px}
-.gsLastTag{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:999px;background:#e8f0fe;color:#007aff;font:600 11px/1.2 var(--sans);font-style:normal;vertical-align:2px}
+.gsLastTag{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:600 11px/1.2 var(--sans);font-style:normal;vertical-align:2px}
 @media (prefers-reduced-motion:reduce){.triedBtn.on svg{animation:none}}
 html body .gatherSheet button.pill.outline.gsLater{background:#fff!important;color:var(--btn-ink,#4a4a4e)!important;border:1px solid #d2d2d7!important;box-shadow:none!important}
 html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!important}
@@ -3832,7 +3832,7 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 .addQuick button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border:1px solid #e5e5ea;border-radius:20px;background:#fff;font:500 14px/1.1 var(--sans);color:#1d1d1f;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
 .addQuick button:active{transform:scale(.96);background:#f6f6f7}
 .addQuick .aqIco{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;color:var(--btn-ink,#4a4a4e);background:repeating-linear-gradient(180deg,#f2f3f6 0 6px,#e8eaef 6px 12px)}
-.addQuick button:nth-child(1) .aqIco{background:repeating-linear-gradient(180deg,#e9f1ff 0 6px,#d9e7ff 6px 12px);color:#1d5fc7}
+.addQuick button:nth-child(1) .aqIco{background:repeating-linear-gradient(180deg,var(--accent-soft) 0 6px,#d9e7ff 6px 12px);color:#1d5fc7}
 .addQuick button:nth-child(2) .aqIco{background:repeating-linear-gradient(180deg,#edf2e6 0 6px,#d3e0c8 6px 12px);color:#4f6d47}
 .addQuick button:nth-child(3) .aqIco{background:repeating-linear-gradient(180deg,#f9ebe3 0 6px,#efcfbf 6px 12px);color:#a24a33}
 .addBusy{margin:4px 0 0;font:500 13px/1.3 var(--sans);color:#8e8e93;text-align:center}
@@ -3841,5 +3841,32 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 .addMineHead small{font:400 12.5px/1.2 var(--sans);color:#8e8e93}
 .addNote{margin:12px 0 4px;font:400 12.5px/1.45 var(--sans);color:#8e8e93}
 .ptImg.ptPlain{background:repeating-linear-gradient(180deg,var(--h1,#f2f2f5) 0 8px,var(--h2,#e9e9ee) 8px 16px)!important;color:var(--hi,#6e6e73)!important}
-.pickTile.added .ptImg{box-shadow:inset 0 0 0 2px #007aff!important;border-color:#007aff!important}
-.pickTile.added .ptCheck{background:#007aff!important;color:#fff!important;box-shadow:0 0 0 2px #fff}
+.pickTile.added .ptImg{box-shadow:inset 0 0 0 2px var(--accent)!important;border-color:var(--accent)!important}
+.pickTile.added .ptCheck{background:var(--accent)!important;color:#fff!important;box-shadow:0 0 0 2px #fff}
+
+/* =====================================================================
+   Un colore per tutta l'app: «Verde Arno». Un verde acqua profondo,
+   calmo e vivo insieme: rassicura, tiene lo sguardo sul contenuto e
+   si sposa con le fasce terra, salvia e ocra. Sostituisce il grafite
+   dei pulsanti pieni e il blu degli stati attivi; il rosso resta per
+   errori ed eliminazioni.
+   ===================================================================== */
+:root{--accent:#1f7f6b;--accent-ink:#165c4d;--accent-soft:#e4f2ed;--accent-line:#b9ddd2;--btn-ink:var(--accent)}
+.tab.on,.tab.on .tabLabel{color:var(--accent)!important}
+.tab.on::before{background:var(--accent)!important}
+::selection{background:var(--accent-soft)}
+input:focus,textarea:focus,select:focus{outline-color:var(--accent)}
+.badge{background:#e5484d}
+
+/* =====================================================================
+   Spazio condiviso, più semplice: copertina pulita con due piccoli
+   tasti tondi, barra con solo il numero e i filtri, e «Aggiungi»
+   sempre a portata di pollice in basso a destra.
+   ===================================================================== */
+.coverTools .coverBtn{width:36px!important;height:36px!important;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;background:rgba(255,255,255,.88)!important;color:#1d1d1f!important;box-shadow:0 2px 10px rgba(0,0,0,.16)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.spaceFab{position:fixed;right:max(18px,calc(50vw - 300px));bottom:calc(88px + env(safe-area-inset-bottom));z-index:15;display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 22px 0 18px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:600 15.5px/1 var(--sans);box-shadow:0 10px 24px -8px rgba(31,127,107,.55),0 2px 6px rgba(0,0,0,.12);cursor:pointer;animation:fabIn .35s cubic-bezier(.2,.8,.3,1.2);transition:transform .15s}
+.spaceFab:active{transform:scale(.95)}
+@keyframes fabIn{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+.spacePage .spaceBarTools{gap:8px}
+.spacePage main,.app>main.spacePage{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){.spaceFab{animation:none}}
