@@ -3800,3 +3800,22 @@ html body .gatherSheet button.pill.outline.gsLater:active{background:#f2f2f4!imp
 .heroLink:active .hero{transform:scale(.985)}
 .heroLink .hero{transition:transform .2s}
 .heroGo{position:absolute;right:12px;bottom:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.92);color:#1d1d1f;font:600 12.5px/1 var(--sans);box-shadow:0 2px 8px rgba(0,0,0,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+
+/* =====================================================================
+   Rifinitura di tutta l'app
+   1. Niente etichette piccole in maiuscolo spaziato (sembrano app generate):
+      frasi normali, un filo più grandi, nello stesso grigio.
+   ===================================================================== */
+.monthLabel,.summary dt,.pickLabel,.relatedHead,.bubbleBody small,.kpHead,.colRailHead,.actEyebrow,.tasteLabel,.setHead,.doorEyebrow,
+.item.disc .itembody .eyebrow,.askPreview small,.askToHead,.askWhoLbl,.rdEyebrow,.homePage .sectionRow .sectionLabel,
+.bestDates>small,.settle>small,.planKinds h2,.dTile small,.ppK,.planName label,.hubBlock h3,.dhBlock>small,.chEyebrow,.filterGroupHead{
+  text-transform:none!important;letter-spacing:0!important}
+.monthLabel,.relatedHead,.kpHead,.colRailHead,.setHead,.pickLabel,.askToHead,.askPreview small,.filterGroupHead,.summary dt{font-size:13.5px!important;font-weight:600!important}
+/* 2. Messaggi in basso: larghi abbastanza da stare su una riga. */
+.toast{max-width:min(360px,calc(100vw - 32px))!important;width:max-content!important;white-space:normal}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 3. Il Piano: una sola linea piena, non tratteggiata. */
+.calHub::before{height:4px!important;background:linear-gradient(90deg,#4f6d47,#a9bfa2 60%,rgba(169,191,162,0))!important;opacity:.85}
+/* 4. «Apri la fonte»: lo stesso bordo grigio degli altri pulsanti. */
+.outlink{border-color:#d2d2d7!important;color:var(--btn-ink,#4a4a4e)!important;font-weight:500!important}
+.outlink:active{background:var(--btn-ink,#4a4a4e);color:#fff!important}
