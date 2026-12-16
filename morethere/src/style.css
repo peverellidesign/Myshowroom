@@ -4062,3 +4062,36 @@ html body .chatsPage .meWhere:not(.on) .mwText{flex:1 0 auto}
 .fmLabel{left:24px!important;top:70px!important}
 .fmap{background:#f8f8fa!important}
 .fmPulse{background:transparent!important;box-shadow:0 0 0 2px var(--accent);opacity:.5}
+/* mappa interattiva */
+.fmFrame{touch-action:none!important;cursor:grab;user-select:none;-webkit-user-select:none}
+.fmFrame:active{cursor:grabbing}
+.fmArc{fill:none;stroke:url(#fmArc);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:fmDraw 1.4s calc(1.6s + var(--i) * .2s) cubic-bezier(.6,0,.2,1) forwards}
+@keyframes fmDraw{to{stroke-dashoffset:0}}
+.fmSpark{fill:var(--accent);opacity:0;animation:fmFade .4s 3s ease forwards}
+.fmRipple{fill:none;stroke:var(--accent);stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:fmRip 1.2s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes fmRip{from{transform:scale(.05);opacity:.9}to{transform:scale(1);opacity:0}}
+.fmZoom{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.3)}
+.fmZoom button{width:40px;height:40px;border:0;background:none;display:grid;place-items:center;color:#1d1d1f;cursor:pointer}
+.fmZoom button+button{border-top:1px solid rgba(29,29,31,.08)}
+.fmZoom button:active{background:rgba(43,76,155,.08)}
+.fmHint{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:3;margin:0;padding:8px 14px;border-radius:999px;background:rgba(29,29,31,.82);color:#fff;font-size:13px;font-weight:500;white-space:nowrap;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:fmHint 4.2s ease both}
+@keyframes fmHint{0%{opacity:0;translate:0 -6px}10%,85%{opacity:1;translate:0 0}100%{opacity:0}}
+.fmMe{position:absolute;left:14px;bottom:34px;z-index:3;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 13px;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:var(--accent);font:inherit;font-size:14.5px;font-weight:600;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35);cursor:pointer;transition:transform .15s ease}
+.fmMe:active{transform:scale(.95)}
+.fmMe.on{background:var(--accent);color:#fff}
+.fmNote{bottom:12px!important;left:auto!important;right:16px!important;text-align:right!important}
+@media (prefers-reduced-motion:reduce){.fmArc{animation:none;stroke-dashoffset:0}.fmRipple,.fmHint{animation:none}}
+/* «Dove sei? Dove vai?»: un solo tocco apre la scelta */
+html body .chatsPage button.meWhere.mwOne{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:transform .15s ease,background .2s ease}
+html body .chatsPage button.meWhere.mwOne:active{transform:scale(.985);background:#ececf0!important}
+html body .chatsPage .meWhere.mwOne .mwText small{display:block}
+.mwChev{flex:none;color:#c7c7cc}
+.whereSheet .useHere{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 4px;padding:12px 14px;border:0;border-radius:16px;background:var(--accent);color:#fff;text-align:left;font:inherit;cursor:pointer;box-shadow:0 10px 22px -14px rgba(36,74,158,.9);transition:transform .15s ease}
+.whereSheet .useHere:active{transform:scale(.98)}
+.whereSheet .useHere:disabled{opacity:.6}
+.useHere .uhIcon{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18)}
+.useHere .uhText{display:flex;flex-direction:column;gap:1px}
+.useHere .uhText strong{font-size:16px;font-weight:600}
+.useHere .uhText small{font-size:13px;opacity:.8}
+.whereSheet .orLine{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:13px;color:#86868b}
+.whereSheet .orLine::before,.whereSheet .orLine::after{content:"";flex:1;height:1px;background:#ececf0}

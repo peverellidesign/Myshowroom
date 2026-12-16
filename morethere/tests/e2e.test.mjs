@@ -539,13 +539,16 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   assert.equal(await bob.getByRole('button', { name: 'Sei a Firenze' }).count(), 0);
   // «Dove sei? Dove vai?»: one tap and his friends see the city in their chats.
   // «Sto andando…» opens the sheet on «Sto andando», not on «Sono qui».
-  await bob.getByRole('button', { name: 'Sto andando…' }).click();
+  await bob.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
   const goSheet = bob.getByRole('dialog', { name: 'Dove sei o dove vai' });
+  await goSheet.getByRole('heading', { name: 'Dove sei?' }).waitFor();
+  await goSheet.getByRole('button', { name: 'Sto andando' }).click();
   await goSheet.getByRole('heading', { name: 'Dove stai andando?' }).waitFor();
   assert.equal(await goSheet.getByRole('button', { name: 'Sto andando' }).getAttribute('aria-pressed'), 'true');
   await shot(bob, '09a00-going-sheet');
-  await goSheet.getByRole('button', { name: 'Chiudi' }).click();
-  await bob.getByRole('button', { name: 'Sono qui' }).click();
+  await goSheet.getByRole('button', { name: 'Sono qui' }).click();
+  await shot(bob, '09a00-here-sheet');
+  await goSheet.getByRole('button', { name: /Usa la mia posizione/ }).click();
   await toast(bob, 'I tuoi amici sanno dove sei');
   await bob.locator('.meWhere', { hasText: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a00-where');
@@ -715,7 +718,14 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // «Amici in giro»: Bob is in Florence, one tap on «Consiglia» opens the chat with discoveries for Florence.
   await alice.locator('.outAbout .oaRow', { hasText: 'Bob è a Firenze' }).waitFor();
   // The map: Bob's portrait sits on Florence; the card underneath offers «Consiglia».
-  await alice.route('**/api/place**', r => r.fulfill({ json: { lat: 43.77, lon: 11.25 } }));
+  await alice.route('**/api/place**', r => r.fulfill({ json: /lisbona/i.test(r.request().url()) ? { lat: 38.72, lon: -9.14 } : { lat: 43.77, lon: 11.25 } }));
+  // Alice says where she's going, with one button: «Dove sei? Dove vai?» → «Sto andando».
+  await alice.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
+  const ws = alice.getByRole('dialog', { name: 'Dove sei o dove vai' });
+  await ws.getByRole('button', { name: 'Sto andando' }).click();
+  await ws.getByLabel('Città').fill('Lisbona');
+  await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
+  await alice.locator('.meWhere', { hasText: 'Vai a Lisbona' }).waitFor();
   await alice.getByRole('button', { name: 'Apri la mappa degli amici' }).click();
   const map = alice.getByRole('dialog', { name: 'Amici nel mondo' });
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
@@ -724,8 +734,12 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
   await alice.waitForTimeout(1000);
   await shot(alice, '09c5b-map-focus');
+  await map.getByRole('button', { name: 'Avvicina' }).click();
+  await alice.waitForTimeout(600);
   await map.getByRole('button', { name: 'Chiudi la mappa' }).click();
   await map.waitFor({ state: 'detached' });
+  await alice.locator('.meWhere').getByRole('button', { name: 'Togli' }).click();
+  await alice.getByRole('button', { name: 'Dove sei? Dove vai?' }).waitFor();
   await alice.getByRole('button', { name: 'Consiglia un posto a Bob' }).click();
   await alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' }).waitFor();
   await alice.keyboard.press('Escape');

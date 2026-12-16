@@ -7,7 +7,7 @@ import {
   FolderPlus,
   Layers, CircleCheck,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
-  Mic, Play, Pause, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
+  Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
 import FriendMap from './FriendMap.jsx';
@@ -2558,12 +2558,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingOpen(true); };
             const faces = rows.slice(0, 3).map(r => r.p);
             return <>
-              <section className={'meWhere' + (mine ? ' on' : '')} aria-label="Dove sei">
-                <span className="mwIcon" aria-hidden="true">{mine?.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span>
-                <span className="mwText"><strong>{mine ? whereText(mine) : 'Dove sei?'}</strong>{mine && <small>Gli amici lo vedono</small>}</span>
-                <span className="mwActs">{mine ? <><button type="button" className="mwLink" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwLink mwOff" onClick={clearWhere}>Togli</button></>
-                  : <><button type="button" className="mwLink" disabled={hereBusy} onClick={imHere}>{hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="mwLink" onClick={() => edit('going')}>Sto andando…</button></>}</span>
+              {mine ? <section className="meWhere on" aria-label="Dove sei">
+                <span className="mwIcon" aria-hidden="true">{mine.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span>
+                <span className="mwText"><strong>{whereText(mine)}</strong><small>Gli amici lo vedono</small></span>
+                <span className="mwActs"><button type="button" className="mwLink" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwLink mwOff" onClick={clearWhere}>Togli</button></span>
               </section>
+              : <button type="button" className="meWhere mwOne" aria-label="Dove sei? Dove vai?" onClick={() => edit('here')}>
+                <span className="mwIcon" aria-hidden="true"><MapPin size={18} /></span>
+                <span className="mwText"><strong>Dove sei? Dove vai?</strong><small>Gli amici ti consigliano posti lì</small></span>
+                <ChevronRight size={18} className="mwChev" aria-hidden="true" />
+              </button>}
               {(() => { const out = friends.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).sort((a, b) => String(b.w.updated_at).localeCompare(String(a.w.updated_at)));
                 const mapBtn = <button type="button" className="oaMapBtn" aria-label="Apri la mappa degli amici" onClick={() => setMapOpen(true)}><Globe size={15} aria-hidden="true" /> Mappa</button>;
                 if (!out.length) return <section className="outAbout" aria-label="Amici in giro"><div className="oaHead"><h2>Amici in giro</h2>{mapBtn}</div><p className="oaEmpty">Nessuno, per ora. Quando un amico dice dove va, lo trovi qui e puoi consigliargli un posto.</p></section>;
@@ -2731,7 +2735,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap people={people} me={me} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <FriendMap people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; })()}
     {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
@@ -2739,8 +2743,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
         <div className="fsSeg whereSeg" role="group" aria-label="Sono qui o sto andando" style={{ '--i': goingMode === 'here' ? 0 : 1 }}><span className="fsThumb" aria-hidden="true" />{[['here', 'Sono qui', MapPin], ['going', 'Sto andando', Plane]].map(([m, l, I]) => <button key={m} type="button" className={goingMode === m ? 'on' : ''} aria-pressed={goingMode === m} onClick={() => setGoingMode(m)}><I size={16} aria-hidden="true" />{l}</button>)}</div>
         <form onSubmit={e => { e.preventDefault(); if (!goingPlace.trim()) return; saveWhere(goingPlace, goingMode, goingMode === 'going' ? goingDate : null); close(); }}>
-          <label htmlFor="wPlace">Città</label>
-          <div className="geoRow"><input id="wPlace" placeholder={goingMode === 'here' ? 'Es. Firenze' : 'Es. Lisbona'} autoCapitalize="words" value={goingPlace} onChange={e => setGoingPlace(e.target.value)} />{goingMode === 'here' && <button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); imHere(); }}><MapPin size={15} aria-hidden="true" /> Trova</button>}</div>
+          {goingMode === 'here' && <><button type="button" className="useHere" disabled={hereBusy} onClick={() => { close(); imHere(); }}><span className="uhIcon" aria-hidden="true"><LocateFixed size={18} /></span><span className="uhText"><strong>{hereBusy ? 'Cerco…' : 'Usa la mia posizione'}</strong><small>Ne prendiamo solo la città</small></span></button><p className="orLine"><span>oppure scrivi la città</span></p></>}
+          <label htmlFor="wPlace" className={goingMode === 'here' ? 'sr' : ''}>Città</label>
+          <div className="geoRow"><input id="wPlace" placeholder={goingMode === 'here' ? 'Es. Firenze' : 'Es. Lisbona'} autoCapitalize="words" value={goingPlace} onChange={e => setGoingPlace(e.target.value)} /></div>
           {goingMode === 'going' && <><label htmlFor="wDate">Quando (facoltativo)</label><input id="wDate" type="date" min={today} value={goingDate} onChange={e => setGoingDate(e.target.value)} /></>}
           <p className="hint">{goingMode === 'here' ? 'Resta visibile fino a domani.' : goingDate ? 'Resta visibile fino a una settimana dopo la partenza.' : 'Resta visibile per due settimane.'} I tuoi amici vedono solo la città.</p>
           <button type="submit" className="pill dark wide" disabled={busy || !goingPlace.trim()}>Fallo sapere agli amici</button>
