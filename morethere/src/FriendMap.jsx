@@ -2,6 +2,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation } from 'lucide-react';
 import { MAP_W, MAP_H, project, dots as worldDots, dotsFine } from './lib/worldDots.js';
+import { CITIES } from './lib/worldCities.js';
+
+const CITY_PTS = CITIES.map(([name, lat, lon, rank]) => { const [x, y] = project(lon, lat); return { name, x, y, rank }; });
 
 // Amici nel mondo: a quiet dot-matrix world, a portrait on each city where a
 // friend is (or is going), and one card per friend underneath. Only cities,
@@ -13,9 +16,11 @@ const tintOf = (pins, x, y) => { let d = Infinity; for (const p of pins) { const
 // The dots only change when the zoom level or the visible area moves to another tile,
 // so dragging the map stays smooth.
 // The real shapes of the countries (Natural Earth, simplified), loaded when the map opens.
-const Shapes = React.memo(function Shapes({ shapes }) {
+// A soft band of shallow water along every coast, then the land, then white borders.
+const Shapes = React.memo(function Shapes({ shapes, grat }) {
   return <g className="fmShapes">
-    <path className="fmGrat" d={shapes.grat} vectorEffect="non-scaling-stroke" />
+    <path className="fmGrat" d={grat} vectorEffect="non-scaling-stroke" />
+    <path className="fmShore" d={shapes.land} vectorEffect="non-scaling-stroke" />
     <path className="fmLand" d={shapes.land} vectorEffect="non-scaling-stroke" />
     <path className="fmBorders" d={shapes.borders} vectorEffect="non-scaling-stroke" />
   </g>;
@@ -31,7 +36,7 @@ const Dots = React.memo(function Dots({ list, r, pins, area }) {
   return <g className="fmDots">{out}</g>;
 });
 const WORLD = { x: 0, y: 0, w: MAP_W, h: MAP_H };
-const MIN_W = 48;
+const MIN_W = 18;
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 // Fit a rectangle of map units into the frame's aspect ratio, with a margin.
@@ -67,6 +72,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const selRef = useRef(null);
   useEffect(() => { selRef.current = sel; }, [sel]);
   const [shapes, setShapes] = useState(null);
+  const [hi, setHi] = useState(null);
   useEffect(() => { let live = true; import('./lib/worldShapes.json').then(m => { if (live) setShapes(m.default || m); }).catch(() => {}); return () => { live = false; }; }, []);
   const vbRef = useRef(WORLD);
   const anim = useRef(0);
@@ -128,7 +134,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     const kSep = Number.isFinite(dmin) ? 66 / dmin : 0;
     const kDefault = size.w / (list.length > 1 ? 200 : 260);
     const kFit = Math.min(b.w ? (size.w - 190) / b.w : Infinity, b.h ? (size.h - 230) / b.h : Infinity);
-    const k2 = Math.min(Math.max(kDefault, kSep), kFit, size.w / MIN_W);
+    const trip = list.length === 1 && list[0].fromPt;
+    const k2 = trip ? Math.min(kFit, size.w / MIN_W) : Math.min(Math.max(kDefault, kSep), kFit, size.w / MIN_W);
     const w = size.w / k2, h = size.h / k2;
     // portraits stand above their city; the zoom buttons take the right edge
     const cx = b.x + b.w / 2 + 14 / k2, cy = b.y + b.h / 2 - 30 / k2;
@@ -148,6 +155,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   }, [placedKey, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const k = size.w / vb.w; // pixels per map unit
+  // Closer than a country: finer coastlines, loaded only the first time you get there.
+  useEffect(() => { if (k > 2.4 && !hi) import('./lib/worldShapesHi.json').then(m => setHi(m.default || m)).catch(() => {}); }, [k > 2.4]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- gestures: drag, pinch, wheel, double tap, with a little inertia ----
   const MAX_W = MAP_W * 1.25;
@@ -254,7 +263,9 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const focus = p => {
     if (sel === p.id) { setSel(null); fly(allBox(), 800); return; }
     setSel(p.id);
-    fly(frameOn([p]), 800);
+    const kc = size.w / vbRef.current.w;
+    if (p.fromPt && Math.hypot(p.pt.x - p.fromPt.x, p.pt.y - p.fromPt.y) > 4) fly(frameOn([p]), 850);
+    else { const kk = Math.min(size.w / MIN_W, Math.max(kc * 2.2, size.w / 42)); const w = size.w / kk, h = size.h / kk; fly(snap({ x: p.pt.x - w / 2, y: p.pt.y - h / 2 - 34 / kk, w, h }), 850); }
     const el = cards.current?.querySelector(`[data-id="${p.id}"]`);
     el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
   };
@@ -273,7 +284,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     }
     const target = frameOn(g.members);
     // Same city (or already as close as the map goes): fan the portraits out instead.
-    if (target.w >= vbRef.current.w * 0.85) { setSpread({ key: g.key, k: size.w / target.w }); fly(target, 600); return; }
+    if (target.w >= vbRef.current.w * 0.85) { setSpread({ key: g.key, k }); return; }
     fly(target, 800);
   };
 
@@ -285,6 +296,22 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     return { p, i, a, b, d: `M${a.x},${a.y} Q${c.x},${c.y} ${b.x},${b.y}`, arrived };
   });
   const selPin = pins.find(p => p.id === sel);
+  // City names for orientation: the big ones from afar, more as you come closer, never under a portrait.
+  const cities = useMemo(() => {
+    const max = k > 4.2 ? 3 : k > 1.9 ? 2 : k > 0.95 ? 1 : 0;
+    if (!max) return [];
+    const taken = groups.map(g => [g.left - 34, g.top - 70, g.left + 34, g.top + 36]);
+    const out = [];
+    for (const r of [1, 2, 3]) for (const c of CITY_PTS) {
+      if (c.rank !== r || c.rank > max) continue;
+      const sx = (c.x - vb.x) * k, sy = (c.y - vb.y) * k;
+      if (sx < -10 || sy < -10 || sx > size.w + 10 || sy > size.h + 10) continue;
+      const box = [sx - 4, sy - 8, sx + 8 + c.name.length * 6.1, sy + 8];
+      if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box); out.push(c);
+    }
+    return out;
+  }, [groups, vb, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendsOut = people.length;
   const sub = friendsOut ? `${friendsOut} ${friendsOut === 1 ? 'amico in giro' : 'amici in giro'}` : 'Nessun amico in giro, per ora';
   const scale = Math.min(1.25, Math.max(0.85, k / 1.2));
@@ -300,12 +327,13 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         <defs>
           <radialGradient id="fmGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           <radialGradient id="fmLandGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".42" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
-          {shapes && <clipPath id="fmClip"><path d={shapes.land} /></clipPath>}
+          {shapes && <clipPath id="fmClip"><path d={(hi && k > 2.4 ? hi : shapes).land} /></clipPath>}
           <linearGradient id="fmArc" x1="0" x2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".15" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".85" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".15" /></linearGradient>
         </defs>
-        {shapes ? <Shapes shapes={shapes} /> : <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />}
+        {shapes ? <Shapes shapes={hi && k > 2.4 ? hi : shapes} grat={shapes.grat} /> : <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />}
         {pins.filter(p => !sel || p.id === sel).map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(38, 70 / k)} fill="url(#fmGlow)" />)}
         {shapes && <g clipPath="url(#fmClip)" className="fmLit">{pins.filter(p => !sel || p.id === sel).map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(30, 46 / k)} fill="url(#fmLandGlow)" />)}</g>}
+        {shapes && <g className="fmCities">{cities.map(c => <g key={c.name}><circle cx={c.x} cy={c.y} r={1.7 / k} /><text x={c.x + 5 / k} y={c.y + 3.6 / k} fontSize={10.5 / k}>{c.name}</text></g>)}</g>}
         {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : sel ? ' dim' : '')} style={{ '--i': t.i }}>
           <path className="fmTripLine" d={t.d} pathLength="1" vectorEffect="non-scaling-stroke" />
           <circle className="fmFrom" cx={t.a.x} cy={t.a.y} r={4.2 / Math.max(k, 0.3)} vectorEffect="non-scaling-stroke" />

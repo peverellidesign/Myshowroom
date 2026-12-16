@@ -4131,3 +4131,15 @@ html body .chatsPage .meWhere.mwOne .mwText small{display:block}
 .fmFrame.focus .fmShapes{opacity:.7}
 .fmCard{transition:opacity .3s ease}
 .fmCards:has(.fmCard.on) .fmCard:not(.on){opacity:.45}
+
+/* map, finer: shallow water along the coasts, a paper-like land, quiet city names */
+.fmap{background:#f3f5f9!important}
+.fmFrame{background:radial-gradient(120% 90% at 50% 40%,#f6f8fb 0%,#eef1f6 100%)}
+.fmShore{fill:none;stroke:#e3e8f1;stroke-width:9;stroke-linejoin:round;opacity:.9}
+.fmLand{fill:#e6e9ef!important;stroke:#c9ced9!important;stroke-width:.8!important}
+.fmBorders{stroke:#fbfcfd!important;stroke-width:1!important}
+.fmGrat{stroke:#e4e8ef!important}
+.fmCities{pointer-events:none;animation:fmFade .5s ease both}
+.fmCities circle{fill:#a3a9b6}
+.fmCities text{fill:#8b92a1;font-family:inherit;font-weight:500;letter-spacing:.01em;paint-order:stroke;stroke:#eef1f6;stroke-width:3px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.fmFrame.focus .fmCities{opacity:.55}
