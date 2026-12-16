@@ -12,6 +12,14 @@ const FINE = dotsFine();
 const tintOf = (pins, x, y) => { let d = Infinity; for (const p of pins) { const dd = Math.hypot(p.pt.x - x, p.pt.y - y); if (dd < d) d = dd; } return d < 7 ? 3 : d < 18 ? 2 : d < 34 ? 1 : 0; };
 // The dots only change when the zoom level or the visible area moves to another tile,
 // so dragging the map stays smooth.
+// The real shapes of the countries (Natural Earth, simplified), loaded when the map opens.
+const Shapes = React.memo(function Shapes({ shapes }) {
+  return <g className="fmShapes">
+    <path className="fmGrat" d={shapes.grat} vectorEffect="non-scaling-stroke" />
+    <path className="fmLand" d={shapes.land} vectorEffect="non-scaling-stroke" />
+    <path className="fmBorders" d={shapes.borders} vectorEffect="non-scaling-stroke" />
+  </g>;
+});
 const Dots = React.memo(function Dots({ list, r, pins, area }) {
   const out = [];
   for (let i = 0; i < list.length; i++) {
@@ -55,6 +63,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const [coords, setCoords] = useState({});
   const [vb, setVb] = useState(WORLD);
   const [sel, setSel] = useState(null);
+  const [shapes, setShapes] = useState(null);
+  useEffect(() => { let live = true; import('./lib/worldShapes.json').then(m => { if (live) setShapes(m.default || m); }).catch(() => {}); return () => { live = false; }; }, []);
   const vbRef = useRef(WORLD);
   const anim = useRef(0);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -243,9 +253,13 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <svg className="fmSvg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <radialGradient id="fmGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
+          <radialGradient id="fmLandGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".55" /><stop offset=".45" stopColor="var(--accent)" stopOpacity=".22" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
+          {shapes && <clipPath id="fmClip"><path d={shapes.land} /></clipPath>}
           <linearGradient id="fmArc" x1="0" x2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".15" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".85" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".15" /></linearGradient>
         </defs>
+        {shapes ? <Shapes shapes={shapes} /> : <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />}
         {pins.map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r="38" fill="url(#fmGlow)" />)}
+        {shapes && <g clipPath="url(#fmClip)" className="fmLit">{pins.map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r="30" fill="url(#fmLandGlow)" />)}</g>}
         {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : '')} style={{ '--i': t.i }}>
           <path className="fmTripLine" d={t.d} pathLength="1" vectorEffect="non-scaling-stroke" />
           <circle className="fmFrom" cx={t.a.x} cy={t.a.y} r={4.2 / Math.max(k, 0.3)} vectorEffect="non-scaling-stroke" />
@@ -258,7 +272,6 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           const d = `M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`;
           return <g key={'arc' + p.id} className="fmArcG" style={{ '--i': i }}><path className="fmArc" d={d} pathLength="1" vectorEffect="non-scaling-stroke" />{!reduce && <circle className="fmSpark" r={2.4 / Math.max(k, 0.3)}><animateMotion dur={`${3.2 + i * 0.4}s`} repeatCount="indefinite" path={d} /></circle>}</g>; })}
         {selPin && <circle key={'rip' + sel} className="fmRipple" cx={selPin.pt.x} cy={selPin.pt.y} r={60} vectorEffect="non-scaling-stroke" />}
-        <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />
       </svg>
       {groups.map(g => {
         const p = g.members[0]; const many = g.members.length > 1;

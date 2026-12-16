@@ -4104,3 +4104,10 @@ html body .chatsPage .meWhere.mwOne .mwText small{display:block}
 .fmPlane path{fill:var(--accent);stroke:#fff;stroke-width:.9;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 1px 1.5px rgba(20,30,60,.35))}
 @media (prefers-reduced-motion:reduce){.fmTripLine{animation:none;stroke-dashoffset:0}.fmPlane{animation:none;opacity:1}}
 .fmDots .d0{fill:#cdd1da}
+/* mappa definita: i paesi veri, nello stesso stile */
+.fmap{background:#f5f6f9!important}
+.fmShapes{animation:fmDots .9s .05s ease both}
+.fmGrat{fill:none;stroke:#e6e8ee;stroke-width:.6}
+.fmLand{fill:#e4e7ee;stroke:#cfd3dd;stroke-width:.7;stroke-linejoin:round}
+.fmBorders{fill:none;stroke:#fff;stroke-width:.9;stroke-linejoin:round}
+.fmLit{mix-blend-mode:multiply}
