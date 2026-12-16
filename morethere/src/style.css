@@ -4119,3 +4119,15 @@ html body .chatsPage .meWhere.mwOne .mwText small{display:block}
 .fmPin.fan{animation:fmFan .45s cubic-bezier(.3,1.4,.5,1) both}
 @keyframes fmFan{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(var(--s,1))}}
 .fmLabel{transform:translateX(calc(-50% + var(--lx,0px)))!important}
+
+/* map: tap a friend and the map is only about them — the rest steps back */
+.fmPin{transition:opacity .35s ease,filter .35s ease}
+.fmPin.dim{opacity:.32;filter:grayscale(1)}
+.fmPin.dim .fmLabel,.fmPin.dim .fmPulse{display:none}
+.fmTrip{transition:opacity .35s ease}
+.fmTrip.dim{opacity:.15}
+.fmTrip.on .fmTripLine{stroke-width:3;opacity:1}
+.fmShapes{transition:opacity .4s ease}
+.fmFrame.focus .fmShapes{opacity:.7}
+.fmCard{transition:opacity .3s ease}
+.fmCards:has(.fmCard.on) .fmCard:not(.on){opacity:.45}

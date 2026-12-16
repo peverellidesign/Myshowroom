@@ -64,6 +64,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const [coords, setCoords] = useState({});
   const [vb, setVb] = useState(WORLD);
   const [sel, setSel] = useState(null);
+  const selRef = useRef(null);
+  useEffect(() => { selRef.current = sel; }, [sel]);
   const [shapes, setShapes] = useState(null);
   useEffect(() => { let live = true; import('./lib/worldShapes.json').then(m => { if (live) setShapes(m.default || m); }).catch(() => {}); return () => { live = false; }; }, []);
   const vbRef = useRef(WORLD);
@@ -86,7 +88,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   }, []);
 
   useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    const onKey = e => { if (e.key !== 'Escape') return; if (selRef.current) { selRef.current = null; setSel(null); } else onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -209,6 +211,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     } else if (!gest.current.moved && p && e.target === frame.current.querySelector('svg')) {
       // double tap on the land: come closer
       const now = performance.now();
+      if (selRef.current) { setSel(null); setSpread(null); gest.current.tap = 0; return; }
       if (now - gest.current.tap < 320) { gest.current.tap = 0; const v = vbRef.current; const kk = size.w / v.w; const target = clampView({ x: v.x + p[0] / kk - v.w / 4, y: v.y + p[1] / kk - v.h / 4, w: v.w / 2, h: v.h / 2 }); fly(target, 450); }
       else gest.current.tap = now;
     }
@@ -249,8 +252,9 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const areaMemo = useMemo(() => area, [areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const focus = p => {
+    if (sel === p.id) { setSel(null); fly(allBox(), 800); return; }
     setSel(p.id);
-    fly(snap(p.fromPt ? fitBox(boxOf([p.pt, p.fromPt]), aspect, 50, 180) : fitBox({ x: p.pt.x, y: p.pt.y, w: 0, h: 0 }, aspect, 40, 200)), 800);
+    fly(frameOn([p]), 800);
     const el = cards.current?.querySelector(`[data-id="${p.id}"]`);
     el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
   };
@@ -291,7 +295,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <div className="fmTitle"><strong>Amici nel mondo</strong><small>{sub}</small></div>
       <button type="button" className="fmRound" aria-label={vb.w > MAP_W * 0.9 ? 'Vai sui tuoi amici' : 'Tutto il mondo'} onClick={() => (vb.w > MAP_W * 0.9 ? fly(allBox()) : fly(worldBox()))}>{vb.w > MAP_W * 0.9 ? <LocateFixed size={19} /> : <Globe size={19} />}</button>
     </div>
-    <div className="fmFrame" ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowClick}>
+    <div className={'fmFrame' + (sel ? ' focus' : '')} ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowClick}>
       <svg className="fmSvg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <radialGradient id="fmGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
@@ -300,9 +304,9 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           <linearGradient id="fmArc" x1="0" x2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".15" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".85" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".15" /></linearGradient>
         </defs>
         {shapes ? <Shapes shapes={shapes} /> : <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />}
-        {pins.map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(38, 70 / k)} fill="url(#fmGlow)" />)}
-        {shapes && <g clipPath="url(#fmClip)" className="fmLit">{pins.map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(30, 46 / k)} fill="url(#fmLandGlow)" />)}</g>}
-        {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : '')} style={{ '--i': t.i }}>
+        {pins.filter(p => !sel || p.id === sel).map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(38, 70 / k)} fill="url(#fmGlow)" />)}
+        {shapes && <g clipPath="url(#fmClip)" className="fmLit">{pins.filter(p => !sel || p.id === sel).map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(30, 46 / k)} fill="url(#fmLandGlow)" />)}</g>}
+        {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : sel ? ' dim' : '')} style={{ '--i': t.i }}>
           <path className="fmTripLine" d={t.d} pathLength="1" vectorEffect="non-scaling-stroke" />
           <circle className="fmFrom" cx={t.a.x} cy={t.a.y} r={4.2 / Math.max(k, 0.3)} vectorEffect="non-scaling-stroke" />
           {!t.arrived && <g className="fmPlane">
@@ -317,7 +321,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         const on = g.members.some(m => m.id === sel);
         const names = g.members.map(m => (m.me ? 'tu' : m.first));
         const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
-        return <button key={g.members.map(m => m.id).join('-')} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (on ? ' on' : '') + (many ? ' many' : '') + (g.fan ? ' fan' : '')}
+        return <button key={g.members.map(m => m.id).join('-')} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (on ? ' on' : sel ? ' dim' : '') + (many ? ' many' : '') + (g.fan ? ' fan' : '')}
           style={{ left: g.left, top: g.top, '--s': scale }}
           aria-label={many ? `${who[0].toUpperCase()}${who.slice(1)}: tocca per vederli` : p.me ? `Tu, ${p.label}` : p.label}
           onClick={() => openGroup(g)}>
