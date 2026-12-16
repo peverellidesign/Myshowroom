@@ -718,18 +718,21 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // «Amici in giro»: Bob is in Florence, one tap on «Consiglia» opens the chat with discoveries for Florence.
   await alice.locator('.outAbout .oaRow', { hasText: 'Bob è a Firenze' }).waitFor();
   // The map: Bob's portrait sits on Florence; the card underneath offers «Consiglia».
-  await alice.route('**/api/place**', r => r.fulfill({ json: /lisbona/i.test(r.request().url()) ? { lat: 38.72, lon: -9.14 } : { lat: 43.77, lon: 11.25 } }));
+  await alice.route('**/api/place**', r => r.fulfill({ json: /lisbona/i.test(r.request().url()) ? { lat: 38.72, lon: -9.14 } : /milano/i.test(r.request().url()) ? { lat: 45.46, lon: 9.19 } : { lat: 43.77, lon: 11.25 } }));
   // Alice says where she's going, with one button: «Dove sei? Dove vai?» → «Sto andando».
   await alice.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
   const ws = alice.getByRole('dialog', { name: 'Dove sei o dove vai' });
   await ws.getByRole('button', { name: 'Sto andando' }).click();
   await ws.getByLabel('Città').fill('Lisbona');
+  await ws.getByLabel(/Da dove parti/).fill('Milano');
   await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
   await alice.locator('.meWhere', { hasText: 'Vai a Lisbona' }).waitFor();
   await alice.getByRole('button', { name: 'Apri la mappa degli amici' }).click();
   const map = alice.getByRole('dialog', { name: 'Amici nel mondo' });
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
   await alice.waitForTimeout(2300);
+  await map.locator('.fmTrip .fmPlane').waitFor({ state: 'attached' });
+  await map.getByText('Milano → Lisbona').first().waitFor({ state: 'attached' }).catch(() => {});
   await shot(alice, '09c5-map');
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
   await alice.waitForTimeout(1000);
@@ -751,7 +754,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await where.waitFor();
   await shot(alice, '09c6-friend-where');
   await where.getByRole('button', { name: 'Consiglia un posto' }).click();
-  await alice.keyboard.press('Escape');
+  const advise = alice.getByRole('dialog', { name: 'Manda le tue scoperte' });
+  await advise.waitFor();
+  assert.equal(await advise.getByLabel('Cerca nelle tue scoperte').inputValue(), 'Firenze');
+  await advise.getByRole('button', { name: 'Chiudi' }).click();
   // ⋯ in the chat header: profile, report, block, remove — like any social app.
   await alice.getByRole('button', { name: /^Altre azioni per Bob/ }).click();
   const menu = alice.getByRole('dialog', { name: /^Azioni per Bob/ });

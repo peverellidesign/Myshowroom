@@ -4095,3 +4095,12 @@ html body .chatsPage .meWhere.mwOne .mwText small{display:block}
 .useHere .uhText small{font-size:13px;opacity:.8}
 .whereSheet .orLine{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:13px;color:#86868b}
 .whereSheet .orLine::before,.whereSheet .orLine::after{content:"";flex:1;height:1px;background:#ececf0}
+.attachNone{margin:4px 2px 14px;font-size:14px;line-height:1.45;color:#6e6e73}
+/* viaggi: un arco dalla partenza all'arrivo, con un piccolo aereo che lo percorre */
+.fmTripLine{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;opacity:.55;stroke-dasharray:1;stroke-dashoffset:1;animation:fmDraw 1.3s calc(1.2s + var(--i) * .2s) cubic-bezier(.6,0,.2,1) forwards}
+.fmTrip.on .fmTripLine,.fmTrip.mine .fmTripLine{opacity:.9;stroke-width:2.4}
+.fmFrom{fill:#fff;stroke:var(--accent);stroke-width:2}
+.fmPlane{opacity:0;animation:fmFade .5s 1.8s ease forwards}
+.fmPlane path{fill:var(--accent);stroke:#fff;stroke-width:.9;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 1px 1.5px rgba(20,30,60,.35))}
+@media (prefers-reduced-motion:reduce){.fmTripLine{animation:none;stroke-dashoffset:0}.fmPlane{animation:none;opacity:1}}
+.fmDots .d0{fill:#cdd1da}

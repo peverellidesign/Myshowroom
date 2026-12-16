@@ -555,8 +555,8 @@ export function createRemoteApi(user) {
       return id;
     },
     // Dove sei / dove vai: the city your friends see in the chats (yours and theirs, while valid).
-    async loadWhereabouts() { const { data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, expires_at, updated_at'); if (error) return []; return data || []; },
-    async setWhereabouts({ place, mode, startsOn = null }) { return must(await supabase.rpc('set_whereabouts', { p_place: place, p_mode: mode, p_starts_on: startsOn })); },
+    async loadWhereabouts() { let { data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, from_place, expires_at, updated_at'); if (error) ({ data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, expires_at, updated_at')); if (error) return []; return data || []; },
+    async setWhereabouts({ place, mode, startsOn = null, from = null }) { return must(await supabase.rpc('set_whereabouts', mode === 'going' ? { p_place: place, p_mode: mode, p_starts_on: startsOn, p_from: from || '' } : { p_place: place, p_mode: mode, p_starts_on: startsOn })); },
     async clearWhereabouts() { must(await supabase.rpc('clear_whereabouts')); },
     // "Sono qui": the phone's position (read once, with consent) -> the city name.
     async coordsOf(place) {

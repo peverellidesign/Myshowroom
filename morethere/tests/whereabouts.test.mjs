@@ -46,6 +46,13 @@ test('friends see where you are; strangers do not; it expires; no direct writes'
   const going = ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'going', p_starts_on: d }));
   assert.equal(going.starts_on, d);
   assert.equal(ok(await max.client.from('whereabouts').select('*'))[0].place, 'Lisbona');
+  // A trip can say where it starts: friends see «Milano → Lisbona» on the map.
+  const trip = ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'going', p_starts_on: d, p_from: '  Milano ' }));
+  assert.equal(trip.from_place, 'Milano');
+  assert.equal(ok(await max.client.from('whereabouts').select('*'))[0].from_place, 'Milano');
+  const here = ok(await lia.client.rpc('set_whereabouts', { p_place: 'Roma', p_mode: 'here', p_starts_on: null, p_from: 'Milano' }));
+  assert.equal(here.from_place, null, 'no departure when you are already there');
+  ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'going', p_starts_on: d }));
   // Bad input and direct writes are refused.
   assert.ok((await lia.client.rpc('set_whereabouts', { p_place: '', p_mode: 'here', p_starts_on: null })).error);
   assert.ok((await lia.client.rpc('set_whereabouts', { p_place: 'Roma', p_mode: 'boh', p_starts_on: null })).error);

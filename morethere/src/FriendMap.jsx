@@ -40,6 +40,8 @@ const snap = v => {
   x = v.w >= MAP_W ? (MAP_W - v.w) / 2 : Math.min(MAP_W - v.w, Math.max(0, x));
   return { ...v, x, y };
 };
+const PLANE = 'M8 0C8 .7 7.2 1 6.2 1H2.6L-1.6 7H-3.6L-1.2 1H-4.6L-6.2 3H-7.8L-6.8 0L-7.8-3H-6.2L-4.6-1H-1.2L-3.6-7H-1.6L2.6-1H6.2C7.2-1 8-.7 8 0Z';
+const today = () => new Date().toISOString().slice(0, 10);
 const boxOf = pts => {
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
@@ -60,7 +62,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   // Coordinates of every city on the map (cached on the phone after the first time).
   useEffect(() => {
     let live = true;
-    const places = [...new Set([...people.map(p => p.place), me?.place].filter(Boolean))];
+    const places = [...new Set([...people.flatMap(p => [p.place, p.from]), me?.place, me?.from].filter(Boolean))];
     places.forEach(pl => coordsOf(pl).then(c => { if (live && c) setCoords(m => ({ ...m, [pl.toLowerCase()]: c })); }).catch(() => {}));
     return () => { live = false; };
   }, [people, me, coordsOf]);
@@ -80,8 +82,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
 
   const at = place => { const c = place && coords[place.toLowerCase()]; if (!c) return null; const [x, y] = project(c.lon, c.lat); return { x, y }; };
   const pins = useMemo(() => {
-    const list = people.map(p => ({ ...p, pt: at(p.place) })).filter(p => p.pt);
-    if (me?.place && at(me.place)) list.push({ ...me, me: true, pt: at(me.place) });
+    const list = people.map(p => ({ ...p, pt: at(p.place), fromPt: p.from ? at(p.from) : null })).filter(p => p.pt);
+    if (me?.place && at(me.place)) list.push({ ...me, me: true, pt: at(me.place), fromPt: me.from ? at(me.from) : null });
     return list;
   }, [people, me, coords]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -99,7 +101,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     };
     anim.current = requestAnimationFrame(step);
   };
-  const allBox = () => snap(pins.length ? fitBox(boxOf(pins.map(p => p.pt)), aspect, pins.length > 1 ? 70 : 90, pins.length > 1 ? 320 : 360) : fitBox(WORLD, aspect, 0, MAP_W));
+  const allBox = () => snap(pins.length ? fitBox(boxOf(pins.flatMap(p => (p.fromPt ? [p.pt, p.fromPt] : [p.pt]))), aspect, pins.length > 1 ? 55 : 80, pins.length > 1 ? 190 : 260) : fitBox(WORLD, aspect, 0, MAP_W));
   const worldBox = () => fitBox(WORLD, aspect, 0, MAP_W);
 
   // First the whole world, then a slow move onto the friends.
@@ -204,12 +206,12 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const T = 80;
   const area = fine ? [Math.floor(vb.x / T) * T - T, Math.floor(vb.y / T) * T - T, Math.ceil((vb.x + vb.w) / T) * T + T, Math.ceil((vb.y + vb.h) / T) * T + T] : null;
   const areaKey = area ? area.join(',') : 'all';
-  const rBucket = Math.round((fine ? Math.min(1.35, 1.25 / Math.max(k, 0.01)) : dotR) * 8) / 8;
+  const rBucket = Math.round((fine ? Math.min(1.5, 1.65 / Math.max(k, 0.01)) : dotR) * 8) / 8;
   const areaMemo = useMemo(() => area, [areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const focus = p => {
     setSel(p.id);
-    fly(snap(fitBox({ x: p.pt.x, y: p.pt.y, w: 0, h: 0 }, aspect, 40, 300)), 800);
+    fly(snap(p.fromPt ? fitBox(boxOf([p.pt, p.fromPt]), aspect, 50, 180) : fitBox({ x: p.pt.x, y: p.pt.y, w: 0, h: 0 }, aspect, 40, 200)), 800);
     const el = cards.current?.querySelector(`[data-id="${p.id}"]`);
     el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
   };
@@ -219,6 +221,13 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   };
 
   const mePin = pins.find(p => p.me);
+  // Trips: an arc from the departure to the arrival, and a little plane on it.
+  const trips = pins.filter(p => p.mode === 'going' && p.fromPt && Math.hypot(p.pt.x - p.fromPt.x, p.pt.y - p.fromPt.y) > 4).map((p, i) => {
+    const a = p.fromPt, b = p.pt; const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - len * 0.32 };
+    const arrived = p.startsOn && p.startsOn < today();
+    return { p, i, a, b, d: `M${a.x},${a.y} Q${c.x},${c.y} ${b.x},${b.y}`, arrived };
+  });
   const selPin = pins.find(p => p.id === sel);
   const friendsOut = people.length;
   const sub = friendsOut ? `${friendsOut} ${friendsOut === 1 ? 'amico in giro' : 'amici in giro'}` : 'Nessun amico in giro, per ora';
@@ -237,6 +246,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           <linearGradient id="fmArc" x1="0" x2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".15" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".85" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".15" /></linearGradient>
         </defs>
         {pins.map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r="38" fill="url(#fmGlow)" />)}
+        {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : '')} style={{ '--i': t.i }}>
+          <path className="fmTripLine" d={t.d} pathLength="1" vectorEffect="non-scaling-stroke" />
+          <circle className="fmFrom" cx={t.a.x} cy={t.a.y} r={4.2 / Math.max(k, 0.3)} vectorEffect="non-scaling-stroke" />
+          {!t.arrived && <g className="fmPlane">
+            <path d={PLANE} transform={`scale(${1.25 / Math.max(k, 0.3)})`} />
+            {reduce ? <animateMotion dur="1ms" fill="freeze" keyPoints="0.5;0.5" keyTimes="0;1" rotate="auto" path={t.d} /> : <animateMotion dur={`${5 + t.i * 0.7}s`} begin="1.8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1" path={t.d} />}
+          </g>}
+        </g>)}
         {mePin && pins.filter(p => !p.me && Math.hypot(p.pt.x - mePin.pt.x, p.pt.y - mePin.pt.y) > 6).map((p, i) => { const a = mePin.pt, b = p.pt; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.hypot(b.x - a.x, b.y - a.y) * 0.28;
           const d = `M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`;
           return <g key={'arc' + p.id} className="fmArcG" style={{ '--i': i }}><path className="fmArc" d={d} pathLength="1" vectorEffect="non-scaling-stroke" />{!reduce && <circle className="fmSpark" r={2.4 / Math.max(k, 0.3)}><animateMotion dur={`${3.2 + i * 0.4}s`} repeatCount="indefinite" path={d} /></circle>}</g>; })}
@@ -254,7 +271,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           <span className="fmFace" aria-hidden="true">{p.face}</span>
           {many ? <span className="fmCount" aria-hidden="true">{g.members.length}</span> : p.mode === 'going' ? <span className="fmBadge" aria-hidden="true"><Plane size={11} /></span> : null}
           <span className="fmTail" aria-hidden="true" />
-          {(on || (!many && k > 1.6)) && <span className="fmLabel" aria-hidden="true">{p.me ? 'Tu' : p.first} · {p.place}</span>}
+          {(on || (!many && k > 1.6)) && <span className="fmLabel" aria-hidden="true">{p.me ? 'Tu' : p.first} · {p.from && p.mode === 'going' ? `${p.from} → ${p.place}` : p.place}</span>}
         </button>;
       })}
       <div className="fmZoom" role="group" aria-label="Zoom">
@@ -269,7 +286,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       {people.length ? people.map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel === p.id ? ' on' : '')}>
         <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) focus(pin); else onOpen(p); }}>
           <span className="fmAv" aria-hidden="true">{p.face}</span>
-          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? `Va a ${p.place}${p.when}` : `È a ${p.place}`}</small></span>
+          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}</small></span>
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
       </div>)

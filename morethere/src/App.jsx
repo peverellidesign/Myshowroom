@@ -222,7 +222,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [asks, setAsks] = useState({ mine: [], incoming: [], messages: [], readAt: {} }); // Chiedi consigli
   const [chats, setChats] = useState({ messages: [], readAt: {} }); // one chat per friend
   const [whereabouts, setWhereabouts] = useState({}); // user_id -> { place, mode, starts_on, expires_at }
-  const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
+  const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [goingFrom, setGoingFrom] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
   const [chatsReady, setChatsReady] = useState(false);
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
   const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
@@ -1245,7 +1245,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const whereOf = id => { const w = whereabouts[id]; return w && new Date(w.expires_at) > new Date() ? w : null; };
   const shortDay = d => new Date(`${d}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
   const whereText = (w, who) => { if (!w) return ''; if (w.mode === 'here') return who ? `${who} è a ${w.place}` : `Sei a ${w.place}`; const when = w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''; return who ? `${who} va a ${w.place}${when}` : `Vai a ${w.place}${when}`; };
-  const saveWhere = async (place, mode, startsOn = null) => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') setAskPlace(row.place); } };
+  const saveWhere = async (place, mode, startsOn = null, from = '') => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const f = String(from || '').trim().replace(/\s+/g, ' '); const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null, from: mode === 'going' && f ? f[0].toUpperCase() + f.slice(1) : null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') setAskPlace(row.place); } };
   const clearWhere = async () => { await run(() => api.clearWhereabouts(), 'Posizione tolta'); setWhereabouts(m => { const n = { ...m }; delete n[api.me]; return n; }); };
   const imHere = async () => { setHereBusy(true); try { const w = await api.whereAmI(); await saveWhere(w.place, 'here'); } catch (e) { setGeoTarget('status'); setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setHereBusy(false); } };
   const locateMe = async ({ quiet = false } = {}) => {
@@ -2415,14 +2415,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <button type="button" className="asCancel" onClick={() => setPlusMenu(false)}>Annulla</button>
         </div></div></div>, document.body)}
         {openCard && <div className="overlay" role="presentation" onClick={() => setChatCardId(null)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label={openCard.item?.title || openCard.item_title} onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setChatCardId(null)}><X /></button>{receivedCard(openCard, { grouped: true })}</div></div>}
-        {attachOpen && <div className="overlay" role="presentation" onClick={() => setAttachOpen(false)}><div className="modal sheet tall attachSheet" role="dialog" aria-modal="true" aria-label="Manda le tue scoperte" onClick={e => e.stopPropagation()}>
+        {attachOpen && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setAttachOpen(false)}><div className="modal sheet tall attachSheet" role="dialog" aria-modal="true" aria-label="Manda le tue scoperte" onClick={e => e.stopPropagation()}>
           <div className="attachHead">{attachCol ? <button type="button" className="textlink backLink" onClick={() => setAttachCol(null)}><ChevronLeft size={16} /> Raccolte</button> : <strong>Manda a {first}</strong>}<button className="close" aria-label="Chiudi" onClick={() => setAttachOpen(false)}><X /></button></div>
           {attachCol ? (() => { const c = collectionRows.find(x => x.id === attachCol); const its = items.filter(i => i.collection_id === attachCol); const all = its.length > 0 && its.every(i => ansItems.includes(i.id));
             return <><h3 className="attachTitle">{c?.name}</h3><button type="button" className={'pill wide ' + (all ? 'outline' : 'dark')} onClick={() => setAnsItems(v => (all ? v.filter(id => !its.some(i => i.id === id)) : [...new Set([...v, ...its.slice(0, 30).map(i => i.id)])]))}>{all ? 'Togli tutta la raccolta' : `Tutta la raccolta · ${Math.min(its.length, 30)}`}</button><div className="pickGrid">{its.map(tile)}</div></>; })()
             : <>
               <div className="search"><Search size={19} /><input aria-label="Cerca nelle tue scoperte" placeholder="Cerca nelle tue scoperte" value={ansSearch} onChange={e => setAnsSearch(e.target.value)} /></div>
               <form className="composer newLink" onSubmit={e => { e.preventDefault(); attachNewLink(); }}><Link2 size={17} aria-hidden="true" /><input aria-label="Una nuova scoperta da un link" autoCapitalize="none" placeholder="Nuova scoperta: incolla un link" value={attachLink} onChange={e => setAttachLink(e.target.value)} /><button type="submit" className="composerSend" aria-label="Aggiungi il link" disabled={busy || !attachLink.trim()}><Plus size={17} /></button></form>
-              {q ? <div className="pickGrid">{items.filter(i => [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q)).map(tile)}</div> : <>
+              {q && (() => { const hits = items.filter(i => [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q)); return hits.length ? <div className="pickGrid">{hits.map(tile)}</div> : <p className="attachNone">Nessuna tua scoperta parla di «{ansSearch.trim()}». Scegline una dalle raccolte qui sotto, oppure incolla un link.</p>; })()}
+              {(!q || !items.some(i => [i.title, i.note, i.url, i.category, i.collection].join(' ').toLowerCase().includes(q))) && <>
                 {reply && rankFor(reply).length > 0 && <><div className="pickLabel"><Sparkle size={13} /> Per «{reply.title}»</div><div className="pickGrid">{rankFor(reply).map(tile)}</div></>}
                 <div className="pickLabel">Le tue raccolte</div>
                 <div className="colList">{collectionRows.map(c => { const its = items.filter(i => i.collection_id === c.id); if (!its.length) return null; const nSel = its.filter(i => ansItems.includes(i.id)).length; return <button key={c.id} type="button" className="friendRow colRow" onClick={() => setAttachCol(c.id)}>{fan(collectionTiles(c), 'mini')}<span className="frText"><strong>{c.name}</strong><small>{its.length} {its.length === 1 ? 'scoperta' : 'scoperte'}{nSel ? ` · ${nSel} ${nSel === 1 ? 'scelta' : 'scelte'}` : ''}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>; })}</div>
@@ -2430,7 +2431,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               </>}
             </>}
           <div className="attachFoot"><div className="wizSwitches"><Toggle checked={ansSave} onChange={setAnsSave} label={`${first} può salvarne una copia`} /><Toggle checked={ansAi} onChange={setAnsAi} label="Può usarle con l'AI" /></div><button type="button" className="pill dark wide" onClick={() => setAttachOpen(false)}>{ansItems.length ? `Allega ${ansItems.length}` : 'Fatto'}</button></div>
-        </div></div>}
+        </div></div></div>, document.body)}
       </main>;
     })()}
 
@@ -2555,7 +2556,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </button>;
         const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         return <>
-          {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingOpen(true); };
+          {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingFrom(mine?.mode === 'going' ? mine.from_place || '' : mine?.place || ''); setGoingOpen(true); };
             const faces = rows.slice(0, 3).map(r => r.p);
             return <>
               {mine ? <section className="meWhere on" aria-label="Dove sei">
@@ -2731,22 +2732,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
     {mapOpen && (() => { const fr = accepted.map(c => c.other);
-      const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
+      const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, from: w.mode === 'going' ? w.from_place || '' : '', startsOn: w.mode === 'going' ? w.starts_on || '' : '', mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <FriendMap people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; })()}
     {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet whereSheet" role="dialog" aria-modal="true" aria-label="Dove sei o dove vai" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
         <div className="fsSeg whereSeg" role="group" aria-label="Sono qui o sto andando" style={{ '--i': goingMode === 'here' ? 0 : 1 }}><span className="fsThumb" aria-hidden="true" />{[['here', 'Sono qui', MapPin], ['going', 'Sto andando', Plane]].map(([m, l, I]) => <button key={m} type="button" className={goingMode === m ? 'on' : ''} aria-pressed={goingMode === m} onClick={() => setGoingMode(m)}><I size={16} aria-hidden="true" />{l}</button>)}</div>
-        <form onSubmit={e => { e.preventDefault(); if (!goingPlace.trim()) return; saveWhere(goingPlace, goingMode, goingMode === 'going' ? goingDate : null); close(); }}>
+        <form onSubmit={e => { e.preventDefault(); if (!goingPlace.trim()) return; saveWhere(goingPlace, goingMode, goingMode === 'going' ? goingDate : null, goingFrom); close(); }}>
           {goingMode === 'here' && <><button type="button" className="useHere" disabled={hereBusy} onClick={() => { close(); imHere(); }}><span className="uhIcon" aria-hidden="true"><LocateFixed size={18} /></span><span className="uhText"><strong>{hereBusy ? 'Cerco…' : 'Usa la mia posizione'}</strong><small>Ne prendiamo solo la città</small></span></button><p className="orLine"><span>oppure scrivi la città</span></p></>}
           <label htmlFor="wPlace" className={goingMode === 'here' ? 'sr' : ''}>Città</label>
           <div className="geoRow"><input id="wPlace" placeholder={goingMode === 'here' ? 'Es. Firenze' : 'Es. Lisbona'} autoCapitalize="words" value={goingPlace} onChange={e => setGoingPlace(e.target.value)} /></div>
-          {goingMode === 'going' && <><label htmlFor="wDate">Quando (facoltativo)</label><input id="wDate" type="date" min={today} value={goingDate} onChange={e => setGoingDate(e.target.value)} /></>}
+          {goingMode === 'going' && <><label htmlFor="wFrom">Da dove parti? (facoltativo)</label><input id="wFrom" placeholder="Es. Milano" autoCapitalize="words" value={goingFrom} onChange={e => setGoingFrom(e.target.value)} /><label htmlFor="wDate">Quando (facoltativo)</label><input id="wDate" type="date" min={today} value={goingDate} onChange={e => setGoingDate(e.target.value)} /></>}
           <p className="hint">{goingMode === 'here' ? 'Resta visibile fino a domani.' : goingDate ? 'Resta visibile fino a una settimana dopo la partenza.' : 'Resta visibile per due settimane.'} I tuoi amici vedono solo la città.</p>
           <button type="submit" className="pill dark wide" disabled={busy || !goingPlace.trim()}>Fallo sapere agli amici</button>
         </form>
