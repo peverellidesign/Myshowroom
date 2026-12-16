@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, MessageCircle, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
+  FolderHeart, Send, Check, MessageCircle, Sparkles, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers, CircleCheck,
@@ -342,6 +342,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Segnala e blocca: a person, or one message they sent you.
   const [circleTab, setCircleTab] = useState(() => { try { return localStorage.getItem('mt-circle-tab') || 'friends'; } catch { return 'friends'; } });
   const [personMenu, setPersonMenu] = useState(null);
+  const [chatTab, setChatTab] = useState('friends');
   const [mapOpen, setMapOpen] = useState(false); // the ⋯ menu on a chat or a friend's page
   const [chatQ, setChatQ] = useState('');
   const [reportTarget, setReportTarget] = useState(null); // { user, message?, body? }
@@ -1642,6 +1643,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const spaceTiles = w => { const photos = (w.cover_path ? [w.cover_path] : w.covers || []).map(x => photoUrls[x]).filter(Boolean); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: w.id, label: w.name }]; };
   const spaceFan = (list, big) => fan(list.length ? list.slice(0, 3).map(w => { const c = photoUrls[w.cover_path || w.covers?.[0]]; return c ? { key: w.id, img: c } : { key: w.id, label: w.name }; }) : emojiTiles(FAN_IDEAS), big ? 'big' : '');
   const collectionTiles = c => { const photos = items.filter(i => i.collection_id === c.id && photoUrls[i.image_path]).map(i => photoUrls[i.image_path]); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: c.id, label: c.name }]; };
+  // Friends on the world map: full screen from a chat, or right inside the Mappa tab of Chat.
+  const mapView = inline => { const fr = accepted.map(c => c.other);
+      const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, from: w.mode === 'going' ? w.from_place || '' : '', startsOn: w.mode === 'going' ? w.starts_on || '' : '', mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
+      const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
+      const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
+      const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
+      return <FriendMap inline={inline} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+        onOpen={x => { setMapOpen(false); openChat(x.p); }}
+        onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
@@ -1791,7 +1801,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <button type="button" className="friendAct" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="faIcon" aria-hidden="true"><UserRoundPlus size={20} /></span><span><strong>Aggiungi</strong><small>Per nome o invito</small></span></button>
         <button type="button" className="friendAct" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><span className="faIcon" aria-hidden="true"><Eye size={19} /></span><span><strong>Cosa vedono di te</strong><small>Scegli cosa condividi</small></span></button>
       </div>
-      <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>
+      {accepted.length > 0 && <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
       {accepted.length || outgoing.length ? <div className="friendList">
           {accepted.filter(c => friendMatch(c.other)).map(c => {
             const p = c.other;
@@ -1976,26 +1986,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <div className="sharedCols">{friendGroups.map(c => { const cover = photoUrls[c.items.find(i => i.image_path && photoUrls[i.image_path])?.image_path]; return <article className="sharedCol" key={c.id}><header className="scHead"><span className={'scCover ' + (cover ? '' : hueFor(c.name))} aria-hidden="true">{cover ? <Photo url={cover} /> : [...c.name.trim()][0]?.toUpperCase()}</span><span className="scName"><small>Raccolta</small><strong>{c.name}</strong></span><span className="scN">{c.items.length} {c.items.length === 1 ? 'scoperta' : 'scoperte'}</span></header><div className="scItems">{c.items.map(i => <div key={i.id} className="scItem"><span className={'scThumb ' + (photoUrls[i.image_path] ? '' : hueFor(i.url ? hostOf(i.url) : i.title))} aria-hidden="true">{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} alt="" /> : (i.url ? <Link2 size={15} /> : <PenLine size={15} />)}</span>{safeUrl(i.url) ? <a className="scTitle" href={i.url} target="_blank" rel="noopener noreferrer">{i.title}<small>{hostOf(i.url)}</small></a> : <span className="scTitle">{i.title}<small>Nota</small></span>}{friendShare.can_save && <button className="scSave" aria-label={`Salva ${i.title}`} disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(i, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={14} /> Salva</button>}</div>)}</div></article>; })}</div>
         {!friendGroups.length && <div className="empty compact">Nessun elemento condiviso per ora.</div>}
         <div className="shareFoot">{friendShare.allow_ai_export && <button className="pill outline small aiBtn" disabled={busy} onClick={async () => exportShared(await run(() => api.aiExportShared(friend.id)), 'MORETHERE — SHARED CONTEXT', nameOf(friend))}><MessageSquareShare size={16} /> Trasferisci a AI</button>}
-        <p className="shareNote"><ShieldCheck size={13} className="inline" /> {friendShare.can_save ? 'Lettura e copia' : 'Solo lettura'} · {friendShare.allow_ai_export ? 'Uso con AI consentito' : 'Uso con AI non consentito'}. {nameOf(friend)} può modificare o revocare questo accesso in qualsiasi momento.</p></div></>}</section>
+        <p className="shareNote"><ShieldCheck size={13} className="inline" /> {friendShare.can_save ? 'Puoi salvarne una copia' : 'Solo da guardare'}{friendShare.allow_ai_export ? ' · anche con l\'AI' : ''}</p></div></>}</section>
       {(() => { const mine = circle.sharesOut.find(x => x.grantee_id === friend.id); const sp = spacesWith(friend.id); return <>
-        <div className="personActions">
-          <button className="actTile" aria-label={`More of me: ${mine ? 'cambia cosa vede' : 'condividi le tue raccolte con'} ${nameOf(friend)}`} onClick={() => startMoreOfMe(friend.id)}><span className="actTop"><span className="actIcon" aria-hidden="true"><MoreOfMeIcon /></span><span className="actEyebrow">More of me</span></span><span className="actTitle">{mine ? 'Cosa vede di te' : 'Condividi le tue raccolte'}</span><span className="actSub">{mine ? (mine.scope === 'all' ? 'Vede tutto · tocca per cambiare' : `Vede ${mine.collection_ids.length} ${mine.collection_ids.length === 1 ? 'raccolta' : 'raccolte'} · tocca per cambiare`) : `Scegli cosa può vedere ${firstName(friend)}`}</span></button>
-          <button className="actTile" aria-label={`More of us: crea un nuovo spazio condiviso con ${nameOf(friend)}`} onClick={() => startMoreOfUs([friend.id])}><span className="actTop"><span className="actIcon" aria-hidden="true"><Plus size={20} /></span><span className="actEyebrow">More of us</span></span><span className="actTitle">Nuovo spazio condiviso</span><span className="actSub">Per un viaggio, una cena, un'idea con {firstName(friend)}</span></button>
-        </div>
-        {(() => { const nm = matchesWith(friend).length; const nw = friendWishes?.length || 0; const bits = [nm && `${nm} ${nm === 1 ? 'cosa' : 'cose'} in comune`, nw && `${nw} ${nw === 1 ? 'desiderio' : 'desideri'}`, friend.birthday && `🎂 ${fmtDay(friend.birthday)}`].filter(Boolean);
-          return <section className="block"><button className="friendsEntry door hueOchre" aria-label={`Insight su ${firstName(friend)}`} onClick={() => openInsight(friend)}>
-            <span className="doorArt" aria-hidden="true">{fan(emojiTiles(['😍', '🧭', '🎁']))}</span>
-            <span className="frText"><em className="doorEyebrow">Insight</em><strong>Insight su {firstName(friend)}</strong><small>{bits.length ? bits.join(' · ') : 'In comune e idee regalo'}</small></span>
-            <ChevronRight size={18} className="frGo" aria-hidden="true" />
-          </button></section>; })()}
-        {(() => { const tl = chatTimeline(friend.id); const x = tl[tl.length - 1]; const n = chatUnread(friend.id);
-          const line = !x ? 'Scrivi o manda le tue scoperte' : x.kind === 'msg' ? `${x.from === api.me ? 'Tu: ' : ''}${x.m.body}` : x.kind === 'ask' ? `${x.from === api.me ? 'Hai chiesto' : 'Ti chiede'}: ${x.a.title}` : `${x.from === api.me ? 'Tu: ' : ''}🔗 ${x.t.item?.title || x.t.item_title}`;
-          return <section className="block"><button className="friendsEntry door chatDoor hueSky" aria-label={`Chat con ${firstName(friend)}${n ? `, ${n} novità` : ''}`} onClick={() => openChat(friend)}>
-            <span className="doorArt" aria-hidden="true"><span className="chatBubbles"><i>💬</i><i>🔗</i></span></span>
-            <span className="frText"><em className="doorEyebrow">Chat</em><strong>Scrivi a {firstName(friend)}</strong><small>{line}</small></span>
-            {n > 0 && <span className="frNew countNew" aria-hidden="true">{n}</span>}
-            <ChevronRight size={18} className="frGo" aria-hidden="true" />
-          </button></section>; })()}
+        {(() => { const n = chatUnread(friend.id);
+          // Four things you do with a friend, side by side like on a phone's contact card.
+          const acts = [
+            ['chat', 'Scrivi', `Chat con ${firstName(friend)}${n ? `, ${n} novità` : ''}`, <MessageCircle size={21} />, () => openChat(friend), n],
+            ['insight', 'Insight', `Insight su ${firstName(friend)}`, <Sparkles size={21} />, () => openInsight(friend), 0],
+            ['share', mine ? 'Cosa vede' : 'Condividi', `More of me: ${mine ? 'cambia cosa vede' : 'condividi le tue raccolte con'} ${nameOf(friend)}`, <MoreOfMeIcon />, () => startMoreOfMe(friend.id), 0],
+            ['space', 'Spazio', `More of us: crea un nuovo spazio condiviso con ${nameOf(friend)}`, <Plus size={21} />, () => startMoreOfUs([friend.id]), 0],
+          ];
+          return <div className="contactActs">{acts.map(([id, label, aria, icon, fn, badge]) => <button key={id} type="button" className={'contactAct ' + id} aria-label={aria} onClick={fn}><span className="caIcon" aria-hidden="true">{icon}{badge > 0 && <i className="caBadge">{badge > 9 ? '9+' : badge}</i>}</span><span className="caLabel">{label}</span></button>)}</div>; })()}
         {(() => {
           const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
           const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
@@ -2009,7 +2010,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <ChevronRight size={18} className="frGo" aria-hidden="true" />
           </button></section>;
         })()}
-        <section className="block"><div className="blockHead"><h2>I vostri spazi</h2>{sp.length > 0 && <span className="count">{sp.length}</span>}</div>{sp.length ? <div className="stack">{sp.map(spaceRow)}</div> : <p className="quietEmpty">Nessuno spazio insieme, per ora. Un viaggio, una cena, un progetto: creane uno con «Nuovo spazio condiviso» qui sopra.</p>}</section></>; })()}
+        {sp.length > 0 && <section className="block"><div className="blockHead"><h2>I vostri spazi</h2><span className="count">{sp.length}</span></div><div className="stack">{sp.map(spaceRow)}</div></section>}</>; })()}
       <button type="button" className="safetyLink" onClick={() => setPersonMenu(friend)}><ShieldCheck size={14} aria-hidden="true" /> Segnala, blocca o rimuovi {firstName(friend)}</button></main>}
 
     {screen === 'memories' && friend && (() => {
@@ -2357,7 +2358,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       // Messages from the same person within five minutes read as one group, with one time at the end.
       const near = (x, y) => x && y && x.from === y.from && day(x.at) === day(y.at) && Math.abs(new Date(y.at) - new Date(x.at)) < 300000 && x.kind !== 'ask' && y.kind !== 'ask';
       return <main className="chatPage">
-        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub">Il vostro mondo di scoperte · <u>Apri il profilo</u></span></button>
+        <button type="button" className="chatMeta chatWho" onClick={() => openFriend(p)}><span className="av" aria-hidden="true">{face(p)}</span><strong>{nameOf(p)}</strong><span className="cwSub"><u>Apri il profilo</u></span></button>
         {(() => { const w = whereOf(p.id); const mine = whereOf(api.me); return <>
           {w && <div className={'friendWhere ' + (w.mode === 'going' ? 'going' : 'here')}><span className="fwIcon" aria-hidden="true">{w.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span><span className="fwText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span><button type="button" className="pill small dark" aria-label="Consiglia un posto" onClick={() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }}>Consiglia</button></div>}
           {mine && <p className="myWhereNote">{firstName(p)} vede che {mine.mode === 'here' ? `sei a ${mine.place}` : `vai a ${mine.place}`}.</p>}
@@ -2513,8 +2514,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </>}
       <div className="setGroup"><div className="setHead">Preferenze</div>
         <div className="setRow"><span className="setLabel withIcon"><i className="setIco hueOchre" aria-hidden="true">🎂</i><span>Compleanno<small>Lo vedono i tuoi amici</small></span></span><input id="pb" type="date" aria-label="COMPLEANNO" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div>
-        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true">🎁</span>} label="Idee regalo" hint="I tuoi amici vedono le scoperte che hai segnato 🎁 «Lo vorrei in regalo», per farti regali che ti piacciono davvero." /></div>
-        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true">🔔</span>} label="Suoni" hint="Quando mandi una richiesta d'amicizia, quando viene accettata o quando qualcuno vuole aggiungerti." /></div>
+        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true">🎁</span>} label="Idee regalo" hint="Gli amici vedono cosa ti piacerebbe ricevere" /></div>
+        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true">🔔</span>} label="Suoni" hint="Un piccolo suono per amicizie e inviti" /></div>
       </div>
       <div className="setGroup"><div className="setHead">Privacy e sicurezza</div>
         <button type="button" className="setRow" onClick={() => startMoreOfMe()}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Eye size={17} /></i><span>Cosa vedono di te<small>Raccolte e permessi per ogni amico</small></span></span><ChevronRight size={18} className="frGo" /></button>
@@ -2556,43 +2557,42 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </button>;
         const today = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         return <>
-          {(() => { const mine = whereOf(api.me); const edit = mode => { setGoingMode(mode); setGoingPlace(mine?.mode === mode ? mine.place : ''); setGoingDate(mine?.mode === 'going' ? mine.starts_on || '' : ''); setGoingFrom(mine?.mode === 'going' ? mine.from_place || '' : mine?.place || ''); setGoingOpen(true); };
-            const faces = rows.slice(0, 3).map(r => r.p);
+          {(() => {
+            const groupsNew = activeSpaces.reduce((n, w) => n + (spaceChats.unread[w.id] || 0), 0);
+            const outN = friends.filter(p => whereOf(p.id)).length;
+            const parts = [
+              ['friends', 'Amici', `Chat con gli amici: ${rows.length}${unreadAll ? `, ${unreadAll} da leggere` : ''}`, rows.length, unreadAll],
+              ['groups', 'Gruppi', `Gruppi: ${activeSpaces.length}${groupsNew ? `, ${groupsNew} da leggere` : ''}`, activeSpaces.length, groupsNew],
+              ['map', 'Mappa', `Mappa degli amici: ${outN} in giro`, outN, 0],
+            ];
+            return <nav className="circleSeg hueTerra" role="tablist" aria-label="Le tue chat" style={{ '--i': parts.findIndex(x => x[0] === chatTab) }}>
+              <span className="csThumb" aria-hidden="true" />
+              {parts.map(([id, label, aria, n, badge]) => <button key={id} type="button" role="tab" aria-selected={chatTab === id} aria-label={aria} className={chatTab === id ? 'on' : ''} onClick={() => setChatTab(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
+            </nav>; })()}
+          <div key={chatTab} className={'circlePane chatPane ' + chatTab} role="tabpanel">
+          {chatTab === 'map' ? mapView(true) : chatTab === 'groups' ? (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
+            
             return <>
-              {mine ? <section className="meWhere on" aria-label="Dove sei">
-                <span className="mwIcon" aria-hidden="true">{mine.mode === 'going' ? <Plane size={18} /> : <MapPin size={18} />}</span>
-                <span className="mwText"><strong>{whereText(mine)}</strong><small>Gli amici lo vedono</small></span>
-                <span className="mwActs"><button type="button" className="mwLink" onClick={() => edit(mine.mode)}>Cambia</button><button type="button" className="mwLink mwOff" onClick={clearWhere}>Togli</button></span>
-              </section>
-              : <button type="button" className="meWhere mwOne" aria-label="Dove sei? Dove vai?" onClick={() => edit('here')}>
-                <span className="mwIcon" aria-hidden="true"><MapPin size={18} /></span>
-                <span className="mwText"><strong>Dove sei? Dove vai?</strong><small>Gli amici ti consigliano posti lì</small></span>
-                <ChevronRight size={18} className="mwChev" aria-hidden="true" />
-              </button>}
-              {(() => { const out = friends.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).sort((a, b) => String(b.w.updated_at).localeCompare(String(a.w.updated_at)));
-                const mapBtn = <button type="button" className="oaMapBtn" aria-label="Apri la mappa degli amici" onClick={() => setMapOpen(true)}><Globe size={15} aria-hidden="true" /> Mappa</button>;
-                if (!out.length) return <section className="outAbout" aria-label="Amici in giro"><div className="oaHead"><h2>Amici in giro</h2>{mapBtn}</div><p className="oaEmpty">Nessuno, per ora. Quando un amico dice dove va, lo trovi qui e puoi consigliargli un posto.</p></section>;
-                const advise = (p, w) => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); };
-                return <section className="outAbout" aria-label="Amici in giro"><div className="oaHead"><h2>Amici in giro</h2>{mapBtn}</div><div className="oaList">{out.map(({ p, w }) => <div key={p.id} className="oaRow">
-                  <button type="button" className="oaWho" onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}<span className="oaPin">{w.mode === 'going' ? <Plane size={11} /> : <MapPin size={11} />}</span></span><span className="oaText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span></button>
-                  <button type="button" className="mwLink" aria-label={`Consiglia un posto a ${firstName(p)}`} onClick={() => advise(p, w)}>Consiglia</button>
-                </div>)}</div></section>; })()}
-            </>; })()}
-          {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
-          <section className="block chatBlock">
-          {rest.length > 0 && <><div className="blockHead chListHead"><h2>{lead ? 'Le altre conversazioni' : 'Conversazioni'}</h2></div><div className="chatList">{rest.map(rowEl)}</div></>}
-          {activeSpaces.length > 0 && !cq && (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
-            return <><div className="blockHead chListHead"><h2>Gruppi</h2><small className="chGroupsNote">Uno per ogni spazio condiviso</small></div><div className="chatList groupList">{gs.map((w, k) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
+              <header className="cBanner hueTerra"><span className="cbText"><em>More of us</em><strong>Un gruppo per ogni spazio</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'gruppo' : 'gruppi'}` : 'Viaggi, cene, progetti: si organizzano qui'}</small></span><span className="cbArt" aria-hidden="true">{spaceFan(activeSpaces)}</span></header>
+              {gs.length ? <section className="block chatBlock"><div className="chatList groupList">{gs.map((w, k) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
               const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
               return <button key={w.id} type="button" className={'chatRow groupRow' + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
                 {nNew > 0 && <span className="rowRibbon" aria-hidden="true" />}
                 <span className="chatAv" aria-hidden="true">{(() => { const t = spaceTiles(w)[0]; return t.img ? <span className="av gAv"><img src={t.img} alt="" /></span> : <span className={'av gAv ' + hueFor(w.name)}>{[...w.name.trim()][0]?.toUpperCase()}</span>; })()}</span>
                 <span className="frText"><span className="cTop"><strong>{w.name}</strong><span className="cWhen">{last ? fmtAgo(last.created_at) : ''}</span></span><small><span className="cPrev">{preview}</span>{nNew > 0 && <span className="unreadCount" aria-hidden="true">{nNew > 9 ? '9+' : nNew}</span>}</small></span>
-              </button>; })}</div></>; })()}
+              </button>; })}</div></section>
+                : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
+            </>; })() : <>
+          <header className="cBanner hueTerra"><span className="cbText"><em>More of me</em><strong>Le tue conversazioni</strong><small>{rows.length ? `${rows.length} ${rows.length === 1 ? 'chat' : 'chat'}${unreadAll ? ` · ${unreadAll} da leggere` : ''}` : 'Scrivi a un amico: la prima scoperta apre la chat'}</small></span><span className="cbArt" aria-hidden="true"><span className="faceStack">{(rows.length ? rows.map(r => r.p) : friends).slice(0, 3).map(p => <span key={p.id} className="av">{face(p)}</span>)}{!friends.length && <span className="av"><UsersRound size={20} /></span>}</span></span></header>
+          {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
+          <section className="block chatBlock">
+          {rest.length > 0 && <div className="chatList">{rest.map(rowEl)}</div>}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
           {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi un amico: potrai scrivergli e mandargli le tue scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
           {quiet.length > 0 && <div className="chQuiet"><h2>{rows.length ? 'Non vi siete ancora scritti' : 'Inizia da qui'}</h2><p>{rows.length ? 'Mandagli la prima scoperta.' : 'Scegli a chi scrivere: la prima scoperta comincia una conversazione.'}</p>
             <div className="chQuietList">{quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y))).map(p => <button key={p.id} type="button" className="chQuietBtn" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}</span><span>{firstName(p)}</span></button>)}</div></div>}
+          </section></>}
+          </div>
           {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
             return <div className="overlay" role="presentation" onClick={() => setNewChatOpen(false)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Nuova chat" onClick={e => e.stopPropagation()}>
               <div className="sheetHead"><h2>Nuova chat</h2><button className="close" aria-label="Chiudi" onClick={() => setNewChatOpen(false)}><X /></button></div>
@@ -2601,7 +2601,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               {!list.length && <div className="empty compact">Nessun amico con questo nome.</div>}
               <button type="button" className="pill outline wide" onClick={() => { setNewChatOpen(false); setShowAddPerson(true); }}><UserRoundPlus size={16} /> Aggiungi un amico</button>
             </div></div>; })()}
-        </section></>;
+        </>;
       })()}
     </main>}
 
@@ -2660,7 +2660,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               {x.surprise && <span className="ideaTag">✨ Due cose che ama</span>}<strong className="wishTitle">{x.title}</strong><small className="ideaWhy">{x.why.replace(/^./, c => c.toUpperCase())}</small>
               {x.item ? <button className="matchAct" onClick={() => startMoreForYou({ item: items.find(i => i.id === x.item.id), personId: friend.id })}><span className="av tiny" aria-hidden="true">{face(friend)}</span><span aria-hidden="true">Proponi</span><span className="sr">Proponi a {first}</span><Send size={14} className="maGo" aria-hidden="true" /></button> : null}
             </div>; })}</div>
-              <p className="hint">Prima i suoi desideri: {first} non vede chi ha prenotato cosa, la sorpresa resta. Poi le idee, da quello che ti chiede, dalle sue reazioni alle tue scoperte e da quello che salva. Le vedi solo tu.</p></>
+              <p className="hint">{first} non vede chi ha prenotato cosa: la sorpresa resta.</p></>
               : fanEmpty(['🎁', '🎀', '✨'], 'Ancora nessuna idea', `${first} non ha ancora desideri visibili. Le idee arrivano da quello che ti chiede, dalle sue reazioni alle tue scoperte e da quello che ti condivide.`)}
           </section>
           {screen === 'insight' && matchOpinions(friend)}
@@ -2731,14 +2731,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
-    {mapOpen && (() => { const fr = accepted.map(c => c.other);
-      const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, from: w.mode === 'going' ? w.from_place || '' : '', startsOn: w.mode === 'going' ? w.starts_on || '' : '', mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
-      const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
-      const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
-      const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
-        onOpen={x => { setMapOpen(false); openChat(x.p); }}
-        onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; })()}
+    {mapOpen && mapView(false)}
     {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet whereSheet" role="dialog" aria-modal="true" aria-label="Dove sei o dove vai" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
@@ -2750,6 +2743,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {goingMode === 'going' && <><label htmlFor="wFrom">Da dove parti? (facoltativo)</label><input id="wFrom" placeholder="Es. Milano" autoCapitalize="words" value={goingFrom} onChange={e => setGoingFrom(e.target.value)} /><label htmlFor="wDate">Quando (facoltativo)</label><input id="wDate" type="date" min={today} value={goingDate} onChange={e => setGoingDate(e.target.value)} /></>}
           <p className="hint">{goingMode === 'here' ? 'Resta visibile fino a domani.' : goingDate ? 'Resta visibile fino a una settimana dopo la partenza.' : 'Resta visibile per due settimane.'} I tuoi amici vedono solo la città.</p>
           <button type="submit" className="pill dark wide" disabled={busy || !goingPlace.trim()}>Fallo sapere agli amici</button>
+          {whereOf(api.me) && <button type="button" className="textBtn whereOff" onClick={() => { close(); clearWhere(); }}>Non mostrare più dove sono</button>}
         </form>
       </div></div>; })()}
     {geoHelp && (() => { const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document); const chromeIos = /CriOS/.test(ua); const close = () => setGeoHelp(null);

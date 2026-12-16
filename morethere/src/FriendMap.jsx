@@ -62,7 +62,7 @@ const boxOf = pts => {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline }) {
   const frame = useRef(null);
   const cards = useRef(null);
   const [size, setSize] = useState({ w: 390, h: 520 });
@@ -94,7 +94,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   }, []);
 
   useEffect(() => {
-    const onKey = e => { if (e.key !== 'Escape') return; if (selRef.current) { selRef.current = null; setSel(null); } else onClose(); };
+    const onKey = e => { if (e.key !== 'Escape') return; if (selRef.current) { selRef.current = null; setSel(null); } else if (!inline) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -316,10 +316,10 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const sub = friendsOut ? `${friendsOut} ${friendsOut === 1 ? 'amico in giro' : 'amici in giro'}` : 'Nessun amico in giro, per ora';
   const scale = Math.min(1.25, Math.max(0.85, k / 1.2));
 
-  return createPortal(<div className="fmap" role="dialog" aria-modal="true" aria-label="Amici nel mondo">
+  const view = <div className={'fmap' + (inline ? ' inline' : '')} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : 'true'} aria-label="Amici nel mondo">
     <div className="fmTop">
-      <button type="button" className="fmRound" aria-label="Chiudi la mappa" onClick={onClose}><X size={20} /></button>
-      <div className="fmTitle"><strong>Amici nel mondo</strong><small>{sub}</small></div>
+      {!inline && <button type="button" className="fmRound" aria-label="Chiudi la mappa" onClick={onClose}><X size={20} /></button>}
+      {!inline && <div className="fmTitle"><strong>Amici nel mondo</strong><small>{sub}</small></div>}
       <button type="button" className="fmRound" aria-label={vb.w > MAP_W * 0.9 ? 'Vai sui tuoi amici' : 'Tutto il mondo'} onClick={() => (vb.w > MAP_W * 0.9 ? fly(allBox()) : fly(worldBox()))}>{vb.w > MAP_W * 0.9 ? <LocateFixed size={19} /> : <Globe size={19} />}</button>
     </div>
     <div className={'fmFrame' + (sel ? ' focus' : '')} ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowClick}>
@@ -366,7 +366,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         <button type="button" aria-label="Allontana" onClick={() => { const v = vbRef.current; fly(clampView({ x: v.x - v.w / 2, y: v.y - v.h / 2, w: v.w * 2, h: v.h * 2 }), 420); }}><Minus size={18} /></button>
       </div>
       {hint && <p className="fmHint" aria-hidden="true">Trascina per muoverti, due dita per avvicinarti</p>}
-      {onWhere && <button type="button" className={'fmMe' + (me ? ' on' : '')} onClick={onWhere}><Navigation size={15} aria-hidden="true" />{me ? (me.mode === 'going' ? `Stai andando a ${me.place}` : `Sei a ${me.place}`) : 'Dove sei?'}</button>}
+      {onWhere && <button type="button" className={'fmMe' + (me ? ' on' : '')} onClick={onWhere}><Navigation size={15} aria-hidden="true" />{me ? (me.mode === 'going' ? `Stai andando a ${me.place}` : `Sei a ${me.place}`) : 'Dove sei? Dove vai?'}</button>}
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
     <div className="fmCards" ref={cards}>
@@ -379,5 +379,6 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       </div>)
         : <div className="fmEmpty"><strong>Il mondo è tutto da riempire</strong><small>Quando un amico dice dove va, compare qui sulla sua città.</small></div>}
     </div>
-  </div>, document.body);
+  </div>;
+  return inline ? view : createPortal(view, document.body);
 }

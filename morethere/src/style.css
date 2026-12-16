@@ -4143,3 +4143,36 @@ html body .chatsPage .meWhere.mwOne .mwText small{display:block}
 .fmCities circle{fill:#a3a9b6}
 .fmCities text{fill:#8b92a1;font-family:inherit;font-weight:500;letter-spacing:.01em;paint-order:stroke;stroke:#eef1f6;stroke-width:3px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .fmFrame.focus .fmCities{opacity:.55}
+
+/* Chat, like Circle: three tabs — Amici, Gruppi, Mappa */
+html body .chatsPage .cBanner{background:linear-gradient(180deg,#fbfbfc 0%,#f4f5f7 100%)!important;color:#1d1d1f!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)!important;min-height:118px}
+html body .chatsPage .cBanner::before{content:"";position:absolute;left:0;top:22px;bottom:22px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+html body .chatsPage .cBanner em{color:var(--accent)!important}
+html body .chatsPage .cBanner small{color:#6e6e73!important}
+.chatsPage .chatPane.map{margin:0 -16px}
+.fmap.inline{position:relative;inset:auto;z-index:1;height:calc(100dvh - 250px - env(safe-area-inset-bottom));min-height:420px;border-radius:0;animation:none;padding-bottom:0}
+.fmap.inline .fmTop{position:absolute;top:0;right:0;padding:12px 14px;pointer-events:none}
+.fmap.inline .fmTop>*{pointer-events:auto}
+.fmap.inline .fmCards{padding-bottom:10px}
+@media (min-width:760px){.fmap.inline{height:min(640px,calc(100dvh - 220px));border-radius:24px;margin:0 16px}}
+.whereOff{display:block;margin:12px auto 0;border:0;background:none;color:#6e6e73;font:inherit;font-size:14.5px;font-weight:500;padding:8px}
+html body .chatsPage .cBanner{background:linear-gradient(180deg,#fbfbfc 0%,#f4f5f7 100%)!important;color:#1d1d1f!important;box-shadow:inset 0 0 0 1px rgba(29,29,31,.06),0 1px 2px rgba(0,0,0,.03)!important}
+html body .chatsPage .cBanner::before{content:"";position:absolute;left:0;top:22px;bottom:22px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+html body .chatsPage .cbText em{color:var(--accent);opacity:1}
+html body .chatsPage .cbText strong{color:#1d1d1f}
+html body .chatsPage .cbText small{color:#6e6e73}
+html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
+
+/* a friend's page: four actions side by side, like a contact card */
+.contactActs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 28px}
+.contactAct{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 4px 12px;border:0;border-radius:18px;background:#f4f5f7;color:var(--accent);font:inherit;cursor:pointer;transition:transform .15s ease,background .2s ease}
+.contactAct:active{transform:scale(.95);background:var(--accent-soft)}
+.contactAct.chat{background:var(--accent);color:#fff}
+.caIcon{position:relative;display:grid;place-items:center;width:26px;height:26px}
+.caIcon svg{width:22px;height:22px}
+.caBadge{position:absolute;top:-7px;right:-11px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11px;font-style:normal;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px var(--accent)}
+.caLabel{font-size:12.5px;font-weight:600;color:#1d1d1f;letter-spacing:.005em;white-space:nowrap}
+.contactAct.chat .caLabel{color:#fff}
+.shareNote+.contactActs,.block+.contactActs{margin-top:22px}
+.chatsPage .chatPane.map{margin:0!important}
+.fmap.inline{border-radius:24px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(29,29,31,.06);height:calc(100dvh - 270px - env(safe-area-inset-bottom))}

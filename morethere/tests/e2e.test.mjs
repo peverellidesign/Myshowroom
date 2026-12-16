@@ -539,6 +539,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   assert.equal(await bob.getByRole('button', { name: 'Sei a Firenze' }).count(), 0);
   // «Dove sei? Dove vai?»: one tap and his friends see the city in their chats.
   // «Sto andando…» opens the sheet on «Sto andando», not on «Sono qui».
+  await bob.getByRole('tab', { name: /^Mappa degli amici/ }).click();
   await bob.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
   const goSheet = bob.getByRole('dialog', { name: 'Dove sei o dove vai' });
   await goSheet.getByRole('heading', { name: 'Dove sei?' }).waitFor();
@@ -550,7 +551,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(bob, '09a00-here-sheet');
   await goSheet.getByRole('button', { name: /Usa la mia posizione/ }).click();
   await toast(bob, 'I tuoi amici sanno dove sei');
-  await bob.locator('.meWhere', { hasText: 'Sei a Firenze' }).waitFor();
+  await bob.locator('.fmMe', { hasText: 'Sei a Firenze' }).waitFor();
   await shot(bob, '09a00-where');
   assert.equal(await bob.locator('.askComposer').count(), 0, 'no separate request form');
   // «Nuova chat» lists every friend, whether you already talk or not.
@@ -576,6 +577,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await bob.locator('.askBubble', { hasText: 'Firenze, a maggio' }).waitFor();
   assert.equal(await bob.getByLabel('Scrivi un messaggio').count(), 1, 'back to a normal message after asking');
   await bob.getByRole('button', { name: /^Indietro/ }).click();
+  // Back where he was (the map), one tap to the conversations.
+  await bob.getByRole('tab', { name: /^Chat con gli amici/ }).click();
   await bob.locator('.chatRow', { hasText: 'Hai chiesto: Firenze, a maggio' }).waitFor();
 
   // Alice gets the request live and answers in the chat, with her discoveries.
@@ -715,38 +718,36 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
-  // «Amici in giro»: Bob is in Florence, one tap on «Consiglia» opens the chat with discoveries for Florence.
-  await alice.locator('.outAbout .oaRow', { hasText: 'Bob è a Firenze' }).waitFor();
-  // The map: Bob's portrait sits on Florence; the card underneath offers «Consiglia».
+  // Chat has three tabs like Circle: Amici, Gruppi, Mappa. On the map Bob's portrait sits on Florence.
   await alice.route('**/api/place**', r => r.fulfill({ json: /lisbona/i.test(r.request().url()) ? { lat: 38.72, lon: -9.14 } : /milano/i.test(r.request().url()) ? { lat: 45.46, lon: 9.19 } : { lat: 43.77, lon: 11.25 } }));
-  // Alice says where she's going, with one button: «Dove sei? Dove vai?» → «Sto andando».
-  await alice.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
+  await alice.getByRole('tab', { name: /^Mappa degli amici/ }).click();
+  const map = alice.getByRole('region', { name: 'Amici nel mondo' });
+  await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
+  // Alice says where she's going, right from the map: «Dove sei? Dove vai?» → «Sto andando».
+  await map.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
   const ws = alice.getByRole('dialog', { name: 'Dove sei o dove vai' });
   await ws.getByRole('button', { name: 'Sto andando' }).click();
   await ws.getByLabel('Città').fill('Lisbona');
   await ws.getByLabel(/Da dove parti/).fill('Milano');
   await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
-  await alice.locator('.meWhere', { hasText: 'Vai a Lisbona' }).waitFor();
-  await alice.getByRole('button', { name: 'Apri la mappa degli amici' }).click();
-  const map = alice.getByRole('dialog', { name: 'Amici nel mondo' });
-  await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
+  await map.locator('.fmMe', { hasText: 'Stai andando a Lisbona' }).waitFor();
   await alice.waitForTimeout(2300);
   await map.locator('.fmTrip .fmPlane').waitFor({ state: 'attached' });
-  await map.getByText('Milano → Lisbona').first().waitFor({ state: 'attached' }).catch(() => {});
   await shot(alice, '09c5-map');
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
   await alice.waitForTimeout(1000);
   await shot(alice, '09c5b-map-focus');
   await map.getByRole('button', { name: 'Avvicina' }).click();
   await alice.waitForTimeout(600);
-  await map.getByRole('button', { name: 'Chiudi la mappa' }).click();
-  await map.waitFor({ state: 'detached' });
-  await alice.locator('.meWhere').getByRole('button', { name: 'Togli' }).click();
-  await alice.getByRole('button', { name: 'Dove sei? Dove vai?' }).waitFor();
-  await alice.getByRole('button', { name: 'Consiglia un posto a Bob' }).click();
+  // Stop sharing: from the same sheet.
+  await map.locator('.fmMe').click();
+  await ws.getByRole('button', { name: 'Non mostrare più dove sono' }).click();
+  await map.getByRole('button', { name: 'Dove sei? Dove vai?' }).waitFor();
+  await map.getByRole('button', { name: 'Consiglia un posto a Bob' }).click();
   await alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' }).waitFor();
   await alice.keyboard.press('Escape');
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
+  await alice.getByRole('tab', { name: /^Chat con gli amici/ }).click();
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
   // Bob is in Florence: the chat says so, and offers to suggest a place there.
@@ -937,6 +938,7 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   // Bob finds the group in Chat, with what Alice wrote, and answers.
   await bob.goto(APP);
   await bob.getByRole('button', { name: /^Apri le chat/ }).click();
+  await bob.getByRole('tab', { name: /^Gruppi/ }).click();
   const group = bob.locator('.groupRow', { hasText: 'Japan 2027' });
   await group.getByText(/Alice.*: Partiamo a maggio\?/).waitFor({ timeout: 10000 });
   await shot(bob, '14a-chat-groups');
