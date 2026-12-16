@@ -714,6 +714,18 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   // «Amici in giro»: Bob is in Florence, one tap on «Consiglia» opens the chat with discoveries for Florence.
   await alice.locator('.outAbout .oaRow', { hasText: 'Bob è a Firenze' }).waitFor();
+  // The map: Bob's portrait sits on Florence; the card underneath offers «Consiglia».
+  await alice.route('**/api/place**', r => r.fulfill({ json: { lat: 43.77, lon: 11.25 } }));
+  await alice.getByRole('button', { name: 'Apri la mappa degli amici' }).click();
+  const map = alice.getByRole('dialog', { name: 'Amici nel mondo' });
+  await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
+  await alice.waitForTimeout(2300);
+  await shot(alice, '09c5-map');
+  await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
+  await alice.waitForTimeout(1000);
+  await shot(alice, '09c5b-map-focus');
+  await map.getByRole('button', { name: 'Chiudi la mappa' }).click();
+  await map.waitFor({ state: 'detached' });
   await alice.getByRole('button', { name: 'Consiglia un posto a Bob' }).click();
   await alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' }).waitFor();
   await alice.keyboard.press('Escape');

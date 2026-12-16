@@ -559,6 +559,16 @@ export function createRemoteApi(user) {
     async setWhereabouts({ place, mode, startsOn = null }) { return must(await supabase.rpc('set_whereabouts', { p_place: place, p_mode: mode, p_starts_on: startsOn })); },
     async clearWhereabouts() { must(await supabase.rpc('clear_whereabouts')); },
     // "Sono qui": the phone's position (read once, with consent) -> the city name.
+    async coordsOf(place) {
+      const key = 'mt_pl_' + String(place).trim().toLowerCase();
+      try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) return c; } catch { /* no storage */ }
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/api/place?q=${encodeURIComponent(place)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) return null;
+      const c = await res.json();
+      try { localStorage.setItem(key, JSON.stringify(c)); } catch { /* no storage */ }
+      return c;
+    },
     async whereAmI() {
       if (!navigator.geolocation) throw new Error('geo_unavailable');
       const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));

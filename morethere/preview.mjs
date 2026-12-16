@@ -381,6 +381,45 @@ export async function handleWhere(req, res) {
   }
 }
 
+// ---- Mappa degli amici: GET /api/place?q=Firenze -> { lat, lon } ----------
+// Only a city name goes out (the one friends already see), never a person's
+// position. The answer is the city's centre, public information, cached here.
+const SEARCHER = process.env.GEOCODER_SEARCH_URL || 'https://nominatim.openstreetmap.org/search';
+const placeCache = new Map();
+const placeHits = new Map();
+export async function coordsOf(name) {
+  const key = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+  if (!key) return null;
+  if (placeCache.has(key)) return placeCache.get(key);
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const q = `?format=jsonv2&limit=1&accept-language=it&q=${encodeURIComponent(key)}`;
+  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('geocoder');
+  const hit = (await res.json())[0];
+  const out = hit ? { lat: Math.round(Number(hit.lat) * 100) / 100, lon: Math.round(Number(hit.lon) * 100) / 100 } : null;
+  if (out && (!Number.isFinite(out.lat) || !Number.isFinite(out.lon))) return null;
+  if (placeCache.size > 5000) placeCache.clear();
+  placeCache.set(key, out);
+  return out;
+}
+export async function handlePlace(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (placeHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placeHits.set(userId, list);
+    if (list.length > 120) return json(res, 429, { error: 'rate_limited' });
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    if (!q.trim() || q.length > 80) return json(res, 400, { error: 'bad_place' });
+    const out = await coordsOf(q);
+    return json(res, out ? 200 : 404, out || { error: 'no_place' });
+  } catch {
+    return json(res, 502, { error: 'geocoder_unavailable' });
+  }
+}
+
 // ---- shared with digest.mjs -------------------------------------------------
 export async function userFromRequest(req) {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');

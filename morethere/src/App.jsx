@@ -10,6 +10,7 @@ import {
   Mic, Play, Pause, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
+import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { suggestGroup, nameFor, groupOf } from './lib/groups.js';
@@ -340,7 +341,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [showSpaceFilters, setShowSpaceFilters] = useState(false);
   // Segnala e blocca: a person, or one message they sent you.
   const [circleTab, setCircleTab] = useState(() => { try { return localStorage.getItem('mt-circle-tab') || 'friends'; } catch { return 'friends'; } });
-  const [personMenu, setPersonMenu] = useState(null); // the ⋯ menu on a chat or a friend's page
+  const [personMenu, setPersonMenu] = useState(null);
+  const [mapOpen, setMapOpen] = useState(false); // the ⋯ menu on a chat or a friend's page
   const [chatQ, setChatQ] = useState('');
   const [reportTarget, setReportTarget] = useState(null); // { user, message?, body? }
   const [reportReason, setReportReason] = useState('');
@@ -2563,9 +2565,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                   : <><button type="button" className="mwLink" disabled={hereBusy} onClick={imHere}>{hereBusy ? 'Cerco…' : 'Sono qui'}</button><button type="button" className="mwLink" onClick={() => edit('going')}>Sto andando…</button></>}</span>
               </section>
               {(() => { const out = friends.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).sort((a, b) => String(b.w.updated_at).localeCompare(String(a.w.updated_at)));
-                if (!out.length) return <section className="outAbout" aria-label="Amici in giro"><h2>Amici in giro</h2><p className="oaEmpty">Nessuno, per ora. Quando un amico dice dove va, lo trovi qui e puoi consigliargli un posto.</p></section>;
+                const mapBtn = <button type="button" className="oaMapBtn" aria-label="Apri la mappa degli amici" onClick={() => setMapOpen(true)}><Globe size={15} aria-hidden="true" /> Mappa</button>;
+                if (!out.length) return <section className="outAbout" aria-label="Amici in giro"><div className="oaHead"><h2>Amici in giro</h2>{mapBtn}</div><p className="oaEmpty">Nessuno, per ora. Quando un amico dice dove va, lo trovi qui e puoi consigliargli un posto.</p></section>;
                 const advise = (p, w) => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); };
-                return <section className="outAbout" aria-label="Amici in giro"><h2>Amici in giro</h2><div className="oaList">{out.map(({ p, w }) => <div key={p.id} className="oaRow">
+                return <section className="outAbout" aria-label="Amici in giro"><div className="oaHead"><h2>Amici in giro</h2>{mapBtn}</div><div className="oaList">{out.map(({ p, w }) => <div key={p.id} className="oaRow">
                   <button type="button" className="oaWho" onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}<span className="oaPin">{w.mode === 'going' ? <Plane size={11} /> : <MapPin size={11} />}</span></span><span className="oaText"><strong>{whereText(w, firstName(p))}</strong><small>{w.mode === 'going' ? 'Hai un posto da consigliare per il viaggio?' : 'Hai un posto da consigliare lì?'}</small></span></button>
                   <button type="button" className="mwLink" aria-label={`Consiglia un posto a ${firstName(p)}`} onClick={() => advise(p, w)}>Consiglia</button>
                 </div>)}</div></section>; })()}
@@ -2723,6 +2726,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <p className="hint">La segnalazione arriva a chi gestisce morethere con una copia di ciò che segnali. La esaminiamo entro 24 ore e, se viola le regole, rimuoviamo il contenuto o l'account.</p>
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
+    {mapOpen && (() => { const fr = accepted.map(c => c.other);
+      const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
+      const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
+      const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
+      const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
+      return <FriendMap people={people} me={me} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+        onOpen={x => { setMapOpen(false); openChat(x.p); }}
+        onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; })()}
     {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet whereSheet" role="dialog" aria-modal="true" aria-label="Dove sei o dove vai" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
