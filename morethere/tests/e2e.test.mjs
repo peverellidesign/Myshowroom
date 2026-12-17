@@ -862,11 +862,21 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await bob.locator('.person', { hasText: 'Ristoranti a Milano' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Benvenuto nel vostro spazio');
   // Leisure and work, split in the list.
-  await bob.getByRole('tab', { name: /^Lavoro/ }).click();
+  // Filtri, like Scoperte: one sheet, a pill on the bar while it's on.
+  await bob.getByRole('button', { name: 'Filtri degli spazi' }).click();
+  const sf = bob.getByRole('dialog', { name: 'Filtri degli spazi' });
+  await sf.getByRole('button', { name: 'Lavoro', exact: true }).click();
+  await shot(bob, '09c1-spaces-filters');
+  await sf.getByRole('button', { name: /^Mostra 1 spazio/ }).click();
   await bob.locator('.spaceCard', { hasText: 'Ristoranti a Milano' }).locator('.kindTag').waitFor();
   assert.equal(await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).count(), 0);
   await shot(bob, '09c2-spaces-work');
-  await bob.getByRole('tab', { name: /^Tutti/ }).click();
+  await bob.getByRole('button', { name: 'Togli il filtro Lavoro' }).click();
+  await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
+  // «Nuovo» opens the two doors: with friends or for work.
+  await bob.getByRole('button', { name: 'Nuovo', exact: true }).click();
+  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'More of us: nuovo spazio di lavoro' }).waitFor();
+  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'Chiudi' }).click();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Aggiunto da Alice' }).waitFor();
   await bob.getByRole('button', { name: 'Aggiungi', exact: true }).click();

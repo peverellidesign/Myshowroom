@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, MessageCircle, Sparkles, ArrowUpRight, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
+  FolderHeart, Send, Check, MessageCircle, Sparkles, ArrowUpRight, ArrowDownAZ, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers, CircleCheck,
@@ -339,6 +339,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const spacePhoto = useRef();
   const spaceCam = useRef();
   const [spaceSearch, setSpaceSearch] = useState('');
+  const [spaceFilters, setSpaceFilters] = useState([]); // 'kind:svago' | 'kind:lavoro' | 'with:<id>'
+  const [spaceSort, setSpaceSort] = useState('recent');
+  const [spaceFiltersOpen, setSpaceFiltersOpen] = useState(false);
+  const [newSpaceOpen, setNewSpaceOpen] = useState(false);
   const [memTab, setMemTab] = useState('got');
   const [spaceFilter, setSpaceFilter] = useState('all'); // 'all' | 'cat:<category>' | 'by:<user id>'
   const [spaceView, setSpaceView] = useState('recent');
@@ -1878,19 +1882,67 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <input id="wname" aria-label="COME LO CHIAMIAMO?" placeholder={worldPurpose === 'lavoro' ? 'Il progetto, il cliente, il cantiere…' : 'Il nostro prossimo viaggio, Posti da provare…'} value={worldName} onChange={e => setWorldName(e.target.value)} />
           <div className="chips wrap suggest">{(worldPurpose === 'lavoro' ? ['Nuovo progetto', 'Cantiere', 'Clienti', 'Riunioni', 'Ricerca e riferimenti'] : ['Viaggi insieme', 'Ristoranti da provare', 'Libri da leggere', 'Idee regalo', 'Casa']).map(x => <button key={x} type="button" className={'chip ' + (worldName === x ? 'active' : '')} onClick={() => setWorldName(x)}>{x}</button>)}</div></> })}
       </> : <>
-        {activeSpaces.length > 3 && <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi spazi" placeholder="Cerca uno spazio o una persona" value={spaceSearch} onChange={e => setSpaceSearch(e.target.value)} /></div>}
+        {null}
       </>)}
       {!usCreating && <>{worldInvites.length > 0 && <><h2>Ti hanno invitato</h2><div className="people">{worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
-      <div className="blockHead"><h2>I vostri spazi</h2>{activeSpaces.length > 0 && <span className="count">{activeSpaces.length}</span>}</div>
-      {activeSpaces.some(w => w.purpose === 'lavoro') && activeSpaces.some(w => w.purpose !== 'lavoro') && <div className="kindSeg" role="tablist" aria-label="Tipo di spazio">{[['all', 'Tutti', activeSpaces.length], ['svago', 'Svago e amici', activeSpaces.filter(w => w.purpose !== 'lavoro').length], ['lavoro', 'Lavoro', activeSpaces.filter(w => w.purpose === 'lavoro').length]].map(([k, t, c]) => <button key={k} type="button" role="tab" aria-selected={spacesKind === k} className={'ks-' + k + (spacesKind === k ? ' on' : '')} onClick={() => setSpacesKind(k)}>{t}<span>{c}</span></button>)}</div>}
-      {(() => { const startNew = kind => { setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setUsStep(1); setUsCreating(true); };
-        // Two doors to a new space: one for friends, one for work. One tap and you are already inside.
-        return <div className="nsDuo">{[['svago', 'Con gli amici', 'Viaggi, cene, uscite', PartyPopper, 'More of us: nuovo spazio condiviso'], ['lavoro', 'Per lavoro', 'Progetti e clienti', Briefcase, 'More of us: nuovo spazio di lavoro']].map(([k, t, sub, Ic, aria]) =>
+      {(() => {
+        // Spaces, the way Scoperte works: one bar that follows you down (Filtri · Nuovo), covers in a grid.
+        const startNew = kind => { setNewSpaceOpen(false); setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setUsStep(1); setUsCreating(true); };
+        const doors = <div className="nsDuo">{[['svago', 'Con gli amici', 'Viaggi, cene, uscite', PartyPopper, 'More of us: nuovo spazio condiviso'], ['lavoro', 'Per lavoro', 'Progetti e clienti', Briefcase, 'More of us: nuovo spazio di lavoro']].map(([k, t, sub, Ic, aria]) =>
           <button key={k} type="button" className={'nsTile ' + k} aria-label={aria} onClick={() => startNew(k)}>
             <span className="nsTop"><span className="nsIco" aria-hidden="true"><Ic size={19} /></span><span className="nsPlus" aria-hidden="true"><Plus size={16} strokeWidth={2.6} /></span></span>
             <span className="nsText"><small>Nuovo spazio</small><strong>{t}</strong><em>{sub}</em></span>
-          </button>)}</div>; })()}
-      {activeSpaces.length ? <div className="stack">{activeSpaces.filter(w => spacesKind === 'all' || (spacesKind === 'lavoro') === (w.purpose === 'lavoro')).filter(w => { const q = spaceSearch.trim().toLowerCase(); return !q || [w.name, ...w.others.map(m => nameOf(m.profile))].join(' ').toLowerCase().includes(q); }).map(spaceRow)}</div> : fanEmpty(FAN_IDEAS, 'Il primo spazio è il più bello', 'Una raccolta da riempire insieme: un viaggio, una cena, un progetto di lavoro, le foto di un cantiere.')}</>}</>;
+          </button>)}</div>;
+        if (!activeSpaces.length) return <>{fanEmpty(FAN_IDEAS, 'Il primo spazio è il più bello', 'Una raccolta da riempire insieme: un viaggio, una cena, un progetto di lavoro.')}{doors}</>;
+        const lastOf = w => [spaceChats.last[w.id]?.created_at, w.updated_at, w.created_at].filter(Boolean).sort().pop() || '';
+        const peopleIn = {}; activeSpaces.forEach(w => w.others.filter(m => m.status === 'active' && m.profile).forEach(m => { (peopleIn[m.profile.id] ||= { p: m.profile, n: 0 }).n += 1; }));
+        const people = Object.values(peopleIn).sort((a, b) => b.n - a.n || nameOf(a.p).localeCompare(nameOf(b.p)));
+        const kinds = [['kind:svago', 'Amici', PartyPopper, activeSpaces.filter(w => w.purpose !== 'lavoro').length], ['kind:lavoro', 'Lavoro', Briefcase, activeSpaces.filter(w => w.purpose === 'lavoro').length]].filter(k => k[3] > 0);
+        const fk = spaceFilters.filter(f => f.startsWith('kind:')); const fw = spaceFilters.filter(f => f.startsWith('with:'));
+        const q = fold(spaceSearch.trim());
+        const shown = activeSpaces
+          .filter(w => !fk.length || fk.includes(w.purpose === 'lavoro' ? 'kind:lavoro' : 'kind:svago'))
+          .filter(w => !fw.length || w.others.some(m => m.status === 'active' && fw.includes('with:' + m.profile?.id)))
+          .filter(w => !q || fold([w.name, ...w.others.map(m => nameOf(m.profile))].join(' ')).includes(q))
+          .sort((a, b) => (spaceSort === 'name' ? a.name.localeCompare(b.name) : spaceSort === 'size' ? b.count - a.count : lastOf(b).localeCompare(lastOf(a))));
+        const toggle = key => setSpaceFilters(v => (v.includes(key) ? v.filter(x => x !== key) : [...v, key]));
+        const labelOf = key => key.startsWith('kind:') ? kinds.find(k => k[0] === key)?.[1] || '' : `Con ${firstName(peopleIn[key.slice(5)]?.p)}`;
+        const nActive = spaceFilters.length + (q ? 1 : 0);
+        const tile = w => { const others = w.others.filter(m => m.status === 'active'); const cover = spaceTiles(w)[0]; const nNew = spaceChats.unread[w.id] || 0;
+          return <button key={w.id} type="button" className="spaceCard stTile" onClick={() => openWorld(w)}>
+            <span className="stCover">{cover.img ? <img src={cover.img} alt="" /> : <span className={'stMono ' + hueFor(w.name)} aria-hidden="true">{[...w.name.trim()][0]?.toUpperCase()}</span>}
+              {w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{nNew > 0 && <span className="stNew" aria-label={`${nNew} messaggi nuovi`}>{nNew > 9 ? '9+' : nNew}</span>}</span>
+            <span className="stName">{w.name}</span>
+            <span className="stMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean), 3)}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span>
+          </button>; };
+        return <>
+          <div className="chips quick spacesBar">
+            <button type="button" className="chip filtersBtn" aria-haspopup="dialog" aria-label={nActive ? `Filtri degli spazi, ${nActive} attivi` : 'Filtri degli spazi'} onClick={() => setSpaceFiltersOpen(true)}><SlidersHorizontal size={15} /> Filtri{nActive > 0 && <span className="filterCount" aria-hidden="true">{nActive}</span>}</button>
+            {spaceFilters.map(key => <button key={key} type="button" className="chip active activePill" aria-label={`Togli il filtro ${labelOf(key)}`} onClick={() => toggle(key)}>{labelOf(key)} <X size={14} /></button>)}
+            {q && <button type="button" className="chip active activePill" aria-label="Togli la ricerca" onClick={() => setSpaceSearch('')}>«{spaceSearch.trim()}» <X size={14} /></button>}
+            <button type="button" className="chip newSpaceBtn" aria-haspopup="dialog" onClick={() => setNewSpaceOpen(true)}><Plus size={16} strokeWidth={2.4} /> Nuovo</button>
+          </div>
+          {shown.length ? <div className="stGrid">{shown.map(tile)}</div>
+            : <div className="spacesNone"><strong>Nessuno spazio con questi filtri</strong><button type="button" className="textlink" onClick={() => { setSpaceFilters([]); setSpaceSearch(''); }}>Togli i filtri</button></div>}
+          {spaceFiltersOpen && <div className="overlay" role="presentation" onClick={() => setSpaceFiltersOpen(false)}><div className="modal sheet tall filterSheet fs2" role="dialog" aria-modal="true" aria-label="Filtri degli spazi" onClick={e => e.stopPropagation()}>
+            <div className="sheetGrab" aria-hidden="true" />
+            <div className="fsHead"><div><h2>Filtri</h2><p>{nActive ? `${shown.length} di ${activeSpaces.length} spazi` : `Tutti i ${activeSpaces.length} spazi`}</p></div>{nActive > 0 && <button type="button" className="fsReset" onClick={() => { setSpaceFilters([]); setSpaceSearch(''); }}>Azzera</button>}<button className="close" aria-label="Chiudi" onClick={() => setSpaceFiltersOpen(false)}><X /></button></div>
+            {activeSpaces.length > 3 && <div className="search friendSearch fsSearch"><Search size={18} /><input type="search" aria-label="Cerca tra i tuoi spazi" placeholder="Cerca uno spazio o una persona" value={spaceSearch} onChange={e => setSpaceSearch(e.target.value)} /></div>}
+            <section className="fsSec"><div className="fsSecHead"><h3>Ordina</h3></div>
+              <div className="fsSeg" role="group" aria-label="Ordina gli spazi" style={{ '--i': ['recent', 'name', 'size'].indexOf(spaceSort) }}><span className="fsThumb" aria-hidden="true" />{[['recent', 'Recenti', Clock], ['name', 'A–Z', ArrowDownAZ], ['size', 'Più pieni', LayoutGrid]].map(([v, label, I]) => <button key={v} type="button" className={spaceSort === v ? 'on' : ''} aria-pressed={spaceSort === v} onClick={() => setSpaceSort(v)}><I size={16} aria-hidden="true" />{label}</button>)}</div></section>
+            {kinds.length > 1 && <section className="fsSec"><div className="fsSecHead"><h3>Tipo</h3><small>Svago o lavoro</small></div><div className="fGrid">{kinds.map(([key, label, Ic, n]) => { const on = spaceFilters.includes(key); return <button key={key} type="button" className={'fTile' + (on ? ' on' : '')} aria-label={label} aria-pressed={on} onClick={() => toggle(key)}><span className="fIco" aria-hidden="true">{on ? <Check size={18} strokeWidth={2.4} /> : <Ic size={18} />}</span><span className="fName">{label}</span><span className="fN" aria-hidden="true">{n}</span></button>; })}</div></section>}
+            {people.length > 0 && <section className="fsSec"><div className="fsSecHead"><h3>Con chi</h3><small>Gli amici nei tuoi spazi</small></div>
+              <div className="fList">{people.map(({ p, n }) => { const key = 'with:' + p.id; const on = spaceFilters.includes(key); return <button key={key} type="button" className={'fRow' + (on ? ' on' : '')} aria-label={`Con ${nameOf(p)}`} aria-pressed={on} onClick={() => toggle(key)}><span className="fCov fFace" aria-hidden="true">{face(p)}</span><span className="fName">{nameOf(p)}</span><span className="fN">{n}</span><span className="fCheck" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}</div></section>}
+            <div className="fsFoot"><button type="button" className="pill primary showResults" onClick={() => setSpaceFiltersOpen(false)}>Mostra {shown.length} {shown.length === 1 ? 'spazio' : 'spazi'}</button></div>
+          </div></div>}
+          {newSpaceOpen && <div className="overlay" role="presentation" onClick={() => setNewSpaceOpen(false)}><div className="modal sheet newSpaceSheet" role="dialog" aria-modal="true" aria-label="Nuovo spazio" onClick={e => e.stopPropagation()}>
+            <div className="sheetGrab" aria-hidden="true" />
+            <div className="sheetHead"><h2>Nuovo spazio</h2><button className="close" aria-label="Chiudi" onClick={() => setNewSpaceOpen(false)}><X /></button></div>
+            <p className="nsLead">Una raccolta da riempire insieme. Per cosa?</p>
+            {doors}
+          </div></div>}
+        </>;
+      })()}</>}</>;
   const giftsBody = () => <>
       {(() => {
         const { friends, occasions, groups, others, giftBits } = discoverData();
