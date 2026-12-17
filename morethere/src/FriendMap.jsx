@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation } from 'lucide-react';
+import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation, Maximize2 } from 'lucide-react';
 import { MAP_W, MAP_H, project, dots as worldDots, dotsFine } from './lib/worldDots.js';
 import { CITIES } from './lib/worldCities.js';
 
@@ -88,7 +88,7 @@ const boxOf = pts => {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand }) {
   const frame = useRef(null);
   const cards = useRef(null);
   const [size, setSize] = useState({ w: 390, h: 520 });
@@ -375,6 +375,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     <div className="fmTop">
       {!inline && <button type="button" className="fmRound" aria-label="Chiudi la mappa" onClick={onClose}><X size={20} /></button>}
       {!inline && <div className="fmTitle"><strong>Amici nel mondo</strong><small>{sub}</small></div>}
+      {inline && onExpand && <button type="button" className="fmRound fmExpand" aria-label="Ingrandisci la mappa" onClick={onExpand}><Maximize2 size={18} /></button>}
       <button type="button" className="fmRound" aria-label={vb.w > MAP_W * 0.9 ? 'Vai sui tuoi amici' : 'Tutto il mondo'} onClick={() => (vb.w > MAP_W * 0.9 ? fly(allBox()) : fly(worldBox()))}>{vb.w > MAP_W * 0.9 ? <LocateFixed size={19} /> : <Globe size={19} />}</button>
     </div>
     <div className={'fmFrame' + (sel ? ' focus' : '')} ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowClick}>

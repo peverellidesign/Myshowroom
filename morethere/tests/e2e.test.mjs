@@ -754,6 +754,14 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(alice, '09c5b-map-focus');
   await map.getByRole('button', { name: 'Avvicina' }).click();
   await alice.waitForTimeout(600);
+  // Full screen, and back.
+  await map.getByRole('button', { name: 'Ingrandisci la mappa' }).click();
+  const big = alice.getByRole('dialog', { name: 'Amici nel mondo' });
+  await big.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
+  await alice.waitForTimeout(900);
+  await shot(alice, '09c5c-map-full');
+  await big.getByRole('button', { name: 'Chiudi la mappa' }).click();
+  await big.waitFor({ state: 'detached' });
   // Stop sharing: from the same sheet.
   await map.locator('.fmMe').click();
   await ws.getByRole('button', { name: 'Non mostrare più dove sono' }).click();

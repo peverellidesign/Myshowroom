@@ -4282,3 +4282,4 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .wizBody input.nameField:focus{border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--accent-soft)}
 .wizBody .suggestLead{margin:18px 2px 8px;font-size:13px;color:#8e8e93}
 .wizBody .chips.suggest .chip{font-size:13.5px;padding:7px 13px;min-height:0}
+.fmap.inline .fmTop .fmRound{pointer-events:auto}
