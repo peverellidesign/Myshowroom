@@ -713,7 +713,22 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await ctx.alice.setOffline(false);
   await alice.getByRole('button', { name: 'Riprova' }).click();
   await alice.locator('.msg.me:not(.failed):not(.sending) .bubble', { hasText: 'Ci vediamo alle otto' }).waitFor({ timeout: 15000 });
-  
+  // @ in chat, like a tag: «@Firuz Mil» finds the real place; the message carries a card that opens the maps.
+  await alice.route('**/api/places**', r => r.fulfill({ json: { places: [{ name: 'Firuz', address: 'Via Roma 1, Milano', kind: 'Ristorante' }] } }));
+  const typing = alice.getByLabel('Scrivi un messaggio');
+  await typing.fill('Prova @Firuz Mil');
+  const firuz = alice.getByRole('option', { name: 'Firuz, Via Roma 1, Milano' });
+  await firuz.waitFor();
+  await shot(alice, '09c2b-mention');
+  await firuz.click();
+  assert.equal(await typing.inputValue(), 'Prova 📍Firuz ');
+  await typing.press('Enter');
+  const card = alice.locator('.msg.me .placeChip', { hasText: 'Firuz' });
+  await card.waitFor({ timeout: 15000 });
+  assert.match(await card.getAttribute('href'), /google\.com\/maps\/search\/\?api=1&query=Firuz%2C%20Via%20Roma%201%2C%20Milano/);
+  await bob.locator('.placeChip', { hasText: 'Firuz' }).waitFor({ timeout: 15000 }).catch(() => {});
+  await shot(alice, '09c2c-place-card');
+
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await shot(alice, '09c3-chat-list');

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
-  FolderHeart, Send, Check, MessageCircle, Sparkles, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
+  FolderHeart, Send, Check, MessageCircle, Sparkles, ArrowUpRight, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
   ShieldCheck, Download, LogOut, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus,
   Layers, CircleCheck,
@@ -82,6 +82,10 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 
+// @ in chat: «@Firuz Milano» at the end of what you're writing.
+const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
+const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+const mapsUrl = pl => MAPS + encodeURIComponent([pl.name, pl.address].filter(Boolean).join(', '));
 const safeUrl = (s) => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
 const readNotes = () => { try { return JSON.parse(localStorage.getItem('mt_notes')) ?? []; } catch { return []; } };
 const writeNotes = (v) => { try { localStorage.setItem('mt_notes', JSON.stringify(v)); } catch { /* ignore */ } };
@@ -343,6 +347,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [circleTab, setCircleTab] = useState(() => { try { return localStorage.getItem('mt-circle-tab') || 'friends'; } catch { return 'friends'; } });
   const [personMenu, setPersonMenu] = useState(null);
   const [chatTab, setChatTab] = useState('friends');
+  const [placeRefs, setPlaceRefs] = useState([]); // places picked with @ in the message being written
+  const [placeHits, setPlaceHits] = useState({ q: '', list: null });
   const [mapOpen, setMapOpen] = useState(false); // the ⋯ menu on a chat or a friend's page
   const [chatQ, setChatQ] = useState('');
   const [reportTarget, setReportTarget] = useState(null); // { user, message?, body? }
@@ -1339,8 +1345,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       setAnsItems([]); setReplyAsk(null); await Promise.all([refreshThoughts(), refreshAsks()]);
     }
     if (text) {
-      setAnsDraft('');
-      await deliver({ id: `tmp-${Date.now()}`, to: p.id, body: text, at: new Date().toISOString(), failed: false });
+      setAnsDraft(''); const body = withPlaces(text); setPlaceRefs([]);
+      await deliver({ id: `tmp-${Date.now()}`, to: p.id, body, at: new Date().toISOString(), failed: false });
     }
   };
   // A message shows at once, quietly faded until the server has it; if it fails it says so and can be sent again.
@@ -1435,7 +1441,43 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
   const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setWorldPurpose('svago'); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds', { page: memberIds.length > 0 }); };
   const openWorld = (w, opts) => { setSpaceSec(opts?.sec || 'items'); setSpaceChat(null); setSpacePlan(null); setGroupDraft(''); setPlanMonth(null); setBudgetDraft(null); setDatesDraft(null); setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
-  const linkify = txt => txt.split(/(https?:\/\/[^\s]+)/g).map((part, k) => (/^https?:\/\//.test(part) && safeUrl(part) ? <a key={k} href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part));
+  // @ in chat: what you type after @ is looked up among your discoveries and among real places.
+  const mentionQ = (mentionOf(ansDraft) ?? mentionOf(groupDraft) ?? '').trim();
+  useEffect(() => {
+    if (mentionQ.length < 3) return undefined;
+    let live = true;
+    const t = setTimeout(() => { api.searchPlaces(mentionQ).then(list => { if (live) setPlaceHits({ q: mentionQ, list }); }).catch(() => { if (live) setPlaceHits({ q: mentionQ, list: [] }); }); }, 420);
+    return () => { live = false; clearTimeout(t); };
+  }, [mentionQ]); // eslint-disable-line react-hooks/exhaustive-deps
+  const withPlaces = text => { const used = placeRefs.filter(r => text.includes('📍' + r.name)); return used.length ? `${text}\n${used.map(mapsUrl).join('\n')}` : text; };
+  const mentionBox = (draft, setDraft, canAttach) => {
+    const raw = mentionOf(draft); if (raw === null) return null;
+    const q = raw.trim(); const words = fold(q).split(/\s+/).filter(Boolean);
+    const strip = () => draft.replace(/@([^@\n]{1,60})$/, '').replace(/\s+$/, '');
+    const mine = words.length ? items.filter(i => { const t = fold([i.title, i.url, i.note, i.place, i.collection].filter(Boolean).join(' ')); return words.every(w => t.includes(w)); }).slice(0, 3) : [];
+    const hits = placeHits.q === q ? placeHits.list : null;
+    const pickItem = i => { if (canAttach) { setAnsItems(v => (v.includes(i.id) ? v : [...v, i.id])); setDraft(strip()); } else setDraft(`${strip()}${strip() ? ' ' : ''}${i.title}${i.url ? ` ${i.url}` : ''} `); };
+    const pickPlace = pl => { setPlaceRefs(v => [...v.filter(x => x.name !== pl.name), pl]); setDraft(`${strip()}${strip() ? ' ' : ''}📍${pl.name} `); };
+    return <div className="mentionBox" role="listbox" aria-label="Suggerimenti per @">
+      {mine.length > 0 && <><small className="mbHead">Le tue scoperte</small>{mine.map(i => <button key={i.id} type="button" role="option" aria-selected="false" className="mbRow" onClick={() => pickItem(i)}><span className="mbIcon" aria-hidden="true">{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : i.url ? <Link2 size={16} /> : <PenLine size={16} />}</span><span className="mbText"><strong>{i.title}</strong><small>{i.collection || (i.url ? hostOf(i.url) : 'Nota')}</small></span></button>)}</>}
+      <small className="mbHead">Posti</small>
+      {q.length < 3 ? <p className="mbNote">Scrivi il nome del posto e la città, es. @Firuz Milano</p>
+        : !hits ? <p className="mbNote mbWait">Cerco «{q}»…</p>
+        : hits.length ? hits.map(pl => <button key={pl.name + pl.address} type="button" role="option" aria-selected="false" className="mbRow" aria-label={`${pl.name}${pl.address ? `, ${pl.address}` : ''}`} onClick={() => pickPlace(pl)}><span className="mbIcon pin" aria-hidden="true"><MapPin size={17} /></span><span className="mbText"><strong>{pl.name}</strong><small>{[pl.kind, pl.address].filter(Boolean).join(' · ')}</small></span></button>)
+        : <p className="mbNote">Non lo trovo sulla mappa libera: puoi mandarlo comunque.</p>}
+      {/* Always a way through: the words as they are, opened in the maps app by whoever taps them. */}
+      {q.length >= 3 && hits && <button type="button" role="option" aria-selected="false" className="mbRow mbAny" aria-label={`Manda «${q}» come posto`} onClick={() => pickPlace({ name: q, address: '' })}><span className="mbIcon" aria-hidden="true"><Search size={16} /></span><span className="mbText"><strong>«{q}»</strong><small>Manda come posto, si apre nelle mappe</small></span></button>}
+    </div>;
+  };
+  const linkify = txt => txt.split(/(https?:\/\/[^\s]+)/g).map((part, k, all) => {
+    if (!/^https?:\/\//.test(part) || !safeUrl(part)) return /^\s+$/.test(part) && all[k + 1]?.startsWith(MAPS) ? null : part;
+    if (part.startsWith(MAPS)) {
+      let q = ''; try { q = new URL(part).searchParams.get('query') || ''; } catch { /* keep the link */ }
+      const [name, ...rest] = q.split(', ');
+      return <a key={k} className="placeChip" href={part} target="_blank" rel="noopener noreferrer" aria-label={`${name}: apri nelle mappe`}><span className="pcPin" aria-hidden="true"><MapPin size={17} /></span><span className="pcText"><strong>{name}</strong>{rest.length > 0 && <small>{rest.join(', ')}</small>}</span><span className="pcGo" aria-hidden="true">Mappe <ArrowUpRight size={13} /></span></a>;
+    }
+    return <a key={k} href={part} target="_blank" rel="noopener noreferrer">{part}</a>;
+  });
   const profOf2 = (wd, id) => wd?.members.find(m => m.user_id === id)?.profile;
   const reloadWorld = useCallback(async (id) => setWorldData(await api.loadWorld(id)), [api]);
   // Money and days for the plan of a space.
@@ -1453,7 +1495,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     setSpacePlan(v => v && { ...v, availability: [...v.availability.filter(a => !(a.day === day && a.user_id === api.me)), ...(next ? [{ user_id: api.me, day, state: next }] : [])] });
     try { await api.setSpaceAvailability(worldId, [day], next); } catch (e) { toast(friendlyError(e)); refreshSpace(); }
   };
-  const sendGroup = target => { const text = groupDraft.trim(); if (!text) return; setGroupDraft(''); deliver({ id: `tmp-g-${Date.now()}`, ...target, body: text, at: new Date().toISOString() }); };
+  const sendGroup = target => { const text = groupDraft.trim(); if (!text) return; setGroupDraft(''); const body = withPlaces(text); setPlaceRefs([]); deliver({ id: `tmp-g-${Date.now()}`, ...target, body, at: new Date().toISOString() }); };
   useEffect(() => {
     const pngs = (worldData?.items || []).filter(i => i.file_kind === 'png' && !fileUrls[i.file_path]);
     if (!pngs.length) return undefined;
@@ -2124,6 +2166,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 </div>];
               })}
               <div className="chatComposer">
+                {mentionBox(groupDraft, setGroupDraft, false)}
                 {rec ? <div className="recBar" role="group" aria-label="Registrazione del messaggio vocale">
                   <button type="button" className="recCancel" aria-label="Annulla il messaggio vocale" onClick={() => stopRec(false)}><Trash2 size={19} /></button>
                   <span className="recDot" aria-hidden="true" /><span className="recTime">{fmtSecs(rec.now - rec.start)}</span>
@@ -2383,6 +2426,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         })}
         {chatsReady && !all.length && <div className="chatEmpty"><p>Inizia la conversazione con {first}: una scoperta, un consiglio o due parole.</p><div className="ceActions"><button type="button" className="pill small outline" onClick={() => { setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={15} /> Una scoperta</button><button type="button" className="pill small outline" onClick={() => { setChatAsk(true); setAskWhat(''); }}><Lightbulb size={15} /> Un consiglio</button><button type="button" className="pill small outline" onClick={() => document.querySelector('.chatBar textarea')?.focus()}><PenLine size={15} /> Due parole</button></div></div>}
         <div className="chatComposer">
+          {mentionBox(ansDraft, setAnsDraft, true)}
           {ansItems.length > 0 && <div className="chatTray">{ansItems.map(id => { const i = items.find(x => x.id === id); return i && <span key={id} className="trayChip">{thumb(i)}<span className="trayT">{i.title}</span><button type="button" aria-label={`Togli ${i.title}`} onClick={() => setAnsItems(v => v.filter(x => x !== id))}><X size={12} /></button></span>; })}</div>}
           {ansItems.length > 0 && open && <button type="button" className={'replyTo' + (reply ? ' on' : '')} aria-pressed={!!reply} onClick={() => setReplyAsk(reply ? null : open.id)}><Lightbulb size={13} /> {reply ? `Risposta a «${reply.title}»` : `Rispondi a «${open.title}»`}</button>}
           {chatAsk && <div className="askInChat">

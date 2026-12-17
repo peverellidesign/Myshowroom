@@ -420,6 +420,50 @@ export async function handlePlace(req, res) {
   }
 }
 
+// ---- @ in chat: GET /api/places?q=Firuz Milano -> [{ name, address, kind }] ----
+// What you type after @ becomes a search for real places (OpenStreetMap). Only the
+// words you typed go out, from our server; nothing about you, nothing stored here.
+const KINDS = { restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', pub: 'Pub', fast_food: 'Street food', ice_cream: 'Gelateria', bakery: 'Panetteria', pastry: 'Pasticceria', hotel: 'Hotel', hostel: 'Ostello', guest_house: 'B&B', museum: 'Museo', gallery: 'Galleria', attraction: 'Da vedere', viewpoint: 'Panorama', park: 'Parco', beach: 'Spiaggia', theatre: 'Teatro', cinema: 'Cinema', nightclub: 'Locale', wine: 'Enoteca', marketplace: 'Mercato', books: 'Libreria', clothes: 'Negozio', place_of_worship: 'Chiesa', castle: 'Castello', monument: 'Monumento', city: 'Città', town: 'Città', village: 'Paese' };
+const placesCache = new Map();
+const placesHits = new Map();
+export async function searchPlaces(text) {
+  const key = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+  if (key.length < 3) return [];
+  if (placesCache.has(key)) return placesCache.get(key);
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const q = `?format=jsonv2&limit=6&addressdetails=1&accept-language=it&q=${encodeURIComponent(key)}`;
+  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('geocoder');
+  const list = await res.json();
+  const out = (Array.isArray(list) ? list : []).map(h => {
+    const a = h.address || {};
+    const name = String(h.name || String(h.display_name || '').split(',')[0] || '').trim();
+    const street = [a.road || a.pedestrian || a.square, a.house_number].filter(Boolean).join(' ');
+    const city = a.city || a.town || a.village || a.municipality || '';
+    const address = [street, city].filter(Boolean).join(', ') || [a.state, a.country].filter(Boolean).join(', ');
+    return { name: name.slice(0, 80), address: address.slice(0, 120), kind: KINDS[h.type] || '' };
+  }).filter((p, i, all) => p.name && all.findIndex(o => o.name === p.name && o.address === p.address) === i);
+  if (placesCache.size > 3000) placesCache.clear();
+  placesCache.set(key, out);
+  return out;
+}
+export async function handlePlaces(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (placesHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placesHits.set(userId, list);
+    if (list.length > 90) return json(res, 429, { error: 'rate_limited' });
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    if (q.trim().length < 3 || q.length > 80) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await searchPlaces(q) });
+  } catch {
+    return json(res, 502, { error: 'geocoder_unavailable' });
+  }
+}
+
 // ---- shared with digest.mjs -------------------------------------------------
 export async function userFromRequest(req) {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');

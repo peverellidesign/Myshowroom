@@ -569,6 +569,13 @@ export function createRemoteApi(user) {
       try { localStorage.setItem(key, JSON.stringify(c)); } catch { /* no storage */ }
       return c;
     },
+    // @ in chat: real places for what you typed.
+    async searchPlaces(q) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) return [];
+      return (await res.json()).places || [];
+    },
     async whereAmI() {
       if (!navigator.geolocation) throw new Error('geo_unavailable');
       const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));

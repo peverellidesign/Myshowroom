@@ -4216,3 +4216,27 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .nsTile.lavoro .nsText small{color:#6e6e73}
 .nsText strong{font-size:17px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em}
 .nsText em{font-style:normal;font-size:13px;color:#6e6e73}
+
+/* @ in chat: suggestions above the composer, a place card in the message */
+.mentionBox{margin:0 0 8px;padding:6px;border-radius:20px;background:#fff;box-shadow:0 18px 40px -18px rgba(20,30,60,.35),0 0 0 1px rgba(29,29,31,.06);max-height:min(46vh,340px);overflow-y:auto;animation:mbIn .22s cubic-bezier(.2,.8,.2,1) both}
+@keyframes mbIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.mbHead{display:block;padding:8px 10px 4px;font-size:12px;font-weight:600;color:#8e8e93}
+.mbRow{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:14px;background:none;text-align:left;font:inherit;cursor:pointer}
+.mbRow:hover,.mbRow:focus-visible{background:#f4f5f7}
+.mbRow:active{background:var(--accent-soft)}
+.mbIcon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;overflow:hidden;background:#f1f2f5;color:#6e6e73}
+.mbIcon img{width:100%;height:100%;object-fit:cover}
+.mbIcon.pin{background:var(--accent-soft);color:var(--accent)}
+.mbText{min-width:0;display:flex;flex-direction:column}
+.mbText strong{font-size:15px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbText small{font-size:12.5px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbNote{margin:0;padding:6px 10px 10px;font-size:13.5px;color:#8e8e93}
+.mbWait{animation:mbPulse 1.2s ease-in-out infinite}
+@keyframes mbPulse{50%{opacity:.45}}
+.bubble .placeChip{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:9px 10px 9px 9px;min-width:220px;max-width:100%;border-radius:16px;background:#fff;color:#1d1d1f;text-decoration:none;box-shadow:0 0 0 1px rgba(29,29,31,.07)}
+.msg.me .bubble .placeChip{background:rgba(255,255,255,.96)}
+.pcPin{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--accent-soft);color:var(--accent)}
+.pcText{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.25}
+.pcText strong{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcText small{font-size:12px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcGo{flex:none;display:inline-flex;align-items:center;gap:2px;font-size:12.5px;font-weight:600;color:var(--accent)}
