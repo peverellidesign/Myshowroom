@@ -35,7 +35,33 @@ const Dots = React.memo(function Dots({ list, r, pins, area }) {
   }
   return <g className="fmDots">{out}</g>;
 });
+// Where it is night right now: the sun's position from the clock, then the line where it
+// sits `depth` degrees under the horizon. Three bands give the twilight a soft edge.
+const R = Math.PI / 180;
+function nightPath(date, depth) {
+  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
+  const day = (date - start) / 864e5;
+  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + day) / 365) * R;
+  const hours = date.getUTCHours() + date.getUTCMinutes() / 60;
+  const sunLon = -15 * (hours - 12);
+  const C = Math.sin(-depth * R);
+  const pts = [];
+  for (let lon = -180; lon <= 180; lon += 3) {
+    const H = (lon - sunLon) * R;
+    const A = Math.sin(decl), B = Math.cos(decl) * Math.cos(H);
+    const rr = Math.hypot(A, B) || 1e-9; const d = Math.atan2(B, A);
+    const as = Math.asin(Math.max(-1, Math.min(1, C / rr)));
+    let lat = [as - d, Math.PI - as - d].map(x => Math.atan2(Math.sin(x), Math.cos(x))).find(x => Math.abs(x) <= Math.PI / 2);
+    if (lat === undefined) lat = decl > 0 ? -Math.PI / 2 : Math.PI / 2;
+    pts.push(project(lon, lat / R));
+  }
+  const pole = decl > 0 ? -90 : 90;
+  pts.push(project(180, pole), project(-180, pole));
+  return 'M' + pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L') + 'Z';
+}
 const WORLD = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+// The outline of the map itself (83°N to 57°S), so the night never spills past the edge of the world.
+const EDGE = (() => { const l = []; for (let lat = 83; lat >= -57; lat -= 2) l.push(project(-180, lat)); for (let lat = -57; lat <= 83; lat += 2) l.push(project(180, lat)); return 'M' + l.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L') + 'Z'; })();
 const MIN_W = 18;
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -68,11 +94,15 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const [size, setSize] = useState({ w: 390, h: 520 });
   const [coords, setCoords] = useState({});
   const [vb, setVb] = useState(WORLD);
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState(null); // ids of the friends in focus
+  const isSel = id => !!sel && sel.includes(id);
   const selRef = useRef(null);
   useEffect(() => { selRef.current = sel; }, [sel]);
   const [shapes, setShapes] = useState(null);
   const [hi, setHi] = useState(null);
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setClock(new Date()), 60000); return () => clearInterval(t); }, []);
+  const night = useMemo(() => [-0.8, 6, 12].map(dep => nightPath(clock, dep)), [clock]);
   useEffect(() => { let live = true; import('./lib/worldShapes.json').then(m => { if (live) setShapes(m.default || m); }).catch(() => {}); return () => { live = false; }; }, []);
   const vbRef = useRef(WORLD);
   const anim = useRef(0);
@@ -107,16 +137,42 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   }, [people, me, coords]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aspect = size.w / Math.max(1, size.h);
+
+  // Smooth on any phone: while the map moves, the browser only shifts what is already drawn
+  // (the viewBox and one transform on the portraits); React redraws a few times a second
+  // and once more when the movement ends.
+  const svgRef = useRef(null);
+  const layer = useRef(null);
+  const committed = useRef(WORLD);
+  const lastCommit = useRef(0);
+  const paintRaf = useRef(0);
+  const settle = useRef(0);
+  const commit = () => { cancelAnimationFrame(paintRaf.current); paintRaf.current = 0; clearTimeout(settle.current); lastCommit.current = performance.now(); setVb(vbRef.current); };
+  const paint = () => {
+    paintRaf.current = 0;
+    const v = vbRef.current, c = committed.current, W = frame.current?.clientWidth || size.w;
+    svgRef.current?.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+    const kv = W / v.w, sc = c.w / v.w, tx = (c.x - v.x) * kv, ty = (c.y - v.y) * kv;
+    if (layer.current) layer.current.style.transform = Math.abs(sc - 1) < 1e-4 && Math.abs(tx) < 0.05 && Math.abs(ty) < 0.05 ? '' : `translate3d(${tx}px,${ty}px,0) scale(${sc})`;
+  };
+  const live = v => {
+    vbRef.current = v;
+    if (performance.now() - lastCommit.current > 140) { commit(); return; }
+    if (!paintRaf.current) paintRaf.current = requestAnimationFrame(paint);
+    clearTimeout(settle.current); settle.current = setTimeout(commit, 150);
+  };
+  useLayoutEffect(() => { committed.current = vb; paint(); }, [vb]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moving = on => frame.current?.classList.toggle('moving', on);
+
   const fly = (target, ms = 900) => {
     cancelAnimationFrame(anim.current);
     const from = vbRef.current;
-    if (reduce || !ms) { vbRef.current = target; setVb(target); return; }
+    if (reduce || !ms) { vbRef.current = target; commit(); return; }
     const t0 = performance.now();
     const step = now => {
-      const k = ease(Math.min(1, (now - t0) / ms));
-      const v = { x: from.x + (target.x - from.x) * k, y: from.y + (target.y - from.y) * k, w: from.w + (target.w - from.w) * k, h: from.h + (target.h - from.h) * k };
-      vbRef.current = v; setVb(v);
-      if (k < 1) anim.current = requestAnimationFrame(step);
+      const t = ease(Math.min(1, (now - t0) / ms));
+      const v = { x: from.x + (target.x - from.x) * t, y: from.y + (target.y - from.y) * t, w: from.w + (target.w - from.w) * t, h: from.h + (target.h - from.h) * t };
+      if (t < 1) { live(v); anim.current = requestAnimationFrame(step); } else { vbRef.current = v; commit(); }
     };
     anim.current = requestAnimationFrame(step);
   };
@@ -149,7 +205,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const started = useRef(false);
   useEffect(() => {
     if (!size.w) return;
-    if (!started.current) { started.current = true; const w = worldBox(); vbRef.current = w; setVb(w); }
+    if (!started.current) { started.current = true; const w = worldBox(); vbRef.current = w; commit(); }
     const t = setTimeout(() => fly(allBox(), 1300), pins.length ? 450 : 0);
     return () => clearTimeout(t);
   }, [placedKey, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -168,7 +224,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     x = Math.min(MAP_W - w + mx, Math.max(-mx, x)); y = Math.min(MAP_H - h + my, Math.max(-my, y));
     return { x, y, w, h };
   };
-  const setView = v => { const c = clampView(v); vbRef.current = c; setVb(c); };
+  const setView = v => live(clampView(v));
   const zoomAt = (factor, px, py) => {
     const v = vbRef.current; const kk = size.w / v.w;
     const mx = v.x + px / kk, my = v.y + py / kk;
@@ -180,6 +236,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const local = e => { const r = frame.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = e => {
     cancelAnimationFrame(anim.current);
+    moving(true);
     pts.current.set(e.pointerId, local(e));
     gest.current.moved = false; gest.current.vel = [0, 0]; gest.current.t = performance.now();
     if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; gest.current.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; }
@@ -207,20 +264,26 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     const p = pts.current.get(e.pointerId);
     pts.current.delete(e.pointerId);
     if (pts.current.size < 2) gest.current.pinch = null;
-    if (gest.current.moved && pts.current.size === 0 && !reduce) {
+    if (pts.current.size > 0) return;
+    const moved = gest.current.moved;
+    if (moved && !reduce) {
       let [vx, vy] = gest.current.vel; let last = performance.now();
       const glide = now => {
         const dt = now - last; last = now; vx *= Math.pow(0.94, dt / 16); vy *= Math.pow(0.94, dt / 16);
-        if (Math.hypot(vx, vy) < 0.02) return;
+        if (Math.hypot(vx, vy) < 0.02) { moving(false); commit(); return; }
         const v = vbRef.current; const kk = size.w / v.w;
         setView({ ...v, x: v.x - vx * dt / kk, y: v.y - vy * dt / kk });
         anim.current = requestAnimationFrame(glide);
       };
       anim.current = requestAnimationFrame(glide);
-    } else if (!gest.current.moved && p && e.target === frame.current.querySelector('svg')) {
-      // double tap on the land: come closer
+      return;
+    }
+    moving(false);
+    if (moved) { commit(); return; }
+    if (p && e.target === frame.current.querySelector('svg')) {
+      // a tap on the map leaves the focus; a double tap comes closer
       const now = performance.now();
-      if (selRef.current) { setSel(null); setSpread(null); gest.current.tap = 0; return; }
+      if (selRef.current) { setSel(null); gest.current.tap = 0; return; }
       if (now - gest.current.tap < 320) { gest.current.tap = 0; const v = vbRef.current; const kk = size.w / v.w; const target = clampView({ x: v.x + p[0] / kk - v.w / 4, y: v.y + p[1] / kk - v.h / 4, w: v.w / 2, h: v.h / 2 }); fly(target, 450); }
       else gest.current.tap = now;
     }
@@ -233,24 +296,18 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const dotR = Math.min(2.6, 2.3 / Math.max(k, 0.01)); // the dots keep a fine grain when the map comes closer
   const toScreen = pt => ({ left: (pt.x - vb.x) * k, top: (pt.y - vb.y) * k });
 
-  // Neighbours share one marker until you zoom in.
-  // Friends in the same city open like a fan when you tap them.
-  const [spread, setSpread] = useState(null);
+  // Neighbours share one marker until you zoom in: a small capsule of faces, no names.
   const groups = useMemo(() => {
     const out = [];
     pins.forEach(p => {
-      const s = toScreen(p.pt);
-      const g = out.find(g => Math.hypot(g.left - s.left, g.top - s.top) < 50);
-      if (g) g.members.push(p); else out.push({ ...s, members: [p], pt: p.pt });
+      const s2 = toScreen(p.pt);
+      const g = out.find(g => Math.hypot(g.left - s2.left, g.top - s2.top) < 50);
+      if (g) g.members.push(p); else out.push({ ...s2, members: [p], pt: p.pt });
     });
-    out.forEach(g => g.members.sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0)));
-    const key = g => g.members.map(m => m.id).sort().join('-');
-    return out.flatMap(g => (g.members.length > 1 && spread && key(g) === spread.key && k > spread.k * 0.75
-      ? g.members.map((m, i) => ({ ...g, left: g.left + (i - (g.members.length - 1) / 2) * 58, members: [m], fan: true }))
-      : [{ ...g, key: key(g) }]))
-      // A name under a portrait only where it has room: labels never sit on top of each other.
-      .map((g, _, all) => ({ ...g, room: !all.some(o => o !== g && Math.abs(o.left - g.left) < 150 && o.top - g.top > -30 && o.top - g.top < 90) }));
-  }, [pins, vb, size.w, spread]); // eslint-disable-line react-hooks/exhaustive-deps
+    out.forEach(g => { g.members.sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0)); g.key = g.members.map(m => m.id).sort().join('-'); });
+    // A name under a portrait only where it has room: labels never sit on top of each other.
+    return out.map((g, _, all) => ({ ...g, room: !all.some(o => o !== g && Math.abs(o.left - g.left) < 150 && o.top - g.top > -30 && o.top - g.top < 90) }));
+  }, [pins, vb, size.w]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Far away a coarse grain, closer a finer one: the land lights up in blue around a friend.
   const fine = k > 0.95;
@@ -261,8 +318,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const areaMemo = useMemo(() => area, [areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const focus = p => {
-    if (sel === p.id) { setSel(null); fly(allBox(), 800); return; }
-    setSel(p.id);
+    if (sel && sel.length === 1 && sel[0] === p.id) { setSel(null); fly(allBox(), 800); return; }
+    setSel([p.id]);
     const kc = size.w / vbRef.current.w;
     if (p.fromPt && Math.hypot(p.pt.x - p.fromPt.x, p.pt.y - p.fromPt.y) > 4) fly(frameOn([p]), 850);
     else { const kk = Math.min(size.w / MIN_W, Math.max(kc * 2.2, size.w / 42)); const w = size.w / kk, h = size.h / kk; fly(snap({ x: p.pt.x - w / 2, y: p.pt.y - h / 2 - 34 / kk, w, h }), 850); }
@@ -271,21 +328,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   };
   const openGroup = g => {
     if (g.members.length === 1) return focus(g.members[0]);
-    const same = boxOf(g.members.map(m => m.pt));
-    if (same.w < 1.5 && same.h < 1.5) {
-      // come close enough that the fanned portraits have the city to themselves
-      const others = pins.filter(o => !g.members.includes(o)).map(o => Math.hypot(o.pt.x - g.pt.x, o.pt.y - g.pt.y)).filter(d => d > 1.5);
-      const near = others.length ? Math.min(...others) : Infinity;
-      const kk = Math.max(k, Math.min(size.w / MIN_W, Number.isFinite(near) ? (58 * g.members.length) / near : k));
-      const w = size.w / kk, h = size.h / kk;
-      setSpread({ key: g.key, k: kk });
-      fly(snap({ x: g.pt.x - w / 2, y: g.pt.y - h / 2 - 20 / kk, w, h }), 600);
-      return;
-    }
     const target = frameOn(g.members);
-    // Same city (or already as close as the map goes): fan the portraits out instead.
-    if (target.w >= vbRef.current.w * 0.85) { setSpread({ key: g.key, k }); return; }
-    fly(target, 800);
+    // Different cities that a closer look can separate: come closer.
+    if (target.w < vbRef.current.w * 0.85) { setSel(null); fly(target, 800); return; }
+    // Same city: the map is about them, and the cards below show only them.
+    const ids = g.members.map(m => m.id);
+    if (sel && sel.length === ids.length && ids.every(id => sel.includes(id))) { setSel(null); return; }
+    setSel(ids);
+    cards.current?.scrollTo?.({ left: 0, behavior: reduce ? 'auto' : 'smooth' });
   };
 
   // Trips: an arc from the departure to the arrival, and a little plane on it.
@@ -295,7 +345,12 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     const arrived = p.startsOn && p.startsOn < today();
     return { p, i, a, b, d: `M${a.x},${a.y} Q${c.x},${c.y} ${b.x},${b.y}`, arrived };
   });
-  const selPin = pins.find(p => p.id === sel);
+  const selPin = sel && pins.find(p => p.id === sel[0]);
+  // One soft light per city, however many friends are there.
+  const lit = pins.filter(p => !sel || isSel(p.id)).filter((p, i, all) => all.findIndex(o => Math.hypot(o.pt.x - p.pt.x, o.pt.y - p.pt.y) < 1.5) === i);
+  // The portraits drop in once, when the map opens; after that they just appear.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSettled(true), 1900); return () => clearTimeout(t); }, []);
   // City names for orientation: the big ones from afar, more as you come closer, never under a portrait.
   const cities = useMemo(() => {
     const max = k > 4.2 ? 3 : k > 1.9 ? 2 : k > 0.95 ? 1 : 0;
@@ -323,18 +378,20 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <button type="button" className="fmRound" aria-label={vb.w > MAP_W * 0.9 ? 'Vai sui tuoi amici' : 'Tutto il mondo'} onClick={() => (vb.w > MAP_W * 0.9 ? fly(allBox()) : fly(worldBox()))}>{vb.w > MAP_W * 0.9 ? <LocateFixed size={19} /> : <Globe size={19} />}</button>
     </div>
     <div className={'fmFrame' + (sel ? ' focus' : '')} ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowClick}>
-      <svg className="fmSvg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg ref={svgRef} className="fmSvg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <radialGradient id="fmGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           <radialGradient id="fmLandGlow"><stop offset="0" stopColor="var(--accent)" stopOpacity=".42" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
+          <clipPath id="fmEdge"><path d={EDGE} /></clipPath>
           {shapes && <clipPath id="fmClip"><path d={(hi && k > 2.4 ? hi : shapes).land} /></clipPath>}
           <linearGradient id="fmArc" x1="0" x2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".15" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".85" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".15" /></linearGradient>
         </defs>
         {shapes ? <Shapes shapes={hi && k > 2.4 ? hi : shapes} grat={shapes.grat} /> : <Dots list={fine ? FINE : DOTS} r={rBucket} pins={pins} area={areaMemo} />}
-        {pins.filter(p => !sel || p.id === sel).map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(38, 70 / k)} fill="url(#fmGlow)" />)}
-        {shapes && <g clipPath="url(#fmClip)" className="fmLit">{pins.filter(p => !sel || p.id === sel).map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(30, 46 / k)} fill="url(#fmLandGlow)" />)}</g>}
+        <g className="fmNight" clipPath="url(#fmEdge)" aria-hidden="true">{night.map((d, i) => <path key={i} d={d} />)}</g>
+        {lit.map(p => <circle key={'g' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(38, 70 / k)} fill="url(#fmGlow)" />)}
+        {shapes && <g clipPath="url(#fmClip)" className="fmLit">{lit.map(p => <circle key={'l' + p.id} cx={p.pt.x} cy={p.pt.y} r={Math.min(30, 46 / k)} fill="url(#fmLandGlow)" />)}</g>}
         {shapes && <g className="fmCities">{cities.map(c => <g key={c.name}><circle cx={c.x} cy={c.y} r={1.7 / k} /><text x={c.x + 5 / k} y={c.y + 3.6 / k} fontSize={10.5 / k}>{c.name}</text></g>)}</g>}
-        {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (t.p.id === sel ? ' on' : sel ? ' dim' : '')} style={{ '--i': t.i }}>
+        {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (isSel(t.p.id) ? ' on' : sel ? ' dim' : '')} style={{ '--i': t.i }}>
           <path className="fmTripLine" d={t.d} pathLength="1" vectorEffect="non-scaling-stroke" />
           <circle className="fmFrom" cx={t.a.x} cy={t.a.y} r={4.2 / Math.max(k, 0.3)} vectorEffect="non-scaling-stroke" />
           {!t.arrived && <g className="fmPlane">
@@ -342,25 +399,34 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
             {reduce ? <animateMotion dur="1ms" fill="freeze" keyPoints="0.5;0.5" keyTimes="0;1" rotate="auto" path={t.d} /> : <animateMotion dur={`${5 + t.i * 0.7}s`} begin="1.8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1" path={t.d} />}
           </g>}
         </g>)}
-        {selPin && <circle key={'rip' + sel} className="fmRipple" cx={selPin.pt.x} cy={selPin.pt.y} r={60} vectorEffect="non-scaling-stroke" />}
+        {selPin && <circle key={'rip' + sel.join()} className="fmRipple" cx={selPin.pt.x} cy={selPin.pt.y} r={60} vectorEffect="non-scaling-stroke" />}
       </svg>
+      <div className={'fmPins' + (settled ? ' settled' : '')} ref={layer}>
       {groups.map(g => {
         const p = g.members[0]; const many = g.members.length > 1;
-        const on = g.members.some(m => m.id === sel);
-        const names = g.members.map(m => (m.me ? 'tu' : m.first));
-        const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
-        return <button key={g.members.map(m => m.id).join('-')} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (on ? ' on' : sel ? ' dim' : '') + (many ? ' many' : '') + (g.fan ? ' fan' : '')}
+        const on = g.members.some(m => isSel(m.id));
+        if (many) {
+          const names = g.members.map(m => (m.me ? 'tu' : m.first));
+          const who = `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+          const samePlace = g.members.every(m => m.place === p.place);
+          const shown = g.members.slice(0, 3); const more = g.members.length - shown.length;
+          return <button key={g.key} type="button" className={'fmGroup' + (on ? ' on' : sel ? ' dim' : '')} style={{ left: g.left, top: g.top, '--s': scale }}
+            aria-label={`${samePlace ? `A ${p.place}` : 'Qui vicino'}: ${who}`} onClick={() => openGroup(g)}>
+            <span className="fgFaces" aria-hidden="true">{shown.map(m => <span key={m.id} className={'fgAv' + (m.me ? ' me' : '')}>{m.face}</span>)}{more > 0 && <span className="fgAv fgMore">+{more}</span>}</span>
+          </button>;
+        }
+        return <button key={g.key} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (on ? ' on' : sel ? ' dim' : '')}
           style={{ left: g.left, top: g.top, '--s': scale }}
-          aria-label={many ? `${who[0].toUpperCase()}${who.slice(1)}: tocca per vederli` : p.me ? `Tu, ${p.label}` : p.label}
+          aria-label={p.me ? `Tu, ${p.label}` : p.label}
           onClick={() => openGroup(g)}>
-          {!many && p.mode !== 'going' && <span className="fmPulse" aria-hidden="true" />}
-          {many && <span className="fmFace fmBack" aria-hidden="true">{g.members[1].face}</span>}
+          {p.mode !== 'going' && <span className="fmPulse" aria-hidden="true" />}
           <span className="fmFace" aria-hidden="true">{p.face}</span>
-          {many ? (g.members.length > 2 && <span className="fmCount" aria-hidden="true">+{g.members.length - 2}</span>) : p.mode === 'going' ? <span className="fmBadge" aria-hidden="true"><Plane size={11} /></span> : null}
+          {p.mode === 'going' && <span className="fmBadge" aria-hidden="true"><Plane size={11} /></span>}
           <span className="fmTail" aria-hidden="true" />
-          {(on || (g.room && (many || k > 1.6))) && <span className="fmLabel" style={{ '--lx': `${g.left < 0 || g.left > size.w ? 0 : Math.max(0, 96 - g.left) - Math.max(0, g.left - (size.w - 110))}px` }} aria-hidden="true">{many ? `${who[0].toUpperCase()}${who.slice(1)}` : `${p.me ? 'Tu' : p.first} · ${p.from && p.mode === 'going' ? `${p.from} → ${p.place}` : p.place}`}</span>}
+          {(on || (g.room && k > 1.6)) && <span className="fmLabel" style={{ '--lx': `${g.left < 0 || g.left > size.w ? 0 : Math.max(0, 96 - g.left) - Math.max(0, g.left - (size.w - 110))}px` }} aria-hidden="true">{`${p.me ? 'Tu' : p.first} · ${p.from && p.mode === 'going' ? `${p.from} → ${p.place}` : p.place}`}</span>}
         </button>;
       })}
+      </div>
       <div className="fmZoom" role="group" aria-label="Zoom">
         <button type="button" aria-label="Avvicina" onClick={() => { const v = vbRef.current; fly(clampView({ x: v.x + v.w / 4, y: v.y + v.h / 4, w: v.w / 2, h: v.h / 2 }), 420); }}><Plus size={18} /></button>
         <button type="button" aria-label="Allontana" onClick={() => { const v = vbRef.current; fly(clampView({ x: v.x - v.w / 2, y: v.y - v.h / 2, w: v.w * 2, h: v.h * 2 }), 420); }}><Minus size={18} /></button>
@@ -370,7 +436,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
     <div className="fmCards" ref={cards}>
-      {people.length ? people.map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel === p.id ? ' on' : '')}>
+      {people.length ? people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
         <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) focus(pin); else onOpen(p); }}>
           <span className="fmAv" aria-hidden="true">{p.face}</span>
           <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}</small></span>
