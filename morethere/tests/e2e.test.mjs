@@ -876,7 +876,17 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   // «Nuovo» opens the two doors: with friends or for work.
   await bob.getByRole('button', { name: 'Nuovo', exact: true }).click();
   await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'More of us: nuovo spazio di lavoro' }).waitFor();
-  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'Chiudi' }).click();
+  // The door already says what it's for: the wizard doesn't ask again.
+  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'More of us: nuovo spazio di lavoro' }).click();
+  await bob.getByRole('heading', { name: 'Con chi lavori?' }).waitFor();
+  await shot(bob, '09c3-new-space-who');
+  await bob.getByRole('button', { name: /^Avanti/ }).click();
+  await bob.getByRole('heading', { name: 'Come lo chiamate?' }).waitFor();
+  assert.equal(await bob.getByRole('radiogroup', { name: 'Per cosa è lo spazio' }).count(), 0);
+  await shot(bob, '09c4-new-space-name');
+  await bob.getByRole('button', { name: 'Indietro', exact: true }).first().click();
+  await bob.getByRole('button', { name: 'Annulla', exact: true }).first().click();
+  await bob.locator('.stGrid').waitFor();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Aggiunto da Alice' }).waitFor();
   await bob.getByRole('button', { name: 'Aggiungi', exact: true }).click();

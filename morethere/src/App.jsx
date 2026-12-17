@@ -307,7 +307,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Guided flows: one question at a time.
   const [meStep, setMeStep] = useState(1); const [meDone, setMeDone] = useState(false);
   const [forStep, setForStep] = useState(1); const [forStart, setForStart] = useState(1); const [forDone, setForDone] = useState(false); const [forSearch, setForSearch] = useState('');
-  const [usStep, setUsStep] = useState(1); const [worldPurpose, setWorldPurpose] = useState('svago'); const [spacesKind, setSpacesKind] = useState('all'); const [usCreating, setUsCreating] = useState(false);
+  const [usStep, setUsStep] = useState(1); const [worldPurpose, setWorldPurpose] = useState('svago'); const [kindPicked, setKindPicked] = useState(false); const [spacesKind, setSpacesKind] = useState('all'); const [usCreating, setUsCreating] = useState(false);
   const [showSpaceAdd, setShowSpaceAdd] = useState(false);
   // Adding to a shared space from outside your collection: a link, a note or a photo.
   const [spaceDraft, setSpaceDraft] = useState('');
@@ -1443,7 +1443,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const threadSeen = useRef(null);
   useEffect(() => { if (screen !== 'chat') { threadSeen.current = null; return; } const m = document.querySelector('.app>main'); if (!m) return; const first = threadSeen.current !== chatWith?.id; threadSeen.current = chatWith?.id; requestAnimationFrame(() => m.scrollTo({ top: m.scrollHeight, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); }, [screen, chatWith, threadLen]);
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
-  const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setWorldPurpose('svago'); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds', { page: memberIds.length > 0 }); };
+  const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setWorldPurpose('svago'); setKindPicked(false); setUsStep(memberIds.length ? 2 : 1); setUsCreating(memberIds.length > 0 || (loaded && !worlds.length)); setScreen('worlds', { page: memberIds.length > 0 }); };
   const openWorld = (w, opts) => { setSpaceSec(opts?.sec || 'items'); setSpaceChat(null); setSpacePlan(null); setGroupDraft(''); setPlanMonth(null); setBudgetDraft(null); setDatesDraft(null); setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
   // @ in chat: what you type after @ is looked up among your discoveries and among real places.
   const mentionQ = (mentionOf(ansDraft) ?? mentionOf(groupDraft) ?? '').trim();
@@ -1876,9 +1876,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const worldsBody = () => <>
       {!social && signInHint}
       {social && (usCreating ? <>
-        {usStep === 1 && wizard({ n: 1, total: 2, question: 'Con chi?', hint: 'Puoi scegliere più persone, oppure nessuna e invitarle dopo.', onBack: () => { setUsCreating(false); setUsStep(1); }, onNext: () => setUsStep(2), children: peoplePicker(spaceMembers, id => setSpaceMembers(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]))) })}
-        {usStep === 2 && wizard({ n: 2, total: 2, question: 'Per cosa e come lo chiamate?', hint: spaceMembers.length ? `Con ${accepted.filter(c => spaceMembers.includes(c.other.id)).map(c => nameOf(c.other)).join(', ')}. Riceveranno un invito.` : 'Per ora solo tu: potrai invitare qualcuno quando vuoi.', canNext: !!worldName.trim(), onBack: () => setUsStep(1), onNext: createWorld, nextLabel: 'Crea lo spazio', children: <>
-          <div className="purposePick" role="radiogroup" aria-label="Per cosa è lo spazio">{[['svago', 'Svago e amici', 'Viaggi, cene, uscite, idee', PartyPopper], ['lavoro', 'Lavoro', 'Progetti, clienti, riunioni', Briefcase]].map(([k, t, sub, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={'ppTile pp-' + k + (worldPurpose === k ? ' on' : '')} onClick={() => setWorldPurpose(k)}><span className="ppIcon" aria-hidden="true"><Ic size={20} /></span><strong>{t}</strong><small>{sub}</small></button>)}</div>
+        {usStep === 1 && wizard({ n: 1, total: 2, question: kindPicked && worldPurpose === 'lavoro' ? 'Con chi lavori?' : 'Con chi?', hint: 'Anche nessuno: potrai invitare dopo.', onBack: () => { setUsCreating(false); setUsStep(1); }, onNext: () => setUsStep(2), children: peoplePicker(spaceMembers, id => setSpaceMembers(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]))) })}
+        {usStep === 2 && wizard({ n: 2, total: 2, question: kindPicked ? 'Come lo chiamate?' : 'Per cosa e come lo chiamate?', hint: spaceMembers.length ? `Con ${accepted.filter(c => spaceMembers.includes(c.other.id)).map(c => nameOf(c.other)).join(', ')}. Riceveranno un invito.` : '', canNext: !!worldName.trim(), onBack: () => setUsStep(1), onNext: createWorld, nextLabel: 'Crea lo spazio', children: <>
+          {!kindPicked && <div className="purposePick" role="radiogroup" aria-label="Per cosa è lo spazio">{[['svago', 'Svago e amici', 'Viaggi, cene, uscite, idee', PartyPopper], ['lavoro', 'Lavoro', 'Progetti, clienti, riunioni', Briefcase]].map(([k, t, sub, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={'ppTile pp-' + k + (worldPurpose === k ? ' on' : '')} onClick={() => setWorldPurpose(k)}><span className="ppIcon" aria-hidden="true"><Ic size={20} /></span><strong>{t}</strong><small>{sub}</small></button>)}</div>}
           <input id="wname" aria-label="COME LO CHIAMIAMO?" placeholder={worldPurpose === 'lavoro' ? 'Il progetto, il cliente, il cantiere…' : 'Il nostro prossimo viaggio, Posti da provare…'} value={worldName} onChange={e => setWorldName(e.target.value)} />
           <div className="chips wrap suggest">{(worldPurpose === 'lavoro' ? ['Nuovo progetto', 'Cantiere', 'Clienti', 'Riunioni', 'Ricerca e riferimenti'] : ['Viaggi insieme', 'Ristoranti da provare', 'Libri da leggere', 'Idee regalo', 'Casa']).map(x => <button key={x} type="button" className={'chip ' + (worldName === x ? 'active' : '')} onClick={() => setWorldName(x)}>{x}</button>)}</div></> })}
       </> : <>
@@ -1887,7 +1887,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {!usCreating && <>{worldInvites.length > 0 && <><h2>Ti hanno invitato</h2><div className="people">{worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
       {(() => {
         // Spaces, the way Scoperte works: one bar that follows you down (Filtri · Nuovo), covers in a grid.
-        const startNew = kind => { setNewSpaceOpen(false); setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setUsStep(1); setUsCreating(true); };
+        const startNew = kind => { setNewSpaceOpen(false); setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setKindPicked(true); setUsStep(1); setUsCreating(true); };
         const doors = <div className="nsDuo">{[['svago', 'Con gli amici', 'Viaggi, cene, uscite', PartyPopper, 'More of us: nuovo spazio condiviso'], ['lavoro', 'Per lavoro', 'Progetti e clienti', Briefcase, 'More of us: nuovo spazio di lavoro']].map(([k, t, sub, Ic, aria]) =>
           <button key={k} type="button" className={'nsTile ' + k} aria-label={aria} onClick={() => startNew(k)}>
             <span className="nsTop"><span className="nsIco" aria-hidden="true"><Ic size={19} /></span><span className="nsPlus" aria-hidden="true"><Plus size={16} strokeWidth={2.6} /></span></span>
@@ -2069,10 +2069,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {parts.map(([id, label, aria, n, badge, hue]) => <button key={id} type="button" role="tab" aria-selected={circleTab === id} aria-label={aria} className={(circleTab === id ? 'on ' : '') + hue} onClick={() => pick(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
           </nav>
           <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage discoverPage' : '')} role="tabpanel">
-            <header className={'cBanner ' + hueNow}>
+            {!(circleTab === 'worlds' && usCreating) && <header className={'cBanner ' + hueNow}>
               <span className="cbText"><em>{banner.eyebrow}</em><strong>{banner.title}</strong><small>{banner.line}</small></span>
               <span className="cbArt" aria-hidden="true">{banner.art}</span>
-            </header>
+            </header>}
             {circleTab === 'friends' ? friendsBody() : circleTab === 'worlds' ? worldsBody() : giftsBody()}
           </div>
         </>;
