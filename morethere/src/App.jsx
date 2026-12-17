@@ -1888,10 +1888,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {(() => {
         // Spaces, the way Scoperte works: one bar that follows you down (Filtri · Nuovo), covers in a grid.
         const startNew = kind => { setNewSpaceOpen(false); setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setKindPicked(true); setUsStep(1); setUsCreating(true); };
-        const doors = <div className="nsDuo">{[['svago', 'Con gli amici', 'Viaggi, cene, uscite', PartyPopper, 'More of us: nuovo spazio condiviso'], ['lavoro', 'Per lavoro', 'Progetti e clienti', Briefcase, 'More of us: nuovo spazio di lavoro']].map(([k, t, sub, Ic, aria]) =>
+        const doors = <div className="nsDuo">{[['svago', 'Amici', '', PartyPopper, 'More of us: nuovo spazio condiviso'], ['lavoro', 'Lavoro', '', Briefcase, 'More of us: nuovo spazio di lavoro']].map(([k, t, sub, Ic, aria]) =>
           <button key={k} type="button" className={'nsTile ' + k} aria-label={aria} onClick={() => startNew(k)}>
             <span className="nsTop"><span className="nsIco" aria-hidden="true"><Ic size={19} /></span><span className="nsPlus" aria-hidden="true"><Plus size={16} strokeWidth={2.6} /></span></span>
-            <span className="nsText"><small>Nuovo spazio</small><strong>{t}</strong><em>{sub}</em></span>
+            <span className="nsText"><strong>{t}</strong></span>
           </button>)}</div>;
         if (!activeSpaces.length) return <>{fanEmpty(FAN_IDEAS, 'Il primo spazio è il più bello', 'Una raccolta da riempire insieme: un viaggio, una cena, un progetto di lavoro.')}{doors}</>;
         const lastOf = w => [spaceChats.last[w.id]?.created_at, w.updated_at, w.created_at].filter(Boolean).sort().pop() || '';
@@ -1938,7 +1938,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {newSpaceOpen && <div className="overlay" role="presentation" onClick={() => setNewSpaceOpen(false)}><div className="modal sheet newSpaceSheet" role="dialog" aria-modal="true" aria-label="Nuovo spazio" onClick={e => e.stopPropagation()}>
             <div className="sheetGrab" aria-hidden="true" />
             <div className="sheetHead"><h2>Nuovo spazio</h2><button className="close" aria-label="Chiudi" onClick={() => setNewSpaceOpen(false)}><X /></button></div>
-            <p className="nsLead">Una raccolta da riempire insieme. Per cosa?</p>
             {doors}
           </div></div>}
         </>;

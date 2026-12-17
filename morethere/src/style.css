@@ -4273,3 +4273,6 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .stMeta .memberStack{display:flex;flex:none}
 .stMeta .memberStack .mav{width:20px!important;height:20px!important;font-size:9px!important;margin:0 0 0 -6px!important;border:1.5px solid #fff!important;box-shadow:none!important}
 .stMeta .memberStack .mav:first-child{margin-left:0!important}
+/* Nuovo spazio: just an icon and a word */
+.nsDuo .nsTile{min-height:0!important;padding:16px!important;gap:22px!important}
+.nsDuo .nsText strong{font-size:18px!important;margin:0!important}
