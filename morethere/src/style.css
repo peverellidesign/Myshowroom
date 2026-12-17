@@ -4276,3 +4276,9 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 /* Nuovo spazio: just an icon and a word */
 .nsDuo .nsTile{min-height:0!important;padding:16px!important;gap:22px!important}
 .nsDuo .nsText strong{font-size:18px!important;margin:0!important}
+/* naming a space: the field is the answer, ideas come second */
+.wizBody input.nameField{font-size:20px!important;font-weight:600;padding:18px 16px!important;border:1.5px solid var(--accent-line)!important;background:#fff!important;color:#1d1d1f;caret-color:var(--accent)}
+.wizBody input.nameField::placeholder{color:#aeb4c2;font-weight:500}
+.wizBody input.nameField:focus{border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--accent-soft)}
+.wizBody .suggestLead{margin:18px 2px 8px;font-size:13px;color:#8e8e93}
+.wizBody .chips.suggest .chip{font-size:13.5px;padding:7px 13px;min-height:0}
