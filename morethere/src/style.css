@@ -4283,3 +4283,15 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .wizBody .suggestLead{margin:18px 2px 8px;font-size:13px;color:#8e8e93}
 .wizBody .chips.suggest .chip{font-size:13.5px;padding:7px 13px;min-height:0}
 .fmap.inline .fmTop .fmRound{pointer-events:auto}
+
+/* Amici nel mondo · the globe */
+.fmFrame{background:radial-gradient(90% 70% at 50% 45%,#f7f8fb 0%,#eef1f6 100%)!important}
+.fmSea{stroke:#d5dbe7;stroke-width:1}
+.fmShade,.fmHalo{pointer-events:none}
+.fmGrat{fill:none;stroke:#e1e6ef!important;stroke-width:.6}
+.fmShore{stroke-width:7!important}
+.fmLand{fill:#e7eaf0!important}
+.fmNight path{fill:#1e3772;fill-opacity:.045}
+.fmap .fmSvg{animation:fmGlobeIn .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fmGlobeIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fmap .fmSvg{animation:none}}
