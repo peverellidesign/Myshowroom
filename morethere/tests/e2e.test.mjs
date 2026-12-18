@@ -920,6 +920,25 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.locator('.gRow.done', { hasText: 'Sopralluogo' }).waitFor();
   await alice.getByText('1 di 2 fatte').waitFor();
   await shot(alice, '09c6b-gantt');
+  // Work Piano: deadlines in agenda, Decisioni, one budget for the project
+  await alice.getByRole('tab', { name: 'Piano' }).click();
+  await alice.locator('.agendaList .isTask', { hasText: 'Consegna tavole' }).waitFor();
+  if (await alice.getByRole('textbox', { name: 'Il tuo budget in euro' }).count()) throw new Error('per-person budget shown in a work space');
+  await alice.getByRole('textbox', { name: 'Cosa c’è da decidere?' }).fill('Fornitore delle sedie');
+  await alice.getByRole('button', { name: 'Aggiungi da decidere' }).click();
+  await toast(alice, 'Da decidere');
+  await alice.locator('.decRow.open', { hasText: 'Fornitore delle sedie' }).click();
+  const dec = alice.getByRole('dialog', { name: 'Decisione' });
+  await dec.getByLabel('Cosa avete deciso').fill('Prendiamo Kartell');
+  await dec.getByRole('button', { name: 'Segna come decisa' }).click();
+  await toast(alice, 'Decisione registrata');
+  await alice.locator('.decRow.done', { hasText: 'Prendiamo Kartell' }).waitFor();
+  await alice.getByRole('textbox', { name: 'Budget del progetto in euro' }).fill('5000');
+  await alice.locator('.pbSet').getByRole('button', { name: 'Salva' }).click();
+  await toast(alice, 'Budget del progetto salvato');
+  await alice.getByRole('button', { name: 'Cambia il budget del progetto' }).waitFor();
+  await alice.locator('.decis').scrollIntoViewIfNeeded();
+  await shot(alice, '09c6c-work-plan');
 
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();

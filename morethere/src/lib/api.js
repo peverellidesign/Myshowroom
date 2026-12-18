@@ -573,6 +573,10 @@ export function createRemoteApi(user) {
     async loadWorldTasks(worldId) { const { data, error } = await supabase.from('world_tasks').select('id, title, starts_on, ends_on, owner_id, done, created_at').eq('world_id', worldId).order('starts_on').order('created_at'); if (error) return []; return data || []; },
     async saveWorldTask(worldId, { id = null, title, startsOn, endsOn, ownerId = null, done = false }) { return must(await supabase.rpc('save_world_task', { p_world: worldId, p_id: id, p_title: title, p_starts: startsOn, p_ends: endsOn, p_owner: ownerId, p_done: done })); },
     async deleteWorldTask(id) { return must(await supabase.rpc('delete_world_task', { p_id: id })); },
+    // Decisioni of a work space: open questions and what was decided.
+    async loadWorldDecisions(worldId) { const { data, error } = await supabase.from('world_decisions').select('id, question, outcome, decided_by, decided_at, created_by, created_at').eq('world_id', worldId).order('created_at', { ascending: false }); if (error) return []; return data || []; },
+    async saveWorldDecision(worldId, { id = null, question, outcome = null, decided = false }) { return must(await supabase.rpc('save_world_decision', { p_world: worldId, p_id: id, p_question: question, p_outcome: outcome, p_decided: !!decided })); },
+    async deleteWorldDecision(id) { return must(await supabase.rpc('delete_world_decision', { p_id: id })); },
     // Scelti per te: places like the ones you save, in the city you're going to.
     async suggestPlaces(city, kinds) {
       const { data } = await supabase.auth.getSession();
@@ -673,7 +677,7 @@ export function createRemoteApi(user) {
     },
     async markSpaceChatRead(worldId) { const r = await supabase.rpc('mark_world_chat_read', { p_world: worldId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
     async loadSpacePlan(worldId) {
-      const [plan, expenses, avail, dates, props, votes, budgets] = await Promise.all([
+      const [plan, expenses, avail, dates, props, votes, budgets, decisions, tasks] = await Promise.all([
         supabase.from('world_plans').select('*').eq('world_id', worldId).maybeSingle(),
         supabase.from('world_expenses').select('*').eq('world_id', worldId).order('created_at', { ascending: false }),
         supabase.from('world_availability').select('user_id, day, state').eq('world_id', worldId),
@@ -681,8 +685,10 @@ export function createRemoteApi(user) {
         supabase.from('world_proposals').select('*').eq('world_id', worldId).order('created_at', { ascending: true }),
         supabase.from('world_votes').select('proposal_id, user_id').eq('world_id', worldId),
         supabase.from('world_budgets').select('user_id, amount_cents').eq('world_id', worldId),
+        supabase.from('world_decisions').select('id, question, outcome, decided_by, decided_at, created_by, created_at').eq('world_id', worldId).order('created_at', { ascending: false }),
+        supabase.from('world_tasks').select('id, title, starts_on, ends_on, owner_id, done').eq('world_id', worldId).order('ends_on'),
       ]);
-      return { plan: plan.data || null, expenses: expenses.data || [], availability: avail.data || [], dates: dates.data || [], proposals: props.data || [], votes: votes.data || [], budgets: budgets.data || [] };
+      return { plan: plan.data || null, expenses: expenses.data || [], availability: avail.data || [], dates: dates.data || [], proposals: props.data || [], votes: votes.data || [], budgets: budgets.data || [], decisions: decisions.data || [], tasks: tasks.data || [] };
     },
     async setSpacePlan(worldId, { title = null, multi = false, budgetCents = null, startsOn = null, endsOn = null, atTime = null, place = null }) {
       return must(await supabase.rpc('save_group_plan', { p_world: worldId, p_title: title || null, p_multi: !!multi, p_budget_cents: budgetCents, p_starts_on: startsOn || null, p_ends_on: endsOn || null, p_at_time: atTime || null, p_place: place || null }));
