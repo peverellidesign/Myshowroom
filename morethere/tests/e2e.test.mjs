@@ -1472,6 +1472,36 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.locator('.item .triedBadge').first().waitFor();
 });
 
+test('Map story: going to Kyoto, Bob sees what Alice saved there', async () => {
+  const bob = people.bob.page;
+  // Alice shares everything with Bob again (her Kyoto places are in it).
+  const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const idOf = email => users.users.find(u => u.email === email).id;
+  await admin.from('world_shares').upsert({ owner_id: idOf(people.alice.email), grantee_id: idOf(people.bob.email), scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' });
+  // Bob says he's going to Kyoto, from the map.
+  await bob.route('**/api/place**', r => r.fulfill({ json: /kyoto/i.test(r.request().url()) ? { lat: 35.01, lon: 135.77 } : { lat: 43.77, lon: 11.25 } }));
+  await bob.route('**/api/suggest**', r => r.fulfill({ json: { places: [{ name: 'Philosopher Path', kind: 'nature', label: 'Parco', address: '', lat: 35.02, lon: 135.79 }] } }));
+  await bob.goto(APP);
+  await bob.getByRole('button', { name: /^Apri le chat/ }).click();
+  await bob.getByRole('tab', { name: /^Mappa degli amici/ }).click();
+  const map = bob.getByRole('region', { name: 'Amici nel mondo' });
+  await map.locator('.fmMe').click();
+  const ws = bob.getByRole('dialog', { name: 'Dove sei o dove vai' });
+  await ws.getByRole('button', { name: 'Sto andando' }).click();
+  await ws.getByLabel('Città').fill('Kyoto');
+  await ws.getByLabel(/Da dove parti/).fill('Firenze');
+  await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
+  await map.locator('.fmMe', { hasText: 'Stai andando a Kyoto' }).waitFor();
+  await bob.waitForTimeout(2300);
+  await map.locator('.fmPin.me.hasStory').click();
+  const st = bob.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
+  for (let k = 0; k < 6 && !(await st.getByText(/^Salvato da Alice/).count()); k++) await st.getByRole('button', { name: 'Posto successivo' }).click();
+  await st.getByText(/^Salvato da Alice/).waitFor();
+  await st.getByRole('button', { name: 'Chiedi ad Alice' }).waitFor();
+  await shot(bob, '18-story-friends-saved');
+  await st.getByRole('button', { name: 'Chiudi' }).click();
+});
+
 test('Segnala e blocca: a message from a friend, reported and blocked in one go, then unblocked', async () => {
   const page = people.carol.page;
   const idOf = async email => { const { data } = await admin.auth.admin.listUsers({ perPage: 1000 }); return data.users.find(u => u.email === email).id; };

@@ -691,6 +691,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const enrichLink = async (item) => {
     const url = safeUrl(item.url || '');
     if (!url || enrichingIds.current.has(item.id)) return false;
+    // A place on Google Maps: its preview is a generic map of the world, not the place.
+    if (/^https:\/\/(www\.)?google\.[a-z.]+\/maps\//.test(url)) return false;
     enrichingIds.current.add(item.id);
     try {
       try { const t = JSON.parse(localStorage.getItem('mt_enriched') || '[]'); if (!t.includes(item.id)) localStorage.setItem('mt_enriched', JSON.stringify([...t, item.id].slice(-500))); } catch { /* ignore */ }
@@ -1290,7 +1292,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   useEffect(() => {
     if (!mapShown || !social) return undefined;
     let alive = true;
-    accepted.map(c => c.other).filter(p => whereOf(p.id) && !mapWorlds[p.id]).forEach(p => api.loadFriendWorld(p.id)
+    accepted.map(c => c.other).filter(p => !mapWorlds[p.id]).forEach(p => api.loadFriendWorld(p.id)
       .then(d => alive && setMapWorlds(m => ({ ...m, [p.id]: { items: d?.items || [], share: d?.share || null } })))
       .catch(() => alive && setMapWorlds(m => ({ ...m, [p.id]: { items: [], share: null } }))));
     return () => { alive = false; };
@@ -1744,10 +1746,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     if (x.id !== 'me') { if (list.length) setStory({ p: x.p, me: false, first: x.first, face: x.face, city: x.place, list, share, i: 0 }); return; }
     // Yours: what you saved there, then places chosen for you, like the ones you love.
     const city = x.place; const taste = tasteOf(items);
-    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: [...list, { id: 'sg-wait', wait: true }], share: null, i: 0 });
+    // What your friends saved there (only what they share with you), with their face on it.
+    const mine = new Set(list.map(i => fold(i.title)));
+    const fromFriends = accepted.map(c => c.other).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null })))
+      .filter(i => { const k = fold(i.title); if (mine.has(k)) return false; mine.add(k); return true; });
+    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: [...list, ...fromFriends, { id: 'sg-wait', wait: true }], share: null, i: 0 });
     (api.suggestPlaces ? api.suggestPlaces(city, taste.kinds) : Promise.resolve([])).catch(() => []).then(found => setStory(st => {
       if (!st || !st.me || st.city !== city) return st;
-      const saved = new Set(items.map(i => fold(i.title)));
+      const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
       const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }),
         why: `Ti piacciono ${TASTE_WHY[pl.kind] || 'posti così'}${taste.example[pl.kind] ? `, come «${taste.example[pl.kind]}»` : ''}` }));
       const rest = st.list.filter(i => !i.wait);
@@ -1776,7 +1782,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           : it.none ? <div className="stText"><h2>Per ora niente da proporti a {story.city}</h2><p>Salva qualche posto che ami: impariamo i tuoi gusti da lì.</p></div>
           : it.suggest ? <div className="stText"><em>Scelto per te · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
           : <div className="stText">
-          {it.collection && <em>{it.collection}</em>}
+          {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>Salvato da {firstName(it.by)}</em> : it.collection && <em>{it.collection}</em>}
           <h2>{it.title}</h2>
           {it.note && <p>{it.note}</p>}
           {it.url && <small>{hostOf(it.url)}</small>}
@@ -1790,6 +1796,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           const r = await run(() => api.addItem({ title: it.title, url: it.url, note: [`${it.label} a ${story.city}`, it.address].filter(Boolean).join(' · '), category: 'Luoghi', collection_id: collectionId('Viaggi') || collectionId('Idee') }), 'Salvato nelle tue scoperte');
           if (r) { refreshArchive(); setStory(st => st && { ...st, list: st.list.map(x => (x.id === it.id ? { ...x, saved: true } : x)) }); }
         }}>{it.saved ? <><Check size={17} aria-hidden="true" /> Salvato</> : <><Plus size={17} aria-hidden="true" /> Salva</>}</button>}
+        {it.by && it.byShare?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem({ ...it, id: it.src }, collectionId('Viaggi') || collectionId('Idee')), 'Salvato nelle tue scoperte'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {it.by && <button type="button" className="stAct main" onClick={() => { const p = it.by; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Chiedi {/^[aeiou]/i.test(firstName(it.by)) ? 'ad' : 'a'} {firstName(it.by)}</button>}
         {!story.me && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {!story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
       </footer>

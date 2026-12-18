@@ -4344,3 +4344,9 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .stSpin{display:block;width:30px;height:30px;margin-bottom:16px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:stSpin .9s linear infinite}
 @keyframes stSpin{to{transform:rotate(360deg)}}
 .stAct.done{background:rgba(255,255,255,.85)}
+.stText em.stBy{display:inline-flex;align-items:center;gap:7px;padding:3px 11px 3px 3px}
+.stByFace{width:22px;height:22px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e9edf6;color:#1e3772;font-size:11px;font-weight:700}
+.stByFace img{width:100%;height:100%;object-fit:cover}
+.stByFace{position:relative;flex:none;width:22px!important;height:22px!important}
+.stByFace>*{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:50%;object-fit:cover}
+.stAct{white-space:nowrap;padding:0 14px;font-size:14.5px}
