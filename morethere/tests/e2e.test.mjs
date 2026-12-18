@@ -747,12 +747,24 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
   await map.locator('.fmMe', { hasText: 'Stai andando a Kyoto' }).waitFor();
   // Her own saved places in Kyoto: a ring on her portrait, and a story when she taps it.
+  let suggestUrl = '';
+  await alice.route('**/api/suggest**', r => { suggestUrl = r.request().url(); r.fulfill({ json: { places: [{ name: 'Kyoto Tower', kind: 'view', label: 'Panorama', address: 'Shimogyo', lat: 34.97, lon: 135.77 }, { name: 'Kaikado Café', kind: 'cafe', label: 'Caffè', address: '', lat: 35, lon: 135.76 }] } }); });
   await map.locator('.fmPin.me.hasStory').waitFor();
   await alice.waitForTimeout(2300);
   await map.locator('.fmPin.me.hasStory').click();
   const st = alice.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
   await st.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
   await shot(alice, '09c5a-map-story');
+  // After her own places: places chosen for her in Kyoto, like the ones she saves (sunsets → views).
+  const kinds = new URL(suggestUrl).searchParams.get('kinds').split(',');
+  assert.ok(kinds.includes('view'), 'a sunset she saved says she likes views: ' + kinds);
+  for (let k = 0; k < 4 && !(await st.getByText(/^Scelto per te/).count()); k++) await st.getByRole('button', { name: 'Posto successivo' }).click();
+  await st.getByRole('heading', { name: 'Kyoto Tower' }).waitFor();
+  await st.getByText(/Ti piacciono i panorami, come «Tramonto a Kyoto»/).waitFor();
+  await shot(alice, '09c5a2-map-for-you');
+  await st.getByRole('button', { name: 'Salva' }).click();
+  await toast(alice, 'Salvato nelle tue scoperte');
+  await st.getByRole('button', { name: 'Salvato' }).waitFor();
   await st.getByRole('button', { name: 'Chiudi' }).click();
   await st.waitFor({ state: 'detached' });
   await alice.waitForTimeout(2300);

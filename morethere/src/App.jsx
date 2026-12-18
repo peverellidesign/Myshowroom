@@ -86,6 +86,33 @@ import { readLegacy, clearLegacy } from './lib/local.js';
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 const mapsUrl = pl => MAPS + encodeURIComponent([pl.name, pl.address].filter(Boolean).join(', '));
+// What you like, from the words in your own discoveries (no AI): each kind and the words that say it.
+const TASTE = {
+  restaurant: ['ristorante', 'trattoria', 'osteria', 'cucina', 'cena', 'pranzo', 'pizza', 'pizzeria', 'sushi', 'ramen', 'pasta', 'menu', 'chef', 'bistrot', 'restaurant', 'tavola', 'street food'],
+  cafe: ['caffe', 'caffetteria', 'colazione', 'brunch', 'cappuccino', 'coffee', 'cafe', 'specialty'],
+  bar: ['bar', 'cocktail', 'aperitivo', 'aperitivi', 'spritz', 'vino', 'vini', 'enoteca', 'wine', 'birra', 'pub', 'rooftop'],
+  sweets: ['gelato', 'gelateria', 'pasticceria', 'dolce', 'dolci', 'torta', 'cioccolato', 'brioche', 'cornetto', 'bakery', 'forno'],
+  museum: ['museo', 'mostra', 'arte', 'galleria', 'esposizione', 'museum', 'gallery', 'fondazione'],
+  view: ['vista', 'panorama', 'panoramico', 'tramonto', 'belvedere', 'terrazza', 'alba', 'view'],
+  nature: ['parco', 'giardino', 'lago', 'passeggiata', 'natura', 'bosco', 'sentiero', 'spiaggia', 'mare', 'trekking', 'park', 'garden'],
+  books: ['libro', 'libri', 'libreria', 'bookshop', 'lettura'],
+  market: ['mercato', 'mercatino', 'market', 'bazar', 'bazaar'],
+  sights: ['chiesa', 'duomo', 'basilica', 'castello', 'villa', 'palazzo', 'moschea', 'monumento', 'rovine', 'tempio', 'storia', 'storico'],
+  design: ['design', 'arredo', 'vintage', 'artigiano', 'artigianato', 'negozio', 'concept store', 'ceramica'],
+  hotel: ['hotel', 'albergo', 'dormire', 'b&b', 'resort'],
+};
+const TASTE_WHY = { restaurant: 'i ristoranti', cafe: 'i caffè', bar: 'i bar e i cocktail', sweets: 'i dolci', museum: "i musei e l'arte", view: 'i panorami', nature: 'i parchi e la natura', books: 'le librerie', market: 'i mercati', sights: 'i luoghi storici', design: 'il design', hotel: 'gli hotel' };
+// The kinds you save most (recent ones count a bit more), with one of your own discoveries as an example.
+const tasteOf = list => {
+  const score = {}; const example = {};
+  (list || []).forEach((i, n) => {
+    const t = ` ${fold([i.title, i.note, i.collection, i.category].join(' ')).replace(/[^a-z0-9&]+/g, ' ')} `;
+    const w = 1 + Math.max(0, 1 - n / 60);
+    Object.entries(TASTE).forEach(([k, words]) => { if (words.some(x => t.includes(` ${x} `))) { score[k] = (score[k] || 0) + w; if (!example[k]) example[k] = i.title; } });
+  });
+  const kinds = Object.keys(score).sort((a, b) => score[b] - score[a]).slice(0, 4);
+  return { kinds: kinds.length ? kinds : ['restaurant', 'cafe', 'sights'], example };
+};
 const safeUrl = (s) => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
 const readNotes = () => { try { return JSON.parse(localStorage.getItem('mt_notes')) ?? []; } catch { return []; } };
 const writeNotes = (v) => { try { localStorage.setItem('mt_notes', JSON.stringify(v)); } catch { /* ignore */ } };
@@ -241,7 +268,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [friendItemsOf, setFriendItemsOf] = useState({});
   const [mapWorlds, setMapWorlds] = useState({}); // what friends on the map share with you: { id: { items, share } }
   const [story, setStory] = useState(null); // { p, city, list, i, share }
-  const storySwipe = useRef(0);
+  const storySwipe = useRef(null);
   const [joins, setJoins] = useState([]);
   // Reactions on what is on screen (your discoveries, what friends opened to you or share with you).
   const [reactions, setReactions] = useState([]);
@@ -1712,7 +1739,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return (list || []).filter(i => re.test(fold([i.title, i.note, i.collection, decodeURIComponent(String(i.url || '').replace(/%(?![0-9a-f]{2})/gi, ''))].join(' '))));
   };
   const storyFor = (pid, city) => (pid === 'me' ? { list: placesIn(items, city), share: null } : { list: placesIn(mapWorlds[pid]?.items, city), share: mapWorlds[pid]?.share || null });
-  const openStory = x => { const { list, share } = storyFor(x.id, x.place); if (list.length) setStory({ p: x.p, me: x.id === 'me', first: x.first, face: x.face, city: x.place, list, share, i: 0 }); };
+  const openStory = x => {
+    const { list, share } = storyFor(x.id, x.place);
+    if (x.id !== 'me') { if (list.length) setStory({ p: x.p, me: false, first: x.first, face: x.face, city: x.place, list, share, i: 0 }); return; }
+    // Yours: what you saved there, then places chosen for you, like the ones you love.
+    const city = x.place; const taste = tasteOf(items);
+    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: [...list, { id: 'sg-wait', wait: true }], share: null, i: 0 });
+    (api.suggestPlaces ? api.suggestPlaces(city, taste.kinds) : Promise.resolve([])).catch(() => []).then(found => setStory(st => {
+      if (!st || !st.me || st.city !== city) return st;
+      const saved = new Set(items.map(i => fold(i.title)));
+      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }),
+        why: `Ti piacciono ${TASTE_WHY[pl.kind] || 'posti così'}${taste.example[pl.kind] ? `, come «${taste.example[pl.kind]}»` : ''}` }));
+      const rest = st.list.filter(i => !i.wait);
+      const next = rest.concat(picks.length ? picks : [{ id: 'sg-none', none: true }]);
+      return { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() };
+    }));
+  };
   // Their places in that city, one after the other, like a story: tap right for the next,
   // left for the one before, hold to pause, swipe down to close.
   const storyGo = d => setStory(st => { if (!st) return st; const i = st.i + d; if (i < 0) return { ...st, i: 0, t: Date.now() }; if (i >= st.list.length) return null; return { ...st, i, t: Date.now() }; });
@@ -1721,26 +1763,33 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} a ${story.city}`}
       onKeyDown={e => { if (e.key === 'Escape') setStory(null); if (e.key === 'ArrowRight') storyGo(1); if (e.key === 'ArrowLeft') storyGo(-1); }}
       onPointerDown={e => { storySwipe.current = e.clientY; setStory(st => st && { ...st, paused: true }); }}
-      onPointerUp={e => { setStory(st => st && { ...st, paused: false }); if (e.clientY - storySwipe.current > 90) setStory(null); }}>
-      <div className="stBars" aria-hidden="true">{story.list.map((x, k) => <i key={x.id} className={k < story.i ? 'done' : ''}>{k === story.i && <b key={story.t || 0} onAnimationEnd={() => storyGo(1)} />}</i>)}</div>
+      onPointerUp={e => { const from = storySwipe.current; storySwipe.current = null; setStory(st => st && { ...st, paused: false }); if (from != null && e.clientY - from > 90) setStory(null); }}>
+      <div className="stBars" aria-hidden="true">{story.list.map((x, k) => <i key={x.id} className={k < story.i ? 'done' : ''}>{k === story.i && !x.wait && !(x.none && k === story.list.length - 1) && <b key={story.t || 0} onAnimationEnd={() => storyGo(1)} />}</i>)}</div>
       <header className="stHead">
         <span className="stFace" aria-hidden="true">{story.face}</span>
-        <span className="stWho"><strong>{story.me ? 'I tuoi posti' : story.first}</strong><small>a {story.city} · {story.i + 1} di {story.list.length}</small></span>
+        <span className="stWho"><strong>{story.me ? 'I tuoi posti' : story.first}</strong><small>a {story.city}{it.wait ? '' : ` · ${story.i + 1} di ${story.list.length}`}</small></span>
         <button type="button" className="stClose" aria-label="Chiudi" autoFocus onClick={() => setStory(null)}><X size={22} /></button>
       </header>
-      <div key={it.id} className={'stSlide' + (img ? ' photo' : ' ideaArt' + tintOf(it.title))}>
+      <div key={it.id} className={'stSlide' + (img ? ' photo' : ' ideaArt' + tintOf(it.title || story.city)) + (it.suggest || it.wait || it.none ? ' forYou' : '')}>
         {img && <img src={img} alt="" />}
-        <div className="stText">
+        {it.wait ? <div className="stText"><span className="stSpin" aria-hidden="true" /><h2>Cerco posti per te a {story.city}</h2><p>Come quelli che salvi tu.</p></div>
+          : it.none ? <div className="stText"><h2>Per ora niente da proporti a {story.city}</h2><p>Salva qualche posto che ami: impariamo i tuoi gusti da lì.</p></div>
+          : it.suggest ? <div className="stText"><em>Scelto per te · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
+          : <div className="stText">
           {it.collection && <em>{it.collection}</em>}
           <h2>{it.title}</h2>
           {it.note && <p>{it.note}</p>}
           {it.url && <small>{hostOf(it.url)}</small>}
-        </div>
+        </div>}
       </div>
       <button type="button" className="stTap prev" aria-label="Posto precedente" onClick={() => storyGo(-1)} />
       <button type="button" className="stTap next" aria-label="Posto successivo" onClick={() => storyGo(1)} />
       <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
-        {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> Apri</a>}
+        {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> {it.suggest ? 'Mappa' : 'Apri'}</a>}
+        {it.suggest && <button type="button" className={'stAct main' + (it.saved ? ' done' : '')} disabled={busy || it.saved} onClick={async () => {
+          const r = await run(() => api.addItem({ title: it.title, url: it.url, note: [`${it.label} a ${story.city}`, it.address].filter(Boolean).join(' · '), category: 'Luoghi', collection_id: collectionId('Viaggi') || collectionId('Idee') }), 'Salvato nelle tue scoperte');
+          if (r) { refreshArchive(); setStory(st => st && { ...st, list: st.list.map(x => (x.id === it.id ? { ...x, saved: true } : x)) }); }
+        }}>{it.saved ? <><Check size={17} aria-hidden="true" /> Salvato</> : <><Plus size={17} aria-hidden="true" /> Salva</>}</button>}
         {!story.me && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {!story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
       </footer>
@@ -1751,7 +1800,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap inline={inline} onExpand={() => setMapOpen(true)} storyCount={x => storyFor(x.id, x.place).list.length} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <FriendMap inline={inline} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;

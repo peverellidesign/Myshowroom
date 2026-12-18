@@ -569,6 +569,13 @@ export function createRemoteApi(user) {
       try { localStorage.setItem(key, JSON.stringify(c)); } catch { /* no storage */ }
       return c;
     },
+    // Scelti per te: places like the ones you save, in the city you're going to.
+    async suggestPlaces(city, kinds) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}&kinds=${encodeURIComponent(kinds.join(','))}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) throw new Error('suggest_unavailable');
+      return (await res.json()).places || [];
+    },
     // @ in chat: real places for what you typed.
     async searchPlaces(q) {
       const { data } = await supabase.auth.getSession();

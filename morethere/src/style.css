@@ -4339,3 +4339,8 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 @media (prefers-reduced-motion:reduce){.story,.stSlide{animation:none}.stBars b{animation-duration:12s}}
 .story .stHead{background:none!important;box-shadow:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;margin:0!important;height:auto!important;min-height:0!important}
 .story .stHead::before,.story .stHead::after{display:none!important}
+.stSlide.forYou.ideaArt{background:radial-gradient(120% 80% at 20% 10%,#3c62b8 0%,#2b4c9b 45%,#1e3772 100%)}
+.stSlide.forYou::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.05) 0 1px,transparent 1px 44px);pointer-events:none}
+.stSpin{display:block;width:30px;height:30px;margin-bottom:16px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:stSpin .9s linear infinite}
+@keyframes stSpin{to{transform:rotate(360deg)}}
+.stAct.done{background:rgba(255,255,255,.85)}

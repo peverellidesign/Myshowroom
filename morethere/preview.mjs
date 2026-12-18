@@ -464,6 +464,90 @@ export async function handlePlaces(req, res) {
   }
 }
 
+// ---- Scelti per te: GET /api/suggest?city=Istanbul&kinds=cafe,museum -> { places } ----
+// The kinds of places you like (worked out on your phone from your own discoveries:
+// no AI) become a search for real places in the city you're going to (OpenStreetMap).
+// Only the city name and the kinds go out; ranked here with simple rules of ours.
+export const SUGGEST_KINDS = {
+  restaurant: { osm: ['[amenity=restaurant]'], phrase: 'restaurant', label: 'Ristorante' },
+  cafe: { osm: ['[amenity=cafe]'], phrase: 'cafe', label: 'Caffè' },
+  bar: { osm: ['[amenity~"^(bar|pub)$"]'], phrase: 'bar', label: 'Bar' },
+  sweets: { osm: ['[amenity=ice_cream]', '[shop~"^(pastry|confectionery)$"]'], phrase: 'pastry shop', label: 'Dolci' },
+  museum: { osm: ['[tourism~"^(museum|gallery)$"]'], phrase: 'museum', label: 'Museo' },
+  view: { osm: ['[tourism=viewpoint]'], phrase: 'viewpoint', label: 'Panorama' },
+  nature: { osm: ['[leisure~"^(park|garden)$"]'], phrase: 'park', label: 'Parco' },
+  books: { osm: ['[shop=books]'], phrase: 'bookshop', label: 'Libreria' },
+  market: { osm: ['[amenity=marketplace]'], phrase: 'market', label: 'Mercato' },
+  sights: { osm: ['[tourism=attraction]', '[historic~"^(castle|monument|palace|fort|archaeological_site)$"]'], phrase: 'attraction', label: 'Da vedere' },
+  design: { osm: ['[shop~"^(interior_decoration|furniture|art|second_hand)$"]'], phrase: 'design shop', label: 'Design' },
+  hotel: { osm: ['[tourism=hotel]'], phrase: 'hotel', label: 'Hotel' },
+};
+const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const suggestCache = new Map();
+const suggestHits = new Map();
+const distM = (a, b) => { const R = 6371000, t = Math.PI / 180; const x = (b.lon - a.lon) * t * Math.cos((a.lat + b.lat) / 2 * t), y = (b.lat - a.lat) * t; return Math.hypot(x, y) * R; };
+const rankOf = (tags, d, radius) => (tags.wikidata ? 3 : 0) + (tags.wikipedia ? 1 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.4 : 0) + Math.max(0, 1 - d / radius);
+const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
+async function overpassFor(center, kinds, radius) {
+  const parts = kinds.map((k, i) => `(${SUGGEST_KINDS[k].osm.map(f => `nwr${f}["name"](around:${radius},${center.lat},${center.lon});`).join('')})->.k${i};.k${i} out center tags 120;`).join('');
+  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:20];${parts}`), signal: AbortSignal.timeout(22000) });
+  if (!res.ok) throw new Error('overpass');
+  const els = (await res.json()).elements || [];
+  const kindOf = t => kinds.find(k => SUGGEST_KINDS[k].osm.some(f => { const m = f.match(/^\[(\w+)(=|~)"?([^"\]]+)"?\]$/); return m && t[m[1]] && (m[2] === '=' ? t[m[1]] === m[3] : new RegExp(m[3]).test(t[m[1]])); }));
+  return els.map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; const kind = kindOf(t); if (!kind || !t.name || lat == null) return null;
+    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, score: rankOf(t, distM(center, { lat, lon }), radius) }; }).filter(Boolean);
+}
+async function nominatimFor(city, kinds) {
+  const out = [];
+  for (const k of kinds.slice(0, 3)) {
+    const wait = lastGeocode + 1100 - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastGeocode = Date.now();
+    const q = `?format=jsonv2&limit=12&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
+    const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) continue;
+    for (const h of await res.json()) { const t = h.extratags || {}; const a = h.address || {}; const name = String(h.name || '').trim(); if (!name) continue;
+      out.push({ name: name.slice(0, 80), kind: k, address: [[a.road, a.house_number].filter(Boolean).join(' '), a.suburb].filter(Boolean).join(', ').slice(0, 120), lat: Number(h.lat), lon: Number(h.lon), score: (t.wikidata ? 3 : 0) + (t.website ? 1 : 0) + Number(h.importance || 0) }); }
+  }
+  return out;
+}
+export async function suggestPlaces(city, kinds) {
+  const key = `${city.trim().toLowerCase()}|${kinds.join(',')}`;
+  const hit = suggestCache.get(key);
+  if (hit && hit.at > Date.now() - 86_400_000) return hit.places;
+  const center = await coordsOf(city);
+  if (!center) return [];
+  let found = [];
+  try { found = await overpassFor(center, kinds, 6000); } catch { found = []; }
+  if (found.length < 4) { try { found = found.concat(await nominatimFor(city, kinds)); } catch { /* keep what we have */ } }
+  // The best of each kind, taking turns, so the list mixes what you like; one place per name.
+  const byKind = kinds.map(k => found.filter(p => p.kind === k).sort((a, b) => b.score - a.score));
+  const places = []; const seen = new Set();
+  for (let round = 0; places.length < 9 && round < 6; round++) for (const list of byKind) {
+    while (list.length) { const p = list.shift(); const n = p.name.toLowerCase(); if (seen.has(n)) continue; seen.add(n); places.push({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: p.lat, lon: p.lon }); break; }
+    if (places.length >= 9) break;
+  }
+  if (suggestCache.size > 500) suggestCache.clear();
+  suggestCache.set(key, { at: Date.now(), places });
+  return places;
+}
+export async function handleSuggest(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (suggestHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); suggestHits.set(userId, list);
+    if (list.length > 30) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const city = (sp.get('city') || '').trim();
+    const kinds = [...new Set((sp.get('kinds') || '').split(',').filter(k => SUGGEST_KINDS[k]))].slice(0, 4);
+    if (city.length < 2 || city.length > 80 || !kinds.length) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await suggestPlaces(city, kinds) });
+  } catch {
+    return json(res, 502, { error: 'places_unavailable' });
+  }
+}
+
 // ---- shared with digest.mjs -------------------------------------------------
 export async function userFromRequest(req) {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
