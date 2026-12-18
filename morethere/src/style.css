@@ -4374,63 +4374,131 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .cdNone{margin:4px 0 6px;font-size:14px;line-height:1.45;color:#6e6e73}
 .cdMore{display:block;margin:2px 0 2px auto;padding:6px 0;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
 
-/* Tempi · cronoprogramma of a work space */
-.gantt{margin:4px 0 28px}
-.gHead{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px}
-.gSum{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.gSum strong{font-size:20px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em}
-.gSum small{font-size:13.5px;color:#6e6e73}
-.gProg{display:block;height:5px;margin-top:8px;border-radius:3px;background:#e8ebf1;overflow:hidden;max-width:260px}
-.gProg i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.gAdd{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
-.gScale{display:inline-flex;gap:2px;padding:3px;margin:0 0 10px;border-radius:999px;background:#eef0f4}
-.gScale button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;color:#6e6e73;cursor:pointer}
-.gScale button.on{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.gChart{overflow-x:auto;overflow-y:hidden;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px rgba(29,29,31,.07);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.gGrid{position:relative;min-width:100%}
-.gTop{display:flex;position:sticky;top:0;z-index:3;background:#fafbfc;border-bottom:1px solid rgba(29,29,31,.06)}
-.gCorner{position:sticky;left:0;z-index:4;flex:none;width:132px;background:#fafbfc;box-shadow:1px 0 0 rgba(29,29,31,.06)}
-.gScaleRow{position:relative;height:48px}
-.gMonths{display:flex;height:24px}
-.gMonths span{flex:none;padding:6px 8px 0;font-size:12px;font-weight:700;color:#1d1d1f;border-left:1px solid rgba(29,29,31,.07);white-space:nowrap;overflow:hidden}
-.gTicks{position:relative;height:24px}
-.gTicks span{position:absolute;top:4px;padding-left:5px;font-size:11px;color:#8e8e93;white-space:nowrap;border-left:1px solid rgba(29,29,31,.1);height:16px;line-height:16px}
-.gBody{position:relative;padding:6px 0 10px}
-.gLine{position:absolute;top:0;bottom:0;width:1px;background:rgba(29,29,31,.05);pointer-events:none}
-.gToday{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);opacity:.85;z-index:2;pointer-events:none}
-.gToday b{position:absolute;top:-1px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700}
-.gRow{position:relative;display:flex;align-items:center;width:100%;height:46px;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
-.gRow:hover .gName,.gRow:hover{background-color:rgba(43,76,155,.025)}
-.gName{position:sticky;left:0;z-index:1;flex:none;width:132px;height:100%;display:flex;align-items:center;gap:5px;padding:0 10px 0 14px;background:#fff;box-shadow:1px 0 0 rgba(29,29,31,.06);font-size:13.5px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gTrack{position:relative;flex:none;height:100%}
-.gBar{position:absolute;top:9px;height:28px;border-radius:9px;background:linear-gradient(180deg,#3558ab,#2b4c9b);box-shadow:0 6px 14px -8px rgba(30,55,114,.7);display:flex;align-items:center;gap:6px;padding:0 4px;overflow:hidden;transition:filter .2s}
-.gRow:active .gBar{filter:brightness(1.1)}
-.gWho{flex:none;width:20px;height:20px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e9edf6;color:#1e3772;font-size:10px;font-weight:700;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
-.gWho>*{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;border-radius:50%}
-.gDates{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.92);white-space:nowrap}
-.gRow.done .gBar{background:#dfe3eb;box-shadow:none}
-.gRow.done .gDates{color:#6e6e73}
-.gRow.done .gName{color:#8e8e93}
-.gRow.done .gName svg{color:var(--accent)}
-.gRow.late .gBar{background:#fff;box-shadow:inset 0 0 0 2px #d14343}
-.gRow.late .gDates{color:#d14343}
-.gSheet .sheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.gSheet .sheetHead h2{margin:0;font-size:20px}
-.gTitle{width:100%;font:inherit;font-size:18px;font-weight:600;padding:15px 14px;border-radius:16px;border:1.5px solid var(--accent-line);outline:none;margin:0 0 12px}
-.gTitle:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-.gDatesPick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
-.gDatesPick label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#6e6e73}
-.gDatesPick input{font:inherit;font-size:15px;padding:12px;border-radius:14px;border:1px solid var(--line);background:#fff;color:#1d1d1f;width:100%}
-.gLabel{margin:0 0 8px;font-size:12.5px;font-weight:600;color:#6e6e73}
-.gWhoPick{margin-bottom:14px}
-.gDone{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin:0 0 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:#1d1d1f;cursor:pointer}
-.gDone span{width:22px;height:22px;border-radius:7px;border:1.5px solid #c7ccd6;display:grid;place-items:center;color:#fff}
-.gDone.on span{background:var(--accent);border-color:var(--accent)}
-.gActs{display:flex;gap:10px}
-.gSave{flex:1}
-.gDel{flex:none;width:50px;border-radius:999px;border:1px solid #f0c9c9;background:#fff;color:#d14343;display:grid;place-items:center;cursor:pointer}
 .app nav.spaceSeg .ssThumb{width:calc(100% / var(--n,3))}
 .app>main.spacePage nav.spaceSeg .ssThumb{width:calc((100% - 32px) / var(--n,3))}
 .app nav.spaceSeg.four button{font-size:14px!important;padding-left:2px!important;padding-right:2px!important;gap:5px!important;white-space:nowrap;min-width:0}
 .app nav.spaceSeg.four{display:grid!important;grid-template-columns:repeat(4,1fr)}
-.gMonths b{position:sticky;left:140px;font-weight:700}
+
+
+/* Tempi · cronoprogramma, an infographic you can touch */
+.gantt{margin:4px 0 28px;--gl:#e9ecf2;--gink:#1d1d1f;--gsub:#6e6e73}
+.gantt .gHero{padding:18px 18px 16px;border-radius:24px;background:linear-gradient(160deg,#fff 0%,#f6f8fc 100%);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 1px #e8ecf3,0 10px 30px -18px rgba(30,55,114,.35);margin-bottom:14px;animation:gUp .5s cubic-bezier(.2,.8,.2,1) both}
+.gantt .gHeroTop{display:flex;align-items:center;gap:14px}
+.gantt .gRing{flex:none;width:64px;height:64px;transform:rotate(-90deg)}
+.gantt .gRing text{transform:rotate(90deg);transform-origin:32px 32px;font:700 16px/1 inherit;font-family:inherit;fill:var(--accent-ink);letter-spacing:-.02em}
+.gantt .gRingBg{fill:none;stroke:#e6eaf3;stroke-width:6}
+.gantt .gRingFg{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1);animation:gRing 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gRing{from{stroke-dashoffset:170}}
+.gantt .gSum{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.gantt .gSum strong{font-size:21px;font-weight:700;letter-spacing:-.02em;color:var(--gink)}
+.gantt .gSum small{font-size:13.5px;color:var(--gsub)}
+.gantt .gAdd{flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 15px 0 12px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 16px -8px rgba(43,76,155,.8);transition:transform .15s}
+.gantt .gAdd:active{transform:scale(.96)}
+.gantt .gStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.gantt .gStat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px #edf0f5}
+.gantt .gStat b{font-size:22px;font-weight:700;letter-spacing:-.03em;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.gantt .gStat small{font-size:12px;color:var(--gsub);line-height:1.25}
+.gantt .gStat.bad b{color:#d14343}
+.gantt .gPeople{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.gantt .gPerson{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 10px 0 4px;border-radius:999px;border:0;background:#fff;box-shadow:0 0 0 1px #e6eaf2;font:inherit;font-size:13.5px;font-weight:600;color:var(--gink);cursor:pointer;transition:background .2s,box-shadow .2s,color .2s}
+.gantt .gPerson em{font-style:normal;font-size:12px;color:var(--gsub);font-variant-numeric:tabular-nums}
+.gantt .gPAv{width:26px;height:26px;border-radius:50%;overflow:hidden;display:grid;place-items:center;box-shadow:0 0 0 2px var(--t)}
+.gantt .gPAv>*{width:100%!important;height:100%!important;object-fit:cover;font-size:11px;border-radius:50%}
+.gantt .gPerson.on{background:var(--t);color:#fff;box-shadow:none}
+.gantt .gPerson.on em{color:rgba(255,255,255,.8)}
+.gantt .gPerson.on .gPAv{box-shadow:0 0 0 2px #fff}
+.gantt .gBar2{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+.gantt .gScale{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#eff1f5}
+.gantt .gScale button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;font-size:13.5px;font-weight:600;color:var(--gsub);cursor:pointer;transition:background .2s,color .2s}
+.gantt .gScale button.on{background:#fff;color:var(--gink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.gantt .gToToday{border:0;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:13.5px;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer}
+.gantt .gChart{overflow-x:auto;overflow-y:hidden;border-radius:22px;background:#fff;box-shadow:0 0 0 1px #e8ecf3,0 10px 30px -22px rgba(30,55,114,.4);scrollbar-width:none;overscroll-behavior-x:contain}
+.gantt .gChart::-webkit-scrollbar{display:none}
+.gantt .gGrid{position:relative;min-width:100%}
+.gantt .gTop{display:flex;position:relative;z-index:3;background:#fff;border-bottom:1px solid var(--gl)}
+.gantt .gCorner{position:sticky;left:0;z-index:4;flex:none;width:112px;box-shadow:1px 0 0 var(--gl);display:flex;align-items:flex-end;padding:0 0 9px 16px;background:#fff}
+.gantt .gCorner small{font-size:12px;color:var(--gsub);font-weight:600}
+.gantt .gScaleRow{position:relative}
+.gantt .gMonths{display:flex;height:28px}
+.gantt .gMonths span{flex:none;padding:8px 0 0;border-left:1px solid var(--gl);font-size:12.5px;color:var(--gink)}
+.gantt .gMonths b{position:sticky;left:120px;padding-left:8px;font-weight:700}
+.gantt .gDays{display:flex;height:36px}
+.gantt .gDays span{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;color:var(--gink);font-variant-numeric:tabular-nums;line-height:1.1}
+.gantt .gDays span i{font-style:normal;font-size:9.5px;font-weight:600;color:#a1a6b0}
+.gantt .gDays span.we{color:#a1a6b0}
+.gantt .gDays span.today{color:#fff;position:relative}
+.gantt .gDays span.today::before{content:"";position:absolute;inset:3px 0;border-radius:9px;background:var(--accent);z-index:-1}
+.gantt .gDays span.today i{color:rgba(255,255,255,.75)}
+.gantt .gDays span.today{z-index:0}
+.gantt .gBody{position:relative;padding:8px 0 12px}
+.gantt .gWe{position:absolute;top:0;bottom:0;background:#f7f8fb}
+.gantt .gToday{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);z-index:2;pointer-events:none;opacity:.85}
+.gantt .gToday span{position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(43,76,155,.15);animation:gPulse 2.4s ease-in-out infinite}
+@keyframes gPulse{50%{box-shadow:0 0 0 7px rgba(43,76,155,.05)}}
+.gantt .gRow{position:relative;display:flex;align-items:center;height:48px;transition:opacity .25s}
+.gantt .gRow.dim{opacity:.28}
+.gantt .gName{position:sticky;left:0;z-index:2;flex:none;width:112px;height:100%;display:flex;align-items:center;gap:8px;margin:0;padding:0 8px 0 14px;border:0;background:#fff;box-shadow:1px 0 0 var(--gl),8px 0 12px -10px rgba(30,55,114,.25);font:inherit;font-size:13.5px;font-weight:600;color:var(--gink);text-align:left;cursor:pointer}
+.gantt .gNameT{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gantt .gDot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--t);box-shadow:0 0 0 3px color-mix(in srgb,var(--t) 18%,transparent);display:grid;place-items:center;color:#fff}
+.gantt .gDot.ok{width:16px;height:16px;background:#c4cad6;box-shadow:none}
+.gantt .gRow.late .gDot{background:#d14343;box-shadow:0 0 0 3px rgba(209,67,67,.15)}
+.gantt .gTrack{position:relative;flex:none;height:100%}
+.gantt .gBar{position:absolute;top:9px;height:30px;border-radius:10px;display:flex;align-items:center;gap:7px;padding:0 6px 0 4px;overflow:hidden;background:color-mix(in srgb,var(--t) 22%,#fff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 30%,#fff);cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;transform-origin:left center;animation:gGrow .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k) * 60ms + 120ms);transition:box-shadow .2s,transform .2s}
+.gantt .gRow.now .gBar,.gantt .gRow:not(.done):not(.late) .gBar{background:color-mix(in srgb,var(--t) 16%,#fff)}
+.gantt .gGone{position:absolute;left:0;top:0;bottom:0;background:var(--t);border-radius:inherit;z-index:0}
+.gantt .gRow.now .gGone{border-radius:10px 4px 4px 10px}
+.gantt .gBar>*:not(.gGone){position:relative;z-index:1}
+.gantt .gWho{flex:none;width:22px;height:22px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px #fff}
+.gantt .gWho>*{width:100%!important;height:100%!important;object-fit:cover;display:grid;place-items:center;font-size:10px;border-radius:50%}
+.gantt .gDates{font-size:11.5px;font-weight:600;color:var(--accent-ink);white-space:nowrap;mix-blend-mode:normal}
+.gantt .gRow.now .gDates,.gantt .gRow:not(.done):not(.late):not(.now) .gDates{color:var(--accent-ink)}
+.gantt .gGrip{margin-left:auto;flex:none;width:16px;height:22px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.7);color:#7d8698;cursor:ew-resize;touch-action:none}
+.gantt .gAfter{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;font-weight:600;color:var(--gsub);white-space:nowrap;pointer-events:none}
+.gantt .gRow.done .gBar{background:#eef0f4;box-shadow:inset 0 0 0 1px #e2e5ec}
+.gantt .gRow.done .gDates{color:#8e8e93}
+.gantt .gRow.done .gNameT{color:#8e8e93;text-decoration:line-through;text-decoration-color:#c4cad6}
+.gantt .gRow.done .gWho{filter:grayscale(1);opacity:.7}
+.gantt .gRow.late .gBar{background:#fff5f5;box-shadow:inset 0 0 0 1.5px #e9a3a3}
+.gantt .gRow.late .gGone{display:none}
+.gantt .gRow.late .gDates{color:#d14343}
+.gantt .gRow.held .gBar{cursor:grabbing;transform:translateY(-2px) scale(1.02);box-shadow:inset 0 0 0 1.5px var(--t),0 12px 24px -10px rgba(30,55,114,.55);animation:none}
+.gantt .gChart.dragging .gRow:not(.held){opacity:.55}
+.gantt .gTip{position:absolute;top:-2px;z-index:5;padding:5px 10px;border-radius:999px;background:var(--gink);color:#fff;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.4)}
+.gantt .gHint{margin:10px 4px 0;font-size:12.5px;color:#8e8e93;line-height:1.45}
+@keyframes gGrow{from{transform:scaleX(.04);opacity:0}to{transform:scaleX(1);opacity:1}}
+@keyframes gUp{from{transform:translateY(8px);opacity:0}}
+.gantt .gEmpty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:26px 22px 24px;border-radius:24px;background:linear-gradient(160deg,#fff,#f5f7fb);box-shadow:0 0 0 1px #e8ecf3}
+.gantt .gEmptyArt{position:relative;width:100%;max-width:260px;height:96px;margin-bottom:12px;border-radius:16px;background:repeating-linear-gradient(90deg,transparent 0 25%,#edf0f5 25% calc(25% + 1px)) ,#fff;box-shadow:0 0 0 1px #edf0f5}
+.gantt .gEmptyArt i{position:absolute;height:16px;border-radius:6px;background:var(--accent);top:calc(14px + var(--k) * 26px);opacity:calc(1 - var(--k) * .28);transform-origin:left;animation:gGrow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k) * 140ms + 100ms)}
+.gantt .gEmptyArt b{position:absolute;top:6px;bottom:6px;left:44%;width:2px;border-radius:2px;background:#d14343;opacity:.5}
+.gantt .gEmpty strong{font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--gink)}
+.gantt .gEmpty small{max-width:300px;font-size:14px;line-height:1.45;color:var(--gsub);margin-bottom:10px}
+.gSheet .sheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.gSheet .sheetHead h2{margin:0;font-size:20px}
+.gTitle{width:100%;font:inherit;font-size:18px;font-weight:600;padding:14px 16px;border-radius:16px;border:1px solid #e3e6ec;background:#fff;margin-bottom:12px;box-sizing:border-box}
+.gTitle:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.gDatesPick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gDatesPick label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#6e6e73}
+.gDatesPick input{font:inherit;font-size:15px;padding:11px 12px;border-radius:14px;border:1px solid #e3e6ec;background:#fff;min-width:0}
+.gSpan{margin:8px 2px 14px;font-size:13px;font-weight:600;color:var(--accent-ink)}
+.gLabel{margin:0 0 8px;font-size:12.5px;font-weight:600;color:#6e6e73}
+.gWhoPick{margin-bottom:14px}
+.gWhoPick .chip{display:inline-flex;align-items:center;gap:6px}
+.gChipAv{width:20px;height:20px;border-radius:50%;overflow:hidden;display:grid;place-items:center;box-shadow:0 0 0 1.5px var(--t)}
+.gChipAv>*{width:100%!important;height:100%!important;object-fit:cover;font-size:9px;border-radius:50%}
+.gDone{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin-bottom:14px;border-radius:16px;border:1px solid #e3e6ec;background:#fff;font:inherit;font-size:15px;font-weight:600;color:#1d1d1f;cursor:pointer}
+.gDone span{width:22px;height:22px;border-radius:7px;border:1.5px solid #c4cad6;display:grid;place-items:center;color:#fff;transition:background .2s}
+.gDone.on span{background:var(--accent);border-color:var(--accent)}
+.gActs{display:flex;gap:10px}
+.gSave{flex:1}
+.gDel{flex:none;width:50px;border-radius:999px;border:1px solid #f0c9c9;background:#fff;color:#d14343;display:grid;place-items:center;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.gantt *{animation:none!important;transition:none!important}}
+.gantt .gName{padding:0 6px 0 14px;font-size:13px;line-height:1.2;gap:6px}
+.gantt .gName::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--t)}
+.gantt .gRow.late .gName::before{background:#d14343}
+.gantt .gRow.done .gName::before{background:#c4cad6}
+.gantt .gDot:not(.ok){display:none}
+.gantt .gDot.ok{width:14px;height:14px}
+.gantt .gNameT{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.gantt .gBody{padding:0}.gantt .gRow{height:52px}.gantt .gBar{top:11px}
+.gantt .gDot.ok{display:none}.gantt .gNameT{-webkit-hyphens:auto;hyphens:auto}

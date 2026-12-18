@@ -897,7 +897,22 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await addTask('Consegna tavole', day(-2), day(12));
   await alice.locator('.gRow.late', { hasText: 'Sopralluogo' }).waitFor();
   await alice.getByText(/1 in ritardo/).waitFor();
-  await alice.locator('.gRow', { hasText: 'Sopralluogo' }).click();
+  // drag a bar two days later with the mouse
+  const bar = alice.locator('.gRow', { hasText: 'Consegna tavole' }).locator('.gBar');
+  await bar.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' })); // above the toasts
+  await alice.locator('.gToToday').click();
+  await alice.waitForTimeout(1200);
+  const bb = await bar.boundingBox();
+  const cb = await alice.locator('.gChart').boundingBox();
+  const x0 = Math.max(bb.x, cb.x + 112) + 16, y0 = bb.y + bb.height / 2; // clear of the sticky names
+  await alice.mouse.move(x0, y0);
+  await alice.mouse.down();
+  await alice.mouse.move(x0 + 22, y0, { steps: 6 });
+  await alice.mouse.move(x0 + 44, y0, { steps: 6 });
+  await alice.locator('.gTip').waitFor();
+  await alice.mouse.up();
+  await toast(alice, 'Attività aggiornata');
+  await alice.locator('.gRow', { hasText: 'Sopralluogo' }).locator('.gName').click();
   const ed = alice.getByRole('dialog', { name: 'Modifica attività' });
   await ed.getByRole('button', { name: 'Fatta' }).click();
   await ed.getByRole('button', { name: 'Salva' }).click();
