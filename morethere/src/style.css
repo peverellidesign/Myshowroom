@@ -4350,3 +4350,87 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .stByFace{position:relative;flex:none;width:22px!important;height:22px!important}
 .stByFace>*{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:50%;object-fit:cover}
 .stAct{white-space:nowrap;padding:0 14px;font-size:14.5px}
+
+/* Chat · Da fare: what your conversations ask of you, in the banner's place */
+.cDash{position:relative;margin:0 0 20px;padding:18px 16px 12px 20px;border-radius:24px;background:linear-gradient(180deg,#fbfbfc 0%,#f4f5f7 100%);box-shadow:inset 0 0 0 1px rgba(29,29,31,.06),0 1px 2px rgba(0,0,0,.03);animation:fmFade .4s ease both}
+.cDash::before{content:"";position:absolute;left:0;top:22px;width:3px;height:42px;border-radius:0 3px 3px 0;background:var(--accent)}
+.cdHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}
+.cdHead>span{display:flex;flex-direction:column;line-height:1.15}
+.cdHead em{font-style:normal;font-size:13px;font-weight:600;color:var(--accent)}
+.cdHead strong{font-size:22px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em}
+.cdCount{min-width:28px;height:28px;padding:0 8px;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:13.5px;font-weight:700}
+.cdList{list-style:none;margin:0;padding:0}
+.cdList li+li .cdRow{border-top:1px solid rgba(29,29,31,.06)}
+.cdRow{width:100%;display:flex;align-items:center;gap:12px;padding:10px 0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.cdRow:active{opacity:.6}
+.cdAv{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e9edf6;color:#1e3772;font-weight:700;font-size:14px}
+.cdAv>img,.cdAv>.faceImg,.cdAv>.av{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center}
+.cdBadge{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;box-shadow:0 0 0 2px #f6f7f9}
+.cdRow.trip .cdBadge,.cdRow.date .cdBadge{background:#1d1d1f}
+.cdText{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cdText strong{font-size:15px;font-weight:600;color:#1d1d1f}
+.cdText small{font-size:13.5px;color:#6e6e73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdGo{flex:none;color:#b8bcc6}
+.cdNone{margin:4px 0 6px;font-size:14px;line-height:1.45;color:#6e6e73}
+.cdMore{display:block;margin:2px 0 2px auto;padding:6px 0;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+
+/* Tempi · cronoprogramma of a work space */
+.gantt{margin:4px 0 28px}
+.gHead{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px}
+.gSum{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.gSum strong{font-size:20px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em}
+.gSum small{font-size:13.5px;color:#6e6e73}
+.gProg{display:block;height:5px;margin-top:8px;border-radius:3px;background:#e8ebf1;overflow:hidden;max-width:260px}
+.gProg i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.gAdd{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+.gScale{display:inline-flex;gap:2px;padding:3px;margin:0 0 10px;border-radius:999px;background:#eef0f4}
+.gScale button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;color:#6e6e73;cursor:pointer}
+.gScale button.on{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.gChart{overflow-x:auto;overflow-y:hidden;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px rgba(29,29,31,.07);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.gGrid{position:relative;min-width:100%}
+.gTop{display:flex;position:sticky;top:0;z-index:3;background:#fafbfc;border-bottom:1px solid rgba(29,29,31,.06)}
+.gCorner{position:sticky;left:0;z-index:4;flex:none;width:132px;background:#fafbfc;box-shadow:1px 0 0 rgba(29,29,31,.06)}
+.gScaleRow{position:relative;height:48px}
+.gMonths{display:flex;height:24px}
+.gMonths span{flex:none;padding:6px 8px 0;font-size:12px;font-weight:700;color:#1d1d1f;border-left:1px solid rgba(29,29,31,.07);white-space:nowrap;overflow:hidden}
+.gTicks{position:relative;height:24px}
+.gTicks span{position:absolute;top:4px;padding-left:5px;font-size:11px;color:#8e8e93;white-space:nowrap;border-left:1px solid rgba(29,29,31,.1);height:16px;line-height:16px}
+.gBody{position:relative;padding:6px 0 10px}
+.gLine{position:absolute;top:0;bottom:0;width:1px;background:rgba(29,29,31,.05);pointer-events:none}
+.gToday{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);opacity:.85;z-index:2;pointer-events:none}
+.gToday b{position:absolute;top:-1px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700}
+.gRow{position:relative;display:flex;align-items:center;width:100%;height:46px;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.gRow:hover .gName,.gRow:hover{background-color:rgba(43,76,155,.025)}
+.gName{position:sticky;left:0;z-index:1;flex:none;width:132px;height:100%;display:flex;align-items:center;gap:5px;padding:0 10px 0 14px;background:#fff;box-shadow:1px 0 0 rgba(29,29,31,.06);font-size:13.5px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gTrack{position:relative;flex:none;height:100%}
+.gBar{position:absolute;top:9px;height:28px;border-radius:9px;background:linear-gradient(180deg,#3558ab,#2b4c9b);box-shadow:0 6px 14px -8px rgba(30,55,114,.7);display:flex;align-items:center;gap:6px;padding:0 4px;overflow:hidden;transition:filter .2s}
+.gRow:active .gBar{filter:brightness(1.1)}
+.gWho{flex:none;width:20px;height:20px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e9edf6;color:#1e3772;font-size:10px;font-weight:700;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
+.gWho>*{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;border-radius:50%}
+.gDates{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.92);white-space:nowrap}
+.gRow.done .gBar{background:#dfe3eb;box-shadow:none}
+.gRow.done .gDates{color:#6e6e73}
+.gRow.done .gName{color:#8e8e93}
+.gRow.done .gName svg{color:var(--accent)}
+.gRow.late .gBar{background:#fff;box-shadow:inset 0 0 0 2px #d14343}
+.gRow.late .gDates{color:#d14343}
+.gSheet .sheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.gSheet .sheetHead h2{margin:0;font-size:20px}
+.gTitle{width:100%;font:inherit;font-size:18px;font-weight:600;padding:15px 14px;border-radius:16px;border:1.5px solid var(--accent-line);outline:none;margin:0 0 12px}
+.gTitle:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.gDatesPick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.gDatesPick label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#6e6e73}
+.gDatesPick input{font:inherit;font-size:15px;padding:12px;border-radius:14px;border:1px solid var(--line);background:#fff;color:#1d1d1f;width:100%}
+.gLabel{margin:0 0 8px;font-size:12.5px;font-weight:600;color:#6e6e73}
+.gWhoPick{margin-bottom:14px}
+.gDone{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin:0 0 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:#1d1d1f;cursor:pointer}
+.gDone span{width:22px;height:22px;border-radius:7px;border:1.5px solid #c7ccd6;display:grid;place-items:center;color:#fff}
+.gDone.on span{background:var(--accent);border-color:var(--accent)}
+.gActs{display:flex;gap:10px}
+.gSave{flex:1}
+.gDel{flex:none;width:50px;border-radius:999px;border:1px solid #f0c9c9;background:#fff;color:#d14343;display:grid;place-items:center;cursor:pointer}
+.app nav.spaceSeg .ssThumb{width:calc(100% / var(--n,3))}
+.app>main.spacePage nav.spaceSeg .ssThumb{width:calc((100% - 32px) / var(--n,3))}
+.app nav.spaceSeg.four button{font-size:14px!important;padding-left:2px!important;padding-right:2px!important;gap:5px!important;white-space:nowrap;min-width:0}
+.app nav.spaceSeg.four{display:grid!important;grid-template-columns:repeat(4,1fr)}
+.gMonths b{position:sticky;left:140px;font-weight:700}

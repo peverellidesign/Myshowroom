@@ -731,6 +731,9 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
 
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
   await alice.locator('.chatBlock .chatRow').first().waitFor();
+  // Da fare: from the conversations, the appointment she wrote to Bob.
+  const todo = alice.getByRole('region', { name: 'Da fare' });
+  await todo.getByRole('button', { name: /Con Bob.*Ci vediamo alle otto/ }).waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   // Chat has three tabs like Circle: Amici, Gruppi, Mappa. On the map Bob's portrait sits on Florence.
@@ -877,6 +880,31 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await toast(alice, 'Lo spazio è pronto');
   await alice.getByRole('heading', { name: 'Ristoranti a Milano' }).waitFor();
   await alice.locator('.heroKind', { hasText: 'Lavoro' }).waitFor();
+  // A work space has a cronoprogramma: activities with dates, who does them, done or late.
+  await alice.getByRole('tab', { name: 'Tempi: cronoprogramma' }).click();
+  await alice.getByText('Metti in fila il lavoro').waitFor();
+  const addTask = async (title, from, to) => {
+    await alice.getByRole('button', { name: 'Attività', exact: true }).click();
+    const sh = alice.getByRole('dialog', { name: 'Nuova attività' });
+    await sh.getByLabel("Cosa c'è da fare").fill(title);
+    await sh.getByLabel('Dal', { exact: true }).fill(from);
+    await sh.getByLabel('Al', { exact: true }).fill(to);
+    await sh.getByRole('button', { name: 'Aggiungi' }).click();
+    await toast(alice, 'Attività aggiunta');
+  };
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await addTask('Sopralluogo', day(-10), day(-4));
+  await addTask('Consegna tavole', day(-2), day(12));
+  await alice.locator('.gRow.late', { hasText: 'Sopralluogo' }).waitFor();
+  await alice.getByText(/1 in ritardo/).waitFor();
+  await alice.locator('.gRow', { hasText: 'Sopralluogo' }).click();
+  const ed = alice.getByRole('dialog', { name: 'Modifica attività' });
+  await ed.getByRole('button', { name: 'Fatta' }).click();
+  await ed.getByRole('button', { name: 'Salva' }).click();
+  await toast(alice, 'Attività aggiornata');
+  await alice.locator('.gRow.done', { hasText: 'Sopralluogo' }).waitFor();
+  await alice.getByText('1 di 2 fatte').waitFor();
+  await shot(alice, '09c6b-gantt');
 
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();

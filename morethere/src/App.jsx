@@ -8,8 +8,10 @@ import {
   Layers, CircleCheck,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
   Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
+  CalendarClock, GanttChart,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords } from './lib/why.js';
+import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
@@ -85,6 +87,8 @@ import { readLegacy, clearLegacy } from './lib/local.js';
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+// A date or a time in a message ("domani", "alle otto", "venerdì", "12/3"): an appointment to remember.
+const WHEN_RE = /(^|[^a-z])(oggi|stasera|stanotte|domani|dopodomani|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|weekend|fine settimana|alle \d{1,2}([:.]\d{2})?|alle (una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)|\d{1,2}\/\d{1,2}|\d{1,2} (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))([^a-z]|$)/;
 const mapsUrl = pl => MAPS + encodeURIComponent([pl.name, pl.address].filter(Boolean).join(', '));
 // What you like, from the words in your own discoveries (no AI): each kind and the words that say it.
 const TASTE = {
@@ -267,6 +271,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [wishesOf, setWishesOf] = useState({});
   const [friendItemsOf, setFriendItemsOf] = useState({});
   const [mapWorlds, setMapWorlds] = useState({}); // what friends on the map share with you: { id: { items, share } }
+  const [todoAll, setTodoAll] = useState(false);
+  const [worldTasks, setWorldTasks] = useState({ id: null, list: [] });
   const [story, setStory] = useState(null); // { p, city, list, i, share }
   const storySwipe = useRef(null);
   const [joins, setJoins] = useState([]);
@@ -600,7 +606,36 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   ].sort((x, y) => new Date(x.at) - new Date(y.at));
   const chatUnread = id => { const r = chats.readAt[id]; return chats.messages.filter(m => m.sender_id === id && m.recipient_id === api.me && (!r || m.created_at > r)).length + thoughts.received.filter(t => t.sender_id === id && t.ask_id && !t.read_at).length + asks.incoming.filter(a => a.owner_id === id && !answeredBy(a.id).length && (!r || a.created_at > r)).length; };
   const msgsNew = chats.messages.filter(m => m.recipient_id === api.me && (!chats.readAt[m.sender_id] || m.created_at > chats.readAt[m.sender_id])).length;
+  // The cronoprogramma of the space you're in, when you look at it.
+  useEffect(() => {
+    if (spaceSec !== 'tasks' || !selected?.id || !api.loadWorldTasks) return undefined;
+    let alive = true; const id = selected.id;
+    api.loadWorldTasks(id).then(l => alive && setWorldTasks({ id, list: l })).catch(() => {});
+    return () => { alive = false; };
+  }, [spaceSec, selected?.id, syncTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const asksToAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
+  // Da fare: what your conversations ask of you, with rules of ours (no AI). Most important first.
+  const todos = () => {
+    const out = []; const now = Date.now(); const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 68) + '…' : x; };
+    const friends = accepted.map(c => c.other);
+    asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `Consiglia ${firstName(p)}`, sub: a.title, pri: 5, at: a.created_at, go: () => openChat(p) }); });
+    friends.forEach(p => {
+      const tl = chatTimeline(p.id); const last = tl[tl.length - 1]; const fresh = chatUnread(p.id);
+      if (last && last.from !== api.me && last.kind === 'msg') {
+        const body = last.m.body || '';
+        if (/\?/.test(body)) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `Rispondi ${/^[aeiou]/i.test(firstName(p)) ? 'ad' : 'a'} ${firstName(p)}`, sub: `«${clip(body)}»`, pri: 4 + (fresh ? 0.5 : 0), at: last.at, go: () => openChat(p) });
+        else if (fresh) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(body)}»`, pri: 3, at: last.at, go: () => openChat(p) });
+      }
+      const date = tl.filter(x => x.kind === 'msg' && now - new Date(x.at) < 4 * 864e5).reverse().find(x => WHEN_RE.test(fold(x.m.body || '')));
+      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) out.push({ key: 'd' + p.id, kind: 'date', p, title: `Con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, pri: 3.5, at: date.at, go: () => openChat(p) });
+      const w = whereOf(p.id);
+      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consigliagli un posto', pri: 2, at: w.updated_at || '', go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
+    });
+    activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
+      const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
+      out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
+    return out.sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
+  };
   const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
   const chatNews = msgsNew + asksNew;
   const collectionId = name => collectionRows.find(c => c.name === name)?.id || null;
@@ -2254,9 +2289,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               {worldData.world.purpose === 'lavoro' && <span className="heroKind"><Briefcase size={13} aria-hidden="true" /> Lavoro</span>}<div className="heroTitle"><h1>{worldData.world.name}</h1>{isWorldOwner && <button className="iconbtn onDark" aria-label="Rinomina lo spazio" onClick={() => setRenameSpace(worldData.world.name)}><Pencil size={16} /></button>}</div>
               <div className="heroMembers" role="button" tabIndex={0} aria-label={`Persone dello spazio: ${active.length}${invited.length ? `, ${invited.length} in attesa` : ''}`} onClick={() => setSpaceTab('people')} onKeyDown={e => { if (e.key === 'Enter') setSpaceTab('people'); }}>{memberStack(active.map(m => m.profile).filter(Boolean), 5)}<span>{others.length ? 'Tu e ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{invited.length ? ` · ${invited.length} ${invited.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</span></div></div>
           </div>
-          <nav className="spaceSeg" role="tablist" aria-label="Sezioni dello spazio" style={{ '--i': ['items', 'chat', 'plan'].indexOf(spaceSec) }}>
+          <nav className={'spaceSeg' + (worldData.world.purpose === 'lavoro' ? ' four' : '')} role="tablist" aria-label="Sezioni dello spazio" style={{ '--i': (worldData.world.purpose === 'lavoro' ? ['items', 'chat', 'tasks', 'plan'] : ['items', 'chat', 'plan']).indexOf(spaceSec), '--n': worldData.world.purpose === 'lavoro' ? 4 : 3 }}>
             <span className="ssThumb" aria-hidden="true" />
-            {[['items', 'Scoperte', LayoutGrid, worldData.items.length], ['chat', 'Chat', MessageCircle, spaceChats.unread[selected.id] || 0], ['plan', 'Piano', CalendarCheck, 0]].map(([k, label, Ic, n]) => <button key={k} type="button" role="tab" aria-selected={spaceSec === k} aria-label={k === 'chat' && n ? `Chat del gruppo, ${n} da leggere` : k === 'chat' ? 'Chat del gruppo' : k === 'plan' ? 'Piano' : `Scoperte: ${n}`} onClick={() => setSpaceSec(k)}><Ic size={16} aria-hidden="true" /> {label}{k === 'chat' && n > 0 && <span className="ssBadge" aria-hidden="true">{n > 9 ? '9+' : n}</span>}</button>)}
+            {[['items', 'Scoperte', LayoutGrid, worldData.items.length], ['chat', 'Chat', MessageCircle, spaceChats.unread[selected.id] || 0], ...(worldData.world.purpose === 'lavoro' ? [['tasks', 'Tempi', GanttChart, 0]] : []), ['plan', 'Piano', CalendarCheck, 0]].map(([k, label, Ic, n]) => <button key={k} type="button" role="tab" aria-selected={spaceSec === k} aria-label={k === 'chat' && n ? `Chat del gruppo, ${n} da leggere` : k === 'chat' ? 'Chat del gruppo' : k === 'plan' ? 'Piano' : k === 'tasks' ? 'Tempi: cronoprogramma' : `Scoperte: ${n}`} onClick={() => setSpaceSec(k)}><Ic size={16} aria-hidden="true" /> {label}{k === 'chat' && n > 0 && <span className="ssBadge" aria-hidden="true">{n > 9 ? '9+' : n}</span>}</button>)}
           </nav>
 
           {spaceSec === 'items' && (worldData.items.length ? (() => {
@@ -2349,6 +2384,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </section>;
           })()}
 
+          {spaceSec === 'tasks' && (() => {
+            const members = worldData.members.filter(m => m.status === 'active').map(m => ({ ...(m.profile || {}), id: m.user_id }));
+            const list = worldTasks.id === selected.id ? worldTasks.list : [];
+            const reload = () => api.loadWorldTasks(selected.id).then(l => setWorldTasks({ id: selected.id, list: l }));
+            return <Gantt tasks={list} members={members} meId={api.me} busy={busy} faceOf={face} nameOf={p => firstName(p)}
+              onSave={async t => { const r = await run(() => api.saveWorldTask(selected.id, t), t.id ? 'Attività aggiornata' : 'Attività aggiunta'); if (r !== undefined) await reload(); return r; }}
+              onDelete={async id => { const r = await run(() => api.deleteWorldTask(id), 'Attività eliminata'); if (r !== undefined) await reload(); return r; }} />;
+          })()}
           {spaceSec === 'plan' && (() => {
             const pl = spacePlan?.id === selected.id ? spacePlan : null;
             if (!pl) return <div className="chatSkel" aria-busy="true" aria-label="Carico il piano"><i /><i /><i /></div>;
@@ -2796,7 +2839,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               </button>; })}</div></section>
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>
-          <header className="cBanner hueTerra"><span className="cbText"><em>More of me</em><strong>Le tue conversazioni</strong><small>{rows.length ? `${rows.length} ${rows.length === 1 ? 'chat' : 'chat'}${unreadAll ? ` · ${unreadAll} da leggere` : ''}` : 'Scrivi a un amico: la prima scoperta apre la chat'}</small></span><span className="cbArt" aria-hidden="true"><span className="faceStack">{(rows.length ? rows.map(r => r.p) : friends).slice(0, 3).map(p => <span key={p.id} className="av">{face(p)}</span>)}{!friends.length && <span className="av"><UsersRound size={20} /></span>}</span></span></header>
+          {(() => { const list = todos(); const shown = todoAll ? list : list.slice(0, 3); const ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane };
+            return <section className="cDash hueTerra" aria-label="Da fare">
+              <header className="cdHead"><span><em>More of me</em><strong>{list.length ? 'Da fare' : 'Tutto in ordine'}</strong></span>{list.length > 0 && <b className="cdCount" aria-label={`${list.length} cose da fare`}>{list.length}</b>}</header>
+              {list.length ? <ul className="cdList">{shown.map(t => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key}><button type="button" className={'cdRow ' + t.kind} onClick={t.go}>
+                <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : <span className={'av gAv ' + hueFor(t.space.name)}>{[...t.space.name.trim()][0]?.toUpperCase()}</span>}<i className="cdBadge"><Ic size={11} /></i></span>
+                <span className="cdText"><strong>{t.title}</strong><small>{t.sub}</small></span><ChevronRight size={17} aria-hidden="true" className="cdGo" />
+              </button></li>; })}</ul>
+                : <p className="cdNone">Nessuna risposta in sospeso, nessun appuntamento da ricordare. {rows.length ? `${rows.length} ${rows.length === 1 ? 'chat' : 'chat'} qui sotto.` : 'Scrivi a un amico: la prima scoperta apre la chat.'}</p>}
+              {list.length > 3 && <button type="button" className="cdMore" onClick={() => setTodoAll(v => !v)}>{todoAll ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>}
+            </section>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className="block chatBlock">
           {rest.length > 0 && <div className="chatList">{rest.map(rowEl)}</div>}

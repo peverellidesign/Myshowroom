@@ -569,6 +569,10 @@ export function createRemoteApi(user) {
       try { localStorage.setItem(key, JSON.stringify(c)); } catch { /* no storage */ }
       return c;
     },
+    // Cronoprogramma of a shared space.
+    async loadWorldTasks(worldId) { const { data, error } = await supabase.from('world_tasks').select('id, title, starts_on, ends_on, owner_id, done, created_at').eq('world_id', worldId).order('starts_on').order('created_at'); if (error) return []; return data || []; },
+    async saveWorldTask(worldId, { id = null, title, startsOn, endsOn, ownerId = null, done = false }) { return must(await supabase.rpc('save_world_task', { p_world: worldId, p_id: id, p_title: title, p_starts: startsOn, p_ends: endsOn, p_owner: ownerId, p_done: done })); },
+    async deleteWorldTask(id) { return must(await supabase.rpc('delete_world_task', { p_id: id })); },
     // Scelti per te: places like the ones you save, in the city you're going to.
     async suggestPlaces(city, kinds) {
       const { data } = await supabase.auth.getSession();
