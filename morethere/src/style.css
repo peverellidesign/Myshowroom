@@ -4538,3 +4538,15 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .pbRow{display:flex;gap:8px;align-items:center}
 .pbRow .moneyIn{flex:1}
 .agendaList button.isTask .dTile{background:var(--accent-soft);color:var(--accent-ink)}
+
+/* Scoperte, polish: a useful line on top, the "when" on new cards, link tiles with a proper mark, a touch that answers */
+.subtitle .subFresh{font-weight:600;color:var(--accent-ink)}
+.subtitle .subTodo{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline;text-decoration-color:var(--accent-line);text-underline-offset:3px}
+.item.disc .itembody .eyebrow .fresh{color:var(--accent);font-weight:600}
+.homePage .item.disc .preview{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
+.homePage .item.disc .preview:active{transform:scale(.97)}
+@media (hover:hover){.homePage .item.disc .preview:hover{transform:translateY(-2px);box-shadow:0 14px 28px -18px rgba(30,55,114,.45)}}
+.item.disc .preview.linkTile .phLink{display:flex;flex-direction:column;align-items:center;gap:10px}
+.item.disc .preview.linkTile .phLetter,.homePage .item.disc .preview.linkTile .phLetter{width:62px;height:62px;display:grid;place-items:center;border-radius:18px;background:#fff;font-size:30px!important;font-weight:700;color:var(--accent-ink)!important;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 18px -10px rgba(30,55,114,.45),0 0 0 1px rgba(30,55,114,.06)}
+.item.disc .preview.linkTile .phLink small{font-size:12px;font-weight:600;color:var(--accent-ink);opacity:.75;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.homePage .item.disc .itemtitle{font-weight:650;letter-spacing:-.01em}
