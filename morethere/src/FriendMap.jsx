@@ -355,11 +355,11 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           const shown = g.members.slice(0, 3); const more = g.members.length - shown.length;
           return <button key={g.key} type="button" className={'fmGroup' + (on ? ' on' : sel ? ' dim' : '')} style={{ left: g.left, top: g.top, '--s': scale }}
             aria-label={`${samePlace ? `A ${p.place}` : 'Qui vicino'}: ${who}`} onClick={() => openGroup(g)}>
-            <span className="fgFaces" aria-hidden="true">{shown.map(m => <span key={m.id} className={'fgAv' + (m.me ? ' me' : '') + (nStory(m) ? ' story' : '')}>{m.face}</span>)}{more > 0 && <span className="fgAv fgMore">+{more}</span>}</span>
+            <span className="fgFaces" aria-hidden="true">{shown.map(m => <span key={m.id} className={'fgAv' + (m.me ? ' me' : '') + (nStory(m) ? ' hasStory' : '')}>{m.face}</span>)}{more > 0 && <span className="fgAv fgMore">+{more}</span>}</span>
           </button>;
         }
         const ns = nStory(p);
-        return <button key={g.key} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (ns ? ' story' : '') + (on ? ' on' : sel ? ' dim' : '')}
+        return <button key={g.key} type="button" className={'fmPin' + (p.me ? ' me' : '') + (p.mode === 'going' ? ' going' : '') + (ns ? ' hasStory' : '') + (on ? ' on' : sel ? ' dim' : '')}
           style={{ left: g.left, top: g.top, '--s': scale }}
           aria-label={(p.me ? `Tu, ${p.label}` : p.label) + (ns ? `, ${ns} ${ns === 1 ? 'posto salvato' : 'posti salvati'} a ${p.place}` : '')}
           onClick={() => openGroup(g)}>
@@ -382,7 +382,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     <div className="fmCards" ref={cards}>
       {people.length ? people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
         <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) tapPin(pin); else onOpen(p); }}>
-          <span className={'fmAv' + (nStory(p) ? ' story' : '')} aria-hidden="true">{p.face}</span>
+          <span className={'fmAv' + (nStory(p) ? ' hasStory' : '')} aria-hidden="true">{p.face}</span>
           <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}{nStory(p) > 0 && <b className="fmStoryN"> · {nStory(p)} {nStory(p) === 1 ? 'posto' : 'posti'}</b>}</small></span>
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>

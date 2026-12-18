@@ -747,9 +747,9 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
   await map.locator('.fmMe', { hasText: 'Stai andando a Kyoto' }).waitFor();
   // Her own saved places in Kyoto: a ring on her portrait, and a story when she taps it.
-  await map.locator('.fmPin.me.story').waitFor();
+  await map.locator('.fmPin.me.hasStory').waitFor();
   await alice.waitForTimeout(2300);
-  await map.locator('.fmPin.me.story').click();
+  await map.locator('.fmPin.me.hasStory').click();
   const st = alice.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
   await st.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
   await shot(alice, '09c5a-map-story');

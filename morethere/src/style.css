@@ -4297,8 +4297,10 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 @media (prefers-reduced-motion:reduce){.fmap .fmSvg{animation:none}}
 
 /* Map stories: a ring on friends who saved places in that city, then their places full screen */
-.fmPin.story .fmFace,.fmAv.story{box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--accent),0 8px 18px -8px rgba(30,55,114,.5)!important}
-.fgAv.story{box-shadow:0 0 0 2px var(--accent)!important}
+.fmPin.hasStory .fmFace{box-shadow:0 0 0 3px var(--accent),0 12px 22px -10px rgba(20,30,60,.55)!important}
+.fmPin.hasStory .fmTail{background:var(--accent)!important}
+.fmAv.hasStory{box-shadow:0 0 0 2.5px var(--accent)!important}
+.fgAv.hasStory{box-shadow:0 0 0 2px var(--accent)!important}
 .fmStoryN{font-weight:600;color:var(--accent)}
 .story{position:fixed;inset:0;z-index:450;background:#0d1220;color:#fff;display:flex;flex-direction:column;animation:stIn .32s cubic-bezier(.2,.8,.2,1) both;touch-action:pan-x;user-select:none;-webkit-user-select:none}
 @keyframes stIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
