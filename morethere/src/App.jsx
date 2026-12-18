@@ -239,6 +239,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [friendWishes, setFriendWishes] = useState(null);
   const [wishesOf, setWishesOf] = useState({});
   const [friendItemsOf, setFriendItemsOf] = useState({});
+  const [mapWorlds, setMapWorlds] = useState({}); // what friends on the map share with you: { id: { items, share } }
+  const [story, setStory] = useState(null); // { p, city, list, i, share }
+  const storySwipe = useRef(0);
   const [joins, setJoins] = useState([]);
   // Reactions on what is on screen (your discoveries, what friends opened to you or share with you).
   const [reactions, setReactions] = useState([]);
@@ -486,6 +489,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...(friendData?.items || []).map(i => i.image_path),
     ...(friendWishes || []).map(i => i.image_path),
     ...Object.values(friendItemsOf).flat().map(i => i.image_path),
+    ...Object.values(mapWorlds).flatMap(w => w.items).map(i => i.image_path),
     ...Object.values(wishesOf).flat().map(i => i.image_path),
     ...thoughts.received.map(t => t.item?.image_path || t.item_image_path),
     ...thoughts.sent.map(t => t.item_image_path),
@@ -498,7 +502,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...worlds.flatMap(w => [w.owner?.avatar_path, ...w.others.map(m => m.profile?.avatar_path)]),
     ...(worldData?.members || []).map(m => m.profile?.avatar_path),
     ...thoughts.received.map(t => t.sender?.avatar_path),
-  ].filter(Boolean), [items, friendData, friendWishes, friendItemsOf, wishesOf, thoughts, worldData, worlds, profile, friend, circle]);
+  ].filter(Boolean), [items, friendData, friendWishes, friendItemsOf, mapWorlds, wishesOf, thoughts, worldData, worlds, profile, friend, circle]);
   useEffect(() => {
     if (!visiblePhotos.length || !api.photoUrls) return;
     let alive = true;
@@ -1254,6 +1258,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // "Sono qui": read the position once and write the city; only the name is kept.
   // Dove sei / dove vai, as your friends read it.
   const whereOf = id => { const w = whereabouts[id]; return w && new Date(w.expires_at) > new Date() ? w : null; };
+  // The map shows a ring on friends who saved places where they are: load what they share, once.
+  const mapShown = mapOpen || (screen === 'advice' && chatTab === 'map');
+  useEffect(() => {
+    if (!mapShown || !social) return undefined;
+    let alive = true;
+    accepted.map(c => c.other).filter(p => whereOf(p.id) && !mapWorlds[p.id]).forEach(p => api.loadFriendWorld(p.id)
+      .then(d => alive && setMapWorlds(m => ({ ...m, [p.id]: { items: d?.items || [], share: d?.share || null } })))
+      .catch(() => alive && setMapWorlds(m => ({ ...m, [p.id]: { items: [], share: null } }))));
+    return () => { alive = false; };
+  }, [mapShown, social, whereabouts, circle.connections]); // eslint-disable-line react-hooks/exhaustive-deps
   const shortDay = d => new Date(`${d}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
   const whereText = (w, who) => { if (!w) return ''; if (w.mode === 'here') return who ? `${who} è a ${w.place}` : `Sei a ${w.place}`; const when = w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''; return who ? `${who} va a ${w.place}${when}` : `Vai a ${w.place}${when}`; };
   const saveWhere = async (place, mode, startsOn = null, from = '') => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const f = String(from || '').trim().replace(/\s+/g, ' '); const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null, from: mode === 'going' && f ? f[0].toUpperCase() + f.slice(1) : null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') setAskPlace(row.place); } };
@@ -1690,12 +1704,54 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const spaceFan = (list, big) => fan(list.length ? list.slice(0, 3).map(w => { const c = photoUrls[w.cover_path || w.covers?.[0]]; return c ? { key: w.id, img: c } : { key: w.id, label: w.name }; }) : emojiTiles(FAN_IDEAS), big ? 'big' : '');
   const collectionTiles = c => { const photos = items.filter(i => i.collection_id === c.id && photoUrls[i.image_path]).map(i => photoUrls[i.image_path]); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: c.id, label: c.name }]; };
   // Friends on the world map: full screen from a chat, or right inside the Mappa tab of Chat.
+  // A friend's saved places in the city where they are (or are going): their title, note,
+  // link or collection names the city. No AI: the words are already there.
+  const placesIn = (list, city) => {
+    const c = fold(String(city || '').split(',')[0]).trim(); if (c.length < 3) return [];
+    const re = new RegExp(`(^|[^a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s_+-]*')}([^a-z0-9]|$)`);
+    return (list || []).filter(i => re.test(fold([i.title, i.note, i.collection, decodeURIComponent(String(i.url || '').replace(/%(?![0-9a-f]{2})/gi, ''))].join(' '))));
+  };
+  const storyFor = (pid, city) => (pid === 'me' ? { list: placesIn(items, city), share: null } : { list: placesIn(mapWorlds[pid]?.items, city), share: mapWorlds[pid]?.share || null });
+  const openStory = x => { const { list, share } = storyFor(x.id, x.place); if (list.length) setStory({ p: x.p, me: x.id === 'me', first: x.first, face: x.face, city: x.place, list, share, i: 0 }); };
+  // Their places in that city, one after the other, like a story: tap right for the next,
+  // left for the one before, hold to pause, swipe down to close.
+  const storyGo = d => setStory(st => { if (!st) return st; const i = st.i + d; if (i < 0) return { ...st, i: 0, t: Date.now() }; if (i >= st.list.length) return null; return { ...st, i, t: Date.now() }; });
+  const storyView = () => {
+    const it = story.list[story.i]; const img = photoUrls[it.image_path];
+    return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} a ${story.city}`}
+      onKeyDown={e => { if (e.key === 'Escape') setStory(null); if (e.key === 'ArrowRight') storyGo(1); if (e.key === 'ArrowLeft') storyGo(-1); }}
+      onPointerDown={e => { storySwipe.current = e.clientY; setStory(st => st && { ...st, paused: true }); }}
+      onPointerUp={e => { setStory(st => st && { ...st, paused: false }); if (e.clientY - storySwipe.current > 90) setStory(null); }}>
+      <div className="stBars" aria-hidden="true">{story.list.map((x, k) => <i key={x.id} className={k < story.i ? 'done' : ''}>{k === story.i && <b key={story.t || 0} onAnimationEnd={() => storyGo(1)} />}</i>)}</div>
+      <header className="stHead">
+        <span className="stFace" aria-hidden="true">{story.face}</span>
+        <span className="stWho"><strong>{story.me ? 'I tuoi posti' : story.first}</strong><small>a {story.city} · {story.i + 1} di {story.list.length}</small></span>
+        <button type="button" className="stClose" aria-label="Chiudi" autoFocus onClick={() => setStory(null)}><X size={22} /></button>
+      </header>
+      <div key={it.id} className={'stSlide' + (img ? ' photo' : ' ideaArt' + tintOf(it.title))}>
+        {img && <img src={img} alt="" />}
+        <div className="stText">
+          {it.collection && <em>{it.collection}</em>}
+          <h2>{it.title}</h2>
+          {it.note && <p>{it.note}</p>}
+          {it.url && <small>{hostOf(it.url)}</small>}
+        </div>
+      </div>
+      <button type="button" className="stTap prev" aria-label="Posto precedente" onClick={() => storyGo(-1)} />
+      <button type="button" className="stTap next" aria-label="Posto successivo" onClick={() => storyGo(1)} />
+      <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
+        {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> Apri</a>}
+        {!story.me && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {!story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
+      </footer>
+    </div>, document.body);
+  };
   const mapView = inline => { const fr = accepted.map(c => c.other);
       const pick = (p, w) => ({ id: p.id, p, first: firstName(p), face: face(p), place: w.place, from: w.mode === 'going' ? w.from_place || '' : '', startsOn: w.mode === 'going' ? w.starts_on || '' : '', mode: w.mode, when: w.mode === 'going' && w.starts_on ? ` dal ${shortDay(w.starts_on)}` : '', label: whereText(w, firstName(p)) });
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap inline={inline} onExpand={() => setMapOpen(true)} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <FriendMap inline={inline} onExpand={() => setMapOpen(true)} storyCount={x => storyFor(x.id, x.place).list.length} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
@@ -2832,6 +2888,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button className="pill dark wide" disabled={!reportReason || busy} onClick={sendReport}>Invia segnalazione</button>
     </div></div>}
     {mapOpen && mapView(false)}
+    {story && storyView()}
     {goingOpen && (() => { const close = () => setGoingOpen(false); const today = new Date().toISOString().slice(0, 10);
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet whereSheet" role="dialog" aria-modal="true" aria-label="Dove sei o dove vai" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{goingMode === 'here' ? 'Dove sei?' : 'Dove stai andando?'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>

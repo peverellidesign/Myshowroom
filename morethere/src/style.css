@@ -4295,3 +4295,45 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .fmap .fmSvg{animation:fmGlobeIn .9s cubic-bezier(.2,.8,.2,1) both}
 @keyframes fmGlobeIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fmap .fmSvg{animation:none}}
+
+/* Map stories: a ring on friends who saved places in that city, then their places full screen */
+.fmPin.story .fmFace,.fmAv.story{box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--accent),0 8px 18px -8px rgba(30,55,114,.5)!important}
+.fgAv.story{box-shadow:0 0 0 2px var(--accent)!important}
+.fmStoryN{font-weight:600;color:var(--accent)}
+.story{position:fixed;inset:0;z-index:450;background:#0d1220;color:#fff;display:flex;flex-direction:column;animation:stIn .32s cubic-bezier(.2,.8,.2,1) both;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+@keyframes stIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.stBars{position:absolute;z-index:3;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);display:flex;gap:4px}
+.stBars i{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.32);overflow:hidden}
+.stBars i.done{background:#fff}
+.stBars b{display:block;height:100%;background:#fff;transform-origin:0 50%;animation:stRun 5.5s linear both}
+.story.paused .stBars b{animation-play-state:paused}
+@keyframes stRun{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.stHead{position:absolute;z-index:3;left:0;right:0;top:calc(env(safe-area-inset-top) + 22px);display:flex;align-items:center;gap:10px;padding:0 10px 0 14px}
+.stFace{width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e9edf6;color:#1e3772;font-weight:700;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+.stFace img{width:100%;height:100%;object-fit:cover}
+.stWho{flex:1;display:flex;flex-direction:column;line-height:1.2;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.stWho strong{font-size:15px}
+.stWho small{font-size:12.5px;opacity:.85}
+.stClose{width:40px;height:40px;border:0;border-radius:50%;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
+.stSlide{position:relative;flex:1;margin:calc(env(safe-area-inset-top) + 6px) 8px 0;border-radius:18px;overflow:hidden;display:flex;align-items:flex-end;animation:stSlide .35s ease both}
+@keyframes stSlide{from{opacity:.3}to{opacity:1}}
+.stSlide.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stSlide.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 50%,rgba(0,0,0,.7) 100%)}
+.stSlide.ideaArt{background:repeating-linear-gradient(180deg,#2b4c9b 0 22px,#24407f 22px 44px)}
+.stSlide.ideaArt.tint1{background:repeating-linear-gradient(180deg,#34508f 0 22px,#2b4c9b 22px 44px)}
+.stSlide.ideaArt.tint2{background:repeating-linear-gradient(180deg,#1e3772 0 22px,#2b4c9b 22px 44px)}
+.stText{position:relative;z-index:1;padding:0 22px 26px;max-width:620px}
+.stText em{display:inline-block;font-style:normal;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);margin-bottom:10px}
+.stText h2{margin:0;font-size:28px;line-height:1.12;font-weight:700;letter-spacing:-.01em;color:#fff}
+.stText p{margin:10px 0 0;font-size:15.5px;line-height:1.45;opacity:.92;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.stText small{display:block;margin-top:10px;font-size:13px;opacity:.75}
+.stTap{position:absolute;z-index:2;top:90px;bottom:110px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stTap.prev{left:0;width:32%}
+.stTap.next{right:0;width:68%}
+.stActs{position:relative;z-index:3;display:flex;gap:10px;justify-content:center;padding:14px 14px calc(env(safe-area-inset-bottom) + 16px)}
+.stAct{flex:1;max-width:180px;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer}
+.stAct.main{background:#fff;color:#1d1d1f;border-color:#fff}
+.stAct:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.story,.stSlide{animation:none}.stBars b{animation-duration:12s}}
+.story .stHead{background:none!important;box-shadow:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;margin:0!important;height:auto!important;min-height:0!important}
+.story .stHead::before,.story .stHead::after{display:none!important}

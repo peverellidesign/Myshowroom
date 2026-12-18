@@ -734,7 +734,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   // Chat has three tabs like Circle: Amici, Gruppi, Mappa. On the map Bob's portrait sits on Florence.
-  await alice.route('**/api/place**', r => r.fulfill({ json: /lisbona/i.test(r.request().url()) ? { lat: 38.72, lon: -9.14 } : /milano/i.test(r.request().url()) ? { lat: 45.46, lon: 9.19 } : { lat: 43.77, lon: 11.25 } }));
+  await alice.route('**/api/place**', r => r.fulfill({ json: /kyoto/i.test(r.request().url()) ? { lat: 35.01, lon: 135.77 } : /milano/i.test(r.request().url()) ? { lat: 45.46, lon: 9.19 } : { lat: 43.77, lon: 11.25 } }));
   await alice.getByRole('tab', { name: /^Mappa degli amici/ }).click();
   const map = alice.getByRole('region', { name: 'Amici nel mondo' });
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
@@ -742,10 +742,19 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await map.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
   const ws = alice.getByRole('dialog', { name: 'Dove sei o dove vai' });
   await ws.getByRole('button', { name: 'Sto andando' }).click();
-  await ws.getByLabel('Città').fill('Lisbona');
+  await ws.getByLabel('Città').fill('Kyoto');
   await ws.getByLabel(/Da dove parti/).fill('Milano');
   await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
-  await map.locator('.fmMe', { hasText: 'Stai andando a Lisbona' }).waitFor();
+  await map.locator('.fmMe', { hasText: 'Stai andando a Kyoto' }).waitFor();
+  // Her own saved places in Kyoto: a ring on her portrait, and a story when she taps it.
+  await map.locator('.fmPin.me.story').waitFor();
+  await alice.waitForTimeout(2300);
+  await map.locator('.fmPin.me.story').click();
+  const st = alice.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
+  await st.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
+  await shot(alice, '09c5a-map-story');
+  await st.getByRole('button', { name: 'Chiudi' }).click();
+  await st.waitFor({ state: 'detached' });
   await alice.waitForTimeout(2300);
   await map.locator('.fmTrip .fmPlane').waitFor({ state: 'attached' });
   await shot(alice, '09c5-map');
