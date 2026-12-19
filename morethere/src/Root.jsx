@@ -140,7 +140,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
     }
   };
 
-  const header = <header className="authHead"><div className="headTitle"><span className="brand authBrand"><img src="/icon.svg" alt="" width="30" height="30" />morethere</span><div className="subtitle">Your world. Your people. Your intelligence.</div></div></header>;
+  const header = <header className="authHead"><div className="headTitle"><span className="brand authBrand"><img src="/icon.svg" alt="" width="30" height="30" />morethere</span><div className="subtitle">La memoria di tutto ciò che ti ispira.</div></div></header>;
 
   if (mode === 'check') return (
     <div className="app">

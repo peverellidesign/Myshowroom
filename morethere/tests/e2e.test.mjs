@@ -153,6 +153,11 @@ test('saving a link and a note works as in the prototype', async () => {
   await page.locator('.item', { hasText: 'example.org' }).waitFor();
   await page.getByPlaceholder('Cerca o incolla un link…').fill('kyoto');
   assert.equal(await page.locator('.item').count(), 1);
+  // memory search: several words, any order, accents and case ignored, raccolta included
+  await page.getByPlaceholder('Cerca o incolla un link…').fill('VIAGGI kyotò');
+  assert.equal(await page.locator('.item').count(), 1);
+  await page.getByPlaceholder('Cerca o incolla un link…').fill('ristorante org');
+  await page.locator('.item', { hasText: 'example.org' }).waitFor();
   await page.getByPlaceholder('Cerca o incolla un link…').fill('');
   await page.reload();
   await page.locator('.item', { hasText: 'example.org' }).waitFor();
