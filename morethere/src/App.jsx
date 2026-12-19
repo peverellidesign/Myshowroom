@@ -106,17 +106,37 @@ const TASTE = {
   hotel: ['hotel', 'albergo', 'dormire', 'b&b', 'resort'],
 };
 const TASTE_WHY = { restaurant: 'i ristoranti', cafe: 'i caffè', bar: 'i bar e i cocktail', sweets: 'i dolci', museum: "i musei e l'arte", view: 'i panorami', nature: 'i parchi e la natura', books: 'le librerie', market: 'i mercati', sights: 'i luoghi storici', design: 'il design', hotel: 'gli hotel' };
-// The kinds you save most (recent ones count a bit more), with one of your own discoveries as an example.
+// Narrower tastes inside a kind (the server knows how to find them on the map), and how to say them.
+const CUES = {
+  sushi: [['sushi', 'giapponese', 'japanese', 'omakase'], 'il sushi'], ramen: [['ramen', 'udon', 'noodle', 'noodles'], 'il ramen'],
+  pizza: [['pizza', 'pizzeria', 'napoletana'], 'la pizza'], pasta: [['pasta', 'trattoria', 'osteria', 'carbonara'], 'la cucina di casa'],
+  burger: [['burger', 'hamburger'], 'i burger'], seafood: [['pesce', 'crudo', 'ostriche', 'seafood', 'frutti di mare'], 'il pesce'],
+  vegan: [['vegano', 'vegana', 'vegan', 'plant based'], 'la cucina vegana'], vegetarian: [['vegetariano', 'vegetariana', 'vegetarian', 'veggie'], 'la cucina vegetariana'],
+  coffee: [['specialty', 'specialty coffee', 'torrefazione', 'roastery', 'flat white', 'pour over'], 'il caffè fatto bene'], brunch: [['brunch', 'colazione', 'breakfast', 'pancake'], 'il brunch'],
+  wine: [['vino', 'vini', 'enoteca', 'wine', 'natural wine', 'calice'], 'il vino'], cocktail: [['cocktail', 'mixology', 'speakeasy', 'negroni', 'martini'], 'i cocktail'],
+  beer: [['birra', 'birre', 'craft', 'birrificio', 'brewery'], 'la birra artigianale'], icecream: [['gelato', 'gelateria'], 'il gelato'],
+  rooftop: [['rooftop', 'terrazza', 'terrazzo'], 'i rooftop'], art: [['arte', 'galleria', 'contemporanea', 'mostra'], "l'arte"],
+  history: [['storia', 'storico', 'antico', 'rovine', 'medievale'], 'la storia'], vintage: [['vintage', 'usato', 'second hand', 'mercatino'], 'il vintage'],
+};
+// What you love, from the words in your own discoveries (recent ones count more, those you tried and liked a bit more still):
+// the kinds in order, the narrower tastes, and one of your own discoveries as the example for each.
 const tasteOf = list => {
-  const score = {}; const example = {};
+  const score = {}; const example = {}; const cue = {}; const cueEx = {};
   (list || []).forEach((i, n) => {
     const t = ` ${fold([i.title, i.note, i.collection, i.category].join(' ')).replace(/[^a-z0-9&]+/g, ' ')} `;
-    const w = 1 + Math.max(0, 1 - n / 60);
+    const w = (1 + Math.max(0, 1 - n / 60)) * (i.done_at ? 1.3 : 1);
     Object.entries(TASTE).forEach(([k, words]) => { if (words.some(x => t.includes(` ${x} `))) { score[k] = (score[k] || 0) + w; if (!example[k]) example[k] = i.title; } });
+    Object.entries(CUES).forEach(([c, [words]]) => { if (words.some(x => t.includes(` ${x} `))) { cue[c] = (cue[c] || 0) + w; if (!cueEx[c]) cueEx[c] = i.title; } });
   });
   const kinds = Object.keys(score).sort((a, b) => score[b] - score[a]).slice(0, 4);
-  return { kinds: kinds.length ? kinds : ['restaurant', 'cafe', 'sights'], example };
+  const cues = Object.keys(cue).sort((a, b) => cue[b] - cue[a]).slice(0, 5);
+  return { kinds: kinds.length ? kinds : ['restaurant', 'cafe', 'sights'], example, cues, cueEx, known: kinds.length > 0 };
 };
+// Why a place was chosen, in plain words: «Ami il sushi, come «Sushi B»» or «Ti piacciono i panorami».
+const whyOf = (pl, taste, who) => { const subj = who ? `${who} ama` : 'Ami'; const subj2 = who ? `A ${who} piacciono` : 'Ti piacciono';
+  if (pl.cue && CUES[pl.cue]) return `${subj} ${CUES[pl.cue][1]}${taste.cueEx[pl.cue] ? `, come «${taste.cueEx[pl.cue]}»` : ''}`;
+  if (!taste.known) return who ? `Tra i posti più amati di questa città` : 'Tra i posti più amati: salva quelli che ti piacciono e impariamo i tuoi gusti';
+  return `${subj2} ${TASTE_WHY[pl.kind] || 'posti così'}${taste.example[pl.kind] ? `, come «${taste.example[pl.kind]}»` : ''}`; };
 const safeUrl = (s) => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
 const readNotes = () => { try { return JSON.parse(localStorage.getItem('mt_notes')) ?? []; } catch { return []; } };
 const writeNotes = (v) => { try { localStorage.setItem('mt_notes', JSON.stringify(v)); } catch { /* ignore */ } };
@@ -1617,7 +1637,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   const copyInvite = async () => {
     if (!social) {
-      const t = `Ti apro una parte del mio mondo su morethere.\n\n${items.map(i => '- ' + i.title + (i.url ? ' ' + i.url : '')).join('\n')}\n\nQuesto è un riepilogo condiviso, non un accesso permanente.`;
+      const t = `Ecco alcune scoperte che ho salvato su morethere.\n\n${items.map(i => '- ' + i.title + (i.url ? ' ' + i.url : '')).join('\n')}\n\nQuesto è un riepilogo condiviso, non un accesso permanente.`;
       await navigator.clipboard?.writeText(t); return toast('Riepilogo copiato');
     }
     const inv = await run(() => api.createInvitation());
@@ -1726,6 +1746,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
   const hueFor = t => HUES[[...(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % HUES.length];
   // How new a discovery is, for the last week only: oggi, ieri, 3 giorni fa.
+  // In previews a link reads as its site: «Firuz · google.com» instead of a long address.
+  const linkless = t => String(t || '').replace(/https?:\/\/[^\s]+/g, u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'link'; } });
   const freshLabel = at => { if (!at) return null; const d = Math.floor((new Date(new Date().toDateString()) - new Date(new Date(at).toDateString())) / 864e5); return d <= 0 ? 'oggi' : d === 1 ? 'ieri' : d < 7 ? `${d} giorni fa` : null; };
   const renderCard = (i, d) => (<article className={'item disc' + (d?.dragging ? ' dragging' : '') + (picking ? ' picking' : '') + (picked.includes(i.id) ? ' picked' : '')} key={i.id} ref={d?.ref} style={d?.style} {...(d?.props || {})}><div className="discMedia" {...holdProps(i.id)}>{i.done_at && !picking && <span className="triedBadge" title="Provata"><CircleCheck size={13} aria-hidden="true" /> Provata</span>}<button className={'preview' + (photoUrls[i.image_path] ? ' hasphoto' : '') + (!photoUrls[i.image_path] && !i.image_path && i.url ? ' linkTile ' + hueFor(hostOf(i.url)) : '') + (!i.image_path && !i.url ? ' noteTile ' + hueFor(i.title) : '')} aria-label={picking ? `Seleziona ${i.title}` : `Apri ${i.title}`} aria-pressed={picking ? picked.includes(i.id) : undefined} onClick={() => openOrPick(i)}>{photoUrls[i.image_path] ? <Photo url={photoUrls[i.image_path]} /> : (i.image_path ? <span><Camera size={26} /></span> : i.url ? <span className="phLink"><b className="phLetter">{(hostOf(i.url).replace(/^www\./, '')[0] || '?').toUpperCase()}</b><small>{hostOf(i.url).replace(/^www\./, '')}</small></span> : <span className="phNote">{ownWords(i.note).trim() || i.title}</span>)}</button>{picking ? <span className="pickMark" aria-hidden="true"><Check size={15} strokeWidth={3} /></span> : <button className="discSend" onClick={() => share(i)} aria-label={`More for you: apri ${i.title} a un amico`}><MoreForYouIcon size={16} /></button>}</div><div className="itembody"><div className="eyebrow">{i.category}{i.memory_date ? <>, {fmtMemory(i.memory_date, true)}</> : freshLabel(i.created) ? <span className="fresh"> · {freshLabel(i.created)}</span> : null}</div><button className="itemtitle" onClick={() => openOrPick(i)}><span className="clamp2">{i.title}</span></button></div></article>);
   const pendingInvites = circle.invitations.filter(i => !i.accepted_at && !i.revoked_at && Date.parse(i.expires_at) > Date.now());
@@ -1784,23 +1806,29 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const storyFor = (pid, city) => (pid === 'me' ? { list: placesIn(items, city), share: null } : { list: placesIn(mapWorlds[pid]?.items, city), share: mapWorlds[pid]?.share || null });
   const openStory = x => {
     const { list, share } = storyFor(x.id, x.place);
-    if (x.id !== 'me') { if (list.length) setStory({ p: x.p, me: false, first: x.first, face: x.face, city: x.place, list, share, i: 0 }); return; }
+    const city = x.place;
+    const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city, taste.kinds, taste.cues) : Promise.resolve([])).catch(() => []).then(found => setStory(st => {
+      if (!st || st.city !== city || st.me !== !who) return st;
+      const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
+      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
+      const rest = st.list.filter(i => !i.wait);
+      const next = rest.concat(picks.length ? picks : rest.length ? [] : [{ id: 'sg-none', none: true }]);
+      return next.length ? { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() } : null;
+    }));
+    if (x.id !== 'me') {
+      // A friend: what they saved there, then places for them, from what they love (what they share with you).
+      const taste = tasteOf(mapWorlds[x.id]?.items);
+      setStory({ p: x.p, me: false, first: x.first, face: x.face, city, list: [...list, { id: 'sg-wait', wait: true }], share, i: 0 });
+      fetchFor(taste, x.first); return;
+    }
     // Yours: what you saved there, then places chosen for you, like the ones you love.
-    const city = x.place; const taste = tasteOf(items);
+    const taste = tasteOf(items);
     // What your friends saved there (only what they share with you), with their face on it.
     const mine = new Set(list.map(i => fold(i.title)));
     const fromFriends = accepted.map(c => c.other).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null })))
       .filter(i => { const k = fold(i.title); if (mine.has(k)) return false; mine.add(k); return true; });
     setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: [...list, ...fromFriends, { id: 'sg-wait', wait: true }], share: null, i: 0 });
-    (api.suggestPlaces ? api.suggestPlaces(city, taste.kinds) : Promise.resolve([])).catch(() => []).then(found => setStory(st => {
-      if (!st || !st.me || st.city !== city) return st;
-      const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
-      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }),
-        why: `Ti piacciono ${TASTE_WHY[pl.kind] || 'posti così'}${taste.example[pl.kind] ? `, come «${taste.example[pl.kind]}»` : ''}` }));
-      const rest = st.list.filter(i => !i.wait);
-      const next = rest.concat(picks.length ? picks : [{ id: 'sg-none', none: true }]);
-      return { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() };
-    }));
+    fetchFor(taste, null);
   };
   // Their places in that city, one after the other, like a story: tap right for the next,
   // left for the one before, hold to pause, swipe down to close.
@@ -1821,7 +1849,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {img && <img src={img} alt="" />}
         {it.wait ? <div className="stText"><span className="stSpin" aria-hidden="true" /><h2>Cerco posti per te a {story.city}</h2><p>Come quelli che salvi tu.</p></div>
           : it.none ? <div className="stText"><h2>Per ora niente da proporti a {story.city}</h2><p>Salva qualche posto che ami: impariamo i tuoi gusti da lì.</p></div>
-          : it.suggest ? <div className="stText"><em>Scelto per te · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
+          : it.suggest ? <div className="stText"><em>{story.me ? 'Scelto per te' : `Per ${story.first}`} · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
           : <div className="stText">
           {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>Salvato da {firstName(it.by)}</em> : it.collection && <em>{it.collection}</em>}
           <h2>{it.title}</h2>
@@ -1833,14 +1861,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button type="button" className="stTap next" aria-label="Posto successivo" onClick={() => storyGo(1)} />
       <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
         {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> {it.suggest ? 'Mappa' : 'Apri'}</a>}
-        {it.suggest && <button type="button" className={'stAct main' + (it.saved ? ' done' : '')} disabled={busy || it.saved} onClick={async () => {
+        {it.suggest && !story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const u = it.url; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Ti consiglio «${t}» a ${story.city}: ${u}`); }}><Send size={16} aria-hidden="true" /> Consiglialo</button>}
+        {it.suggest && <button type="button" className={'stAct' + (story.me ? ' main' : '') + (it.saved ? ' done' : '')} disabled={busy || it.saved} onClick={async () => {
           const r = await run(() => api.addItem({ title: it.title, url: it.url, note: [`${it.label} a ${story.city}`, it.address].filter(Boolean).join(' · '), category: 'Luoghi', collection_id: collectionId('Viaggi') || collectionId('Idee') }), 'Salvato nelle tue scoperte');
           if (r) { refreshArchive(); setStory(st => st && { ...st, list: st.list.map(x => (x.id === it.id ? { ...x, saved: true } : x)) }); }
         }}>{it.saved ? <><Check size={17} aria-hidden="true" /> Salvato</> : <><Plus size={17} aria-hidden="true" /> Salva</>}</button>}
         {it.by && it.byShare?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem({ ...it, id: it.src }, collectionId('Viaggi') || collectionId('Idee')), 'Salvato nelle tue scoperte'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {it.by && <button type="button" className="stAct main" onClick={() => { const p = it.by; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Chiedi {/^[aeiou]/i.test(firstName(it.by)) ? 'ad' : 'a'} {firstName(it.by)}</button>}
-        {!story.me && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
-        {!story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
+        {!story.me && !it.suggest && !it.wait && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {!story.me && !it.suggest && !it.wait && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
       </footer>
     </div>, document.body);
   };
@@ -1966,7 +1995,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const L = [];
     const nm = p => <b>{nameOf(p) || 'Un amico'}</b>;
     incoming.forEach(c => L.push({ key: `req-${c.id}`, todo: true, at: c.created_at, who: c.other, icon: '👋', text: <>{nm(c.other)} vuole aggiungerti al suo Circle</>, acts: [['Accetta', () => respond(c.id, true), true], ['Rifiuta', () => respond(c.id, false)]] }));
-    worldInvites.forEach(w => L.push({ key: `inv-${w.id}`, todo: true, at: w.created_at, who: w.owner, icon: '🗺️', text: <>{nm(w.owner)} ti invita nello spazio «{w.name}»</>, acts: [['Entra', async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }, true], ['Rifiuta', async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }]] }));
+    worldInvites.forEach(w => L.push({ key: `inv-${w.id}`, todo: true, at: w.created_at, who: w.owner, icon: '🗺️', text: <>{nm(w.owner)} ti invita nello spazio «{w.name}»</>, acts: [['Entra', async () => { await run(() => api.respondWorldInvite(w.id, true), 'Ecco il vostro spazio'); refreshWorlds(); }, true], ['Rifiuta', async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }]] }));
     asksToAnswer.forEach(a => L.push({ key: `ask-${a.id}`, todo: true, at: a.created_at, who: a.owner, icon: '🧭', text: <>{nm(a.owner)} ti chiede un consiglio: «{a.title}»</>, sub: a.place ? `${firstName(a.owner)} è a ${a.place}` : '', acts: [['Consiglia', () => startAnswer(a), true]] }));
     accepted.map(c => c.other).forEach(p => { const n = chatUnread(p.id); if (!n) return; const last = dmWith(p.id).filter(m => m.sender_id === p.id).slice(-1)[0]; const t = thoughts.received.filter(x => x.sender_id === p.id && !x.read_at).slice(-1)[0];
       const at = [last?.created_at, t?.created_at].filter(Boolean).sort().slice(-1)[0] || new Date().toISOString();
@@ -2038,7 +2067,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </> : <>
         {null}
       </>)}
-      {!usCreating && <>{worldInvites.length > 0 && <><h2>Ti hanno invitato</h2><div className="people">{worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Benvenuto nel vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
+      {!usCreating && <>{worldInvites.length > 0 && <><h2>Ti hanno invitato</h2><div className="people">{worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Ecco il vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
       {(() => {
         // Spaces, the way Scoperte works: one bar that follows you down (Filtri · Nuovo), covers in a grid.
         const startNew = kind => { setNewSpaceOpen(false); setSpaceMembers([]); setWorldName(''); setWorldPurpose(kind); setKindPicked(true); setUsStep(1); setUsCreating(true); };
@@ -2138,7 +2167,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       })()}
     </>;
   return <div ref={appRef} className={'app' + (FLOWS.includes(screen) ? ' inFlow' : '') + (typing ? ' typing' : '') + (isRoot ? '' : ' push')}><header className={isRoot ? 'rootHead' : 'pushHead'}>{isRoot
-    ? <div className="headTitle"><h1 className={'brand' + (screen === 'home' ? ' wordmark' : '')}>{screen === 'home' ? 'morethere' : title}</h1>{screen === 'home' && <div className="subtitle">{loaded ? <>{(() => { const h = new Date().getHours(); return h < 5 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'; })()}{firstName(profile) ? `, ${firstName(profile)}` : ''}. {items.length ? (() => { const wk = items.filter(i => Date.now() - i.created < 7 * 864e5).length; const todo = items.some(i => i.done_at) ? items.filter(i => !i.done_at).length : 0; return <>Hai {items.length} {items.length === 1 ? 'scoperta' : 'scoperte'}{wk ? <>, <b className="subFresh">{wk} questa settimana</b></> : null}{todo ? <> · <button type="button" className="subTodo" onClick={() => setFilter('stato:todo')}>{todo} da provare</button></> : null}.</>; })() : 'Salva ciò che ti ispira: qui non si perde più.'}</> : 'Sincronizzazione…'}</div>}</div>
+    ? <div className="headTitle"><h1 className={'brand' + (screen === 'home' ? ' wordmark' : '')}>{screen === 'home' ? 'morethere' : title}</h1></div>
     : <><button className="backBtn" aria-label={`Indietro · ${backLabel}`} onClick={stepBack}><ChevronLeft size={26} strokeWidth={1.8} />{screen !== 'chat' && <span className="backLabel">{backLabel}</span>}</button>{screen === 'chat' && chatWith ? <button type="button" className="pushTitle pushWho" aria-label={`Apri il profilo di ${nameOf(chatWith)}`} onClick={() => openFriend(chatWith)}><span className="av" aria-hidden="true">{face(chatWith)}</span><span className="pwName">{nameOf(chatWith)}</span><ChevronRight size={15} aria-hidden="true" /></button> : <span className="pushTitle" aria-hidden="true">{title}</span>}</>}{isRoot && social && <button type="button" className={'headBell' + (notifNew ? ' on' : '')} aria-label={notifNew ? `Notifiche, ${notifNew} nuove` : 'Notifiche'} onClick={openNotifs}><Bell size={22} strokeWidth={1.7} />{notifNew > 0 && <span className="bellBadge" aria-hidden="true">{notifNew > 9 ? '9+' : notifNew}</span>}</button>}{(screen === 'chat' && chatWith || screen === 'friend' && friend) && <button type="button" className="headMore" aria-label={`Altre azioni per ${nameOf(screen === 'chat' ? chatWith : friend)}`} onClick={() => setPersonMenu(screen === 'chat' ? chatWith : friend)}><Ellipsis size={22} /></button>}{screen === 'advice' && accepted.length > 0 && <button type="button" className="headMore" aria-label="Nuova chat" onClick={() => { setNewChatQ(''); setNewChatOpen(true); }}><SquarePen size={21} /></button>}{FLOWS.includes(screen) && <button className="headClose" aria-label="Chiudi procedura" onClick={leaveFlow}><X size={20} /></button>}</header>
 
     {screen === 'home' && <main className="homePage">
@@ -2178,7 +2207,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               <div className="rdFace rdBack"><i className="rdPaper" /></div>
             </div>
           </div>}
-        </div>; })()}{gatherHint && filter === 'Tutti' && !picking && !entry.trim() && <section className="gatherHint" aria-label="Suggerimento"><div className="ghTiles" aria-hidden="true">{gatherHint.items.slice(0, 3).map(i => <span key={i.id} className={'ghTile ' + hueFor(i.title)}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : (i.title[0] || '?').toUpperCase()}</span>)}</div><div className="ghText"><strong>Hai salvato {gatherHint.phrase}</strong><small>{collections.some(c => c.toLowerCase() === gatherHint.name.toLowerCase()) ? `Spostali nella raccolta «${gatherHint.name}».` : `Organizzali in una raccolta «${gatherHint.name}».`}</small></div><div className="ghActions"><button className="pill dark" disabled={busy} onClick={() => gatherInto(gatherHint.name, gatherHint.items.map(i => i.id))}>Organizza</button><button className="ghLater" aria-label="Non ora" onClick={() => dismissGather(gatherHint.name)}><X size={16} /></button></div></section>}<div className="sectionRow"><div className="sectionTop"><div className="sectionLabel">{picking ? 'Scegli le scoperte' : activeChips.length === 1 ? activeChips[0].label : activeChips.length > 1 ? activeChips.map(c => c.label).join(' · ') : 'La tua raccolta'}{!picking && activeChips.length > 0 && <small className="filterNote">{activeChips.length > 1 ? `${activeChips.length} filtri` : filter.startsWith('tema:') ? 'Tema' : filter.startsWith('fonte:') ? 'Fonte' : 'Raccolta'} · {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</small>}</div></div></div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className="shelf"><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}`}><span className={'shelfDot ' + hueFor(sh.name)} aria-hidden="true" /><h3>{sh.name}</h3><span className="count">{sh.items.length}</span><span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span></button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{groupBy === 'collection' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><div className="shelfRow cards">{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</div></SortableContext> : <div className="shelfRow cards">{sh.items.map(i => renderCard(i))}</div>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Il tuo mondo comincia da qui', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
+        </div>; })()}{gatherHint && filter === 'Tutti' && !picking && !entry.trim() && <section className="gatherHint" aria-label="Suggerimento"><div className="ghTiles" aria-hidden="true">{gatherHint.items.slice(0, 3).map(i => <span key={i.id} className={'ghTile ' + hueFor(i.title)}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : (i.title[0] || '?').toUpperCase()}</span>)}</div><div className="ghText"><strong>Hai salvato {gatherHint.phrase}</strong><small>{collections.some(c => c.toLowerCase() === gatherHint.name.toLowerCase()) ? `Spostali nella raccolta «${gatherHint.name}».` : `Organizzali in una raccolta «${gatherHint.name}».`}</small></div><div className="ghActions"><button className="pill dark" disabled={busy} onClick={() => gatherInto(gatherHint.name, gatherHint.items.map(i => i.id))}>Organizza</button><button className="ghLater" aria-label="Non ora" onClick={() => dismissGather(gatherHint.name)}><X size={16} /></button></div></section>}<div className="sectionRow"><div className="sectionTop"><div className="sectionLabel">{picking ? 'Scegli le scoperte' : activeChips.length === 1 ? activeChips[0].label : activeChips.length > 1 ? activeChips.map(c => c.label).join(' · ') : 'La tua raccolta'}{!picking && activeChips.length > 0 && <small className="filterNote">{activeChips.length > 1 ? `${activeChips.length} filtri` : filter.startsWith('tema:') ? 'Tema' : filter.startsWith('fonte:') ? 'Fonte' : 'Raccolta'} · {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</small>}</div></div></div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className="shelf"><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}`}><span className={'shelfDot ' + hueFor(sh.name)} aria-hidden="true" /><h3>{sh.name}</h3><span className="count">{sh.items.length}</span><span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span></button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{groupBy === 'collection' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><div className="shelfRow cards">{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</div></SortableContext> : <div className="shelfRow cards">{sh.items.map(i => renderCard(i))}</div>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Salva la tua prima scoperta', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
 
     {screen === 'notifications' && <main className="notifPage">
       {(() => { const todo = notifs.filter(n => n.todo); const soon = notifs.filter(n => n.soon).sort((x, y) => x.n - y.n); const done = notifs.filter(n => !n.todo && !n.soon);
@@ -2840,7 +2869,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const friends = accepted.map(c => c.other);
         const rows = friends.map(p => { const tl = chatTimeline(p.id); const x = tl[tl.length - 1]; if (!x) return null;
           const me = x.from === api.me; const pre = me ? 'Tu: ' : '';
-          const preview = x.kind === 'msg' ? pre + x.m.body : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
+          const preview = x.kind === 'msg' ? pre + linkless(x.m.body) : x.kind === 'ask' ? (me ? `Hai chiesto: ${x.a.title}` : `Ti chiede: ${x.a.title}`) : `${pre}${tl.filter(y => y.kind === 'disc' && y.from === x.from && Math.abs(new Date(y.at) - new Date(x.at)) < 120000).length > 1 ? 'alcune scoperte' : `🔗 ${x.t.item?.title || x.t.item_title}`}`;
           const disc = x.kind === 'disc' ? (x.t.item?.title || x.t.item_title || '') : '';
           return { p, last: x.at, preview, fresh: chatUnread(p.id), disc }; }).filter(Boolean).sort((x, y) => (y.last > x.last ? 1 : -1));
         const quiet = friends.filter(p => !rows.some(r => r.p.id === p.id));

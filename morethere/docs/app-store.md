@@ -1,7 +1,7 @@
 # Pubblicare morethere sull'App Store, senza Mac
 
 L'app iOS è nella cartella `ios/`: è un progetto Xcode creato con [Capacitor](https://capacitorjs.com),
-solo per iPhone, che apre `https://morethere-production.up.railway.app`. Ogni aggiornamento pubblicato
+per iPhone e iPad, che apre `https://morethere-production.up.railway.app`. Ogni aggiornamento pubblicato
 su Railway arriva quindi subito anche nell'app, senza una nuova revisione di Apple.
 
 Non serve un Mac: l'app viene compilata e inviata ad Apple da un Mac nel cloud di GitHub, con il
@@ -73,7 +73,7 @@ Se il workflow si ferma con un errore, mandami il testo dell'errore e lo sistemo
 In App Store Connect, nella versione 1.0:
 
 1. Copia testi, URL e categorie da [`scheda.md`](app-store/scheda.md).
-2. Carica i sei screenshot di `docs/app-store/screenshots/` nel riquadro **iPhone 6,9"**.
+2. Carica gli screenshot di `docs/app-store/screenshots/iphone/` nel riquadro **iPhone 6,9"** e quelli di `docs/app-store/screenshots/ipad/` nel riquadro **iPad 13"**.
 3. Compila **Privacy dell'app** e **Classificazione per età** come indicato nella scheda.
 4. **Compilazione**: scegli quella arrivata da GitHub.
 5. **Accesso per la revisione**: un account dimostrativo con dei contenuti. Te lo preparo io quando sei pronto,

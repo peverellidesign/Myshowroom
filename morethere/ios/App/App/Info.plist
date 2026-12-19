@@ -40,6 +40,8 @@
 	<string>Per scattare una foto e salvarla tra le tue scoperte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per scegliere una foto da salvare tra le tue scoperte.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Per registrare un messaggio vocale da mandare in chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Per dire ai tuoi amici dove sei quando tocchi «Sono qui» e chiedi consigli.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

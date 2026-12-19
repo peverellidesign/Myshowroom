@@ -578,9 +578,9 @@ export function createRemoteApi(user) {
     async saveWorldDecision(worldId, { id = null, question, outcome = null, decided = false }) { return must(await supabase.rpc('save_world_decision', { p_world: worldId, p_id: id, p_question: question, p_outcome: outcome, p_decided: !!decided })); },
     async deleteWorldDecision(id) { return must(await supabase.rpc('delete_world_decision', { p_id: id })); },
     // Scelti per te: places like the ones you save, in the city you're going to.
-    async suggestPlaces(city, kinds) {
+    async suggestPlaces(city, kinds, cues = []) {
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}&kinds=${encodeURIComponent(kinds.join(','))}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}&kinds=${encodeURIComponent(kinds.join(','))}&cues=${encodeURIComponent(cues.join(','))}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) throw new Error('suggest_unavailable');
       return (await res.json()).places || [];
     },

@@ -482,20 +482,39 @@ export const SUGGEST_KINDS = {
   design: { osm: ['[shop~"^(interior_decoration|furniture|art|second_hand)$"]'], phrase: 'design shop', label: 'Design' },
   hotel: { osm: ['[tourism=hotel]'], phrase: 'hotel', label: 'Hotel' },
 };
+// Specific tastes read from your discoveries (sushi, vino, vegano…): an OSM place that matches one ranks higher.
+export const SUGGEST_CUES = {
+  sushi: t => /sushi|japanese/.test(t.cuisine || ''), ramen: t => /ramen|noodle|japanese/.test(t.cuisine || ''),
+  pizza: t => /pizza/.test(t.cuisine || ''), pasta: t => /italian|pasta/.test(t.cuisine || ''),
+  burger: t => /burger/.test(t.cuisine || ''), seafood: t => /seafood|fish/.test(t.cuisine || ''),
+  vegan: t => /yes|only/.test(t['diet:vegan'] || '') || /vegan/.test(t.cuisine || ''), vegetarian: t => /yes|only/.test(t['diet:vegetarian'] || '') || /vegetarian/.test(t.cuisine || ''),
+  coffee: t => /coffee/.test(t.cuisine || '') || /specialty|roast/i.test(t.name || ''), brunch: t => /brunch|breakfast/.test(t.cuisine || ''),
+  wine: t => /wine/.test(t.drink || '') || t['drink:wine'] === 'yes' || /wine|enoteca|vino/i.test(t.name || ''), cocktail: t => /cocktail/.test(t.cuisine || '') || t['drink:cocktail'] === 'yes' || /cocktail/i.test(t.name || ''),
+  beer: t => t.microbrewery === 'yes' || t['drink:craft_beer'] === 'yes' || /brew|birr/i.test(t.name || ''), icecream: t => t.amenity === 'ice_cream' || /ice_cream/.test(t.cuisine || ''),
+  rooftop: t => /roof/i.test(t.name || '') || t.roof === 'yes', art: t => t.tourism === 'gallery' || /art/.test(t.museum || ''),
+  history: t => !!t.historic || /history/.test(t.museum || ''), vintage: t => t.shop === 'second_hand' || /vintage/i.test(t.name || ''),
+};
+// A place that is closed, a chain or a placeholder is not a discovery.
+const closedTag = t => Object.keys(t).some(k => /^(disused|abandoned|demolished|was|razed):/.test(k)) || /^(closed|off)$/i.test(t.opening_hours || '');
 const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
 const suggestCache = new Map();
 const suggestHits = new Map();
 const distM = (a, b) => { const R = 6371000, t = Math.PI / 180; const x = (b.lon - a.lon) * t * Math.cos((a.lat + b.lat) / 2 * t), y = (b.lat - a.lat) * t; return Math.hypot(x, y) * R; };
-const rankOf = (tags, d, radius) => (tags.wikidata ? 3 : 0) + (tags.wikipedia ? 1 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.4 : 0) + Math.max(0, 1 - d / radius);
+// How good a place looks from its own data: known (Wikidata, Wikipedia), cared for (site, hours, photo), close to the centre;
+// a chain counts less, a match with what you love counts more.
+const rankOf = (tags, d, radius, cues = []) => (tags.wikidata ? 3 : 0) + (tags.wikipedia ? 1 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.4 : 0) + (tags.image || tags.wikimedia_commons ? 0.4 : 0) + (tags.description ? 0.2 : 0)
+  + (tags.brand || tags['brand:wikidata'] ? -3 : 0) + 1.2 * Math.max(0, 1 - d / radius) + cues.reduce((a, c) => a + (SUGGEST_CUES[c]?.(tags) ? 2.5 : 0), 0);
+const cueOf = (tags, cues) => cues.find(c => SUGGEST_CUES[c]?.(tags)) || null;
 const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
-async function overpassFor(center, kinds, radius) {
+async function overpassFor(center, kinds, radius, cues = []) {
   const parts = kinds.map((k, i) => `(${SUGGEST_KINDS[k].osm.map(f => `nwr${f}["name"](around:${radius},${center.lat},${center.lon});`).join('')})->.k${i};.k${i} out center tags 120;`).join('');
   const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:20];${parts}`), signal: AbortSignal.timeout(22000) });
   if (!res.ok) throw new Error('overpass');
   const els = (await res.json()).elements || [];
   const kindOf = t => kinds.find(k => SUGGEST_KINDS[k].osm.some(f => { const m = f.match(/^\[(\w+)(=|~)"?([^"\]]+)"?\]$/); return m && t[m[1]] && (m[2] === '=' ? t[m[1]] === m[3] : new RegExp(m[3]).test(t[m[1]])); }));
   return els.map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; const kind = kindOf(t); if (!kind || !t.name || lat == null) return null;
-    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, score: rankOf(t, distM(center, { lat, lon }), radius) }; }).filter(Boolean);
+    if (closedTag(t)) return null;
+    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, cue: cueOf(t, cues), score: rankOf(t, distM(center, { lat, lon }), radius, cues) }; }).filter(Boolean);
 }
 async function nominatimFor(city, kinds) {
   const out = [];
@@ -511,22 +530,28 @@ async function nominatimFor(city, kinds) {
   }
   return out;
 }
-export async function suggestPlaces(city, kinds) {
-  const key = `${city.trim().toLowerCase()}|${kinds.join(',')}`;
+export async function suggestPlaces(city, kinds, cues = []) {
+  const key = `${city.trim().toLowerCase()}|${kinds.join(',')}|${cues.join(',')}`;
   const hit = suggestCache.get(key);
   if (hit && hit.at > Date.now() - 86_400_000) return hit.places;
   const center = await coordsOf(city);
   if (!center) return [];
   let found = [];
-  try { found = await overpassFor(center, kinds, 6000); } catch { found = []; }
+  try { found = await overpassFor(center, kinds, 6000, cues); } catch { found = []; }
   if (found.length < 4) { try { found = found.concat(await nominatimFor(city, kinds)); } catch { /* keep what we have */ } }
-  // The best of each kind, taking turns, so the list mixes what you like; one place per name.
+  // Kinds come in order of how much you love them: the first gets more places (4, 3, 2, 1 of 9),
+  // each list takes its best first, and two picks are never next door to each other.
+  const share = [4, 3, 2, 1].slice(0, kinds.length); const sum = share.reduce((a, b) => a + b, 0);
+  const quota = share.map(w => Math.max(1, Math.round((9 * w) / sum)));
   const byKind = kinds.map(k => found.filter(p => p.kind === k).sort((a, b) => b.score - a.score));
-  const places = []; const seen = new Set();
-  for (let round = 0; places.length < 9 && round < 6; round++) for (const list of byKind) {
-    while (list.length) { const p = list.shift(); const n = p.name.toLowerCase(); if (seen.has(n)) continue; seen.add(n); places.push({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: p.lat, lon: p.lon }); break; }
-    if (places.length >= 9) break;
-  }
+  const picked = []; const seen = new Set();
+  const take = (list, k) => { while (list.length) { const p = list.shift(); const n = p.name.toLowerCase(); if (seen.has(n)) continue; if (picked.some(q => distM(q, p) < 90)) continue; seen.add(n); picked.push({ ...p, slot: k }); return true; } return false; };
+  for (let round = 0; picked.length < 9 && round < 9; round++) byKind.forEach((list, k) => { if (picked.length < 9 && picked.filter(p => p.slot === k).length < quota[k]) take(list, k); });
+  for (let k = 0; picked.length < 9 && k < byKind.length; k++) while (picked.length < 9 && take(byKind[k], k));
+  // Mixed for reading: one of each kind in turn, best first.
+  const order = []; const lanes = kinds.map((_, k) => picked.filter(p => p.slot === k));
+  while (order.length < picked.length) lanes.forEach(l => { if (l.length) order.push(l.shift()); });
+  const places = order.map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: p.lat, lon: p.lon, cue: p.cue || null }));
   if (suggestCache.size > 500) suggestCache.clear();
   suggestCache.set(key, { at: Date.now(), places });
   return places;
@@ -541,8 +566,9 @@ export async function handleSuggest(req, res) {
     const sp = new URL(req.url, 'http://x').searchParams;
     const city = (sp.get('city') || '').trim();
     const kinds = [...new Set((sp.get('kinds') || '').split(',').filter(k => SUGGEST_KINDS[k]))].slice(0, 4);
+    const cues = [...new Set((sp.get('cues') || '').split(',').filter(c => SUGGEST_CUES[c]))].slice(0, 5);
     if (city.length < 2 || city.length > 80 || !kinds.length) return json(res, 400, { error: 'bad_query' });
-    return json(res, 200, { places: await suggestPlaces(city, kinds) });
+    return json(res, 200, { places: await suggestPlaces(city, kinds, cues) });
   } catch {
     return json(res, 502, { error: 'places_unavailable' });
   }

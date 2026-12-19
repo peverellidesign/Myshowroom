@@ -261,7 +261,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   };
   const nStory = p => (onStory ? storyCount(p) : 0);
   // A ring like a story: their saved places in that city open full screen.
-  const tapPin = p => { const n = nStory(p); if (n) { if (!(sel && sel.length === 1 && sel[0] === p.id)) focus(p); onStory(p); } else focus(p); };
+  const tapPin = p => { const n = nStory(p) || (onStory && p.place ? 1 : 0); if (n) { if (!(sel && sel.length === 1 && sel[0] === p.id)) focus(p); onStory(p); } else focus(p); };
   const openGroup = g => {
     if (g.members.length === 1) return tapPin(g.members[0]);
     const target = frameOn(g.members);
@@ -375,7 +375,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         <button type="button" aria-label="Avvicina" onClick={() => fly({ ...viewRef.current, s: viewRef.current.s * 2 }, 420)}><Plus size={18} /></button>
         <button type="button" aria-label="Allontana" onClick={() => fly({ ...viewRef.current, s: viewRef.current.s / 2 }, 420)}><Minus size={18} /></button>
       </div>
-      {hint && <p className="fmHint" aria-hidden="true">Trascina per far girare il mondo, due dita per avvicinarti</p>}
+      {hint && <p className="fmHint" aria-hidden="true">Trascina per girare, due dita per lo zoom</p>}
       {onWhere && <button type="button" className={'fmMe' + (me ? ' on' : '')} onClick={onWhere}><Navigation size={15} aria-hidden="true" />{me ? (me.mode === 'going' ? `Stai andando a ${me.place}` : `Sei a ${me.place}`) : 'Dove sei? Dove vai?'}</button>}
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
@@ -387,7 +387,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
       </div>)
-        : <div className="fmEmpty"><strong>Il mondo è tutto da riempire</strong><small>Quando un amico dice dove va, compare qui sulla sua città.</small></div>}
+        : <div className="fmEmpty"><strong>Ancora nessun amico in giro</strong><small>Di' dove sei o dove vai: i tuoi amici ti vedranno qui.</small></div>}
     </div>
   </div>;
   return inline ? ui : createPortal(ui, document.body);

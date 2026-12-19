@@ -112,7 +112,7 @@ after(async () => {
 test('sign-up auth screen is shown first and the archive is empty and private', async () => {
   const { page } = people.alice;
   await page.goto(APP);
-  await page.getByText('Il tuo mondo ti aspetta.').waitFor();
+  await page.getByText('Accedi a morethere.').waitFor();
   await shot(page, '01-auth');
 });
 
@@ -779,6 +779,14 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await map.locator('.fmTrip .fmPlane').waitFor({ state: 'attached' });
   await shot(alice, '09c5-map');
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
+  // A friend's portrait: places for them in their city, to recommend in one tap.
+  const bs = alice.getByRole('dialog', { name: 'I posti di Bob a Firenze' });
+  await bs.getByText(/^Per Bob · /).first().waitFor();
+  assert.ok(new URL(suggestUrl).searchParams.has('cues'), 'tastes travel with the request');
+  await bs.getByRole('button', { name: 'Consiglialo' }).waitFor();
+  await shot(alice, '09c5b0-friend-for-them');
+  await bs.getByRole('button', { name: 'Chiudi' }).click();
+  await bs.waitFor({ state: 'detached' });
   await alice.waitForTimeout(1000);
   await shot(alice, '09c5b-map-focus');
   await map.getByRole('button', { name: 'Avvicina' }).click();
@@ -952,11 +960,11 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
   await shot(bob, '09c-spaces-page');
   await bob.locator('.person', { hasText: 'Japan 2027' }).getByRole('button', { name: 'Entra' }).click();
-  await toast(bob, 'Benvenuto nel vostro spazio');
+  await toast(bob, 'Ecco il vostro spazio');
   // Bob sees the cover Alice chose, on the space card.
   await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).locator('img').waitFor({ timeout: 10000 });
   await bob.locator('.person', { hasText: 'Ristoranti a Milano' }).getByRole('button', { name: 'Entra' }).click();
-  await toast(bob, 'Benvenuto nel vostro spazio');
+  await toast(bob, 'Ecco il vostro spazio');
   // Leisure and work, split in the list.
   // Filtri, like Scoperte: one sheet, a pill on the bar while it's on.
   await bob.getByRole('button', { name: 'Filtri degli spazi' }).click();
@@ -1434,7 +1442,7 @@ test('profile: edit, export data, sign out', async () => {
   ]);
   assert.match(download.suggestedFilename(), /^morethere-.*\.json$/);
   await alice.getByRole('button', { name: 'Esci' }).click();
-  await alice.getByText('Il tuo mondo ti aspetta.').waitFor();
+  await alice.getByText('Accedi a morethere.').waitFor();
 });
 
 test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new collection', async () => {

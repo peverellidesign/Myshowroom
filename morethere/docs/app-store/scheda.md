@@ -7,7 +7,7 @@ Tutti i campi rispettano i limiti di lunghezza di App Store Connect.
 | Campo | Valore |
 |---|---|
 | Nome (max 30) | **morethere** |
-| Sottotitolo (max 30) | **Scoperte da condividere** |
+| Sottotitolo (max 30) | **Salva, ritrova, condividi** |
 | Bundle ID | `app.morethere.ios` |
 | Lingua principale | Italiano |
 | Categoria principale | Stile di vita |
@@ -20,33 +20,33 @@ Tutti i campi rispettano i limiti di lunghezza di App Store Connect.
 
 ## Testo promozionale (max 170)
 
-Salva i posti, i link e le foto che contano, chiedi consigli agli amici quando parti e porta le tue scoperte nell'AI con un tocco.
+La memoria di tutto ciò che ti ispira: salva un link, un posto o una foto in un tocco e ritrovalo quando ti serve, anche con gli amici.
 
 ## Descrizione (max 4000)
 
-morethere è il posto dove raccogli ciò che conta, lo condividi con le persone di cui ti fidi e lo trasformi in azione.
+morethere è la memoria di tutto ciò che ti ispira, per non perdere più niente.
 
-LE TUE SCOPERTE, IN UN POSTO SOLO
-Incolla un link da qualsiasi sito o social, scatta una foto o scrivi una nota: morethere la salva con titolo e immagine, e la ordina per raccolte, temi e fonti. Ritrovi tutto con una sola barra di ricerca.
+SALVA IN UN TOCCO
+Incolla un link da qualsiasi sito o social, scatta una foto o scrivi una nota. morethere la salva con titolo e immagine e la mette nella raccolta giusta.
 
-L'ESSENZIALE, SENZA LEGGERE TUTTO
-Per ogni articolo morethere prepara un «In breve» con i punti salienti e ti dice perché potrebbe interessarti, in base a quello che salvi.
+RITROVA TUTTO
+Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine, e trovi la scoperta che cercavi. «Te lo ricordi?» ti riporta ogni giorno qualcosa che avevi salvato.
 
-LE PERSONE DI CUI TI FIDI
-• More of me: scegli quali raccolte può vedere ogni amico, e cosa può farne.
-• More for you: apri un singolo ricordo a un amico, con una dedica.
-• More of us: crea spazi condivisi per un viaggio, una cena, un progetto.
-• Chiedi consigli: dì dove stai andando, o tocca «Sono qui», e i tuoi amici ti rispondono con i loro posti preferiti, anche con link da TikTok o Instagram.
+IL POSTO GIUSTO, AL MOMENTO GIUSTO
+Di' dove sei o dove vai: sulla mappa trovi i posti che hai salvato in quella città, quelli dei tuoi amici e altri scelti in base ai tuoi gusti.
 
-TRASFERISCI A AI
-Scegli un viaggio, una raccolta o un tema: morethere apre il tuo assistente AI con le tue scoperte già scritte nel messaggio. Ti basta chiedere.
+CON LE PERSONE CHE CONTANO
+• Manda una scoperta a un amico con un messaggio.
+• Chatta con foto e vocali, e consiglia un posto con un @.
+• Crea spazi condivisi per un viaggio, una cena o un progetto di lavoro: calendario, chi c'è, budget, cronoprogramma e decisioni.
+• Ricorda compleanni e idee regalo.
 
 PRIVATO PER IMPOSTAZIONE
-Il tuo archivio lo vedi solo tu, finché non decidi diversamente. Niente pubblicità, niente tracciamento. Puoi scaricare o cancellare i tuoi dati quando vuoi.
+Le tue scoperte le vedi solo tu, finché non decidi di condividerle. Niente pubblicità, niente tracciamento. Puoi bloccare o segnalare chiunque, scaricare i tuoi dati o cancellare l'account quando vuoi.
 
 ## Parole chiave (max 100)
 
-scoperte,raccolte,consigli,amici,viaggi,ristoranti,salva link,condividi,ricordi,idee,itinerario
+salva link,ricordi,scoperte,raccolte,posti,ristoranti,viaggi,amici,mappa,consigli,idee regalo
 
 ## Novità di questa versione
 
@@ -54,9 +54,9 @@ Prima versione di morethere.
 
 ## Screenshot
 
-Cartella `docs/app-store/screenshots/`: sei immagini 1320 × 2868, formato iPhone 6,9", nell'ordine in cui caricarle.
-Su App Store Connect bastano quelle del 6,9": gli altri formati di iPhone vengono ricavati da queste.
-L'app è solo per iPhone, quindi non servono screenshot per iPad.
+Cartella `docs/app-store/screenshots/`, nell'ordine dei nomi dei file:
+- `iphone/`: cinque immagini 1320 × 2868, da caricare nel riquadro **iPhone 6,9"**. Gli altri formati di iPhone vengono ricavati da queste.
+- `ipad/`: cinque immagini 2064 × 2752, da caricare nel riquadro **iPad 13"**. Servono perché l'app funziona anche su iPad.
 
 ## Privacy dell'app (questionario «Raccolta dati»)
 
@@ -69,6 +69,8 @@ Rispondi **Sì, raccogliamo dati** e seleziona:
 | Contenuti utente → Foto o video | Funzionalità dell'app | Sì | No |
 | Contenuti utente → Altri contenuti utente (link, note) | Funzionalità dell'app | Sì | No |
 | Posizione → Posizione approssimativa | Funzionalità dell'app | Sì | No |
+| Contenuti utente → Dati audio (messaggi vocali) | Funzionalità dell'app | Sì | No |
+| Contenuti utente → Email o messaggi di testo (chat) | Funzionalità dell'app | Sì | No |
 | Identificatori → ID utente | Funzionalità dell'app | Sì | No |
 
 ## Classificazione per età
@@ -80,24 +82,25 @@ App Store Connect calcola da solo la fascia d'età.
 ## Note per la revisione (in inglese, per i revisori)
 
 ```
-morethere is a private, invite-based app: people save links, photos and notes, and share
-them only with friends they choose. There is no public feed.
+morethere is a private app to save what inspires you (links, places, photos, notes),
+find it again and share it only with friends you choose. There is no public feed.
 
-Demo account (already has discoveries, three friends, a shared space, a received memory
-and a request with answers):
+Demo account (discoveries, two friends, a friend travelling on the map, a shared space):
   Email:    <DEMO EMAIL>
   Password: <DEMO PASSWORD>
 
 Things to try:
-- Scoperte tab: open "Osteria Lume" to see the summary and "Perché ti interessa".
-- Circle tab: friends, "Chiedi consigli" (ask friends for tips), "More of us" shared spaces.
-- AI tab: pick what to transfer; the app opens Claude or ChatGPT with the text prefilled.
+- Scoperte: paste a link in the search bar to save it; type words to search.
+- Chat > Mappa: tap a friend's portrait to see places for them in their city.
+- Circle: friends, shared spaces (Amici / Lavoro), occasions.
 - Profilo: export data, delete account.
 
-User safety: users only see content from people they accepted. Each friend's page has
-"Rimuovi dal mio Circle" (removes the connection and revokes all access both ways) and
-"Segnala" (report). Rules of use and reporting: https://morethere-production.up.railway.app/support.html
+User safety: users only see content from people they accepted. In every chat and on each
+friend's page there are "Segnala" (report) and "Blocca" (block: ends the friendship, the chat
+and all sharing at once). Rules of use and reporting: https://morethere-production.up.railway.app/support.html
 Reports are answered within 24 hours.
 
-Camera/photo library are used to save photos; location only when the user taps "Sono qui".
+Permissions: camera and photo library to save photos and send them in chat; microphone only
+to record a voice message; location only when the user taps "Sono qui" (we keep the city,
+never the exact position).
 ```

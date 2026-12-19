@@ -22,7 +22,7 @@
 <main>
   <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28" />morethere</a>
   <h1>Informativa sulla privacy</h1>
-  <p class="muted">Ultimo aggiornamento: 10 dicembre 2026</p>
+  <p class="muted">Ultimo aggiornamento: 19 dicembre 2026</p>
 
   <div class="box"><strong>In breve.</strong> Il tuo archivio è privato. Lo vede solo chi scegli tu, e solo quello che scegli tu. Non vendiamo i tuoi dati, non mostriamo pubblicità e non usiamo sistemi di tracciamento.</div>
 
@@ -34,7 +34,9 @@
     <li><strong>Account</strong>: email, password (conservata in forma protetta, mai leggibile), nome, nome utente e, se la aggiungi, la foto profilo e la descrizione di cosa ti occupi.</li>
     <li><strong>Le tue scoperte</strong>: link, note, foto, date e raccolte che salvi, e i file (PDF, DWG, PNG) che aggiungi agli spazi condivisi. I file li vedono solo i membri dello spazio. Non usare gli spazi per documenti d’identità, dati sanitari o altri dati particolarmente sensibili.</li>
     <li><strong>Le tue persone</strong>: gli amici del tuo Circle, gli spazi condivisi, i consigli e i ricordi che scambi, e i permessi che dai (vedere, salvare, usare con l'AI).</li>
-    <li><strong>Chat</strong>: i messaggi che scrivi ai tuoi amici, quando li hai inviati e quando hai letto l'ultima conversazione. Un messaggio lo leggete solo tu e la persona a cui lo scrivi. I messaggi sono protetti durante il trasferimento e nell'archivio, ma non sono cifrati «end-to-end»: tecnicamente restano accessibili al servizio, e li guardiamo solo se ci vengono segnalati o se la legge lo impone.</li>
+    <li><strong>Chat</strong>: i messaggi, le foto e i messaggi vocali che mandi ai tuoi amici o in un gruppo, quando li hai inviati e quando hai letto l'ultima conversazione. Un messaggio lo leggete solo tu e la persona a cui lo scrivi. I messaggi sono protetti durante il trasferimento e nell'archivio, ma non sono cifrati «end-to-end»: tecnicamente restano accessibili al servizio, e li guardiamo solo se ci vengono segnalati o se la legge lo impone.</li>
+    <li><strong>Spazi condivisi</strong>: quello che i membri di uno spazio vi aggiungono, cioè date e disponibilità, spese e budget, attività del cronoprogramma e decisioni. Lo vedono solo i membri dello spazio.</li>
+    <li><strong>Dove sei o dove vai</strong>: se lo dici, la città (e per un viaggio la città di partenza e la data), visibile ai tuoi amici fino alla scadenza che scegli.</li>
     <li><strong>Segnalazioni e blocchi</strong>: se segnali qualcuno conserviamo il motivo, il tuo commento e una copia del messaggio o del profilo segnalato; se blocchi qualcuno conserviamo chi hai bloccato. La persona segnalata o bloccata non sa chi è stato.</li>
     <li><strong>Posizione</strong>: solo se il tuo telefono ce lo permette. Quando apri Consigli la leggiamo una volta per ricavare il nome della città, arrotondando le coordinate; non salviamo le coordinate. La città resta nella tua richiesta solo se la mandi: puoi toglierla toccando «Sei a…». Se neghi l'accesso alla posizione, non la chiediamo più.</li>
   </ul>
@@ -43,6 +45,7 @@
   <ul>
     <li>Per far funzionare l'app: salvare le tue scoperte, mostrarle a te e alle persone a cui le apri.</li>
     <li>Per le anteprime dei link e i riassunti «In breve»: il nostro server apre la pagina che hai salvato e ne legge titolo, immagine e testo. Il riassunto e il «Perché ti interessa» sono calcolati con regole, senza servizi di intelligenza artificiale.</li>
+    <li>Per proporti posti da scoprire in una città: i tuoi gusti li ricaviamo, con regole e sul tuo telefono, dalle parole delle tue scoperte; al server mandiamo solo la città e i tipi di posto.</li>
     <li>Per le email di servizio: conferma della registrazione e recupero della password.</li>
   </ul>
 
@@ -63,7 +66,7 @@
   <ul>
     <li><strong>Supabase</strong>: database, autenticazione, chat e archivio delle foto e dei file, su server nell'Unione Europea (Parigi), con accesso protetto riga per riga e foto private.</li>
     <li><strong>Railway</strong>: il server che pubblica l'app e prepara le anteprime dei link.</li>
-    <li><strong>OpenStreetMap (Nominatim)</strong>: riceve solo le coordinate arrotondate, quando l'app ricava la tua città.</li>
+    <li><strong>OpenStreetMap (Nominatim e Overpass)</strong>: riceve le coordinate arrotondate quando l'app ricava la tua città, e il nome di una città con dei tipi di posto (per esempio «caffè, musei») quando ti proponiamo posti da scoprire. Non riceve chi sei né cosa hai salvato.</li>
   </ul>
 
   <p>Questi fornitori trattano i dati solo per nostro conto. Se un fornitore li tratta fuori dall'Unione Europea, il trasferimento è protetto dalle clausole contrattuali standard approvate dalla Commissione europea.</p>

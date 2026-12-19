@@ -4550,3 +4550,40 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .item.disc .preview.linkTile .phLetter,.homePage .item.disc .preview.linkTile .phLetter{width:62px;height:62px;display:grid;place-items:center;border-radius:18px;background:#fff;font-size:30px!important;font-weight:700;color:var(--accent-ink)!important;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 18px -10px rgba(30,55,114,.45),0 0 0 1px rgba(30,55,114,.06)}
 .item.disc .preview.linkTile .phLink small{font-size:12px;font-weight:600;color:var(--accent-ink);opacity:.75;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .homePage .item.disc .itemtitle{font-weight:650;letter-spacing:-.01em}
+
+/* Carta: the page is paper, like an e-ink notebook. A warm light grey with a fine grain; cards stay white on it. */
+:root{--paper:#f5f4f0;--paper-a:rgba(245,244,240,.88);--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .3 0 0 0 0 .27 0 0 0 .075 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+html,body{background:var(--paper)}
+.app,.app:has(>main.homePage),.app:has(>main.chatPage),.app:has(>main.chatsPage){background:var(--grain),var(--paper)!important;background-size:180px 180px,auto!important}
+.app>main,.app>main.homePage,.app>main.chatsPage,.app>main.chatPage,.app>main.circlePage,.app>main.spacePage,.app>main.notifPage{background:transparent!important}
+.app>header,.app .topbar,.app>header.top{background:var(--paper-a)!important}
+.tabbar{background:var(--paper-a)!important}
+/* never wider than the screen */
+html,body{max-width:100%;overflow-x:hidden}
+.chatRow{min-width:0;max-width:100%}
+.chatRow .frText{flex:1;min-width:0}
+.chatRow .frText small{display:flex;align-items:center;min-width:0}
+.chatRow .cPrev{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* sticky bars sit on the same paper */
+.app:has(>main.homePage)>header,.homePage .chips.quick,.spacePage .spaceBar,.spacePage .spaceQuick,.app nav.spaceSeg[role="tablist"],.app>main.spacePage nav.spaceSeg[role="tablist"],.app>main .chips.quick.spacesBar,.friendWhere{background:var(--paper-a)!important;-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px)}
+.app>main .circleSeg::before{background:var(--paper-a)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+html body .app nav.circleSeg{background:transparent!important}
+.app>main .circleSeg::after{background:rgba(29,29,31,.06)!important}
+.cDash{background:#fff!important}
+.stActs{flex-wrap:wrap}
+.app:has(>main.homePage)>header,.homePage .chips.quick,.spacePage .spaceBar,.spacePage .spaceQuick,.app nav.spaceSeg[role="tablist"],.app>main.spacePage nav.spaceSeg[role="tablist"],.app>main .chips.quick.spacesBar,.friendWhere,.app>header,.tabbar{background:var(--grain),var(--paper-a)!important;background-size:180px 180px,auto!important;background-attachment:fixed,scroll!important}
+.app>main .circleSeg::before{background:var(--grain),var(--paper-a)!important;background-size:180px 180px,auto!important;background-attachment:fixed,scroll!important}
+/* the bands that widen sticky bars to the screen's edges are paper too */
+.app>main.homePage .chips.quick{box-shadow:0 -14px 0 var(--paper),-40px 0 0 var(--paper),40px 0 0 var(--paper),-40px -14px 0 var(--paper),40px -14px 0 var(--paper)!important}
+/* iPad and larger: the app fills the screen; content stays at a comfortable reading width */
+@media (min-width:750px){
+  .app,.app:has(>main.homePage){max-width:none!important;box-shadow:none!important}
+  .app>header,.app>main{padding-left:max(28px,calc((100% - 880px) / 2))!important;padding-right:max(28px,calc((100% - 880px) / 2))!important}
+  .tabbar{padding-left:max(0px,calc((100% - 720px) / 2))!important;padding-right:max(0px,calc((100% - 720px) / 2))!important}
+  .app>main.homePage .chips.quick{box-shadow:0 -14px 0 var(--paper),-600px 0 0 var(--paper),600px 0 0 var(--paper),-600px -14px 0 var(--paper),600px -14px 0 var(--paper)!important}
+}
+/* Sticky bars: translucent paper that spans the whole screen (no hard bands), never covering what sits above them */
+.app>main.homePage .chips.quick,.app>main.homePage .chips.quick:is(*){box-shadow:none!important;animation:none!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate}
+.app>main.homePage .chips.quick::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:-50vw;right:-50vw;background:rgba(245,244,240,.82);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px)}
+.app:has(>main.homePage)>header,.app>header,.tabbar{background:rgba(245,244,240,.82)!important;background-image:none!important}
+.fmHint{top:auto!important;bottom:78px;max-width:calc(100% - 40px);white-space:normal!important;text-align:center}
