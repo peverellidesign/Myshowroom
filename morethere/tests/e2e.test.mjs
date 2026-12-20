@@ -972,7 +972,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await sf.getByRole('button', { name: 'Lavoro', exact: true }).click();
   await shot(bob, '09c1-spaces-filters');
   await sf.getByRole('button', { name: /^Mostra 1 spazio/ }).click();
-  await bob.locator('.spaceCard', { hasText: 'Ristoranti a Milano' }).locator('.kindTag').waitFor();
+  await bob.locator('.spaceCard', { hasText: 'Ristoranti a Milano' }).locator('.stKind[aria-label="Lavoro"]').waitFor();
   assert.equal(await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).count(), 0);
   await shot(bob, '09c2-spaces-work');
   await bob.getByRole('button', { name: 'Togli il filtro Lavoro' }).click();

@@ -2104,9 +2104,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const labelOf = key => key.startsWith('kind:') ? kinds.find(k => k[0] === key)?.[1] || '' : `Con ${firstName(peopleIn[key.slice(5)]?.p)}`;
         const nActive = spaceFilters.length + (q ? 1 : 0);
         const tile = w => { const others = w.others.filter(m => m.status === 'active'); const cover = spaceTiles(w)[0]; const nNew = spaceChats.unread[w.id] || 0;
-          return <button key={w.id} type="button" className="spaceCard stTile" onClick={() => openWorld(w)}>
-            <span className="stCover">{cover.img ? <img src={cover.img} alt="" /> : <span className={'stMono ' + hueFor(w.name)} aria-hidden="true">{[...w.name.trim()][0]?.toUpperCase()}</span>}
-              {w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{nNew > 0 && <span className="stNew" aria-label={`${nNew} messaggi nuovi`}>{nNew > 9 ? '9+' : nNew}</span>}</span>
+          const work = w.purpose === 'lavoro';
+          return <button key={w.id} type="button" className={'spaceCard stTile ' + (work ? 'work' : 'fun')} onClick={() => openWorld(w)}>
+            <span className="stCover">{cover.img ? <img src={cover.img} alt="" /> : <span className={'stMono ' + (work ? 'gWork' : hueFor(w.name))} aria-hidden="true">{[...w.name.trim()][0]?.toUpperCase()}</span>}
+              <i className="stKind" aria-label={work ? 'Lavoro' : 'Amici'}>{work ? <Briefcase size={13} /> : <PartyPopper size={13} />}</i>{nNew > 0 && <span className="stNew" aria-label={`${nNew} messaggi nuovi`}>{nNew > 9 ? '9+' : nNew}</span>}</span>
             <span className="stName">{w.name}</span>
             <span className="stMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean), 3)}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span>
           </button>; };
@@ -2117,7 +2118,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {q && <button type="button" className="chip active activePill" aria-label="Togli la ricerca" onClick={() => setSpaceSearch('')}>«{spaceSearch.trim()}» <X size={14} /></button>}
             <button type="button" className="chip newSpaceBtn" aria-haspopup="dialog" onClick={() => setNewSpaceOpen(true)}><Plus size={16} strokeWidth={2.4} /> Nuovo</button>
           </div>
-          {shown.length ? <div className="stGrid">{shown.map(tile)}</div>
+          {shown.length ? (() => { const fun = shown.filter(w => w.purpose !== 'lavoro'), work = shown.filter(w => w.purpose === 'lavoro');
+            const sec = (list, isW) => list.length > 0 && <section className={'gSec stSec ' + (isW ? 'work' : 'fun')} aria-label={isW ? 'Spazi di lavoro' : 'Spazi con gli amici'}>
+              <header className="gsHead"><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
+                <span className="gsText"><strong>{isW ? 'Lavoro' : 'Amici e svago'}</strong><small>{isW ? 'Progetti, scadenze, decisioni' : 'Viaggi, cene, uscite'}</small></span>
+                <span className="gsCount">{list.length}</span></header>
+              <div className="stGrid">{list.map(tile)}</div></section>;
+            return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
             : <div className="spacesNone"><strong>Nessuno spazio con questi filtri</strong><button type="button" className="textlink" onClick={() => { setSpaceFilters([]); setSpaceSearch(''); }}>Togli i filtri</button></div>}
           {spaceFiltersOpen && <div className="overlay" role="presentation" onClick={() => setSpaceFiltersOpen(false)}><div className="modal sheet tall filterSheet fs2" role="dialog" aria-modal="true" aria-label="Filtri degli spazi" onClick={e => e.stopPropagation()}>
             <div className="sheetGrab" aria-hidden="true" />
