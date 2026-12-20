@@ -4785,3 +4785,9 @@ html body .cDash .cdToggle .cdMore{flex:none;margin-left:auto;display:inline-fle
 html body .cDash .cdToggle .cdMore .cdChev{margin:0!important;color:currentColor;transform:rotate(180deg)}
 html body .cDash.folded .cdToggle .cdMore .cdChev{transform:none}
 html body .cDash .cdToggle:active .cdMore{background:var(--accent-line)}
+
+/* Fold control: no words, just a soft round chevron; rows are one line */
+html body .cDash .cdToggle .cdMore{width:30px;height:30px;padding:0!important;justify-content:center;gap:0;background:#f3f3f5;color:#6e6e73}
+html body .cDash .cdToggle:active .cdMore{background:#e8e8ed}
+html body .cDash .cdHeadText{display:flex;flex-direction:column;justify-content:center}
+html body .cDash .cdText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
