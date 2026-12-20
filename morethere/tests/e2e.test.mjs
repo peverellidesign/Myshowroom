@@ -1255,6 +1255,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   // No wish-list section: the sticker under the post is enough. Consent and birthday live in the Profile.
   assert.equal(await alice.getByText('La tua lista dei desideri').count(), 0);
   await alice.getByRole('button', { name: 'Il mio profilo' }).click();
+  await alice.getByRole('button', { name: /^Impostazioni/ }).click();
   await alice.locator('.toggle', { hasText: 'Idee regalo' }).click();
   await toast(alice, 'I tuoi amici ora vedono i tuoi desideri');
   const d = new Date(Date.now() + 5 * 86400000);
@@ -1436,6 +1437,7 @@ test('profile: edit, export data, sign out', async () => {
   await alice.locator('.tabFace img.faceImg').waitFor();
   await shot(alice, '11c-home-with-profile');
   await alice.getByRole('button', { name: 'Il mio profilo' }).click();
+  await alice.getByRole('button', { name: /^Impostazioni/ }).click();
   const [download] = await Promise.all([
     alice.waitForEvent('download'),
     alice.getByRole('button', { name: /Esporta i miei dati/ }).click(),
@@ -1636,6 +1638,7 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   assert.equal(conns.length, 0, 'the friendship is gone');
   // Unblock from the profile.
   await page.getByRole('button', { name: 'Il mio profilo' }).click();
+  await page.getByRole('button', { name: /^Impostazioni/ }).click();
   await page.getByRole('button', { name: 'Persone bloccate' }).click();
   const list = page.getByRole('dialog', { name: 'Persone bloccate' });
   await list.getByRole('button', { name: /^Sblocca Alice/ }).click();
