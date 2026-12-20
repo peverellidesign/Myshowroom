@@ -990,7 +990,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await shot(bob, '09c4-new-space-name');
   await bob.getByRole('button', { name: 'Indietro', exact: true }).first().click();
   await bob.getByRole('button', { name: 'Annulla', exact: true }).first().click();
-  await bob.locator('.stGrid').waitFor();
+  await bob.locator('.stGrid').first().waitFor();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Aggiunto da Alice' }).waitFor();
   await bob.getByRole('button', { name: 'Aggiungi', exact: true }).click();
