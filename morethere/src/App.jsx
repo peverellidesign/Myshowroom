@@ -297,6 +297,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [todoLeaving, setTodoLeaving] = useState({});
   const [todoCheer, setTodoCheer] = useState(0);
   const todoDrag = useRef(null);
+  const [todoUndo, setTodoUndo] = useState(null);
+  const todoUndoTimer = useRef(null);
   const [worldTasks, setWorldTasks] = useState({ id: null, list: [] });
   const [decEdit, setDecEdit] = useState(null); const [decDraft, setDecDraft] = useState('');
   const [story, setStory] = useState(null); // { p, city, list, i, share }
@@ -660,7 +662,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
       out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: /\?/.test(last.body || '') ? 'Rispondi' : 'Leggi', pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
-    return out.filter(o => todoDone[o.key]?.sig !== String(o.at || '')).sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
+    const open = out.filter(o => todoDone[o.key]?.sig !== String(o.at || '') && (!o.at || now - new Date(o.at) < 10 * 864e5))
+      .sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
+    // One row per person or space: the most urgent leads, the rest ride along as «+N».
+    const lead = new Map();
+    open.forEach(o => { const who = o.p ? 'p' + o.p.id : 'w' + o.space.id; const l = lead.get(who); if (l) l.more.push(o); else lead.set(who, { ...o, more: [] }); });
+    return [...lead.values()];
   };
   const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
   const chatNews = msgsNew + asksNew;
@@ -2920,17 +2927,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {(() => { const list = todos(); const shown = todoAll ? list : list.slice(0, 3); const ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane };
             const today = new Date().toDateString();
             const doneToday = Object.values(todoDone).filter(d => new Date(d.at).toDateString() === today).length;
-            const cheering = Date.now() - todoCheer < 2600;
-            if (!list.length && !cheering) return null;
-            const total = list.length + doneToday; const frac = total ? doneToday / total : 1; const R = 15, C = 2 * Math.PI * R;
-            const tick = t => { if (todoLeaving[t.key]) return; try { navigator.vibrate?.(10); } catch { /* no haptics */ }
-              setTodoLeaving(l => ({ ...l, [t.key]: true }));
+            const cheering = Date.now() - todoCheer < 5200;
+            if (!list.length && !cheering && !todoUndo) return null;
+            const left = list.reduce((k, t) => k + 1 + t.more.length, 0); const total = left + doneToday; const frac = total ? doneToday / total : 1; const R = 15, C = 2 * Math.PI * R;
+            const tick = rows => { rows = (Array.isArray(rows) ? rows : [rows]).filter(t => !todoLeaving[t.key]); if (!rows.length) return;
+              try { navigator.vibrate?.(10); } catch { /* no haptics */ }
+              setTodoLeaving(l => { const n = { ...l }; rows.forEach(t => { n[t.key] = true; }); return n; });
+              const prev = todoDone; const last = rows.length >= list.length;
               setTimeout(() => {
-                setTodoDone(d => { const n = { ...d, [t.key]: { sig: String(t.at || ''), at: Date.now() } }; const old = Date.now() - 14 * 864e5;
-                  Object.keys(n).forEach(k => { if (n[k].at < old) delete n[k]; }); try { localStorage.setItem('mt.todoDone', JSON.stringify(n)); } catch { /* private mode */ } return n; });
-                setTodoLeaving(l => { const n = { ...l }; delete n[t.key]; return n; });
-                if (list.length === 1) { setTodoCheer(Date.now()); setTimeout(() => setTodoCheer(0), 2700); }
+                setTodoDone(d => { const n = { ...d }; rows.forEach(t => [t, ...(t.more || [])].forEach(x => { n[x.key] = { sig: String(x.at || ''), at: Date.now() }; }));
+                  const old = Date.now() - 14 * 864e5; Object.keys(n).forEach(k => { if (n[k].at < old) delete n[k]; });
+                  try { localStorage.setItem('mt.todoDone', JSON.stringify(n)); } catch { /* private mode */ } return n; });
+                setTodoLeaving(l => { const n = { ...l }; rows.forEach(t => { delete n[t.key]; }); return n; });
+                if (last) { setTodoCheer(Date.now()); setTimeout(() => setTodoCheer(0), 5300); }
+                clearTimeout(todoUndoTimer.current); setTodoUndo({ prev, n: rows.reduce((k, t) => k + 1 + (t.more?.length || 0), 0) });
+                todoUndoTimer.current = setTimeout(() => setTodoUndo(null), 5000);
               }, 640); };
+            const undo = () => { if (!todoUndo) return; clearTimeout(todoUndoTimer.current); setTodoCheer(0);
+              setTodoDone(todoUndo.prev); try { localStorage.setItem('mt.todoDone', JSON.stringify(todoUndo.prev)); } catch { /* private mode */ } setTodoUndo(null); };
             const down = (e, t) => { if (e.pointerType === 'mouse') return; todoDrag.current = { key: t.key, x: e.clientX, y: e.clientY, dx: 0, el: e.currentTarget, on: false }; };
             const move = e => { const d = todoDrag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
               if (!d.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { todoDrag.current = null; return; } if (Math.abs(dx) < 10) return; d.on = true; }
@@ -2939,8 +2953,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               if (Math.abs(d.dx) > 84) { d.el.style.setProperty('--dx', (d.dx > 0 ? 1 : -1) * 420 + 'px'); tick(t); } else d.el.style.setProperty('--dx', '0px'); };
             return <section className={'cDash' + (cheering && !list.length ? ' cheer' : '')} aria-label="Da fare">
               <header className="cdHead">
-                <span className="cdRing" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r={R} className="cdRingBg" /><circle cx="18" cy="18" r={R} className="cdRingFg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }} /></svg>{!list.length ? <Check size={15} /> : <b>{list.length}</b>}</span>
-                <span className="cdHeadText"><strong>{list.length ? 'Da fare' : 'Tutto fatto'}</strong><small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi · scorri per spuntare` : 'Scorri o tocca il cerchio per spuntare') : 'Bel lavoro, sei in pari.'}</small></span>
+                <span className="cdRing" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r={R} className="cdRingBg" /><circle cx="18" cy="18" r={R} className="cdRingFg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }} /></svg>{!list.length ? <Check size={15} /> : <b>{left}</b>}</span>
+                <span className="cdHeadText"><strong>{list.length ? 'Da fare' : 'Tutto fatto'}</strong><small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi` : 'Scorri per spuntare') : 'Bel lavoro, sei in pari.'}</small></span>
+                {todoUndo ? <button type="button" className="cdUndo" onClick={undo}>Annulla</button>
+                  : list.length > 3 && <button type="button" className="cdAll" onClick={() => tick(list)}><Check size={14} /> Spunta tutte</button>}
               </header>
               {list.length > 0 && <ul className="cdList">{shown.map((t, i) => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key} className={'cdItem' + (todoLeaving[t.key] ? ' leaving' : '')} style={{ '--i': i }}
                 onPointerDown={e => down(e, t)} onPointerMove={move} onPointerUp={() => up(t)} onPointerCancel={() => up(t)}>
@@ -2949,7 +2965,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 <button type="button" className="cdCheck" aria-label={`Segna come fatto: ${t.title}`} onClick={() => tick(t)}><Check size={14} /></button>
                 <button type="button" className={'cdRow ' + t.kind} onClick={() => { if (!todoDrag.current?.on) t.go(); }}>
                 <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : <span className={'av gAv ' + hueFor(t.space.name)}>{[...t.space.name.trim()][0]?.toUpperCase()}</span>}<i className="cdBadge"><Ic size={11} /></i></span>
-                <span className="cdText"><strong>{t.title}</strong><small>{t.sub}</small></span><span className="cdAct">{t.act || 'Apri'}</span>
+                <span className="cdText"><strong>{t.title}{t.more.length > 0 && <em className="cdMoreN" aria-label={`e altre ${t.more.length}`}>+{t.more.length}</em>}</strong><small>{t.sub}</small></span><span className="cdAct">{t.act || 'Apri'}</span>
                 </button></div></li>; })}</ul>}
               {list.length > 3 && <button type="button" className="cdMore" onClick={() => setTodoAll(v => !v)}>{todoAll ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>}
             </section>; })()}
