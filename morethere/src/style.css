@@ -4587,3 +4587,15 @@ html body .app nav.circleSeg{background:transparent!important}
 .app>main.homePage .chips.quick::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:-50vw;right:-50vw;background:rgba(255,255,255,.9);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px)}
 .app:has(>main.homePage)>header,.app>header,.tabbar{background:rgba(255,255,255,.9)!important;background-image:none!important}
 .fmHint{top:auto!important;bottom:78px;max-width:calc(100% - 40px);white-space:normal!important;text-align:center}
+/* Da fare: a plain list of what waits for you, each with its verb */
+.cDash{margin:0 0 22px!important;padding:14px 14px 6px!important;border-radius:22px!important;background:#fff!important;box-shadow:0 0 0 1px #e9ebf0,0 8px 24px -18px rgba(30,55,114,.35)!important}
+.cDash::before{content:none!important}
+.cDash .cdHead{display:flex;align-items:center;gap:8px;justify-content:flex-start;margin:0 2px 4px}
+.cDash .cdHead strong{font-size:17px;font-weight:700;letter-spacing:-.01em;color:#1d1d1f}
+.cDash .cdCount{min-width:22px;height:22px;padding:0 7px;font-size:12px;font-weight:700;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:#fff}
+.cDash .cdRow{padding:11px 2px;gap:12px;align-items:center}
+.cDash .cdText strong{font-size:15px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cDash .cdText small{font-size:13.5px;color:#6e6e73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cDash .cdAct{flex:none;height:32px;padding:0 14px;border-radius:999px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);font-size:13.5px;font-weight:600}
+.cDash .cdRow:active .cdAct{background:var(--accent);color:#fff}
+.cDash .cdMore{margin:0 auto 4px;display:block}

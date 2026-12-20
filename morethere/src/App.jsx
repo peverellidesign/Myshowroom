@@ -639,22 +639,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const todos = () => {
     const out = []; const now = Date.now(); const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 68) + '…' : x; };
     const friends = accepted.map(c => c.other);
-    asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `Consiglia ${firstName(p)}`, sub: a.title, pri: 5, at: a.created_at, go: () => openChat(p) }); });
+    asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, go: () => openChat(p) }); });
     friends.forEach(p => {
       const tl = chatTimeline(p.id); const last = tl[tl.length - 1]; const fresh = chatUnread(p.id);
       if (last && last.from !== api.me && last.kind === 'msg') {
         const body = last.m.body || '';
-        if (/\?/.test(body)) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `Rispondi ${/^[aeiou]/i.test(firstName(p)) ? 'ad' : 'a'} ${firstName(p)}`, sub: `«${clip(body)}»`, pri: 4 + (fresh ? 0.5 : 0), at: last.at, go: () => openChat(p) });
-        else if (fresh) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(body)}»`, pri: 3, at: last.at, go: () => openChat(p) });
+        if (/\?/.test(body)) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `${firstName(p)} aspetta una risposta`, sub: `«${clip(body)}»`, act: 'Rispondi', pri: 4 + (fresh ? 0.5 : 0), at: last.at, go: () => openChat(p) });
+        else if (fresh) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(body)}»`, act: 'Leggi', pri: 3, at: last.at, go: () => openChat(p) });
       }
       const date = tl.filter(x => x.kind === 'msg' && now - new Date(x.at) < 4 * 864e5).reverse().find(x => WHEN_RE.test(fold(x.m.body || '')));
-      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) out.push({ key: 'd' + p.id, kind: 'date', p, title: `Con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, pri: 3.5, at: date.at, go: () => openChat(p) });
+      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) out.push({ key: 'd' + p.id, kind: 'date', p, title: `Appuntamento con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, act: 'Apri', pri: 3.5, at: date.at, go: () => openChat(p) });
       const w = whereOf(p.id);
-      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consigliagli un posto', pri: 2, at: w.updated_at || '', go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
+      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consiglia un posto da non perdere', act: 'Consiglia', pri: 2, at: w.updated_at || '', go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
     });
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
-      out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
+      out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: /\?/.test(last.body || '') ? 'Rispondi' : 'Leggi', pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
     return out.sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
   };
   const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
@@ -2913,13 +2913,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>
           {(() => { const list = todos(); const shown = todoAll ? list : list.slice(0, 3); const ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane };
-            return <section className="cDash hueTerra" aria-label="Da fare">
-              <header className="cdHead"><span><em>More of me</em><strong>{list.length ? 'Da fare' : 'Tutto in ordine'}</strong></span>{list.length > 0 && <b className="cdCount" aria-label={`${list.length} cose da fare`}>{list.length}</b>}</header>
-              {list.length ? <ul className="cdList">{shown.map(t => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key}><button type="button" className={'cdRow ' + t.kind} onClick={t.go}>
+            if (!list.length) return null;
+            return <section className="cDash" aria-label="Da fare">
+              <header className="cdHead"><strong>Da fare</strong><span className="cdCount" aria-label={`${list.length} cose da fare`}>{list.length}</span></header>
+              <ul className="cdList">{shown.map(t => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key}><button type="button" className={'cdRow ' + t.kind} onClick={t.go}>
                 <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : <span className={'av gAv ' + hueFor(t.space.name)}>{[...t.space.name.trim()][0]?.toUpperCase()}</span>}<i className="cdBadge"><Ic size={11} /></i></span>
-                <span className="cdText"><strong>{t.title}</strong><small>{t.sub}</small></span><ChevronRight size={17} aria-hidden="true" className="cdGo" />
+                <span className="cdText"><strong>{t.title}</strong><small>{t.sub}</small></span><span className="cdAct">{t.act || 'Apri'}</span>
               </button></li>; })}</ul>
-                : <p className="cdNone">Nessuna risposta in sospeso, nessun appuntamento da ricordare. {rows.length ? `${rows.length} ${rows.length === 1 ? 'chat' : 'chat'} qui sotto.` : 'Scrivi a un amico: la prima scoperta apre la chat.'}</p>}
               {list.length > 3 && <button type="button" className="cdMore" onClick={() => setTodoAll(v => !v)}>{todoAll ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>}
             </section>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
