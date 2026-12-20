@@ -4779,3 +4779,9 @@ html body .detailtools{display:flex!important;flex-wrap:nowrap;gap:8px!important
 html body .detailtools .textlink{flex:1 1 0;min-width:0;min-height:58px!important;flex-direction:column;gap:5px!important;justify-content:center;border:0!important;border-radius:14px!important;background:#f3f3f5!important;padding:9px 4px!important;font-size:12px!important;font-weight:500;color:var(--ink)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body .detailtools .textlink svg{width:18px;height:18px;color:var(--accent)}
 html body .detailtools .textlink:active{transform:scale(.97);background:#ebebee!important}
+
+/* The fold control says what it does: a small pill «Mostra ⌄» / «Riduci ⌃» */
+html body .cDash .cdToggle .cdMore{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:3px;padding:6px 10px 6px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600;line-height:1;transition:background .2s}
+html body .cDash .cdToggle .cdMore .cdChev{margin:0!important;color:currentColor;transform:rotate(180deg)}
+html body .cDash.folded .cdToggle .cdMore .cdChev{transform:none}
+html body .cDash .cdToggle:active .cdMore{background:var(--accent-line)}
