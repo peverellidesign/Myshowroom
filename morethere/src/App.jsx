@@ -2186,7 +2186,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               <header className="gsHead"><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
                 <span className="gsText"><strong>{isW ? 'Lavoro' : 'Amici e svago'}</strong><small>{isW ? 'Progetti, scadenze, decisioni' : 'Viaggi, cene, uscite'}</small></span>
                 <span className="gsCount">{list.length}</span></header>
-              <div className="stGrid">{list.map(tile)}</div></section>;
+              <Rail className="stGrid spRail" bleed={12} label={isW ? "Spazi di lavoro" : "Spazi con gli amici"}>{list.map(tile)}</Rail></section>;
             return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
             : <div className="spacesNone"><strong>Nessuno spazio con questi filtri</strong><button type="button" className="textlink" onClick={() => { setSpaceFilters([]); setSpaceSearch(''); }}>Togli i filtri</button></div>}
           {spaceFiltersOpen && <div className="overlay" role="presentation" onClick={() => setSpaceFiltersOpen(false)}><div className="modal sheet tall filterSheet fs2" role="dialog" aria-modal="true" aria-label="Filtri degli spazi" onClick={e => e.stopPropagation()}>

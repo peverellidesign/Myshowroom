@@ -4745,3 +4745,12 @@ html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!im
 .cdRing.calm{background:var(--accent-soft);border-radius:50%;color:var(--accent-ink)}
 .cDash.idle .cdRow{padding-left:4px}
 .cdRing.calm>svg:first-child{position:static!important;transform:none!important;width:18px!important;height:18px!important;inset:auto!important}
+
+/* Spaces in each block: one sideways row, like the discovery shelves */
+.gSec.stSec{overflow:hidden}
+.gSec.stSec.work{--paper:#f6f7f9}
+.gSec.stSec .stGrid.spRail{display:flex!important;grid-template-columns:none!important;gap:12px!important;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -12px!important;padding:0 12px 2px;scroll-padding:0 12px}
+.gSec.stSec .spRail::-webkit-scrollbar{display:none}
+.gSec.stSec .spRail .stTile{flex:0 0 150px;scroll-snap-align:start;min-width:0}
+.gSec.stSec .spRail .stTile:only-child{flex-basis:calc(50% - 6px)}
+@media (min-width:700px){.gSec.stSec .spRail .stTile{flex-basis:190px}}
