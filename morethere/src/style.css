@@ -4765,3 +4765,11 @@ html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!im
 .cDash .cdList{animation:cdIn .35s cubic-bezier(.2,.8,.2,1) both}
 .cdToggle .cdHeadText{min-width:0}.cdToggle .cdHeadText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cdToggle .cdChev{margin-left:4px}
 .cdFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 8px}.cdFoot .cdMore{margin:0!important}
+
+/* Dashboards line up with the blocks below: same inset, same 40px icon, chevron on the same edge as the counts */
+html body .cDash{padding:12px 12px 6px!important}
+html body .cDash .cdHead{padding:2px 4px 10px!important;margin:0!important}
+html body .cDash.folded .cdHead{padding-bottom:2px!important}
+html body .cDash .cdRing{width:40px;height:40px}
+html body .cDash .cdToggle .cdChev{margin-left:auto}
+html body .cDash .cdList{margin:0 4px}
