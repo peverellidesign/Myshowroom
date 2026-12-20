@@ -292,6 +292,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [friendItemsOf, setFriendItemsOf] = useState({});
   const [mapWorlds, setMapWorlds] = useState({}); // what friends on the map share with you: { id: { items, share } }
   const [todoAll, setTodoAll] = useState(false);
+  // «Da fare»: what you ticked off stays ticked until something new arrives for it.
+  const [todoDone, setTodoDone] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.todoDone') || '{}') || {}; } catch { return {}; } });
+  const [todoLeaving, setTodoLeaving] = useState({});
+  const [todoCheer, setTodoCheer] = useState(0);
+  const todoDrag = useRef(null);
   const [worldTasks, setWorldTasks] = useState({ id: null, list: [] });
   const [decEdit, setDecEdit] = useState(null); const [decDraft, setDecDraft] = useState('');
   const [story, setStory] = useState(null); // { p, city, list, i, share }
@@ -655,7 +660,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
       out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: /\?/.test(last.body || '') ? 'Rispondi' : 'Leggi', pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
-    return out.sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
+    return out.filter(o => todoDone[o.key]?.sig !== String(o.at || '')).sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
   };
   const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
   const chatNews = msgsNew + asksNew;
@@ -2913,13 +2918,39 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>
           {(() => { const list = todos(); const shown = todoAll ? list : list.slice(0, 3); const ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane };
-            if (!list.length) return null;
-            return <section className="cDash" aria-label="Da fare">
-              <header className="cdHead"><strong>Da fare</strong><span className="cdCount" aria-label={`${list.length} cose da fare`}>{list.length}</span></header>
-              <ul className="cdList">{shown.map(t => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key}><button type="button" className={'cdRow ' + t.kind} onClick={t.go}>
+            const today = new Date().toDateString();
+            const doneToday = Object.values(todoDone).filter(d => new Date(d.at).toDateString() === today).length;
+            const cheering = Date.now() - todoCheer < 2600;
+            if (!list.length && !cheering) return null;
+            const total = list.length + doneToday; const frac = total ? doneToday / total : 1; const R = 15, C = 2 * Math.PI * R;
+            const tick = t => { if (todoLeaving[t.key]) return; try { navigator.vibrate?.(10); } catch { /* no haptics */ }
+              setTodoLeaving(l => ({ ...l, [t.key]: true }));
+              setTimeout(() => {
+                setTodoDone(d => { const n = { ...d, [t.key]: { sig: String(t.at || ''), at: Date.now() } }; const old = Date.now() - 14 * 864e5;
+                  Object.keys(n).forEach(k => { if (n[k].at < old) delete n[k]; }); try { localStorage.setItem('mt.todoDone', JSON.stringify(n)); } catch { /* private mode */ } return n; });
+                setTodoLeaving(l => { const n = { ...l }; delete n[t.key]; return n; });
+                if (list.length === 1) { setTodoCheer(Date.now()); setTimeout(() => setTodoCheer(0), 2700); }
+              }, 640); };
+            const down = (e, t) => { if (e.pointerType === 'mouse') return; todoDrag.current = { key: t.key, x: e.clientX, y: e.clientY, dx: 0, el: e.currentTarget, on: false }; };
+            const move = e => { const d = todoDrag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+              if (!d.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { todoDrag.current = null; return; } if (Math.abs(dx) < 10) return; d.on = true; }
+              d.dx = dx; d.el.style.setProperty('--dx', dx + 'px'); d.el.classList.add('dragging'); d.el.classList.toggle('armed', Math.abs(dx) > 84); };
+            const up = t => { const d = todoDrag.current; todoDrag.current = null; if (!d?.on) return; d.el.classList.remove('dragging', 'armed');
+              if (Math.abs(d.dx) > 84) { d.el.style.setProperty('--dx', (d.dx > 0 ? 1 : -1) * 420 + 'px'); tick(t); } else d.el.style.setProperty('--dx', '0px'); };
+            return <section className={'cDash' + (cheering && !list.length ? ' cheer' : '')} aria-label="Da fare">
+              <header className="cdHead">
+                <span className="cdRing" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r={R} className="cdRingBg" /><circle cx="18" cy="18" r={R} className="cdRingFg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }} /></svg>{!list.length ? <Check size={15} /> : <b>{list.length}</b>}</span>
+                <span className="cdHeadText"><strong>{list.length ? 'Da fare' : 'Tutto fatto'}</strong><small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi · scorri per spuntare` : 'Scorri o tocca il cerchio per spuntare') : 'Bel lavoro, sei in pari.'}</small></span>
+              </header>
+              {list.length > 0 && <ul className="cdList">{shown.map((t, i) => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key} className={'cdItem' + (todoLeaving[t.key] ? ' leaving' : '')} style={{ '--i': i }}
+                onPointerDown={e => down(e, t)} onPointerMove={move} onPointerUp={() => up(t)} onPointerCancel={() => up(t)}>
+                <span className="cdSwipe" aria-hidden="true"><Check size={18} /> Fatto</span>
+                <div className="cdFace">
+                <button type="button" className="cdCheck" aria-label={`Segna come fatto: ${t.title}`} onClick={() => tick(t)}><Check size={14} /></button>
+                <button type="button" className={'cdRow ' + t.kind} onClick={() => { if (!todoDrag.current?.on) t.go(); }}>
                 <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : <span className={'av gAv ' + hueFor(t.space.name)}>{[...t.space.name.trim()][0]?.toUpperCase()}</span>}<i className="cdBadge"><Ic size={11} /></i></span>
                 <span className="cdText"><strong>{t.title}</strong><small>{t.sub}</small></span><span className="cdAct">{t.act || 'Apri'}</span>
-              </button></li>; })}</ul>
+                </button></div></li>; })}</ul>}
               {list.length > 3 && <button type="button" className="cdMore" onClick={() => setTodoAll(v => !v)}>{todoAll ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>}
             </section>; })()}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}

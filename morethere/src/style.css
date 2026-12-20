@@ -4599,3 +4599,50 @@ html body .app nav.circleSeg{background:transparent!important}
 .cDash .cdAct{flex:none;height:32px;padding:0 14px;border-radius:999px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);font-size:13.5px;font-weight:600}
 .cDash .cdRow:active .cdAct{background:var(--accent);color:#fff}
 .cDash .cdMore{margin:0 auto 4px;display:block}
+
+/* Da fare, alive: a progress ring, rows that arrive in sequence, tick or swipe to clear */
+.cDash{overflow:hidden;transition:box-shadow .3s}
+.cDash .cdHead{gap:12px!important;margin:0 2px 6px!important}
+.cdRing{position:relative;width:38px;height:38px;flex:none;display:grid;place-items:center;color:var(--accent-ink)}
+.cdRing>svg:first-child{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.cdRing>b,.cdRing>svg:not(:first-child){position:relative;margin:0;line-height:1}
+.cdRing>svg:not(:first-child){stroke-width:2.6}
+.cdRing circle{fill:none;stroke-width:3.2}
+.cdRingBg{stroke:var(--accent-soft)}
+.cdRingFg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)}
+.cdRing b{position:relative;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.cdHeadText{display:flex;flex-direction:column;min-width:0}
+.cdHeadText small{font-size:12.5px;color:#86868b;margin-top:1px}
+.cDash .cdList{list-style:none;margin:0;padding:0}
+.cdItem{position:relative;animation:cdIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*70ms);touch-action:pan-y;
+  display:grid;grid-template-rows:1fr;transition:grid-template-rows .4s cubic-bezier(.4,0,.2,1) .26s,opacity .3s .26s}
+.cdItem+.cdItem{border-top:1px solid #f0f1f4}
+.cdItem>.cdSwipe,.cdItem>.cdFace{margin:2px 0}
+.cDash .cdText strong{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+@keyframes cdIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.cdSwipe{position:absolute;inset:0;border-radius:16px;background:var(--accent-soft);color:var(--accent-ink);display:flex;align-items:center;gap:6px;padding:0 18px;font-size:13.5px;font-weight:600;opacity:0;transition:opacity .2s,background .2s,color .2s}
+.cdItem.dragging .cdSwipe{opacity:1}
+.cdItem.armed .cdSwipe{background:var(--accent);color:#fff}
+.cdFace{position:relative;display:flex;align-items:center;gap:6px;min-height:0;overflow:hidden;background:#fff;border-radius:16px;transform:translateX(var(--dx,0px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.cdItem.dragging .cdFace{transition:none}
+.cdItem.leaving{grid-template-rows:0fr;opacity:0}
+.cdItem.leaving+.cdItem{border-top-color:transparent}
+.cdCheck{flex:none;width:26px;height:26px;border-radius:50%;border:1.6px solid #c7cbd4;background:#fff;color:transparent;display:grid;place-items:center;padding:0;cursor:pointer;transition:border-color .2s,background .25s,color .2s,transform .2s}
+.cdCheck:hover{border-color:var(--accent)}
+.cdCheck:active{transform:scale(.88)}
+.cdItem.leaving .cdCheck{background:var(--accent);border-color:var(--accent);color:#fff;animation:cdPop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cdPop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+.cdItem.leaving .cdText strong{color:#a1a1a6;text-decoration:line-through;text-decoration-color:var(--accent)}
+.cDash .cdRow{flex:1;min-width:0;transition:transform .15s}
+.cDash .cdRow:active{transform:scale(.985)}
+@media (hover:hover){.cDash .cdRow:hover .cdAct{background:var(--accent);color:#fff}}
+.cdAct{transition:background .2s,color .2s}
+.cDash.cheer .cdRing{animation:cdCheer .9s cubic-bezier(.3,1.5,.5,1)}
+.cDash.cheer{animation:cdOut .5s ease 2.1s forwards}
+@keyframes cdCheer{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes cdOut{to{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.cdItem,.cDash.cheer,.cDash.cheer .cdRing,.cdItem.leaving .cdCheck{animation:none}.cdItem,.cdFace,.cdRingFg{transition:none}}
+.cDash .cdHead>.cdRing{display:grid;flex-direction:row;place-items:center;line-height:1}
+.cDash .cdList li+li .cdRow{border-top:0}
+.cDash.cheer .cdHead{border-bottom:0!important;padding-bottom:4px!important;margin-bottom:6px!important}
+.cDash .cdBadge{background:var(--accent)!important;color:#fff!important}
