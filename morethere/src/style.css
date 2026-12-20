@@ -4760,3 +4760,18 @@ html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!im
 .colRail{margin-top:-10px!important}
 .crItem:first-child{margin-left:auto}.crItem:last-child{margin-right:auto}
 @media (min-width:750px){.crItem{width:168px}.crObj{transform:scale(1.22);transform-origin:center bottom;margin-bottom:16px}.crItem:hover .crObj{transform:scale(1.22) translateY(-3px)}.crName{font-size:16px}.crArrow{top:56px}}
+
+/* Side walls, as on Apple's shelf: objects slide under a soft edge that casts a light shadow */
+.colRail .crTrack{-webkit-mask-image:none!important;mask-image:none!important}
+.colRail{--wall:18px}
+.colRail::before,.colRail::after{content:"";position:absolute;top:0;bottom:0;width:var(--wall);z-index:2;pointer-events:none;background:var(--paper,#fff);opacity:0;transition:opacity .35s ease}
+.colRail::before{left:0;box-shadow:6px 0 14px -6px rgba(29,29,31,.22);border-right:1px solid rgba(29,29,31,.05)}
+.colRail::after{right:0;box-shadow:-6px 0 14px -6px rgba(29,29,31,.22);border-left:1px solid rgba(29,29,31,.05)}
+.colRail.atL::before,.colRail.atR::after{opacity:1}
+.colRail .crTrack{padding-left:calc(var(--wall) + 6px);padding-right:calc(var(--wall) + 6px);scroll-padding:0 calc(var(--wall) + 6px)}
+@media (hover:hover) and (pointer:fine){.colRail{--wall:48px}.crArrow{z-index:4}.colRail .crTrack{padding-left:calc(var(--wall) + 8px);padding-right:calc(var(--wall) + 8px)}}
+@media (min-width:750px){.colRail{--wall:36px}}
+.colRail::before,.colRail::after{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 86%,transparent 100%)}
+.colRail::before,.colRail::after{width:calc(var(--wall) + 16px);box-shadow:none!important;border:0!important}
+.colRail::before{background:linear-gradient(90deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)!important}
+.colRail::after{background:linear-gradient(270deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)!important}
