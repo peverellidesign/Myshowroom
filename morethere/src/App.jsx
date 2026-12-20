@@ -298,6 +298,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [todoLeaving, setTodoLeaving] = useState({});
   const [todoCheer, setTodoCheer] = useState({});
   const todoDrag = useRef(null);
+  // Each dashboard can be folded to its title with a tap; the choice is kept per section.
+  const [dashFold, setDashFold] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.dashFold') || '{}') || {}; } catch { return {}; } });
+  const toggleFold = box => setDashFold(f => { const n = { ...f, [box]: !f[box] }; try { localStorage.setItem('mt.dashFold', JSON.stringify(n)); } catch { /* private mode */ } return n; });
   const [todoUndo, setTodoUndo] = useState(null);
   const todoUndoTimer = useRef(null);
   const [worldTasks, setWorldTasks] = useState({ id: null, list: [] });
@@ -676,16 +679,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   const DASH_ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane, req: UserRoundPlus, disc: Link2, bday: Gift, invite: UsersRound, gift: Gift, holiday: CalendarDays, plan: CalendarDays };
   // One dashboard box for any section: tick or swipe to clear, undo, a ring of progress.
-  const dashBox = (box, list, title, idle) => { const all = todoAll === box; const shown = all ? list : list.slice(0, 3); const ICON = DASH_ICON;
+  const dashBox = (box, list, title, idle) => { const all = todoAll === box; const folded = !!dashFold[box]; const shown = all ? list : list.slice(0, 3); const ICON = DASH_ICON;
       const today = new Date().toDateString();
       const doneToday = Object.values(todoDone).filter(d => (d.box || 'chat') === box && new Date(d.at).toDateString() === today).length;
       const cheering = todoCheer.box === box && Date.now() - todoCheer.at < 5200; const undoHere = todoUndo?.box === box ? todoUndo : null;
       if (!list.length && !cheering && !undoHere) { if (!idle) return null;
         // Nothing to tick: the box stays, as a summary of the section and what you can do from here.
-        return <section className="cDash idle" aria-label={title}>
-          <header className="cdHead"><span className="cdRing calm" aria-hidden="true">{idle.icon}</span>
-            <span className="cdHeadText"><strong>{idle.title || title}</strong>{idle.line && <small>{idle.line}</small>}</span></header>
-          {idle.rows?.length > 0 && <ul className="cdList">{idle.rows.map((t, i) => { const Ic = ICON[t.kind] || ArrowRight; return <li key={t.key} className="cdItem" style={{ '--i': i }}><div className="cdFace">
+        return <section className={'cDash idle' + (folded ? ' folded' : '')} aria-label={title}>
+          <header className="cdHead"><button type="button" className="cdToggle" aria-expanded={!folded} aria-label={`${idle.title || title}: ${folded ? 'mostra' : 'nascondi'}`} onClick={() => toggleFold(box)}><span className="cdRing calm" aria-hidden="true">{idle.icon}</span>
+            <span className="cdHeadText"><strong>{idle.title || title}</strong>{idle.line && <small>{idle.line}</small>}</span><ChevronDown size={18} className="cdChev" aria-hidden="true" /></button></header>
+          {!folded && idle.rows?.length > 0 && <ul className="cdList">{idle.rows.map((t, i) => { const Ic = ICON[t.kind] || ArrowRight; return <li key={t.key} className="cdItem" style={{ '--i': i }}><div className="cdFace">
             <button type="button" className={'cdRow ' + (t.kind || '')} onClick={t.go}>
             <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : t.space ? <span className={'av gAv ' + (t.space.purpose === 'lavoro' ? 'gWork' : hueFor(t.space.name))}>{[...t.space.name.trim()][0]?.toUpperCase()}</span> : <span className="av cdEmoji">{t.emoji || <Ic size={18} />}</span>}{(t.p || t.space) && <i className="cdBadge"><Ic size={11} /></i>}</span>
             <span className="cdText"><strong>{t.title}</strong>{t.sub && <small>{t.sub}</small>}</span><span className="cdAct">{t.act || 'Apri'}</span>
@@ -713,14 +716,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         d.dx = dx; d.el.style.setProperty('--dx', dx + 'px'); d.el.classList.add('dragging'); d.el.classList.toggle('armed', Math.abs(dx) > 84); };
       const up = t => { const d = todoDrag.current; todoDrag.current = null; if (!d?.on) return; d.el.classList.remove('dragging', 'armed');
         if (Math.abs(d.dx) > 84) { d.el.style.setProperty('--dx', (d.dx > 0 ? 1 : -1) * 420 + 'px'); tick(t); } else d.el.style.setProperty('--dx', '0px'); };
-      return <section className={'cDash' + (cheering && !list.length ? ' cheer' : '')} aria-label={title}>
-        <header className="cdHead">
+      return <section className={'cDash' + (cheering && !list.length ? ' cheer' : '') + (folded && list.length ? ' folded' : '')} aria-label={title}>
+        <header className="cdHead"><button type="button" className="cdToggle" aria-expanded={!folded} aria-label={`${title}: ${folded ? 'mostra' : 'nascondi'}`} onClick={() => toggleFold(box)} disabled={!list.length}>
           <span className="cdRing" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r={R} className="cdRingBg" /><circle cx="18" cy="18" r={R} className="cdRingFg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }} /></svg>{!list.length ? <Check size={15} /> : <b>{left}</b>}</span>
-          <span className="cdHeadText"><strong>{list.length ? title : 'Tutto fatto'}</strong>{(!list.length || doneToday || list.length <= 3) && <small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi` : 'Scorri per spuntare') : 'Bel lavoro, sei in pari.'}</small>}</span>
-          {undoHere ? <button type="button" className="cdUndo" onClick={undo}>Annulla</button>
-            : list.length > 3 && <button type="button" className="cdAll" onClick={() => tick(list)}><Check size={14} /> Spunta tutte</button>}
+          <span className="cdHeadText"><strong>{list.length ? title : 'Tutto fatto'}</strong>{(!list.length || doneToday || list.length <= 3 || folded) && <small>{folded && list.length ? `${left} ${left === 1 ? 'cosa' : 'cose'} da fare` : list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi` : 'Scorri per spuntare') : 'Bel lavoro, sei in pari.'}</small>}</span>{list.length > 0 && <ChevronDown size={18} className="cdChev" aria-hidden="true" />}</button>
+          {undoHere && <button type="button" className="cdUndo" onClick={undo}>Annulla</button>}
         </header>
-        {list.length > 0 && <ul className="cdList">{shown.map((t, i) => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key} className={'cdItem' + (todoLeaving[t.key] ? ' leaving' : '')} style={{ '--i': i }}
+        {!folded && list.length > 0 && <ul className="cdList">{shown.map((t, i) => { const Ic = ICON[t.kind] || MessageCircle; return <li key={t.key} className={'cdItem' + (todoLeaving[t.key] ? ' leaving' : '')} style={{ '--i': i }}
           onPointerDown={e => down(e, t)} onPointerMove={move} onPointerUp={() => up(t)} onPointerCancel={() => up(t)}>
           <span className="cdSwipe" aria-hidden="true"><Check size={18} /> Fatto</span>
           <div className="cdFace">
@@ -729,7 +731,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : t.space ? <span className={'av gAv ' + (t.space.purpose === 'lavoro' ? 'gWork' : hueFor(t.space.name))}>{[...t.space.name.trim()][0]?.toUpperCase()}</span> : <span className="av cdEmoji">{t.emoji || '✨'}</span>}<i className="cdBadge"><Ic size={11} /></i></span>
           <span className="cdText"><strong>{t.title}{t.more.length > 0 && <em className="cdMoreN" aria-label={`e altre ${t.more.length}`}>+{t.more.length}</em>}</strong><small>{t.sub}</small></span><span className="cdAct">{t.act || 'Apri'}</span>
           </button></div></li>; })}</ul>}
-        {list.length > 3 && <button type="button" className="cdMore" onClick={() => setTodoAll(v => (v === box ? '' : box))}>{all ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>}
+        {!folded && list.length > 3 && <div className="cdFoot"><button type="button" className="cdMore" onClick={() => setTodoAll(v => (v === box ? '' : box))}>{all ? 'Mostra meno' : `Mostra tutte (${list.length})`}</button>
+          {!undoHere && <button type="button" className="cdAll" onClick={() => tick(list)}><Check size={14} /> Spunta tutte</button>}</div>}
       </section>; };
   const attention = incoming.length + unread + worldInvites.length + asksToAnswer.length;
   const chatNews = msgsNew + asksNew;
