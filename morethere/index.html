@@ -32,6 +32,33 @@
     <title>morethere</title>
   </head>
   <body>
+    <div id="intro" aria-hidden="true"><div class="inMark"><svg viewBox="0 0 512 512" width="84" height="84"><rect class="inTile" width="512" height="512" rx="112" fill="#252525"/><clipPath id="inClip"><circle cx="208" cy="256" r="98"/></clipPath><circle class="inLens" cx="304" cy="256" r="98" fill="#2b4c9b" clip-path="url(#inClip)"/><g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"><circle class="inA" cx="208" cy="256" r="98" pathLength="1"/><circle class="inB" cx="304" cy="256" r="98" pathLength="1"/></g></svg><span class="inWord">more<b>there</b></span></div></div>
+    <style>
+      #intro{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#fff;pointer-events:none;animation:inOut .42s cubic-bezier(.4,0,.2,1) 1.05s forwards}
+      #intro .inMark{display:grid;justify-items:center;gap:16px;animation:inLift .42s cubic-bezier(.4,0,.2,1) 1.05s forwards}
+      #intro svg{overflow:visible;animation:inPop .5s cubic-bezier(.2,.9,.25,1.15) both}
+      #intro .inA,#intro .inB{stroke-dasharray:1;stroke-dashoffset:1;transform-box:fill-box;transform-origin:center;animation:inDraw .55s cubic-bezier(.6,0,.2,1) .12s forwards,inMeetA .45s cubic-bezier(.2,.8,.2,1) .12s both}
+      #intro .inB{animation:inDraw .55s cubic-bezier(.6,0,.2,1) .2s forwards,inMeetB .45s cubic-bezier(.2,.8,.2,1) .12s both}
+      #intro .inLens{opacity:0;animation:inLens .5s ease .62s forwards}
+      #intro .inWord{font:700 24px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Roboto,Arial,sans-serif;letter-spacing:-.6px;color:#252525;opacity:0;transform:translateY(8px);animation:inWord .45s cubic-bezier(.2,.8,.2,1) .5s forwards}
+      #intro .inWord b{font-weight:700;color:#2b4c9b}
+      @keyframes inPop{from{transform:scale(.82);opacity:0}to{transform:none;opacity:1}}
+      @keyframes inDraw{to{stroke-dashoffset:0}}
+      @keyframes inMeetA{from{transform:translateX(-30px)}to{transform:none}}
+      @keyframes inMeetB{from{transform:translateX(30px)}to{transform:none}}
+      @keyframes inLens{to{opacity:1}}
+      @keyframes inWord{to{opacity:1;transform:none}}
+      @keyframes inLift{to{transform:scale(1.06) translateY(-6px)}}
+      @keyframes inOut{to{opacity:0;visibility:hidden}}
+      @media (prefers-reduced-motion:reduce){#intro{display:none}}
+    </style>
+    <script>
+      (function () {
+        var el = document.getElementById('intro');
+        try { if (sessionStorage.getItem('mt.intro')) { el.remove(); return; } sessionStorage.setItem('mt.intro', '1'); } catch (e) {}
+        setTimeout(function () { el && el.remove(); }, 1700);
+      })();
+    </script>
     <div id="root"><div style="position:fixed;inset:0;display:grid;place-items:center;background:#fff"><div style="display:grid;justify-items:center;gap:14px;font:700 22px -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;letter-spacing:-.5px;color:#252525"><img src="/icon.svg" alt="" width="72" height="72" />morethere</div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
