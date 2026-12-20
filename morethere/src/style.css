@@ -4653,3 +4653,30 @@ html body .app nav.circleSeg{background:transparent!important}
 .cdUndo{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}
 .cdMoreN{display:inline-block;vertical-align:2px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-style:normal;font-size:11.5px;font-weight:700}
 .cdHeadText small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Chat › Gruppi: Amici e Lavoro as two clear blocks. Friends are round and light, work is square and graphite. */
+.gSecs{display:flex;flex-direction:column;gap:16px;margin-top:4px}
+.gSec{border-radius:22px;padding:12px 12px 4px;background:#fff;box-shadow:0 0 0 1px #e9ebf0,0 8px 24px -18px rgba(30,55,114,.35);animation:cdIn .45s cubic-bezier(.2,.8,.2,1) both}
+.gSec.work{background:#f6f7f9;box-shadow:0 0 0 1px #e4e6eb;animation-delay:80ms}
+.gsHead{display:flex;align-items:center;gap:12px;padding:2px 4px 10px;border-bottom:1px solid #eef0f3}
+.gSec.work .gsHead{border-bottom-color:#e4e6eb}
+.gsIcon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.gSec.work .gsIcon{border-radius:12px;background:#1d1d1f;color:#fff}
+.gsText{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.gsText strong{font-size:17px;font-weight:700;letter-spacing:-.01em;color:#1d1d1f}
+.gsText small{font-size:13px;color:#86868b;margin-top:2px}
+.gsCount{min-width:26px;height:26px;padding:0 8px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--accent-soft);color:var(--accent-ink)}
+.gSec.work .gsCount{background:#1d1d1f;color:#fff}
+.gSec .chatList{margin:0!important;padding:0!important;background:none!important;box-shadow:none!important}
+.gSec .groupRow{background:none!important}
+.groupRow .chatAv{position:relative}
+.groupRow.work .gAv{border-radius:14px!important}
+.gAv.gWork{background:#2c2c2e!important;color:#fff!important}
+.gKind{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;box-shadow:0 0 0 2px #fff}
+.groupRow.work .gKind{background:#1d1d1f;border-radius:7px;box-shadow:0 0 0 2px #f6f7f9}
+.gSec .rowRibbon{display:none!important}
+.gSec .gsHead{background:transparent!important;box-shadow:none!important;margin:0!important}
+.gSec .groupRow .chatAv .gAv{box-shadow:none!important;outline:0!important;border:0!important}
+.gSec .groupRow.fun .gAv{border-radius:50%!important}
+.gSec .groupRow.work .gAv{border-radius:14px!important}
+.gSec .groupRow.unread .cTop strong{font-weight:800}

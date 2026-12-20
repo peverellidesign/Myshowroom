@@ -2915,13 +2915,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             
             return <>
               <header className="cBanner hueTerra"><span className="cbText"><em>More of us</em><strong>Un gruppo per ogni spazio</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'gruppo' : 'gruppi'}` : 'Viaggi, cene, progetti: si organizzano qui'}</small></span><span className="cbArt" aria-hidden="true">{spaceFan(activeSpaces)}</span></header>
-              {gs.length ? <section className="block chatBlock"><div className="chatList groupList">{gs.map((w, k) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
+              {gs.length ? (() => { const gRow = (w, k, work) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
               const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
-              return <button key={w.id} type="button" className={'chatRow groupRow' + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
+              return <button key={w.id} type="button" className={'chatRow groupRow' + (work ? ' work' : ' fun') + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
                 {nNew > 0 && <span className="rowRibbon" aria-hidden="true" />}
-                <span className="chatAv" aria-hidden="true">{(() => { const t = spaceTiles(w)[0]; return t.img ? <span className="av gAv"><img src={t.img} alt="" /></span> : <span className={'av gAv ' + hueFor(w.name)}>{[...w.name.trim()][0]?.toUpperCase()}</span>; })()}</span>
+                <span className="chatAv" aria-hidden="true">{(() => { const t = spaceTiles(w)[0]; return <>{t.img ? <span className="av gAv"><img src={t.img} alt="" /></span> : <span className={'av gAv ' + (work ? 'gWork' : hueFor(w.name))}>{[...w.name.trim()][0]?.toUpperCase()}</span>}<i className="gKind">{work ? <Briefcase size={11} /> : <PartyPopper size={11} />}</i></>; })()}</span>
                 <span className="frText"><span className="cTop"><strong>{w.name}</strong><span className="cWhen">{last ? fmtAgo(last.created_at) : ''}</span></span><small><span className="cPrev">{preview}</span>{nNew > 0 && <span className="unreadCount" aria-hidden="true">{nNew > 9 ? '9+' : nNew}</span>}</small></span>
-              </button>; })}</div></section>
+              </button>; };
+                const fun = gs.filter(w => w.purpose !== 'lavoro'), work = gs.filter(w => w.purpose === 'lavoro');
+                const sec = (list, isW) => list.length > 0 && <section className={'gSec ' + (isW ? 'work' : 'fun')} aria-label={isW ? 'Gruppi di lavoro' : 'Gruppi di amici'}>
+                  <header className="gsHead"><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
+                    <span className="gsText"><strong>{isW ? 'Lavoro' : 'Amici e svago'}</strong><small>{isW ? 'Progetti, scadenze, decisioni' : 'Viaggi, cene, uscite'}</small></span>
+                    <span className="gsCount">{list.length}</span></header>
+                  <div className="chatList groupList">{list.map((w, k) => gRow(w, k, isW))}</div></section>;
+                return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>
           {(() => { const list = todos(); const shown = todoAll ? list : list.slice(0, 3); const ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane };
