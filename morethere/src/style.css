@@ -4728,50 +4728,20 @@ html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!im
 .cdEmoji{background:var(--accent-soft)!important;font-size:20px;display:grid;place-items:center}
 .circlePane .cDash{margin-bottom:16px!important}
 
-/* Collections rail: objects on the page, names underneath, soft edges, arrows where there is a pointer */
-.colRail{position:relative;margin:4px -16px 18px;--fade:28px}
-.crTrack{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;padding:8px 16px 6px;scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent 100%)}
-.colRail.atL .crTrack{--fl:var(--fade)}
-.colRail.atR .crTrack{--fr:var(--fade)}
-.crTrack::-webkit-scrollbar{display:none}
-.crItem{flex:none;width:132px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:6px 0 4px;font:inherit;color:inherit;cursor:pointer;
-  animation:cdIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0)*60ms)}
-.crObj{position:relative;width:112px;height:96px;margin-bottom:10px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.crPic{position:absolute;bottom:0;width:66px;height:80px;border-radius:14px;overflow:hidden;display:grid;place-items:center;font-size:26px;font-weight:700;color:var(--accent-ink);background:#fff;
-  box-shadow:0 1px 0 rgba(0,0,0,.04),0 10px 22px -12px rgba(30,55,114,.45);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.crPic img{width:100%;height:100%;object-fit:cover}
-.crPic.mono{background:var(--accent-soft)}
-.crObj.n1 .p0{left:23px;width:66px}
-.crObj.n2 .p0{left:10px;transform:rotate(-6deg)}.crObj.n2 .p1{left:38px;transform:rotate(5deg) translateY(-4px)}
-.crObj.n3 .p0{left:0;transform:rotate(-9deg);height:72px}.crObj.n3 .p2{left:46px;transform:rotate(8deg);height:72px}.crObj.n3 .p1{left:23px;z-index:2;height:84px}
-.crItem:hover .crObj,.crItem:focus-visible .crObj{transform:translateY(-3px)}
-.crItem:hover .crObj.n3 .p0{transform:rotate(-13deg) translateX(-3px)}.crItem:hover .crObj.n3 .p2{transform:rotate(12deg) translateX(3px)}
-.crItem:hover .crObj.n2 .p0{transform:rotate(-9deg)}.crItem:hover .crObj.n2 .p1{transform:rotate(8deg) translateY(-6px)}
-.crItem:active .crObj{transform:scale(.95)}
-.crName{font-size:15px;font-weight:600;color:#1d1d1f;max-width:124px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
-.crN{font-size:12.5px;color:#86868b}
-.crArrow{display:none;position:absolute;top:44px;z-index:3;width:40px;height:40px;border:0;background:none;color:#6e6e73;cursor:pointer;place-items:center;transition:opacity .25s,color .2s}
-.crArrow:hover{color:#1d1d1f}
-.crArrow.l{left:0}.crArrow.r{right:0}
-@media (hover:hover) and (pointer:fine){.crArrow{display:grid}.colRail:not(.atL) .crArrow.l,.colRail:not(.atR) .crArrow.r{opacity:0;pointer-events:none}.crTrack{padding:8px 44px 6px;scroll-padding:0 44px}.colRail{--fade:56px}}
-@media (min-width:750px){.colRail{margin-left:0;margin-right:0}}
-@media (prefers-reduced-motion:reduce){.crItem{animation:none}.crObj,.crPic{transition:none}}
-.colRail{margin-top:-10px!important}
-.crItem:first-child{margin-left:auto}.crItem:last-child{margin-right:auto}
-@media (min-width:750px){.crItem{width:168px}.crObj{transform:scale(1.22);transform-origin:center bottom;margin-bottom:16px}.crItem:hover .crObj{transform:scale(1.22) translateY(-3px)}.crName{font-size:16px}.crArrow{top:56px}}
-
-/* Side walls, as on Apple's shelf: objects slide under a soft edge that casts a light shadow */
-.colRail .crTrack{-webkit-mask-image:none!important;mask-image:none!important}
-.colRail{--wall:18px}
-.colRail::before,.colRail::after{content:"";position:absolute;top:0;bottom:0;width:var(--wall);z-index:2;pointer-events:none;background:var(--paper,#fff);opacity:0;transition:opacity .35s ease}
-.colRail::before{left:0;box-shadow:6px 0 14px -6px rgba(29,29,31,.22);border-right:1px solid rgba(29,29,31,.05)}
-.colRail::after{right:0;box-shadow:-6px 0 14px -6px rgba(29,29,31,.22);border-left:1px solid rgba(29,29,31,.05)}
-.colRail.atL::before,.colRail.atR::after{opacity:1}
-.colRail .crTrack{padding-left:calc(var(--wall) + 6px);padding-right:calc(var(--wall) + 6px);scroll-padding:0 calc(var(--wall) + 6px)}
-@media (hover:hover) and (pointer:fine){.colRail{--wall:48px}.crArrow{z-index:4}.colRail .crTrack{padding-left:calc(var(--wall) + 8px);padding-right:calc(var(--wall) + 8px)}}
-@media (min-width:750px){.colRail{--wall:36px}}
-.colRail::before,.colRail::after{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 86%,transparent 100%)}
-.colRail::before,.colRail::after{width:calc(var(--wall) + 16px);box-shadow:none!important;border:0!important}
-.colRail::before{background:linear-gradient(90deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)!important}
-.colRail::after{background:linear-gradient(270deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)!important}
+/* Rail: every sideways row slides under two soft side walls, like Apple's product shelf.
+   The walls sit on the screen edges (the rows bleed past the page gutter by --bleed). */
+.rail{position:relative;--wall:12px}
+.rail::before,.rail::after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--wall) + 16px);z-index:3;pointer-events:none;opacity:0;transition:opacity .35s ease;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%)}
+.rail::before{left:calc(var(--bleed) * -1);background:linear-gradient(90deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)}
+.rail::after{right:calc(var(--bleed) * -1);background:linear-gradient(270deg,var(--paper,#fff) 0,var(--paper,#fff) var(--wall),rgba(29,29,31,.13) var(--wall),rgba(29,29,31,.05) calc(var(--wall) + 4px),transparent 100%)}
+.rail.atL::before,.rail.atR::after{opacity:1}
+.rail>.shelfRow,.rail>.matchRail{scroll-snap-type:x mandatory}
+.railArrow{display:none;position:absolute;top:50%;z-index:4;width:40px;height:40px;margin-top:-28px;border:0;border-radius:50%;background:none;color:#6e6e73;cursor:pointer;place-items:center;transition:opacity .25s,color .2s}
+.railArrow:hover{color:#1d1d1f}
+.railArrow.l{left:calc(var(--bleed) * -1 + 2px)}.railArrow.r{right:calc(var(--bleed) * -1 + 2px)}
+@media (hover:hover) and (pointer:fine){.rail{--wall:40px}.railArrow{display:grid}.rail:not(.atL) .railArrow.l,.rail:not(.atR) .railArrow.r{opacity:0;pointer-events:none}}
+.homePage .shelf::after,.shelf::after{display:none!important}
+.cdRing.calm{background:var(--accent-soft);border-radius:50%;color:var(--accent-ink)}
+.cDash.idle .cdRow{padding-left:4px}
+.cdRing.calm>svg:first-child{position:static!important;transform:none!important;width:18px!important;height:18px!important;inset:auto!important}

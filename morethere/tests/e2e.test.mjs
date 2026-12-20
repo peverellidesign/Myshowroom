@@ -1200,14 +1200,14 @@ test('from a discovery straight into a shared space', async () => {
   // Shared spaces live in Your Circle, under your friends.
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
-  await bob.getByRole('button', { name: /Japan 2027/ }).click();
+  await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await bob.locator('.item', { hasText: 'Idea segreta' }).first().waitFor({ timeout: 10000 });
 
   // Straight into the space from outside the collection: a TikTok and a note.
   // Shared spaces live in Your Circle, under your friends.
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
-  await alice.getByRole('button', { name: /Japan 2027/ }).click();
+  await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
   const field = add.getByLabel('Incolla un link o scrivi una nota per lo spazio');
