@@ -2185,11 +2185,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <button type="button" className="chip newSpaceBtn" aria-haspopup="dialog" onClick={() => setNewSpaceOpen(true)}><Plus size={16} strokeWidth={2.4} /> Nuovo</button>
           </div>
           {shown.length ? (() => { const fun = shown.filter(w => w.purpose !== 'lavoro'), work = shown.filter(w => w.purpose === 'lavoro');
-            const sec = (list, isW) => list.length > 0 && <section className={'gSec stSec ' + (isW ? 'work' : 'fun')} aria-label={isW ? 'Spazi di lavoro' : 'Spazi con gli amici'}>
-              <header className="gsHead"><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
+            const sec = (list, isW) => list.length > 0 && <section className={'gSec stSec ' + (isW ? 'work' : 'fun') + (dashFold['sp-' + (isW ? 'work' : 'fun')] ? ' folded' : '')} aria-label={isW ? 'Spazi di lavoro' : 'Spazi con gli amici'}>
+              <header className="gsHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['sp-' + (isW ? 'work' : 'fun')]} onClick={() => toggleFold('sp-' + (isW ? 'work' : 'fun'))}><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
                 <span className="gsText"><strong>{isW ? 'Lavoro' : 'Amici e svago'}</strong><small>{isW ? 'Progetti, scadenze, decisioni' : 'Viaggi, cene, uscite'}</small></span>
-                <span className="gsCount">{list.length}</span></header>
-              <Rail className="stGrid spRail" bleed={12} label={isW ? "Spazi di lavoro" : "Spazi con gli amici"}>{list.map(tile)}</Rail></section>;
+                <span className="gsCount">{list.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>
+              {!dashFold['sp-' + (isW ? 'work' : 'fun')] && <Rail className="stGrid spRail" bleed={12} label={isW ? "Spazi di lavoro" : "Spazi con gli amici"}>{list.map(tile)}</Rail>}</section>;
             return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
             : <div className="spacesNone"><strong>Nessuno spazio con questi filtri</strong><button type="button" className="textlink" onClick={() => { setSpaceFilters([]); setSpaceSearch(''); }}>Togli i filtri</button></div>}
           {spaceFiltersOpen && <div className="overlay" role="presentation" onClick={() => setSpaceFiltersOpen(false)}><div className="modal sheet tall filterSheet fs2" role="dialog" aria-modal="true" aria-label="Filtri degli spazi" onClick={e => e.stopPropagation()}>
@@ -3042,11 +3042,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 <span className="frText"><span className="cTop"><strong>{w.name}</strong><span className="cWhen">{last ? fmtAgo(last.created_at) : ''}</span></span><small><span className="cPrev">{preview}</span>{nNew > 0 && <span className="unreadCount" aria-hidden="true">{nNew > 9 ? '9+' : nNew}</span>}</small></span>
               </button>; };
                 const fun = gs.filter(w => w.purpose !== 'lavoro'), work = gs.filter(w => w.purpose === 'lavoro');
-                const sec = (list, isW) => list.length > 0 && <section className={'gSec ' + (isW ? 'work' : 'fun')} aria-label={isW ? 'Gruppi di lavoro' : 'Gruppi di amici'}>
-                  <header className="gsHead"><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
+                const sec = (list, isW) => list.length > 0 && <section className={'gSec ' + (isW ? 'work' : 'fun') + (dashFold['ch-' + (isW ? 'work' : 'fun')] ? ' folded' : '')} aria-label={isW ? 'Gruppi di lavoro' : 'Gruppi di amici'}>
+                  <header className="gsHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['ch-' + (isW ? 'work' : 'fun')]} onClick={() => toggleFold('ch-' + (isW ? 'work' : 'fun'))}><span className="gsIcon" aria-hidden="true">{isW ? <Briefcase size={18} /> : <PartyPopper size={18} />}</span>
                     <span className="gsText"><strong>{isW ? 'Lavoro' : 'Amici e svago'}</strong><small>{isW ? 'Progetti, scadenze, decisioni' : 'Viaggi, cene, uscite'}</small></span>
-                    <span className="gsCount">{list.length}</span></header>
-                  <div className="chatList groupList">{list.map((w, k) => gRow(w, k, isW))}</div></section>;
+                    <span className="gsCount">{list.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>
+                  {!dashFold['ch-' + (isW ? 'work' : 'fun')] && <div className="chatList groupList">{list.map((w, k) => gRow(w, k, isW))}</div>}</section>;
                 return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>

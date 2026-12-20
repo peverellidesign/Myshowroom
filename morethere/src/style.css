@@ -4793,3 +4793,14 @@ html body .cDash .cdHeadText{display:flex;flex-direction:column;justify-content:
 html body .cDash .cdText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 html body .cDash .cdRow .cdText{min-width:0}
 html body .cDash .cdRow .cdText strong{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Section blocks fold like the dashboards: the whole header is the switch */
+html body .gSec .gsToggle{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body .gSec .gsToggle .gsText{flex:1;min-width:0}
+html body .gSec .gsToggle .gsCount{margin-left:auto}
+html body .gSec .gsToggle .gsChev{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:999px;background:#f3f3f5;color:#6e6e73;padding:0}
+html body .gSec.work .gsToggle .gsChev{background:#e9eaee}
+html body .gSec .gsToggle .gsChev svg{transform:rotate(180deg);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+html body .gSec.folded .gsToggle .gsChev svg{transform:none}
+html body .gSec .gsToggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+html body .gSec.folded .gsHead{border-bottom:0!important;padding-bottom:0!important;margin-bottom:0!important}
