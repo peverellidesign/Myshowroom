@@ -4773,3 +4773,9 @@ html body .cDash.folded .cdHead{padding-bottom:2px!important}
 html body .cDash .cdRing{width:40px;height:40px}
 html body .cDash .cdToggle .cdChev{margin-left:auto}
 html body .cDash .cdList{margin:0 4px}
+
+/* Detail actions: one quiet row, icon over label, like Apple Maps' action tiles */
+html body .detailtools{display:flex!important;flex-wrap:nowrap;gap:8px!important;margin:12px 0 14px!important}
+html body .detailtools .textlink{flex:1 1 0;min-width:0;min-height:58px!important;flex-direction:column;gap:5px!important;justify-content:center;border:0!important;border-radius:14px!important;background:#f3f3f5!important;padding:9px 4px!important;font-size:12px!important;font-weight:500;color:var(--ink)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .detailtools .textlink svg{width:18px;height:18px;color:var(--accent)}
+html body .detailtools .textlink:active{transform:scale(.97);background:#ebebee!important}
