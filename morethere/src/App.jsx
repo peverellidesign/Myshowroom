@@ -2270,10 +2270,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {parts.map(([id, label, aria, n, badge, hue]) => <button key={id} type="button" role="tab" aria-selected={circleTab === id} aria-label={aria} className={(circleTab === id ? 'on ' : '') + hue} onClick={() => pick(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
           </nav>
           <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage discoverPage' : '')} role="tabpanel">
-            {!(circleTab === 'worlds' && usCreating) && <header className={'cBanner ' + hueNow}>
-              <span className="cbText"><em>{banner.eyebrow}</em><strong>{banner.title}</strong><small>{banner.line}</small></span>
-              <span className="cbArt" aria-hidden="true">{banner.art}</span>
-            </header>}
             {circleTab === 'friends' ? friendsBody() : circleTab === 'worlds' ? worldsBody() : giftsBody()}
           </div>
         </>;
@@ -2921,7 +2917,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {chatTab === 'map' ? mapView(true) : chatTab === 'groups' ? (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
             
             return <>
-              <header className="cBanner hueTerra"><span className="cbText"><em>More of us</em><strong>Un gruppo per ogni spazio</strong><small>{activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'gruppo' : 'gruppi'}` : 'Viaggi, cene, progetti: si organizzano qui'}</small></span><span className="cbArt" aria-hidden="true">{spaceFan(activeSpaces)}</span></header>
               {gs.length ? (() => { const gRow = (w, k, work) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
               const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
               return <button key={w.id} type="button" className={'chatRow groupRow' + (work ? ' work' : ' fun') + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
@@ -2968,7 +2963,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             return <section className={'cDash' + (cheering && !list.length ? ' cheer' : '')} aria-label="Da fare">
               <header className="cdHead">
                 <span className="cdRing" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r={R} className="cdRingBg" /><circle cx="18" cy="18" r={R} className="cdRingFg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }} /></svg>{!list.length ? <Check size={15} /> : <b>{left}</b>}</span>
-                <span className="cdHeadText"><strong>{list.length ? 'Da fare' : 'Tutto fatto'}</strong><small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi` : 'Scorri per spuntare') : 'Bel lavoro, sei in pari.'}</small></span>
+                <span className="cdHeadText"><strong>{list.length ? 'Da fare' : 'Tutto fatto'}</strong>{(!list.length || doneToday || list.length <= 3) && <small>{list.length ? (doneToday ? `${doneToday} ${doneToday === 1 ? 'fatta' : 'fatte'} oggi` : 'Scorri per spuntare') : 'Bel lavoro, sei in pari.'}</small>}</span>
                 {todoUndo ? <button type="button" className="cdUndo" onClick={undo}>Annulla</button>
                   : list.length > 3 && <button type="button" className="cdAll" onClick={() => tick(list)}><Check size={14} /> Spunta tutte</button>}
               </header>
