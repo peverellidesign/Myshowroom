@@ -4725,3 +4725,5 @@ html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!im
 .setsToggle.on .stChev{transform:rotate(180deg)}
 .setsBody{animation:cdIn .35s cubic-bezier(.2,.8,.2,1) both}
 .pcCover:not(:has(img)){background:var(--accent-soft)!important;box-shadow:none}
+.cdEmoji{background:var(--accent-soft)!important;font-size:20px;display:grid;place-items:center}
+.circlePane .cDash{margin-bottom:16px!important}
