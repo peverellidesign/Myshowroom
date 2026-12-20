@@ -4690,3 +4690,16 @@ html body .app nav.circleSeg{background:transparent!important}
 .stTile.work .stCover{border-radius:12px}
 .stKind{position:absolute;left:8px;bottom:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.18)}
 .stTile.work .stKind{background:#1d1d1f;border-radius:8px}
+
+/* Circle banner, slimmer: one plain line of what is going on, less height */
+html body .cBanner.slim{min-height:0!important;padding:14px 16px!important;margin-bottom:14px!important;border-radius:20px!important}
+html body .cBanner.slim .cbText strong{font-size:19px!important;line-height:1.2!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html body .cBanner.slim .cbText small{font-size:13px!important}
+html body .cBanner.slim .cbText em{font-size:12px!important}
+html body .cBanner.slim .cbArt{transform:scale(.8);transform-origin:right center}
+/* Aggiungi / Cosa vedono di te: chips the size of Filtri and Nuovo */
+html body .app .friendActs.slimActs{display:flex!important;justify-content:space-between;align-items:center;gap:8px!important;margin:0 0 12px!important;grid-template-columns:none!important}
+html body .app .friendActs.slimActs .faChip{flex:none!important;width:auto!important}
+html body .app .friendActs.slimActs .newSpaceBtn{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important;font-weight:600;box-shadow:0 8px 18px -10px rgba(43,76,155,.7)!important}
+html body .app .friendActs.slimActs .faChip{height:38px!important;min-height:38px!important;padding:0 14px!important;border-radius:999px!important;font-size:14px!important;box-shadow:none}
+html body .app .friendActs.slimActs .faChip:not(.newSpaceBtn){background:#fff!important;border:1px solid #c7cbd4!important;color:#1d1d1f!important}

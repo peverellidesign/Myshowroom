@@ -2038,9 +2038,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
 
   // The three parts of the Circle, shown in the Circle page itself and on their own pages.
   const friendsBody = () => <>
-      <div className="friendActs">
-        <button type="button" className="friendAct" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="faIcon" aria-hidden="true"><UserRoundPlus size={20} /></span><span><strong>Aggiungi</strong><small>Per nome o invito</small></span></button>
-        <button type="button" className="friendAct" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><span className="faIcon" aria-hidden="true"><Eye size={19} /></span><span><strong>Cosa vedono di te</strong><small>Scegli cosa condividi</small></span></button>
+      <div className="friendActs chips quick slimActs">
+        <button type="button" className="chip faChip" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={15} /> Cosa vedono di te</button>
+        <button type="button" className="chip newSpaceBtn faChip" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi</button>
       </div>
       {accepted.length > 0 && <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
       {accepted.length || outgoing.length ? <div className="friendList">
@@ -2260,9 +2260,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         ];
         const hueNow = parts.find(x => x[0] === circleTab)?.[5] || 'hueTerra';
         const next = occ[0];
-        const banner = circleTab === 'friends' ? { eyebrow: 'More of me', title: 'Le persone che contano', line: accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${freshFriends ? ` · ${freshFriends} con novità` : ''}${outgoing.length ? ` · ${outgoing.length} in attesa` : ''}` : 'Aggiungi il primo: le scoperte valgono di più in compagnia', art: <span className="faceStack">{accepted.slice(0, 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 3}</span>}{!accepted.length && <span className="av"><UsersRound size={20} /></span>}</span> }
-          : circleTab === 'worlds' ? { eyebrow: 'More of us', title: 'Da riempire insieme', line: activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}${worldInvites.length ? ` · ${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'}` : ''}` : 'Viaggi, cene, progetti: una raccolta a più mani', art: spaceFan(activeSpaces) }
-          : { eyebrow: 'For them', title: 'Le date che contano', line: next ? `${occ.length} ${occ.length === 1 ? 'occasione' : 'occasioni'} in calendario · la prossima ${whenLabel(next.n).toLowerCase()}` : 'Compleanni, feste e il regalo giusto per ognuno', art: fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '') };
+        // Plain, concrete lines: real names and dates, not slogans.
+        const listOf = (xs, unit) => xs.length === 0 ? '' : xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]} e ${xs[1]}` : `${xs[0]}, ${xs[1]} e altri ${xs.length - 2}`;
+        const freshOne = accepted.find(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at));
+        const lastAt = w => [spaceChats.last[w.id]?.created_at, w.updated_at, w.created_at].filter(Boolean).sort().pop() || '';
+        const spacesByLast = [...activeSpaces].sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
+        const nWork = activeSpaces.filter(w => w.purpose === 'lavoro').length;
+        const banner = circleTab === 'friends' ? { eyebrow: 'More of me',
+            title: !accepted.length ? 'Comincia da una persona' : freshOne ? `${firstName(freshOne.other)} ti ha mandato qualcosa` : listOf(accepted.map(c => firstName(c.other))),
+            line: accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} ${outgoing.length === 1 ? 'richiesta' : 'richieste'} in attesa` : ''}` : 'Cercalo per nome o mandagli un invito',
+            art: <span className="faceStack">{accepted.slice(0, 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 3}</span>}{!accepted.length && <span className="av"><UsersRound size={20} /></span>}</span> }
+          : circleTab === 'worlds' ? { eyebrow: 'More of us',
+            title: worldInvites.length ? `${worldInvites.length === 1 ? 'Un invito' : worldInvites.length + ' inviti'} da aprire` : activeSpaces.length ? listOf(spacesByLast.map(w => w.name)) : 'Nessuno spazio, per ora',
+            line: activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}${nWork ? ` · ${nWork} di lavoro` : ''}` : 'Un viaggio, una cena, un progetto: tocca «Nuovo»',
+            art: spaceFan(activeSpaces) }
+          : { eyebrow: 'For them',
+            title: next ? `${next.title}, ${whenLabel(next.n).replace('!', '').toLowerCase()}` : 'Niente in calendario',
+            line: next ? `${occ.length} ${occ.length === 1 ? 'occasione' : 'occasioni'} in arrivo` : 'Aggiungi i compleanni dei tuoi amici',
+            art: fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '') };
         const pick = id => { setCircleTab(id); try { localStorage.setItem('mt-circle-tab', id); } catch { /* private mode */ } };
         return <>
           <nav className={'circleSeg ' + hueNow} role="tablist" aria-label="Il tuo Circle" style={{ '--i': parts.findIndex(x => x[0] === circleTab) }}>
@@ -2270,6 +2285,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             {parts.map(([id, label, aria, n, badge, hue]) => <button key={id} type="button" role="tab" aria-selected={circleTab === id} aria-label={aria} className={(circleTab === id ? 'on ' : '') + hue} onClick={() => pick(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
           </nav>
           <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage discoverPage' : '')} role="tabpanel">
+            {!(circleTab === 'worlds' && usCreating) && <header className={'cBanner slim ' + hueNow}>
+              <span className="cbText"><em>{banner.eyebrow}</em><strong>{banner.title}</strong><small>{banner.line}</small></span>
+              <span className="cbArt" aria-hidden="true">{banner.art}</span>
+            </header>}
             {circleTab === 'friends' ? friendsBody() : circleTab === 'worlds' ? worldsBody() : giftsBody()}
           </div>
         </>;
