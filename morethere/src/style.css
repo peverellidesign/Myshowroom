@@ -4791,3 +4791,5 @@ html body .cDash .cdToggle .cdMore{width:30px;height:30px;padding:0!important;ju
 html body .cDash .cdToggle:active .cdMore{background:#e8e8ed}
 html body .cDash .cdHeadText{display:flex;flex-direction:column;justify-content:center}
 html body .cDash .cdText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+html body .cDash .cdRow .cdText{min-width:0}
+html body .cDash .cdRow .cdText strong{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

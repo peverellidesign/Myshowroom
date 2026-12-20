@@ -2362,7 +2362,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 worldInvites.forEach(w => out.push({ key: 'inv' + w.id, kind: 'invite', space: w, title: `${firstName(w.owner) || 'Un amico'} ti invita in «${w.name}»`, sub: w.purpose === 'lavoro' ? 'Uno spazio di lavoro' : 'Uno spazio con gli amici', act: 'Entra', pri: 6, at: w.created_at, go: async () => { await run(() => api.respondWorldInvite(w.id, true), 'Ecco il vostro spazio'); refreshWorlds(); } }));
                 activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = /\?/.test(last.body || '');
                   const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
-                  out.push({ key: 'w' + w.id, kind: q ? 'reply' : 'new', space: w, title: n > 1 ? `${w.name}: ${n} messaggi nuovi` : `${w.name}: un messaggio nuovo`, sub: `${who}: «${(last.body || '').slice(0, 60)}»`, act: q ? 'Rispondi' : 'Leggi', pri: q ? 4 : 3, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
+                  out.push({ key: 'w' + w.id, kind: q ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${(last.body || '').slice(0, 60)}»`, act: q ? 'Rispondi' : 'Leggi', pri: q ? 4 : 3, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
               } else {
                 occ.slice(1).filter(o => o.n <= 14).forEach(o => out.push({ key: `occ-${o.key}-${yr}`, kind: o.kind === 'bday' ? 'bday' : o.plan ? 'plan' : 'holiday', p: o.kind === 'bday' ? o.people[0] : undefined, emoji: o.emoji, title: o.title, sub: whenLabel(o.n).replace('!', ''), act: o.kind === 'bday' ? 'Regalo' : o.plan ? 'Organizza' : 'Regali', pri: 5 - o.n / 10, at: '', go: () => openO(o) }));
               }
@@ -3027,8 +3027,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </nav>; })()}
           <div key={chatTab} className={'circlePane chatPane ' + chatTab} role="tabpanel">
           {chatTab === 'map' ? mapView(true) : chatTab === 'groups' ? (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
-            
+            const gOut = []; gs.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = /\?/.test(last.body || '');
+              gOut.push({ key: 'g' + w.id, kind: q ? 'reply' : 'new', space: w, title: w.name, act: q ? 'Rispondi' : 'Leggi', pri: q ? 4 : 3, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
+            const gIdle = gs.length ? { icon: <UsersRound size={17} />, title: 'Nei gruppi',
+              rows: [{ key: 'last', kind: 'new', space: gs[0], title: `Riprendi «${gs[0].name}»`, act: 'Scrivi', go: () => openWorld(gs[0], { sec: 'chat' }) },
+                { key: 'new', kind: 'plan', emoji: <Plus size={18} />, title: 'Nuovo gruppo', act: 'Crea', go: () => { setCircleTab('worlds'); go('circle'); setNewSpaceOpen(true); } }] } : null;
             return <>
+              {gs.length > 0 && dashBox('groups', groupTodos(gOut, 30), 'Nei gruppi', gIdle)}
               {gs.length ? (() => { const gRow = (w, k, work) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
               const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
               return <button key={w.id} type="button" className={'chatRow groupRow' + (work ? ' work' : ' fun') + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
