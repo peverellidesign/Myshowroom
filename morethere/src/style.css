@@ -4804,3 +4804,41 @@ html body .gSec .gsToggle .gsChev svg{transform:rotate(180deg);transition:transf
 html body .gSec.folded .gsToggle .gsChev svg{transform:none}
 html body .gSec .gsToggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
 html body .gSec.folded .gsHead{border-bottom:0!important;padding-bottom:0!important;margin-bottom:0!important}
+
+/* Chat › Amici: everyone in one swipe, a tap opens the conversation */
+.chPeople{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:2px -20px 14px;padding:4px 20px 2px}
+.chPeople::-webkit-scrollbar{display:none}
+.chPerson{all:unset;box-sizing:border-box;flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;scroll-snap-align:start;-webkit-tap-highlight-color:transparent}
+.chPerson .chpAv{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;padding:2px;background:#fff;box-shadow:0 0 0 1px var(--line,#e5e5ea);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.chPerson .chpAv .av{width:100%!important;height:100%!important;font-size:20px}
+.chPerson.fresh .chpAv{box-shadow:0 0 0 2px var(--accent)}
+.chPerson .chpDot{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font:700 11px/20px -apple-system,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
+.chPerson .chpName{max-width:66px;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chPerson.add .chpAv{background:#f3f3f5;color:var(--accent);box-shadow:none}
+.chPerson.add .chpName{color:#6e6e73}
+.chPerson:active .chpAv{transform:scale(.93)}
+
+/* Circle › Amici: each row opens the profile; the bubble on the right opens the chat */
+.friendItem{display:flex;align-items:center;position:relative;background:#fff}
+.friendItem+.friendItem::before,.friendItem+.friendRow::before{content:"";position:absolute;top:0;left:79px;right:0;height:1px;background:var(--line-soft,#efeff2);z-index:1}
+.friendItem .friendRow{flex:1;min-width:0;padding-right:4px}
+.friendItem .frChat{flex:none;width:42px;height:42px;margin-right:14px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s}
+.friendItem .frChat:active{transform:scale(.9);background:var(--accent-line)}
+.frHead{margin:4px 0 12px!important;padding:0!important;border:0!important}
+.frHead .gsToggle .gsIcon{background:var(--accent-soft);color:var(--accent)}
+html body .frHead .gsToggle{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body .frHead .gsText{flex:1;min-width:0}.frHead .gsText strong{font-size:17px;font-weight:600}
+html body .frHead .gsChev{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:999px;background:#f3f3f5;color:#6e6e73}
+html body .frHead .gsChev svg{transform:rotate(180deg);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+html body .frHead .gsToggle[aria-expanded="false"] .gsChev svg{transform:none}
+
+/* Map, a notch more alive: glowing routes with a light that travels, a glossy globe, a quieter hint */
+.fmTripGlow{fill:none;stroke:var(--accent);stroke-width:9;stroke-linecap:round;opacity:0;filter:blur(3px);animation:fmGlowIn .8s calc(2.2s + var(--i) * .2s) ease forwards}
+@keyframes fmGlowIn{to{opacity:.14}}
+.fmTrip.on .fmTripGlow{animation:none;opacity:.26}
+.fmTrip.dim .fmTripGlow,.fmTrip.dim .fmTripFlow{opacity:0!important}
+.fmTripFlow{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:.06 .94;stroke-dashoffset:1;opacity:0;animation:fmFlow 3.2s calc(2.4s + var(--i) * .3s) linear infinite}
+@keyframes fmFlow{0%{stroke-dashoffset:1;opacity:0}10%{opacity:.9}85%{opacity:.9}100%{stroke-dashoffset:0;opacity:0}}
+.fmGloss{pointer-events:none;mix-blend-mode:screen}
+html body .fmHint{background:rgba(255,255,255,.86)!important;color:var(--ink)!important;box-shadow:0 6px 24px rgba(30,55,114,.14),0 0 0 1px rgba(30,55,114,.06);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);font-size:12.5px!important;padding:8px 14px!important}
+@media (prefers-reduced-motion:reduce){.fmTripGlow{animation:none;opacity:.14}}

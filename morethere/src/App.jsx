@@ -84,12 +84,12 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 import Rail from './Rail.jsx';
+import { isQuestion, latestPlan, openQuestion, sinceMyLast, groupTodos as groupTodosPure } from './lib/todo.js';
 
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 // A date or a time in a message ("domani", "alle otto", "venerdì", "12/3"): an appointment to remember.
-const WHEN_RE = /(^|[^a-z])(oggi|stasera|stanotte|domani|dopodomani|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|weekend|fine settimana|alle \d{1,2}([:.]\d{2})?|alle (una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)|\d{1,2}\/\d{1,2}|\d{1,2} (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))([^a-z]|$)/;
 const mapsUrl = pl => MAPS + encodeURIComponent([pl.name, pl.address].filter(Boolean).join(', '));
 // What you like, from the words in your own discoveries (no AI): each kind and the words that say it.
 const TASTE = {
@@ -651,32 +651,28 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const todos = () => {
     const out = []; const now = Date.now(); const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 68) + '…' : x; };
     const friends = accepted.map(c => c.other);
-    asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, go: () => openChat(p) }); });
+    asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, keep: true, go: () => openChat(p) }); });
     friends.forEach(p => {
-      const tl = chatTimeline(p.id); const last = tl[tl.length - 1]; const fresh = chatUnread(p.id);
-      if (last && last.from !== api.me && last.kind === 'msg') {
-        const body = last.m.body || '';
-        if (/\?/.test(body)) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `${firstName(p)} aspetta una risposta`, sub: `«${clip(body)}»`, act: 'Rispondi', pri: 4 + (fresh ? 0.5 : 0), at: last.at, go: () => openChat(p) });
-        else if (fresh) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(body)}»`, act: 'Leggi', pri: 3, at: last.at, go: () => openChat(p) });
-      }
-      const date = tl.filter(x => x.kind === 'msg' && now - new Date(x.at) < 4 * 864e5).reverse().find(x => WHEN_RE.test(fold(x.m.body || '')));
+      const tl = chatTimeline(p.id); const fresh = chatUnread(p.id); const after = sinceMyLast(tl, api.me);
+      // A question stays until you answer, even if more messages follow it.
+      const q = openQuestion(tl, api.me); const lastMsg = [...after].reverse().find(x => x.kind === 'msg');
+      if (q) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `${firstName(p)} aspetta una risposta`, sub: `«${clip(q.m.body)}»`, act: 'Rispondi', pri: 4 + (fresh ? 0.5 : 0), at: q.at, go: () => openChat(p) });
+      else if (fresh && lastMsg) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(lastMsg.m.body)}»`, act: 'Leggi', pri: 3, at: lastMsg.at, go: () => openChat(p) });
+      // Discoveries they sent you and you haven't opened yet.
+      const unseen = thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id && !t.read_at);
+      if (unseen.length) { const t = unseen[unseen.length - 1]; out.push({ key: 's' + p.id, kind: 'disc', p, title: unseen.length > 1 ? `${firstName(p)} ti ha mandato ${unseen.length} scoperte` : `${firstName(p)} ti ha mandato una scoperta`, sub: `«${clip(t.item?.title || t.item_title || 'una scoperta')}»`, act: 'Vedi', pri: 3.2, at: t.created_at, go: () => openChat(p) }); }
+      const date = latestPlan(tl, now);
       if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) out.push({ key: 'd' + p.id, kind: 'date', p, title: `Appuntamento con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, act: 'Apri', pri: 3.5, at: date.at, go: () => openChat(p) });
       const w = whereOf(p.id);
-      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consiglia un posto da non perdere', act: 'Consiglia', pri: 2, at: w.updated_at || '', go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
+      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consiglia un posto da non perdere', act: 'Consiglia', pri: 2, at: w.updated_at || '', keep: true, go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
     });
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
-      out.push({ key: 'w' + w.id, kind: /\?/.test(last.body || '') ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: /\?/.test(last.body || '') ? 'Rispondi' : 'Leggi', pri: /\?/.test(last.body || '') ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
+      out.push({ key: 'w' + w.id, kind: isQuestion(last.body) ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: isQuestion(last.body) ? 'Rispondi' : 'Leggi', pri: isQuestion(last.body) ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
     return groupTodos(out);
   };
   // Drop what you ticked or what went stale; one row per person or space, the most urgent leads, the rest ride along as «+N».
-  const groupTodos = (out, maxDays = 10) => { const now = Date.now();
-    const open = out.filter(o => todoDone[o.key]?.sig !== String(o.at || '') && (!o.at || now - new Date(o.at) < maxDays * 864e5))
-      .sort((a, b) => b.pri - a.pri || String(b.at).localeCompare(String(a.at)));
-    const lead = new Map();
-    open.forEach(o => { const who = o.p ? 'p' + o.p.id : o.space ? 'w' + o.space.id : 'k' + o.key; const l = lead.get(who); if (l) l.more.push(o); else lead.set(who, { ...o, more: [] }); });
-    return [...lead.values()];
-  };
+  const groupTodos = (out, maxDays = 10) => groupTodosPure(out, todoDone, Date.now(), maxDays);
   const DASH_ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane, req: UserRoundPlus, disc: Link2, bday: Gift, invite: UsersRound, gift: Gift, holiday: CalendarDays, plan: CalendarDays };
   // One dashboard box for any section: tick or swipe to clear, undo, a ring of progress.
   const dashBox = (box, list, title, idle) => { const all = todoAll === box; const folded = !!dashFold[box]; const shown = all ? list : list.slice(0, 3); const ICON = DASH_ICON;
@@ -700,7 +696,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         setTodoLeaving(l => { const n = { ...l }; rows.forEach(t => { n[t.key] = true; }); return n; });
         const prev = todoDone; const last = rows.length >= list.length;
         setTimeout(() => {
-          setTodoDone(d => { const n = { ...d }; rows.forEach(t => [t, ...(t.more || [])].forEach(x => { n[x.key] = { sig: String(x.at || ''), at: Date.now(), box }; }));
+          setTodoDone(d => { const n = { ...d }; rows.forEach(t => [t, ...(t.more || [])].forEach(x => { n[x.key] = { sig: String(x.sig ?? x.at ?? ''), at: Date.now(), box }; }));
             const old = Date.now() - 14 * 864e5; Object.keys(n).forEach(k => { if (n[k].at < old) delete n[k]; });
             try { localStorage.setItem('mt.todoDone', JSON.stringify(n)); } catch { /* private mode */ } return n; });
           setTodoLeaving(l => { const n = { ...l }; rows.forEach(t => { delete n[t.key]; }); return n; });
@@ -2108,6 +2104,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <button type="button" className="chip faChip" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={15} /> Cosa vedono di te</button>
         <button type="button" className="chip newSpaceBtn faChip" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi</button>
       </div>
+      {accepted.length > 0 && <header className="gsHead frHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['fr-list']} onClick={() => toggleFold('fr-list')}><span className="gsIcon" aria-hidden="true"><UsersRound size={18} /></span><span className="gsText"><strong>I tuoi amici</strong></span><span className="gsCount">{accepted.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>}
+      {!dashFold['fr-list'] && <>
       {accepted.length > 0 && <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
       {accepted.length || outgoing.length ? <div className="friendList">
           {accepted.filter(c => friendMatch(c.other)).map(c => {
@@ -2122,17 +2120,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
               sp > 0 && `${sp} ${sp === 1 ? 'spazio' : 'spazi'} insieme`,
             ].filter(Boolean);
             const line = bits.length ? bits.join(' · ') : 'nessuna condivisione, per ora';
-            return <button key={c.id} className={'friendRow' + (inn ? ' shares' : '')} aria-label={`${nameOf(p)}: ${line}${fresh ? `, ${fresh} novità` : ''}`} onClick={() => openFriend(p)}>
+            return <div key={c.id} className="friendItem"><button className={'friendRow' + (inn ? ' shares' : '')} aria-label={`${nameOf(p)}: ${line}${fresh ? `, ${fresh} novità` : ''}`} onClick={() => openFriend(p)}>
               <span className="av" aria-hidden="true">{face(p)}</span>
               <span className="frText"><strong>{nameOf(p)}</strong><small>{line[0].toUpperCase() + line.slice(1)}</small></span>
               {fresh > 0 && <span className="frNew" aria-hidden="true">{fresh}</span>}
-              <ChevronRight size={18} className="frGo" aria-hidden="true" />
-            </button>;
+            </button><button type="button" className="frChat" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><MessageCircle size={19} /></button></div>;
           })}
           {outgoing.filter(c => friendMatch(c.other)).map(c => <button key={c.id} className="friendRow pending" aria-label={`${nameOf(c.other)}, richiesta in attesa`} onClick={async () => { if (!window.confirm(`Annullare la richiesta a ${nameOf(c.other)}?`)) return; await run(() => api.removeConnection(c.other.id), 'Richiesta annullata'); refreshCircle(); }}><span className="av" aria-hidden="true">{face(c.other)}</span><span className="frText"><strong>{nameOf(c.other)}</strong><small>Invito in attesa · tocca per annullare</small></span></button>)}
         </div>
           : fanEmpty(['👋', '🫶', '🥂'], 'Ancora nessun amico', 'Tocca «Aggiungi» qui sopra: lo cerchi per nome o gli mandi un invito.')}
       {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi» qui sopra.</div>}
+      </>}
     </>;
   const worldsBody = () => <>
       {!social && signInHint}
@@ -2360,7 +2358,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 occ.filter(o => o.kind === 'bday' && o.n <= 7).forEach(o => out.push({ key: `bday-${o.people[0].id}-${yr}`, kind: 'bday', p: o.people[0], title: `Compleanno di ${firstName(o.people[0])}`, sub: o.n === 0 ? 'È oggi: fai gli auguri' : `${whenLabel(o.n)}: pensa al regalo`, act: 'Regalo', pri: 4 + (7 - o.n) / 10, at: '', go: () => openO(o) }));
               } else if (circleTab === 'worlds') {
                 worldInvites.forEach(w => out.push({ key: 'inv' + w.id, kind: 'invite', space: w, title: `${firstName(w.owner) || 'Un amico'} ti invita in «${w.name}»`, sub: w.purpose === 'lavoro' ? 'Uno spazio di lavoro' : 'Uno spazio con gli amici', act: 'Entra', pri: 6, at: w.created_at, go: async () => { await run(() => api.respondWorldInvite(w.id, true), 'Ecco il vostro spazio'); refreshWorlds(); } }));
-                activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = /\?/.test(last.body || '');
+                activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = isQuestion(last.body);
                   const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
                   out.push({ key: 'w' + w.id, kind: q ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${(last.body || '').slice(0, 60)}»`, act: q ? 'Rispondi' : 'Leggi', pri: q ? 4 : 3, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
               } else {
@@ -3027,7 +3025,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </nav>; })()}
           <div key={chatTab} className={'circlePane chatPane ' + chatTab} role="tabpanel">
           {chatTab === 'map' ? mapView(true) : chatTab === 'groups' ? (() => { const gs = [...activeSpaces].sort((a, b) => String(spaceChats.last[b.id]?.created_at || b.updated_at || '').localeCompare(String(spaceChats.last[a.id]?.created_at || a.updated_at || '')));
-            const gOut = []; gs.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = /\?/.test(last.body || '');
+            const gOut = []; gs.forEach(w => { const last = spaceChats.last[w.id]; const n = spaceChats.unread[w.id] || 0; if (!last || !n || last.sender_id === api.me) return; const q = isQuestion(last.body);
               gOut.push({ key: 'g' + w.id, kind: q ? 'reply' : 'new', space: w, title: w.name, act: q ? 'Rispondi' : 'Leggi', pri: q ? 4 : 3, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
             const gIdle = gs.length ? { icon: <UsersRound size={17} />, title: 'Nei gruppi',
               rows: [{ key: 'last', kind: 'new', space: gs[0], title: `Riprendi «${gs[0].name}»`, act: 'Scrivi', go: () => openWorld(gs[0], { sec: 'chat' }) },
@@ -3050,14 +3048,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
                 return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
                 : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Ogni spazio condiviso ha la sua chat: crea uno spazio e invita gli amici.', <button type="button" className="pill dark" onClick={() => { setCircleTab('worlds'); go('circle'); }}>Crea uno spazio</button>)}
             </>; })() : <>
+          {friends.length > 0 && (() => { const order = [...rows.map(r => r.p), ...quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y)))];
+            return <Rail className="chPeople" label="Scrivi a">
+              {order.map(p => { const n = chatUnread(p.id); return <button key={p.id} type="button" className={'chPerson' + (n ? ' fresh' : '')} aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><span className="chpAv" aria-hidden="true">{face(p)}{n > 0 && <i className="chpDot">{n}</i>}</span><span className="chpName">{firstName(p)}</span></button>; })}
+              <button type="button" className="chPerson add" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="chpAv" aria-hidden="true"><Plus size={22} /></span><span className="chpName">Aggiungi</span></button>
+            </Rail>; })()}
           {dashBox('chat', todos(), 'Da fare')}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className="block chatBlock">
           {rest.length > 0 && <div className="chatList">{rest.map(rowEl)}</div>}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
           {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi qualcuno: potrete scrivervi e scambiarvi le scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
-          {quiet.length > 0 && <div className="chQuiet"><h2>{rows.length ? 'Non vi siete ancora scritti' : 'Inizia da qui'}</h2><p>{rows.length ? 'Mandagli la prima scoperta.' : 'Scegli a chi scrivere: la prima scoperta comincia una conversazione.'}</p>
-            <div className="chQuietList">{quiet.sort((x, y) => nameOf(x).localeCompare(nameOf(y))).map(p => <button key={p.id} type="button" className="chQuietBtn" aria-label={`Scrivi a ${nameOf(p)}`} onClick={() => openChat(p)}><span className="av" aria-hidden="true">{face(p)}</span><span>{firstName(p)}</span></button>)}</div></div>}
           </section></>}
           </div>
           {newChatOpen && (() => { const q = fold(newChatQ.trim()); const list = friends.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((x, y) => nameOf(x).localeCompare(nameOf(y)));

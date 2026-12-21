@@ -246,7 +246,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       const g = out.find(g => Math.hypot(g.left - s2.left, g.top - s2.top) < 50);
       if (g) g.members.push(p); else out.push({ ...s2, members: [p], ll: p.ll });
     });
-    out.forEach(g => { g.members.sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0)); g.key = g.members.map(m => m.id).sort().join('-'); });
+    out.forEach(g => { g.members.sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0)); g.key = g.members.map(m => m.id).sort().join('-');
+      if (g.members.length > 1) { const pts = g.members.map(m => toScreen(m.ll)); g.left = pts.reduce((k, q) => k + q.left, 0) / pts.length; g.top = pts.reduce((k, q) => k + q.top, 0) / pts.length; } });
     // A name under a portrait only where it has room: labels never sit on top of each other.
     return out.map((g, _, all) => ({ ...g, room: !all.some(o => o !== g && Math.abs(o.left - g.left) < 150 && o.top - g.top > -30 && o.top - g.top < 90) }));
   }, [pins, proj]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -321,6 +322,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
           <radialGradient id={uid + 'halo'}><stop offset=".86" stopColor="var(--accent)" stopOpacity=".1" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           <radialGradient id={uid + 'sea'} cx=".38" cy=".32" r=".75"><stop offset="0" stopColor="#fbfcfe" /><stop offset="1" stopColor="#e2e7f1" /></radialGradient>
           <radialGradient id={uid + 'shade'} cx=".42" cy=".38" r=".62"><stop offset=".55" stopColor="#1e3772" stopOpacity="0" /><stop offset="1" stopColor="#1e3772" stopOpacity=".1" /></radialGradient>
+          <radialGradient id={uid + 'gloss'} cx=".32" cy=".24" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".6" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
           <radialGradient id={uid + 'glow'}><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           <radialGradient id={uid + 'lglow'}><stop offset="0" stopColor="var(--accent)" stopOpacity=".42" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           {paths && <clipPath id={uid + 'land'}><path d={paths.land} /></clipPath>}
@@ -331,11 +333,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         {paths && <g className="fmShapes"><path className="fmShore" d={paths.land} /><path className="fmLand" d={paths.land} /><path className="fmBorders" d={paths.borders} /></g>}
         <g className="fmNight" aria-hidden="true">{nightD.map((d, i) => <path key={i} d={d} />)}</g>
         {z < 3 && <path className="fmShade" d={sphere} fill={`url(#${uid}shade)`} />}
+        {z < 2 && <path className="fmGloss" d={sphere} fill={`url(#${uid}gloss)`} />}
         {lit.map(p => { const [x, y] = proj(p.ll); return <circle key={'g' + p.id} cx={x} cy={y} r={glowR} fill={`url(#${uid}glow)`} />; })}
         {paths && <g clipPath={`url(#${uid}land)`} className="fmLit">{lit.map(p => { const [x, y] = proj(p.ll); return <circle key={'l' + p.id} cx={x} cy={y} r={glowR * 0.75} fill={`url(#${uid}lglow)`} />; })}</g>}
         {paths && <g className="fmCities">{cities.map(c => <g key={c.name}><circle cx={c.x} cy={c.y} r={1.7} /><text x={c.x + 5} y={c.y + 3.6} fontSize={10.5}>{c.name}</text></g>)}</g>}
         {trips.map(t => <g key={'trip' + t.p.id} className={'fmTrip' + (t.p.me ? ' mine' : '') + (isSel(t.p.id) ? ' on' : sel ? ' dim' : '')} style={{ '--i': t.i }}>
+          <path className="fmTripGlow" d={t.d} pathLength="1" />
           <path id={t.id} className="fmTripLine" d={t.d} pathLength="1" />
+          {!reduce && <path className="fmTripFlow" d={t.d} pathLength="1" />}
           {t.a && <circle className="fmFrom" cx={t.a[0]} cy={t.a[1]} r={4.2} />}
           {!t.arrived && t.d && <g className="fmPlane">
             <path d={PLANE} transform="scale(1.25)" />
