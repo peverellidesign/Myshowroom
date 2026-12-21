@@ -583,7 +583,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   assert.equal(await bob.getByLabel('Scrivi un messaggio').count(), 1, 'back to a normal message after asking');
   await bob.getByRole('button', { name: /^Indietro/ }).click();
   // Back where he was (the map), one tap to the conversations.
-  await bob.getByRole('tab', { name: /^Chat con gli amici/ }).click();
+  await bob.getByRole('tab', { name: /^Conversazioni/ }).click();
   await bob.locator('.chatRow', { hasText: 'Hai chiesto: Firenze, a maggio' }).waitFor();
 
   // Alice gets the request live and answers in the chat, with her discoveries.
@@ -807,7 +807,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.friendWhere', { hasText: 'Bob è a Firenze' }).waitFor();
   await alice.keyboard.press('Escape');
   await alice.getByRole('button', { name: /^Apri le chat/ }).click();
-  await alice.getByRole('tab', { name: /^Chat con gli amici/ }).click();
+  await alice.getByRole('tab', { name: /^Conversazioni/ }).click();
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   await alice.locator('.chatRow', { hasText: 'Bob' }).click();
   // Bob is in Florence: the chat says so, and offers to suggest a place there.

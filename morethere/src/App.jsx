@@ -3015,11 +3015,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             const groupsNew = activeSpaces.reduce((n, w) => n + (spaceChats.unread[w.id] || 0), 0);
             const outN = friends.filter(p => whereOf(p.id)).length;
             const parts = [
-              ['friends', 'Amici', `Chat con gli amici: ${rows.length}${unreadAll ? `, ${unreadAll} da leggere` : ''}`, rows.length, unreadAll],
+              ['friends', 'Conversazioni', `Conversazioni: ${rows.length}${unreadAll ? `, ${unreadAll} da leggere` : ''}`, rows.length, unreadAll],
               ['groups', 'Gruppi', `Gruppi: ${activeSpaces.length}${groupsNew ? `, ${groupsNew} da leggere` : ''}`, activeSpaces.length, groupsNew],
               ['map', 'Mappa', `Mappa degli amici: ${outN} in giro`, outN, 0],
             ];
-            return <nav className="circleSeg hueTerra" role="tablist" aria-label="Le tue chat" style={{ '--i': parts.findIndex(x => x[0] === chatTab) }}>
+            return <nav className="circleSeg hueTerra chatSeg" role="tablist" aria-label="Le tue chat" style={{ '--i': parts.findIndex(x => x[0] === chatTab) }}>
               <span className="csThumb" aria-hidden="true" />
               {parts.map(([id, label, aria, n, badge]) => <button key={id} type="button" role="tab" aria-selected={chatTab === id} aria-label={aria} className={chatTab === id ? 'on' : ''} onClick={() => setChatTab(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
             </nav>; })()}

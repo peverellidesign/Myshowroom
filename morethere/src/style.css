@@ -4842,3 +4842,6 @@ html body .frHead .gsToggle[aria-expanded="false"] .gsChev svg{transform:none}
 .fmGloss{pointer-events:none;mix-blend-mode:screen}
 html body .fmHint{background:rgba(255,255,255,.86)!important;color:var(--ink)!important;box-shadow:0 6px 24px rgba(30,55,114,.14),0 0 0 1px rgba(30,55,114,.06);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);font-size:12.5px!important;padding:8px 14px!important}
 @media (prefers-reduced-motion:reduce){.fmTripGlow{animation:none;opacity:.14}}
+/* «Conversazioni» is a long word: on narrow phones the label tightens so its count stays inside */
+.chatSeg button{min-width:0;padding-left:4px!important;padding-right:4px!important;gap:4px!important}
+@media (max-width:400px){.chatSeg .csLabel{font-size:14px;letter-spacing:-.2px}.chatSeg .csN{font-size:11.5px}}
