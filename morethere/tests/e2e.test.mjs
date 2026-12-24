@@ -522,6 +522,12 @@ test('More for you arrives in real time', async () => {
   const note = bob.locator('.nRow', { hasText: 'Ci andiamo insieme?' });
   await note.waitFor();
   await shot(bob, '09-notifications');
+  // Opened once, the red number goes away, even though the item is still there to do.
+  assert.equal(await bob.getByRole('button', { name: /^Notifiche, \d+ nuov/ }).count(), 0);
+  await bob.getByRole('button', { name: /^Indietro/ }).click();
+  await bob.getByRole('button', { name: 'Notifiche', exact: true }).waitFor();
+  await bob.getByRole('button', { name: 'Notifiche', exact: true }).click();
+  await note.waitFor();
   await note.getByRole('button', { name: /^(Apri|Rispondi)$/ }).click();
   await bob.locator('.chatCard', { hasText: 'example.org' }).first().click();
   await bob.getByRole('dialog').getByRole('button', { name: '+ Salva nel mio archivio' }).click();
