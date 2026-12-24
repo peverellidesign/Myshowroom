@@ -4961,3 +4961,8 @@ html body .homePage .shelfHead .shelfTitle .shelfMore{margin-left:auto}
 .cmRow svg{color:var(--accent)}
 .cmRow.danger,.cmRow.danger svg{color:#d70015}
 .cmRow:active{background:#ececf0}
+/* A long word (a web address) never widens its tile: every tile keeps the same size */
+html body .homePage .shelfRow .item.disc{min-width:0!important;max-width:160px!important;width:160px!important}
+html body .homePage .shelfRow .item.disc .itembody,html body .homePage .shelfRow .item.disc .itemtitle,html body .homePage .shelfRow .item.disc .itemmeta{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+html body .item.disc .preview.linkTile .phLink{max-width:100%;min-width:0}
+@media(max-width:360px){html body .homePage .shelfRow .item.disc{max-width:146px!important;width:146px!important}}
