@@ -4966,3 +4966,11 @@ html body .homePage .shelfRow .item.disc{min-width:0!important;max-width:160px!i
 html body .homePage .shelfRow .item.disc .itembody,html body .homePage .shelfRow .item.disc .itemtitle,html body .homePage .shelfRow .item.disc .itemmeta{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 html body .item.disc .preview.linkTile .phLink{max-width:100%;min-width:0}
 @media(max-width:360px){html body .homePage .shelfRow .item.disc{max-width:146px!important;width:146px!important}}
+/* Nothing sits under the round send button: link labels and notes stop above it */
+html body .item.disc .preview.linkTile .phLink{margin-bottom:18px}
+html body .item.disc .preview.linkTile .phLink small{max-width:calc(100% - 24px)}
+html body .item.disc .preview.noteTile .phNote{padding-bottom:50px!important;-webkit-line-clamp:4;box-sizing:border-box;max-height:100%}
+/* The three "start here" tiles always share one height */
+.startRow{grid-auto-rows:1fr;align-items:stretch}
+html body .startTile{aspect-ratio:auto;height:100%;min-height:124px}
+html body .homePage .shelfRow .item.disc .itemtitle{overflow-wrap:break-word;word-break:normal}
