@@ -4878,7 +4878,7 @@ a.noCover:active{transform:scale(.985)}
 /* ---- Nuova raccolta: intention first. The cover forms as you type ---- */
 .homePage .chips.quick .newColBtn{margin-left:0}
 .homePage .chips.quick .gatherBtn+.newColBtn{margin-left:0}
-html body .homePage .chips.quick .newColBtn{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important;font-weight:600}
+/* Nuova: the same quiet outline chip as Organizza */
 html body .homePage .chips.quick .newColBtn:active{transform:scale(.96)}
 .ncSheet{display:grid;gap:18px;padding-top:28px!important}
 .ncCover{position:relative;justify-self:center;width:min(220px,62vw);aspect-ratio:4/5;border-radius:22px 26px 26px 22px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 18px 18px 30px;box-sizing:border-box;color:var(--hi,#24407f);
@@ -4974,3 +4974,20 @@ html body .item.disc .preview.noteTile .phNote{padding-bottom:50px!important;-we
 .startRow{grid-auto-rows:1fr;align-items:stretch}
 html body .startTile{aspect-ratio:auto;height:100%;min-height:124px}
 html body .homePage .shelfRow .item.disc .itemtitle{overflow-wrap:break-word;word-break:normal}
+
+/* "In breve": the key word of each point, in bold, run over with a yellow highlighter by hand */
+.keyPoints mark.hl{position:relative;color:inherit;background:none;padding:0 .18em;margin:0 -.08em;border-radius:.7em .25em .8em .3em;
+  background-image:linear-gradient(100deg,rgba(255,225,70,0) .8%,rgba(255,225,70,.9) 2.5%,rgba(255,214,40,.62) 6%,rgba(255,214,40,.42) 52%,rgba(255,214,40,.6) 92%,rgba(255,225,70,.85) 96%,rgba(255,225,70,0) 99%),
+    linear-gradient(181deg,rgba(255,225,70,0) 0%,rgba(255,225,70,.35) 12%,rgba(255,225,70,0) 26%,rgba(255,225,70,0) 78%,rgba(255,214,40,.3) 90%,rgba(255,225,70,0) 100%);
+  background-repeat:no-repeat;background-size:100% 78%;background-position:0 70%;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;transform:rotate(-.6deg);display:inline}
+.keyPoints mark.hl b{font-weight:700;color:#1d1d1f}
+@media (prefers-reduced-motion:no-preference){
+  .keyPoints mark.hl{background-size:0% 78%;animation:hlSweep .7s cubic-bezier(.3,.7,.2,1) forwards}
+  .keyPoints li mark.hl{animation-delay:calc(.25s + var(--j,0) * .18s)}
+  
+}
+@keyframes hlSweep{to{background-size:100% 78%}}
+
+html body .homePage .chips.quick .gatherBtn.newColBtn{order:101;margin-left:0!important}
+html body .homePage .chips.quick .gatherBtn:not(.newColBtn){order:100}
