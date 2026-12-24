@@ -2142,7 +2142,7 @@ header,header.rootHead,header.pushHead,.app:has(>main.homePage)>header.rootHead{
 .homePage .shelfRow .item.disc:nth-child(4) .discMedia{animation-delay:.18s}
 @keyframes cardIn{from{opacity:0;transform:translateX(22px) scale(.94)}to{opacity:1;transform:none}}
 @supports (animation-timeline:view()){
-  .homePage .shelfRow .item.disc .preview{animation:rowFlow linear both;animation-timeline:view(inline);animation-range:entry 0% exit 100%}
+  .homePage .shelfRow .item.disc .preview{animation:none}
   @keyframes rowFlow{0%{transform:scale(.86) rotate(2deg);opacity:.55}22%,78%{transform:none;opacity:1}100%{transform:scale(.86) rotate(-2deg);opacity:.55}}
 }
 @media(prefers-reduced-motion:reduce){.homePage .shelfRow .item.disc .preview{animation:none}}
@@ -4847,3 +4847,7 @@ html body .fmHint{background:rgba(255,255,255,.86)!important;color:var(--ink)!im
 @media (max-width:400px){.chatSeg .csLabel{font-size:14px;letter-spacing:-.2px}.chatSeg .csN{font-size:11.5px}}
 /* Filter tiles: a long theme name wraps onto two lines instead of being cut */
 html body .fGrid .fName{white-space:normal!important;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;font-size:14.5px}
+/* Every discovery tile is the same square, whatever it holds: photo, link, note, video */
+html body .homePage .shelfRow .item.disc{flex:0 0 160px!important}
+html body .homePage .shelfRow .item.disc .preview{width:100%!important;height:auto!important;aspect-ratio:1/1!important;transform:none!important}
+@media(max-width:360px){html body .homePage .shelfRow .item.disc{flex-basis:146px!important}}
