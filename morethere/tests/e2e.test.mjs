@@ -266,13 +266,15 @@ test('edit an item, rename and delete a collection', async () => {
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Design', exact: true }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
-  await page.getByRole('button', { name: 'Rinomina' }).click();
+  await page.getByRole('button', { name: /^Gestisci la raccolta/ }).click();
+  await page.getByRole('dialog', { name: /^Raccolta / }).getByRole('button', { name: 'Rinomina' }).click();
   await page.getByLabel('Nuovo nome').fill('Design e casa');
   await page.getByLabel('Rinomina raccolta').getByRole('button', { name: 'Salva' }).click();
   await toast(page, 'Raccolta rinominata');
   await page.locator('.sectionLabel', { hasText: 'Design e casa' }).waitFor();
   page.once('dialog', d => d.accept());
-  await page.getByRole('button', { name: 'Elimina raccolta' }).click();
+  await page.getByRole('button', { name: /^Gestisci la raccolta/ }).click();
+  await page.getByRole('dialog', { name: /^Raccolta / }).getByRole('button', { name: 'Elimina raccolta' }).click();
   await toast(page, 'Raccolta eliminata');
   await page.locator('.sectionLabel', { hasText: 'Design e casa' }).waitFor({ state: 'detached' });
 });
@@ -1360,11 +1362,12 @@ test('Trasferisci a AI: only a trip, with the question already written', async (
   await alice.goto(APP);
   // Trasferisci a AI lives with the discoveries (no tab of its own).
   assert.equal(await alice.locator('.tab', { hasText: 'AI' }).count(), 0);
-  // From a collection: Filtri → the collection → Trasferisci a AI.
+  // From a collection: Filtri → the collection → its menu → Trasferisci a AI.
   await alice.getByRole('button', { name: 'Filtri' }).click();
   await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: 'Viaggi', exact: true }).click();
   await alice.getByRole('dialog', { name: 'Filtri' }).getByRole('button', { name: /^Mostra \d+ scopert/ }).click();
-  await alice.getByRole('button', { name: 'Trasferisci a AI', exact: true }).click();
+  await alice.getByRole('button', { name: /^Gestisci la raccolta/ }).click();
+  await alice.getByRole('dialog', { name: /^Raccolta / }).getByRole('button', { name: 'Trasferisci a AI', exact: true }).click();
   await alice.getByRole('heading', { name: 'Cosa vuoi trasferire?' }).waitFor();
   await alice.getByRole('radio', { name: /Un luogo o un tema/ }).click();
   await alice.getByLabel('Luogo o tema').fill('kyoto');
