@@ -69,6 +69,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   const [mode, setMode] = useState(recovery ? 'recover' : linkError ? 'reset' : hasInvite ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [gender, setGender] = useState('');
@@ -90,7 +91,8 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
-  const go = (m) => { setMode(m); setError(''); setInfo(''); setUnconfirmed(false); };
+  const go = (m) => { setMode(m); setError(''); setInfo(''); setUnconfirmed(false); setPassword2(''); };
+  const twice = mode === 'signup' || mode === 'recover';
 
   const resend = async () => {
     setError(''); setInfo(''); setBusy(true);
@@ -114,6 +116,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         if (!HANDLE_RE.test(handle)) throw new Error('handle_format');
         if (handleFree === false) throw new Error('handle_taken');
         if (password.length < 8) throw new Error('Password should be at least 8');
+        if (password !== password2) throw new Error('mismatch');
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(), password,
           options: { data: { display_name: `${first.trim()} ${last.trim()}`, first_name: first.trim(), last_name: last.trim(), gender, handle }, emailRedirectTo: returnUrl() },
@@ -129,12 +132,13 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         setInfo('Se esiste un account con questa email, riceverai un link per scegliere una nuova password. Guarda anche nello spam.');
       } else if (mode === 'recover') {
         if (password.length < 8) throw new Error('Password should be at least 8');
+        if (password !== password2) throw new Error('mismatch');
         const { error: err } = await supabase.auth.updateUser({ password });
         if (err) throw err;
         onRecovered();
       }
     } catch (err) {
-      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : authError(err));
+      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : err?.message === 'mismatch' ? 'Le due password non coincidono: riscrivile uguali.' : authError(err));
     } finally {
       setBusy(false);
     }
@@ -174,7 +178,10 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
     <div className="app">
       {header}
       <main>
-        <div className="eyebrow">{mode === 'signup' ? 'Crea il tuo account' : mode === 'signin' ? 'Accedi' : 'Password'}</div>
+        {(mode === 'signin' || mode === 'signup') ? <div className="authSeg" role="group" aria-label="Hai già un account?" style={{ '--i': mode === 'signup' ? 1 : 0 }}>
+          <button type="button" aria-pressed={mode === 'signin'} className={mode === 'signin' ? 'on' : ''} onClick={() => go('signin')}>Accedi<small>Ho già un account</small></button>
+          <button type="button" aria-pressed={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => go('signup')}>Registrati<small>Sono nuovo</small></button>
+        </div> : <div className="eyebrow">Password</div>}
         <h1>{heading}</h1>
         <p className="muted">{intro}</p>
         <form className="panel authForm" onSubmit={submit} noValidate>
@@ -188,7 +195,9 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
             <small className={'handleHint' + (handleFree === false ? ' bad' : handleFree ? ' good' : '')} role="status">{!handle ? 'Con questo nome gli amici ti trovano.' : !HANDLE_RE.test(handle) ? 'Da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso.' : handleFree === false ? 'Già preso: prova un\'altra variante.' : handleFree ? '✓ Disponibile' : 'Controllo…'}</small>
           </>}
           {mode !== 'recover' && <><label htmlFor="a-email">Email</label><input id="a-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e => setEmail(e.target.value)} /></>}
-          {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'Nuova password' : 'Password'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{(mode === 'signup' || mode === 'recover') && <small>Almeno 8 caratteri.</small>}</>}
+          {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'Nuova password' : 'Password'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{twice && <small>Almeno 8 caratteri.</small>}</>}
+          {twice && <><label htmlFor="a-pass2">Ripeti la password</label><input id="a-pass2" type="password" autoComplete="new-password" minLength={8} required value={password2} onChange={e => setPassword2(e.target.value)} />
+            {password2 && <small className={'handleHint ' + (password2 === password ? 'good' : 'bad')} role="status">{password2 === password ? '✓ Coincidono' : 'Non coincidono ancora'}</small>}</>}
           {error && <p className="formerror" role="alert">{error}</p>}
           {unconfirmed && <button type="button" className="textlink" disabled={busy} onClick={resend}>Invia di nuovo l'email di conferma</button>}
           {info && <p className="forminfo" role="status"><Check size={15} className="inline" /> {info}</p>}

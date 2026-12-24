@@ -71,7 +71,14 @@ async function signUp(page, p) {
   await page.getByLabel('NOME UTENTE').fill(`${p.name.toLowerCase()}.${run}`);
   await page.getByText('✓ Disponibile').waitFor();
   await page.getByLabel('EMAIL').fill(p.email);
-  await page.getByLabel('PASSWORD').fill(p.password);
+  // The password typed twice: different ones stop the sign-up.
+  await page.getByLabel('Password', { exact: true }).fill(p.password);
+  await page.getByLabel('Ripeti la password').fill(p.password + 'x');
+  await page.getByText('Non coincidono ancora').waitFor();
+  await page.getByRole('button', { name: 'Crea account' }).click();
+  await page.getByText('Le due password non coincidono').waitFor();
+  await page.getByLabel('Ripeti la password').fill(p.password);
+  await page.getByText('✓ Coincidono').waitFor();
   await page.getByRole('button', { name: 'Crea account' }).click();
   await page.getByLabel('Cerca o incolla un link').waitFor();
 }

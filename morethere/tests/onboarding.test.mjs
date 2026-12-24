@@ -58,7 +58,8 @@ test('an invite link opens straight on sign-up, and the invite waits after signi
   await page.getByLabel('COGNOME').fill('Prova');
   await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(mail('dario'));
-  await page.getByLabel('PASSWORD').fill('Dario-pass-123');
+  await page.getByLabel('Password', { exact: true }).fill('Dario-pass-123');
+  await page.getByLabel('Ripeti la password').fill('Dario-pass-123');
   await page.getByRole('button', { name: 'Crea account' }).click();
   await page.getByText('Carla ti invita nel suo Circle').waitFor();
   await page.getByRole('button', { name: 'Accetta' }).click();
@@ -80,7 +81,8 @@ test('the confirmation email opens in a new tab or another device and the invite
   await page.getByLabel('COGNOME').fill('Prova');
   await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(email);
-  await page.getByLabel('PASSWORD').fill('Franco-pass-123');
+  await page.getByLabel('Password', { exact: true }).fill('Franco-pass-123');
+  await page.getByLabel('Ripeti la password').fill('Franco-pass-123');
   await page.getByRole('button', { name: 'Crea account' }).click();
   await page.getByText('Controlla la tua email.').waitFor();
   assert.equal(redirect, `${APP}/?invite=${token}`, 'the email link brings the invite back');
@@ -110,7 +112,8 @@ test('signing up again with an address that already has an account says so', asy
   await page.getByLabel('COGNOME').fill('Prova');
   await page.getByRole('radio', { name: 'Uomo' }).click();
   await page.getByLabel('EMAIL').fill(email);
-  await page.getByLabel('PASSWORD').fill('Hugo-pass-1234');
+  await page.getByLabel('Password', { exact: true }).fill('Hugo-pass-1234');
+  await page.getByLabel('Ripeti la password').fill('Hugo-pass-1234');
   await page.getByRole('button', { name: 'Crea account' }).click();
   await page.getByText('Esiste già un account con questa email').waitFor();
   assert.equal(await page.getByText('Controlla la tua email.').count(), 0);
@@ -133,6 +136,7 @@ test('forgot password: real email, link opened on another device, new password w
   await p2.goto(link);
   await p2.getByText('Scegli una nuova password.').waitFor();
   await p2.getByLabel('NUOVA PASSWORD').fill('New-pass-5678');
+  await p2.getByLabel('Ripeti la password').fill('New-pass-5678');
   await p2.getByRole('button', { name: 'Salva password' }).click();
   await p2.getByRole('button', { name: 'Il mio profilo' }).waitFor();
 
