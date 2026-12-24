@@ -43,7 +43,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Per registrare un messaggio vocale da mandare in chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Per dire ai tuoi amici dove sei quando tocchi «Sono qui» e chiedi consigli.</string>
+	<string>Per dire ai tuoi amici in che città sei, solo quando lo chiedi tu. Non salviamo mai la posizione esatta.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UISupportedInterfaceOrientations~ipad</key>
