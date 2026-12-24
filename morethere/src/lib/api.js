@@ -188,7 +188,7 @@ export function createRemoteApi(user) {
     // ---- personal archive -----------------------------------------------
     async loadArchive() {
       const [cols, items] = await Promise.all([
-        supabase.from('collections').select('id, name, position').eq('owner_id', me).order('position').order('created_at'),
+        supabase.from('collections').select('id, name, position, due_on').eq('owner_id', me).order('position').order('created_at'),
         selectItems(c => supabase.from('items').select(c).eq('owner_id', me).order('created_at', { ascending: false })),
       ]);
       const collections = must(cols);
@@ -220,8 +220,11 @@ export function createRemoteApi(user) {
       must(await supabase.from('items').delete().eq('id', item.id));
       if (item.image_path) await this.releasePhoto(item.image_path);
     },
-    async addCollection(name, position) {
-      return must(await supabase.from('collections').insert({ name, position }).select('id, name, position').single());
+    async addCollection(name, position, due_on = null) {
+      return must(await supabase.from('collections').insert({ name, position, ...(due_on ? { due_on } : {}) }).select('id, name, position, due_on').single());
+    },
+    async setCollectionDue(id, due_on) {
+      must(await supabase.from('collections').update({ due_on: due_on || null }).eq('id', id).eq('owner_id', me));
     },
     async moveToCollection(ids, collection_id) {
       if (!ids.length) return;

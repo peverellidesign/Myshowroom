@@ -4851,3 +4851,94 @@ html body .fGrid .fName{white-space:normal!important;overflow:hidden;text-overfl
 html body .homePage .shelfRow .item.disc{flex:0 0 160px!important}
 html body .homePage .shelfRow .item.disc .preview{width:100%!important;height:auto!important;aspect-ratio:1/1!important;transform:none!important}
 @media(max-width:360px){html body .homePage .shelfRow .item.disc{flex-basis:146px!important}}
+
+/* iPhone fixes: the side walls are a plain white fade (no mask, which some renderers paint black) */
+html body .rail::before,html body .rail::after{-webkit-mask-image:none!important;mask-image:none!important;width:calc(var(--wall) + 10px)}
+html body .rail::before{background:linear-gradient(90deg,#fff 0,#fff var(--wall),rgba(255,255,255,0) 100%)!important}
+html body .rail::after{background:linear-gradient(270deg,#fff 0,#fff var(--wall),rgba(255,255,255,0) 100%)!important}
+html body .gSec.stSec.work .rail::before{background:linear-gradient(90deg,#f6f7f9 0,#f6f7f9 var(--wall),rgba(246,247,249,0) 100%)!important}
+html body .gSec.stSec.work .rail::after{background:linear-gradient(270deg,#f6f7f9 0,#f6f7f9 var(--wall),rgba(246,247,249,0) 100%)!important}
+/* Link tiles always have a solid base colour under their stripes */
+html body .item.disc .preview.linkTile{background-color:#e6ebf5!important}
+/* The Filtri / Organizza bar is solid white when it sticks: nothing shows through it */
+html body .app>main.homePage .chips.quick::before{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* Detail without a photo: a calm cover, then the title, then the reactions in their own section */
+.detailPage .noCover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;aspect-ratio:16/10;margin:6px 0 20px;border-radius:24px;overflow:hidden;text-decoration:none;color:var(--accent-ink);
+  background-color:#e9eef8;background-image:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 16px,rgba(255,255,255,.32) 16px 32px),radial-gradient(130% 120% at 50% 0%,#f3f6fc 0%,#d5deef 100%);box-shadow:inset 0 0 0 1px rgba(30,55,114,.06)}
+.detailPage .noCover .ncMark{width:84px;height:84px;display:grid;place-items:center;border-radius:24px;background:#fff;color:var(--accent);font-size:38px;font-weight:700;letter-spacing:-.03em;box-shadow:0 14px 30px -14px rgba(30,55,114,.45),0 0 0 1px rgba(30,55,114,.05)}
+.detailPage .noCover .ncLabel{max-width:80%;font-size:14px;font-weight:600;color:var(--accent-ink);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detailPage .noCover .ncGo{position:absolute;right:14px;bottom:14px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.9);color:var(--accent);box-shadow:0 4px 12px -4px rgba(30,55,114,.3)}
+a.noCover:active{transform:scale(.985)}
+.detailPage.noPhoto .eyebrow{margin-bottom:10px}
+.detailPage h1{margin:0 0 16px!important;line-height:1.12}
+.detailPage .reactBar{margin:22px 0 18px;padding-top:18px;border-top:1px solid #ececef}
+.detailPage .reactBar::before{content:"Cosa ne pensi?";display:block;margin:0 0 12px;font-size:15px;font-weight:600;color:var(--ink)}
+
+/* ---- Nuova raccolta: intention first. The cover forms as you type ---- */
+.homePage .chips.quick .newColBtn{margin-left:0}
+.homePage .chips.quick .gatherBtn+.newColBtn{margin-left:0}
+html body .homePage .chips.quick .newColBtn{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important;font-weight:600}
+html body .homePage .chips.quick .newColBtn:active{transform:scale(.96)}
+.ncSheet{display:grid;gap:18px;padding-top:28px!important}
+.ncCover{position:relative;justify-self:center;width:min(220px,62vw);aspect-ratio:4/5;border-radius:22px 26px 26px 22px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 18px 18px 30px;box-sizing:border-box;color:var(--hi,#24407f);
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 16px,rgba(255,255,255,.3) 16px 32px),radial-gradient(130% 120% at 30% 0%,var(--h1,#eef1f7) 0%,var(--h2,#d5dced) 100%);
+  box-shadow:0 26px 40px -26px rgba(30,55,114,.55),0 0 0 1px rgba(30,55,114,.06);transform:rotate(-2deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.ncCover.named{transform:rotate(0) translateY(-2px)}
+.ncSpine{position:absolute;left:0;top:0;bottom:0;width:12px;background:linear-gradient(90deg,rgba(30,55,114,.16),rgba(30,55,114,.04) 70%,rgba(255,255,255,.4))}
+.ncName{display:block;font-size:26px;line-height:1.08;font-weight:750;letter-spacing:-.03em;word-break:break-word;animation:ncIn .35s cubic-bezier(.2,.8,.2,1)}
+.ncCover:not(.named) .ncName{opacity:.45}
+.ncMeta{display:block;margin-top:8px;font-size:12.5px;font-weight:600;opacity:.7}
+@keyframes ncIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ncForm{display:grid;gap:12px}
+.ncInput{font-size:19px!important;font-weight:600;text-align:center;border-radius:16px!important;padding:14px!important}
+.ncIdeas{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.ncIdeas .chip{font-size:13.5px}
+.ncRow{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#f5f5f7;cursor:pointer}
+.ncRowIc{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:11px;background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.ncRowText{flex:1;min-width:0;display:grid;gap:2px}
+.ncRowText strong{font-size:15px;color:var(--ink)}
+.ncRowText small{font-size:12.5px;color:#6e6e73}
+.ncRow input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ncSwitch{appearance:none;-webkit-appearance:none;flex:0 0 46px;width:46px;height:28px;margin:0;border-radius:999px;background:#d1d1d6;position:relative;transition:background .2s;cursor:pointer}
+.ncSwitch::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.ncSwitch:checked{background:var(--accent)}
+.ncSwitch:checked::after{transform:translateX(18px)}
+
+/* "Ogni scoperta va in…": the collection you are gathering for */
+.focusBar{display:flex;align-items:center;gap:10px;margin:-8px 0 18px;padding:8px 8px 8px 10px;border-radius:18px;background:var(--accent-soft,#ecf0f8);box-shadow:inset 0 0 0 1px var(--accent-line,#c5cfe6)}
+.fbMain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.fbCover{width:34px;height:40px;flex:0 0 34px;display:grid;place-items:center;border-radius:7px 9px 9px 7px;font-weight:750;font-size:16px;color:var(--hi);background:var(--bands),var(--h1);box-shadow:inset 3px 0 0 rgba(30,55,114,.12)}
+.fbText{min-width:0;display:grid;line-height:1.2}
+.fbText small{font-size:12px;color:#6e6e73}
+.fbText strong{font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbDue{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--accent-ink);background:#fff;border-radius:999px;padding:5px 9px}
+.fbStop{flex:0 0 auto;border:0;border-radius:999px;background:#fff;color:var(--ink);font:600 14px/1 inherit;padding:10px 14px;cursor:pointer}
+
+/* Countdown on a shelf, and the shelf you are gathering for */
+.shelfDue{align-self:center;margin-left:8px;font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft,#ecf0f8);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.shelf.fresh{animation:shelfIn .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes shelfIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.startRow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:2px 0 10px}
+.startTile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;aspect-ratio:1/1;padding:14px 12px;border-radius:18px;border:1px dashed var(--accent-line,#c5cfe6);background:linear-gradient(180deg,#fbfcfe,#f2f5fb);text-align:left;font:inherit;color:var(--ink);cursor:pointer;box-sizing:border-box;transition:transform .18s}
+.startTile:active{transform:scale(.97)}
+.startTile .stIc{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#fff;color:var(--accent);box-shadow:0 6px 14px -8px rgba(30,55,114,.45);margin-bottom:auto}
+.startTile strong{font-size:13.5px;line-height:1.2}
+.startTile small{font-size:11.5px;color:#6e6e73;line-height:1.25}
+.shelf.fresh .startTile{animation:shelfIn .6s cubic-bezier(.2,.8,.2,1) both}
+.shelf.fresh .startTile:nth-child(2){animation-delay:.08s}.shelf.fresh .startTile:nth-child(3){animation-delay:.16s}
+@media(prefers-reduced-motion:reduce){.shelf.fresh,.shelf.fresh .startTile,.ncName{animation:none}.ncCover{transition:none}}
+.collectionTools .textlink.on{color:var(--accent)!important;font-weight:600}
+.collectionTools .dueLink{position:relative;cursor:pointer}
+.collectionTools .dueLink input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+html body .homePage .chips.quick .newColBtn{order:99;margin-left:0!important}
+html body .homePage .chips.quick .gatherBtn{order:98}
+.shelfTitle{min-width:0}
+.shelfTitle h3{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelfTitle .count,.shelfTitle .shelfDue,.shelfTitle .shelfMore{flex-shrink:0}
+.startRow{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}
+.startTile{min-width:0}
+.startTile strong,.startTile small{overflow-wrap:anywhere}
+html body .homePage .shelfHead .shelfTitle{display:flex;align-items:center;min-width:0;max-width:100%}
+html body .homePage .shelfHead .shelfTitle h3{flex:0 1 auto;min-width:0;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;display:block!important}
+html body .homePage .shelfHead .shelfTitle .shelfMore{margin-left:auto}

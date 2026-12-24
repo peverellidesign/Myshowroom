@@ -65,6 +65,7 @@ export function createLocalApi() {
       if (!collections.includes(name)) collections = [...collections, name];
       persist(); return { id: name, name };
     },
+    async setCollectionDue() {},
     async renameCollection(id, name) {
       collections = collections.map(c => (c === id ? name : c));
       items = items.map(i => (i.collection === id ? { ...i, collection: name } : i));
