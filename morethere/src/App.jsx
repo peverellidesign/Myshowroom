@@ -10,7 +10,7 @@ import {
   Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
   CalendarClock, GanttChart,
 } from 'lucide-react';
-import { explainWhy, relatedItems, ownWords } from './lib/why.js';
+import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
@@ -250,7 +250,7 @@ function NoteView({ note }) {
     if (!line) { if (last?.type === 'text') last.closed = true; continue; }
     if (line.startsWith('• ')) { if (last?.type === 'points') last.items.push(line.slice(2)); else blocks.push({ type: 'points', items: [line.slice(2)] }); continue; }
     const why = line.match(/^Perché ti interessa:\s*(.*)$/);
-    if (why) { blocks.push({ type: 'why', text: why[1] }); continue; }
+    if (why) { const t = concreteWhy(why[1]); if (t) blocks.push({ type: 'why', text: t }); continue; }
     if (/^Contesto:/.test(line)) continue;
     if (/^— /.test(line)) { blocks.push({ type: 'source', text: line.slice(2) }); continue; }
     if (last?.type === 'text' && !last.closed) last.lines.push(line); else blocks.push({ type: 'text', lines: [line] });
@@ -810,8 +810,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       // Places (a town, a region) do not have "good or bad moments": no judgment on them.
       const isPlace = /^(comune|citt|capoluogo|frazione|regione|provincia|stato|paese|nazione|capitale|isola|lago|fiume|monte)/i.test(ctx?.description || '');
       const verdict = judge({ subject: isPlace ? '' : res.topic, sector: ctx?.sector || '', kind: d.kind, title: item.title, points: d.points, before, follows: res.count, interest: res.interest, withYou: !reason });
-      const dup = res.duplicate ? `L'avevi già salvato il ${fmtDate(res.duplicate.created)}. ` : '';
-      d.why = `${dup}${[reason, verdict].filter(Boolean).join(' ') || d.base || d.why}`;
+      // Only concrete reasons: how it connects to what you have (res.text, which also says
+      // when you saved the same link before) and what the facts say (verdict). No "you like
+      // this kind of thing", no stock ending: with nothing concrete, no "Perché ti interessa".
+      void reason;
+      const mine = res.reasons.slice(0, verdict ? 1 : 2).join(' ');
+      d.why = concreteWhy([mine, verdict].filter(Boolean).join(' '));
       const byline = (item.note || '').split('\n').filter(l => /^— /.test(l)).join('\n');
       // Asked again: the new summary replaces the old one, what you wrote stays.
       const yours = (item.note || '').split('\n').filter(l => !/^— |^• |^Perché ti interessa|^Contesto:/.test(l)).join('\n').trim();

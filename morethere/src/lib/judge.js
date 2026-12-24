@@ -63,32 +63,34 @@ export function judge({ subject = '', sector = '', kind = '', title = '', points
   const now = about([title, ...points].join('. '), subject, title);
   const then = about(before.join('. '), subject, title, true);
   const S = subject || 'Il tema';
-  const field = sector || interest;
-  // Why it matters to you, said once and plainly.
-  const forYou = follows >= 3 ? `Per chi, come te, lo segue da vicino, è un passaggio da non perdere.`
-    : field ? `È un segnale da tenere d'occhio per chi si interessa di ${field}.`
-    : '';
+  // No stock line about "people like you": only what the facts say.
 
   // Places, events, products, recipes: judged on their own data.
   if (kind === 'eat' || kind === 'stay' || kind === 'visit') {
     const rating = Number((fact(points, 'Valutazione').match(/[\d,.]+/) || ['0'])[0].replace(',', '.'));
     const where = fact(points, 'Indirizzo').split(',').pop()?.trim();
     const cuisine = fact(points, 'Cucina').toLowerCase();
+    if (!rating && !where && !cuisine) return '';
     const what = kind === 'eat' ? `Un indirizzo${cuisine ? ` di cucina ${cuisine}` : ''}` : kind === 'stay' ? 'Un posto dove dormire' : 'Un posto da vedere';
-    const quality = rating >= 4.5 ? ' molto apprezzato' : rating >= 4 ? ' ben recensito' : '';
-    return `${what}${quality}${where ? ` a ${where}` : ''}: ${rating >= 4.5 ? 'vale la deviazione' : 'da provare'}${where ? ` la prossima volta che ci passi` : ' quando capita l’occasione'}.`;
+    const score = rating ? ` con ${String(rating).replace('.', ',')} su 5` : '';
+    const verdict = rating >= 4.5 ? ': tra i più apprezzati, vale la deviazione' : rating && rating < 3.8 ? ': recensioni tiepide, meglio guardare le alternative' : '';
+    return `${what}${score}${where ? ` a ${where}` : ''}${verdict}${where && rating >= 4 ? `. Tienilo per la prossima volta che sei a ${where}` : ''}.`;
   }
   if (kind === 'event') {
     const when = fact(points, 'Quando'); const where = fact(points, 'Dove');
-    return `Un appuntamento${where ? ` a ${where}` : ''}${when ? ` il ${when}` : ''}: ${interest ? `in linea con il tuo interesse per ${interest}, ` : ''}conviene decidere per tempo.`;
+    if (!when && !where) return '';
+    return `Un appuntamento${where ? ` a ${where}` : ''}${when ? ` il ${when}` : ''}${when ? ': se ti va, segna la data e decidi prima che finiscano i posti' : ''}.`;
   }
   if (kind === 'buy') {
     const price = fact(points, 'Prezzo'); const brand = fact(points, 'Marca');
-    return `${brand ? `Un pezzo di ${brand}` : 'Un acquisto'}${price ? ` da ${price}` : ''}: ${/non disponibile/i.test(points.join(' ')) ? 'ora non è disponibile, ma vale la pena tenerlo d’occhio' : 'da valutare con calma, confrontando le alternative'}.`;
+    if (!price && !brand) return '';
+    const out = /non disponibile|esaurit|sold out/i.test(points.join(' '));
+    return `${brand ? `Un pezzo di ${brand}` : 'Un acquisto'}${price ? ` da ${price}` : ''}${out ? ': ora non è disponibile, torna a guardarlo più avanti' : ''}.`;
   }
   if (kind === 'cook') {
     const time = fact(points, 'Tempo');
-    return `Una ricetta${time ? ` da ${time}` : ''}: ${/\d+\s?min/.test(time) && !/h/.test(time) ? 'alla portata di una sera qualunque' : 'da tenere per quando hai tempo'}.`;
+    if (!time) return '';
+    return `Una ricetta da ${time}: ${/\d+\s?min/.test(time) && !/h/.test(time) ? 'alla portata di una sera qualunque' : 'da tenere per quando hai tempo'}.`;
   }
 
   // News and stories: which way the facts point, now and before. Only for a named
@@ -103,5 +105,5 @@ export function judge({ subject = '', sector = '', kind = '', title = '', points
   else if (down.length) judgment = `Per ${S} è un momento delicato: ${list2(down.slice(0, 2))}.`;
   else if (up.length) judgment = `${S} è in una fase favorevole: ${list2(up.slice(0, 2))}.`;
   if (!judgment) return '';
-  return [judgment, withYou ? forYou : ''].filter(Boolean).join(' ');
+  return judgment;
 }

@@ -14,11 +14,11 @@ const items = [
 ];
 const me = (extra = {}) => ({ items, profile: { subtitle: 'Travel · Food · Architecture' }, asks: [], spaces: [], received: [], ...extra });
 
-test('a subject you follow: counts your saves about it', () => {
+test('a subject you follow: what this one adds to what you already saved', () => {
   const why = buildWhy({ item: { id: 'new', title: 'Nvidia supera per la prima volta 100 miliardi di ricavi' }, points: ['La Sec indaga dopo le dimissioni del ceo Jensen Huang'], kind: 'read', base: 'Da leggere con calma.', me: me() });
-  assert.match(why, /^È la terza cosa che salvi su Nvidia: è un tema che segui \(l'ultima il 18 nov\)\./);
+  assert.equal(why, "Aggiorna quello che sai su Nvidia (l'ultima il 18 nov): la Sec indaga dopo le dimissioni del ceo Jensen Huang.");
   assert.ok(!/«Idee»/.test(why), 'the default inbox is not a suggestion');
-  assert.match(why, /Da leggere con calma\.$/);
+  assert.ok(!/Da leggere/.test(why), 'no stock ending');
 });
 
 test('your profile interests, your request for advice, your shared spaces', () => {
@@ -26,12 +26,12 @@ test('your profile interests, your request for advice, your shared spaces', () =
   const spaces = [{ name: 'Weekend a Firenze', myStatus: 'active', others: [{ status: 'active', profile: { display_name: 'Federica Lombardi' } }] }];
   const why = buildWhy({ item: { id: 'new', title: 'Osteria del Cinghiale Bianco, Firenze' }, points: ['Cucina: Toscana'], kind: 'eat', base: 'Un posto da provare.', me: me({ asks, spaces }) });
   assert.match(why, /^Ti sarà utile per «Firenze, a maggio»: è la richiesta che hai fatto ai tuoi amici il 12 nov\./);
-  assert.match(why, /È la terza cosa che salvi su Firenze|Potresti aggiungerlo a «Weekend a Firenze», lo spazio che condividi con Federica/);
+  assert.match(why, /Gelateria dei Neri a Firenze|Potresti aggiungerlo a «Weekend a Firenze», lo spazio che condividi con Federica/);
   const onlySpace = buildWhy({ item: { id: 'x', title: 'Weekend a Firenze: dove dormire' }, kind: 'stay', base: 'Da tenere per il prossimo viaggio.', me: me({ items: [], spaces, profile: null }) });
-  assert.equal(onlySpace, 'Potresti aggiungerlo a «Weekend a Firenze», lo spazio che condividi con Federica. Da tenere per il prossimo viaggio.');
-  assert.match(why, /Un posto da provare\.$/);
+  assert.equal(onlySpace, 'Potresti aggiungerlo a «Weekend a Firenze», lo spazio che condividi con Federica.');
+  // An interest in the profile is not a reason: nothing concrete, nothing said.
   const food = buildWhy({ item: { id: 'n2', title: 'Ricetta del ragù bolognese' }, points: ['Tempo: 3 h'], kind: 'cook', base: 'Da cucinare.', me: me({ items: [] }) });
-  assert.equal(food, 'Rientra in Food, uno degli interessi che hai scritto nel profilo. Da cucinare.');
+  assert.equal(food, '');
 });
 
 test('a friend already opened something similar', () => {
@@ -40,9 +40,9 @@ test('a friend already opened something similar', () => {
   assert.match(why, /Luca ti aveva aperto qualcosa di simile: «Castiglioni e il design italiano»\./);
 });
 
-test('nothing personal applies: the server sentence stays', () => {
+test('nothing concrete applies: nothing is said', () => {
   const why = buildWhy({ item: { id: 'n', title: 'Previsioni meteo per il fine settimana' }, kind: 'read', base: 'Da leggere con calma.', fallback: 'Da leggere con calma.', me: me({ profile: null }) });
-  assert.equal(why, 'Da leggere con calma.');
+  assert.equal(why, '');
 });
 
 test('the collection that already holds similar discoveries', () => {
@@ -51,23 +51,29 @@ test('the collection that already holds similar discoveries', () => {
     { id: 't2', title: 'La crisi dei semiconduttori in Europa', created: day(9), collection: 'Tech' },
   ];
   const why = buildWhy({ item: { id: 'n', title: 'I semiconduttori tornano a crescere' }, kind: 'read', base: 'Da leggere con calma.', me: me({ items: tech, profile: null }) });
-  assert.match(why, /È la terza cosa che salvi su Semiconduttori/);
-  assert.match(why, /Starebbe bene in «Tech», dove hai già 2 scoperte simili\./);
+  assert.match(why, /^Va letto insieme a «La crisi dei semiconduttori in Europa», che hai salvato il 9 nov: parlano di Semiconduttori\.$/);
+  assert.ok(!/Starebbe bene/.test(why), 'where to file it is not why it matters');
 });
 
 test('the same link saved again, and interests worked out from what you save', () => {
   const saved = [{ id: 'x1', title: 'Trump in Cina', url: 'https://www.lastampa.it/esteri/diretta/?ref=A', created: day(18), collection: 'Idee' }];
   const again = buildWhy({ item: { id: 'x2', title: 'Trump in Cina, abbraccio con Xi', url: 'https://www.lastampa.it/esteri/diretta/?ref=B' }, kind: 'read', base: 'Da leggere con calma.', me: me({ items: saved, profile: null }) });
-  assert.equal(again, "L'avevi già salvato il 18 nov. Da leggere con calma.");
+  assert.equal(again, "L'avevi già salvato il 18 nov.");
   const design = [
     { id: 'd1', title: 'QUINCY', note: 'Il divano Quincy abbandona le linee ortogonali', created: day(9), collection: 'Idee' },
     { id: 'd2', title: 'Lampada Arco', note: 'Design mid-century', created: day(4), collection: 'Idee' },
   ];
   const why = buildWhy({ item: { id: 'd3', title: 'Una poltrona in velluto di Cassina' }, kind: 'buy', base: "Da tenere d'occhio se ti interessa.", me: me({ items: design, profile: null }) });
-  assert.equal(why, "Salvi spesso cose di design e arredamento: questa è la terza. Da tenere d'occhio se ti interessa.");
+  assert.equal(why, '', '"you save a lot of design" says nothing about this armchair');
 });
 
-import { relatedItems } from '../src/lib/why.js';
+import { relatedItems, concreteWhy } from '../src/lib/why.js';
+
+test('old generic sentences are dropped from saved notes, concrete ones stay', () => {
+  assert.equal(concreteWhy('Salvi spesso cose di tecnologia: questa è la quarta. Da guardare.'), '');
+  assert.equal(concreteWhy("Segui spesso la tecnologia. Nvidia è in una fase favorevole: risultati record. È un segnale da tenere d'occhio per chi si interessa di chip."), 'Nvidia è in una fase favorevole: risultati record.');
+  assert.equal(concreteWhy("L'avevi già salvato il 18 nov. Da leggere con calma."), "L'avevi già salvato il 18 nov.");
+});
 test('Collegati: same subject first, not the same name in another world, no copies', () => {
   const all = [
     { id: 'n1', title: 'Nvidia supera 100 miliardi di ricavi', note: 'Fatturato in aumento', created: 1, url: 'https://a.it/1' },

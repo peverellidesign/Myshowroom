@@ -44,8 +44,7 @@ const FAMILIES = [
  * @param item      the discovery being summarised ({ id, title, url, collection })
  * @param points    its key points
  * @param kind      what it is (eat, read, watch, buy, event…), from the server
- * @param base      what to do with it ("Da leggere con calma."), from the server
- * @param fallback  the server's own why, used when nothing personal applies
+ * @param base, fallback  the server's stock sentences: no longer used (they said nothing about the discovery)
  * @param me        { items, collections, profile, asks, spaces, received, now }
  */
 export function buildWhy(args) { return explainWhy(args).text; }
@@ -85,9 +84,14 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
     const latest = list.reduce((a, b) => (b.created > a.created ? b : a));
     topic = label; previous = latest; related = list; since = list.reduce((a, b) => (b.created < a.created ? b : a)).created; followed = list.length + 1;
     const count = list.length + 1;
+    // What this one adds to what you already have: a key point the earlier saves do not mention.
+    const known = termsIn(list.map(o => `${o.title} ${ownWords(o.note)}`).join(' '));
+    const lower = p => p.replace(/^(Il|Lo|La|I|Gli|Le|Un|Uno|Una|Dopo|Per|Con|In|Nel|Nella|Ora|Oggi)\b/, w => w.toLowerCase());
+    const freshRaw = points.map(p => String(p).replace(/^[^\p{L}\p{N}«"]+/u, '').trim()).find(p => p.length >= 12 && [...termsIn(p)].filter(t => !known.has(t)).length >= 2);
+    const fresh = freshRaw ? lower(freshRaw) : '';
     signals.push(count >= 3
-      ? { score: 6 + count, text: `È la ${nth(count)} cosa che salvi su ${label}: è un tema che segui (l'ultima il ${fmtDay(latest.created)}).` }
-      : { score: 6, text: `Si collega a «${short(latest.title)}», che hai salvato il ${fmtDay(latest.created)}.` });
+      ? { score: 6 + count, text: fresh ? `Aggiorna quello che sai su ${label} (l'ultima il ${fmtDay(latest.created)}): ${short(fresh.replace(/[.;]+$/, ''), 110)}.` : `Va letto insieme a «${short(latest.title)}», che hai salvato il ${fmtDay(latest.created)}: parlano di ${label}.` }
+      : { score: 6, text: `Si collega a «${short(latest.title)}», che hai salvato il ${fmtDay(latest.created)}${fresh ? `, e aggiunge: ${short(fresh.replace(/[.;]+$/, ''), 90)}` : ''}.` });
   }
 
   // 2. Where it belongs: the collection holding most discoveries like this one
@@ -100,7 +104,7 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   }
   const home = [...fit.entries()].sort((a, b) => b[1] - a[1])[0];
   if (home && home[1] >= 2 && home[0] !== item.collection) {
-    signals.push({ score: 4 + Math.min(home[1], 4), text: `Starebbe bene in «${home[0]}», dove hai già ${home[1]} scoperte simili.` });
+    // Where to file it is not why it matters: the save sheet suggests the collection instead.
   }
 
   // 3. The interests you wrote in your profile ("Travel · Food · Architecture").
@@ -109,16 +113,15 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
     const key = fold(interest);
     const family = FAMILIES.find(f => f.names.includes(key));
     const hit = family ? (family.kinds.includes(kind) || family.words.some(w => body.includes(w))) : body.includes(key);
-    if (hit) { interestLabel = interest.toLowerCase(); signals.push({ score: 5, text: `Rientra in ${interest}, uno degli interessi che hai scritto nel profilo.` }); break; }
+    if (hit) { interestLabel = interest.toLowerCase(); break; } // a label, not a reason: "it is your kind of thing" says nothing
   }
 
   // 3b. What you save most often, even with an empty profile.
   // (Skipped when a subject you follow already says it, or the profile does.)
-  if (!signals.some(s => s.text.startsWith('Rientra in') || s.text.startsWith('È la '))) {
+  if (!interestLabel) {
     for (const f of FAMILIES) {
       if (!kindOf(f)({ title: text, kind })) continue;
-      const count = others.filter(kindOf(f)).length;
-      if (count >= 2) { interestLabel = interestLabel || f.label; signals.push({ score: 4 + Math.min(count, 5), text: `Salvi spesso cose di ${f.label}: questa è la ${nth(count + 1)}.` }); break; }
+      if (others.filter(kindOf(f)).length >= 2) { interestLabel = f.label; break; }
     }
   }
 
@@ -156,8 +159,9 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   const chosen = signals.sort((a, b) => b.score - a.score).slice(0, 2).map(s => s.text);
   // Without a subject you follow, the first proper name of the title is the subject.
   if (!topic) topic = pretty([...namesIn(item.title)].sort((a, b) => b.length - a.length)[0] || '');
-  const why = chosen.length ? [...chosen, base].filter(Boolean).join(' ') : (fallback || base);
-  return { text: why, topic, previous, since, count: followed, related, interest: interestLabel, duplicate };
+  // Only concrete reasons: no stock ending ("Da guardare."), no generic fallback. Nothing concrete, nothing said.
+  const why = chosen.join(' ');
+  return { text: why, reasons: chosen, topic, previous, since, count: followed, related, interest: interestLabel, duplicate };
 }
 
 /**
@@ -193,3 +197,14 @@ export function relatedItems(item, items, max = 3) {
     .slice(0, max)
     .map(x => x.o);
 }
+
+// Sentences that say nothing about the discovery itself ("you like tech", "to watch"):
+// written by earlier versions, they are dropped when a note is shown or rewritten.
+const GENERIC = [
+  /^Salvi spesso cose di /, /^Segui spesso /, /^Ti stai avvicinando /, /^Hai indicato .* tra i tuoi interessi/, /^Rientra in .*interessi/,
+  /^Starebbe bene in «/, /^Va con la tua raccolta «/, /^È la \S+ cosa che salvi su /, /^Per chi, come te,/, /^È un segnale da tenere d'occhio/,
+  /^(Un posto da provare|Un posto dove dormire, da tenere per il prossimo viaggio|Da visitare|Un negozio da ricordare|Da tenere d'occhio se ti interessa|Segnati la data|Da cucinare|Da leggere con calma|Da guardare|Da ritrovare quando ti serve)\.$/,
+  /^Da leggere: [^.]{1,40}\.$/,
+];
+export const concreteWhy = text => String(text || '').split(/(?<=[.!?])\s+(?=[\p{Lu}«"])/u).map(s => s.trim())
+  .filter(s => s && !GENERIC.some(re => re.test(s))).join(' ');
