@@ -52,6 +52,8 @@ const openFriendPage = async (page, name) => {
 };
 // Your Circle → Occasioni e regali (no longer a tab of its own).
 const openOccasions = async page => { await page.getByRole('button', { name: /Apri Your Circle/ }).click(); await page.getByRole('tab', { name: /^Occasioni e regali/ }).click(); await page.locator('.giftsPage').first().waitFor(); };
+// «Sposta e condividi» on a discovery opens on a tap (and stays open on that device).
+const openActs = async page => { await page.waitForTimeout(300); const h = page.getByRole('button', { name: /^Sposta e condividi/ }); if (await h.count() && await h.getAttribute('aria-expanded') === 'false') await h.click(); };
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 10000 });
 const close = async page => {
   const exit = page.getByRole('button', { name: 'Chiudi procedura', exact: true });
@@ -257,6 +259,7 @@ test('a new photo opens its memory in edit mode, dated from the camera', async (
   await page.getByRole('button', { name: 'Salva' }).click();
   await toast(page, 'Modifiche salvate');
   // Put it in the "Viaggi" collection so it can be shared later.
+  await openActs(page);
   await page.getByLabel('RACCOLTA').selectOption('Viaggi');
   await shot(page, '03b-photo-detail');
   await close(page);
@@ -476,6 +479,7 @@ test('More of me: the person sees exactly the chosen collection', async () => {
   await bob.getByRole('button', { name: 'Salva Kyoto inspiration' }).click();
   await toast(bob, 'Salvato nel tuo archivio');
 
+  await openActs(bob);
   await bob.getByRole('button', { name: 'Trasferisci a AI' }).click();
   await shot(bob, '07b-ai-sheet');
   await bob.getByRole('dialog', { name: 'Trasferisci a AI' }).getByRole('button', { name: /ChatGPT/ }).click();
@@ -1060,6 +1064,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
 
   // AI export respects Bob's consent.
+  await openActs(alice);
   await alice.getByRole('button', { name: 'Trasferisci a AI' }).click();
   await alice.getByRole('dialog', { name: 'Trasferisci a AI' }).getByRole('button', { name: /Claude/ }).click();
   await toast(alice, 'Apro Claude');
@@ -1073,6 +1078,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByText('Partecipa · AI consentita').waitFor({ timeout: 10000 });
   await shot(alice, '10d-space-people');
   await alice.getByRole('dialog', { name: 'Persone dello spazio' }).getByRole('button', { name: 'Chiudi' }).click();
+  await openActs(alice);
   await alice.getByRole('button', { name: 'Trasferisci a AI' }).click();
   await alice.getByRole('dialog', { name: 'Trasferisci a AI' }).getByRole('button', { name: /Claude/ }).click();
   await alice.waitForTimeout(300);
@@ -1205,6 +1211,7 @@ test('from a discovery straight into a shared space', async () => {
   const bob = people.bob.page;
   await close(alice);
   await alice.locator('.item', { hasText: 'Idea segreta' }).locator('.itemtitle').click();
+  await openActs(alice);
   await alice.getByRole('button', { name: /Aggiungi a uno spazio condiviso/ }).click();
   const sheet = alice.getByRole('dialog', { name: 'More of us' });
   await sheet.getByRole('button', { name: 'Aggiungi a Japan 2027' }).click();
@@ -1520,6 +1527,7 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   assert.equal(await page.locator('.shelf', { hasText: /^Hotel/ }).locator('.item').count(), 1, 'one hotel left in Hotel');
   // From a single discovery: "Nuova raccolta…" in its menu.
   await page.locator('.shelf', { hasText: /^Hotel/ }).locator('.itemtitle').first().click();
+  await openActs(page);
   await page.getByLabel('Raccolta').selectOption('__new');
   await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByLabel('Nome della raccolta').fill('Liguria');
   await page.getByRole('dialog', { name: 'Metti in una raccolta' }).getByRole('button', { name: 'Crea' }).click();
@@ -1673,29 +1681,34 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   const alb = (await admin.from('collections').insert({ owner_id: id, name: 'Alberghi', position: 2 }).select('id').single()).data;
   const mk = (title, col) => ({ owner_id: id, title, note: '', category: 'Appunti', collection_id: col.id });
   await admin.from('items').insert([mk('Rolex Daytona, il cronografo più amato', idee), mk('Rolex Submariner in acciaio', idee), mk('Sport watches #rolex', idee), mk('Hotel Lutetia Parigi', alb)]);
+  await admin.from('whereabouts').upsert({ user_id: id, place: 'Como', mode: 'here', expires_at: new Date(Date.now() + 86400000).toISOString() });
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
   const page = await context.newPage();
-  let asked = '';
-  await page.route('**/api/foryou**', r => { asked = new URL(r.request().url()).searchParams.get('t'); r.fulfill({ json: { cards: [
-    { kind: 'wiki', topic: 'Rolex', title: 'Omega Speedmaster', url: 'https://it.wikipedia.org/wiki/Omega_Speedmaster', image: '', text: 'Un cronografo prodotto dal 1957.', source: 'Wikipedia' },
+  let asked = ''; let askedCity = '';
+  await page.route('**/api/foryou**', r => { const q = new URL(r.request().url()).searchParams; asked = q.get('t'); askedCity = q.get('city'); r.fulfill({ json: { cards: [
+    { kind: 'place', title: 'Osteria del Gallo', url: 'https://osteriadelgallo.example', text: 'Osteria · cucina del territorio · Via Vitani 16', city: 'Como', source: 'OpenStreetMap' },
     { kind: 'news', topic: 'Rolex', title: 'Rolex, i nuovi modelli a Ginevra', url: 'https://news.example.com/rolex', source: 'Il Sole 24 ORE', at: Date.now() - 86400000 },
   ] } }); });
   await page.goto(APP);
   await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345');
   await page.locator('form.authForm button[type=submit]').click();
   const card = page.getByRole('region', { name: 'Per te' });
-  await card.getByText('Omega Speedmaster').waitFor({ timeout: 15000 });
+  await card.getByText('Osteria del Gallo').waitFor({ timeout: 15000 });
   assert.equal(asked, 'Rolex', 'only the subject you save most is sent');
-  await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();
+  assert.equal(askedCity, 'Como', 'and the city where you are');
+  await card.getByText('A cena a Como').waitFor();
+  await card.getByText('Fede, sei a Como: un posto tipico, lontano dai giri turistici').waitFor();
   // Saved: it joins your discoveries and leaves the carousel.
   await card.getByRole('button', { name: 'Salva' }).click();
   await toast(page, 'Salvata in «Idee»');
   await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor();
+  await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();
   // Not for me: gone, and the memories come back.
   await card.getByRole('button', { name: 'Non mi interessa' }).click();
   await page.getByRole('region', { name: 'Te lo ricordi?' }).waitFor();
   // Combina con: from «Idee», add «Alberghi» in one tap.
   await page.locator('.shelf', { hasText: 'Idee' }).getByText('Vedi tutto').click();
+  await page.getByRole('button', { name: "Combina con un'altra raccolta" }).click();
   await page.getByRole('button', { name: 'Combina con Alberghi' }).click();
   await page.locator('.sectionLabel', { hasText: 'Idee → Alberghi' }).waitFor();
   const rows = await page.locator('.shelf').allInnerTexts();

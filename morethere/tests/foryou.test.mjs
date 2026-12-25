@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topicsOf, subjectsOf } from '../src/lib/foryou.js';
-import { parseNewsRss, wikiCards } from '../preview.mjs';
+import { parseNewsRss, gemCards, gemScore } from '../preview.mjs';
 
 const now = Date.UTC(2026, 11, 25);
 const it = (title, note = '', daysAgo = 1) => ({ title, note, created: now - daysAgo * 86400000 });
@@ -47,11 +47,24 @@ test('news RSS becomes clean cards without the source in the title', () => {
   assert.equal(c.kind, 'news');
 });
 
-test('wikipedia "more like" skips the subject itself and lists', () => {
-  const j = { query: { pages: { 1: { index: 1, title: 'Rolex', extract: 'Rolex è un\'azienda svizzera di orologi di lusso fondata nel 1905.' }, 2: { index: 2, title: 'Omega (azienda)', fullurl: 'https://it.wikipedia.org/wiki/Omega', extract: 'Omega è un produttore svizzero di orologi con sede a Bienne. Altro testo.', thumbnail: { source: 'https://upload.wikimedia.org/o.jpg' } }, 3: { index: 3, title: 'Lista di orologi', extract: 'Una lista lunga abbastanza da passare il filtro dei quaranta caratteri.' } } } };
-  const cards = wikiCards(j, 'Rolex');
-  assert.equal(cards.length, 1);
-  assert.equal(cards[0].title, 'Omega (azienda)');
-  assert.equal(cards[0].text, 'Omega è un produttore svizzero di orologi con sede a Bienne.');
-  assert.equal(cards[0].image, 'https://upload.wikimedia.org/o.jpg');
+test('only news from the last day', () => {
+  const item = (t, d) => `<item><title>${t} - Fonte</title><link>https://news.google.com/rss/articles/${t}</link><pubDate>${new Date(d).toUTCString()}</pubDate><source url="https://x.it">Fonte</source></item>`;
+  const xml = `<rss><channel>${item('nuova', now - 3600_000)}${item('vecchia', now - 5 * 86400_000)}</channel></rss>`;
+  assert.deepEqual(parseNewsRss(xml, 3, { since: now - 30 * 3600_000 }).map(c => c.title), ['nuova']);
+});
+
+test('typical places, not chains or landmarks: an osteria beats a famous restaurant and a chain', () => {
+  const el = (name, tags = {}, d = 0) => ({ lat: 45.81 + d, lon: 9.08, tags: { amenity: 'restaurant', name, ...tags } });
+  const cards = gemCards([
+    el("McDonald's", { brand: "McDonald's", cuisine: 'burger' }),
+    el('Ristorante Famoso', { wikidata: 'Q1', tourism: 'attraction', cuisine: 'italian' }),
+    el('Osteria del Gallo', { cuisine: 'regional', website: 'https://osteriadelgallo.it', 'addr:street': 'Via Vitani', 'addr:housenumber': '16' }),
+    el('Crotto dei Platani', { cuisine: 'lombard' }),
+    el('Pizzeria Bella', { cuisine: 'pizza' }),
+  ], 'Como', { lat: 45.81, lon: 9.08 });
+  assert.deepEqual(cards.map(c => c.title), ['Osteria del Gallo', 'Crotto dei Platani']);
+  assert.equal(cards[0].url, 'https://osteriadelgallo.it');
+  assert.equal(cards[0].text, 'Osteria · cucina del territorio · Via Vitani 16');
+  assert.match(cards[1].url, /google\.com\/maps\/search/);
+  assert.ok(gemScore({ name: 'X', brand: 'Y' }) < 0);
 });

@@ -302,11 +302,11 @@ export function createRemoteApi(user) {
       return res.json();
     },
     // «Per te»: suggestions around your subjects (only the subject names are sent).
-    async forYou(topics) {
+    async forYou(topics, city = '') {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token || !topics?.length) return null;
-      const res = await fetch(`/api/foryou?t=${encodeURIComponent(topics.join('|'))}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!token || (!topics?.length && !city)) return null;
+      const res = await fetch(`/api/foryou?t=${encodeURIComponent((topics || []).join('|'))}&city=${encodeURIComponent(city || '')}`, { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
     // Background on a subject: the opening of its Wikipedia article (only the name is sent).

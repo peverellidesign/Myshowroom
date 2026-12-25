@@ -650,11 +650,11 @@ export async function handleContext(req, res) {
   }
 }
 
-// ---- «Per te»: GET /api/foryou?t=Rolex|Nvidia -> { cards } ------------------------
-// Suggestions around the subjects you save most, from public sources, no AI:
-// Wikipedia articles "more like" each subject (with a picture) and the latest
-// Italian news about it (Google News RSS). Only the subject names leave our
-// server; answers are cached for six hours.
+// ---- «Per te»: GET /api/foryou?t=Rolex|Nvidia&city=Como&cues=wine -> { cards } ------
+// Only what is new today: the latest Italian news about the subjects you save most
+// (Google News RSS, last 24 hours), and, in the city where you are or are going,
+// a few typical places to eat that are not tourist traps (OpenStreetMap, our own rules).
+// No AI, no encyclopedias. Only subject and city names leave our server.
 const forYouCache = new Map();
 async function getXml(raw) {
   let url = new URL(raw);
@@ -666,7 +666,7 @@ async function getXml(raw) {
   }
   throw new Error('too_many_redirects');
 }
-export function parseNewsRss(xml, max = 3) {
+export function parseNewsRss(xml, max = 3, { since = 0 } = {}) {
   const out = [];
   for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const tag = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || '';
@@ -675,34 +675,62 @@ export function parseNewsRss(xml, max = 3) {
     let title = un(tag('title'));
     if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
     const link = un(tag('link'));
-    if (!title || !/^https:\/\//.test(link)) continue;
-    out.push({ kind: 'news', title: title.slice(0, 200), url: link, source: source.slice(0, 60) || 'Notizie', at: Date.parse(un(tag('pubDate'))) || 0 });
+    const at = Date.parse(un(tag('pubDate'))) || 0;
+    if (!title || !/^https:\/\//.test(link) || (since && at < since)) continue;
+    out.push({ kind: 'news', title: title.slice(0, 200), url: link, source: source.slice(0, 60) || 'Notizie', at });
     if (out.length >= max) break;
   }
   return out;
 }
-export function wikiCards(j, skip = '') {
-  const pages = Object.values(j?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
-  return pages.filter(p => p.title && p.title.toLowerCase() !== skip.toLowerCase() && !/^(Lista|Elenco|Disambigua)\b/i.test(p.title) && (p.extract || '').length > 40)
-    .map(p => ({ kind: 'wiki', title: p.title, url: p.fullurl || `https://it.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/\s+/g, '_'))}`, image: p.thumbnail?.source || '', text: p.extract.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().match(/^(.{20,220}?[.!?])(\s|$)/)?.[1] || p.extract.slice(0, 200), source: 'Wikipedia' }));
+// Typical, not mainstream: names and cuisines of the place (osteria, trattoria, cucina
+// regionale), no chains, no landmarks famous enough to have their own encyclopedia page.
+const TYPICAL_NAME = /\b(osteria|hostaria|trattoria|locanda|taverna|bacaro|enoteca|cantina|crotto|agriturismo|bottega|vineria|antica|vecchia|da [A-ZÀ-Ý][a-zà-ÿ]+|meyhane|lokanta|izakaya|bistrot|bouchon|tasca|taberna|mesón|fonda|bodega)\b/i;
+const TYPICAL_CUISINE = /regional|local|traditional|italian_regional|lombard|piedmont|ligur|tuscan|roman|venet|emilian|sicil|apulian|sardin|neapolitan|friul|trentin|turkish|ottoman|basque|catalan|provencal|lyonnais|kaiseki|izakaya/i;
+export function gemScore(t) {
+  if (t.brand || t['brand:wikidata'] || t.franchise) return -99;
+  if (/^(fast_food|food_court)$/.test(t.amenity || '')) return -99;
+  if (/burger|kebab|fast|chicken|donut|bubble_tea/i.test(t.cuisine || '')) return -99;
+  return (TYPICAL_NAME.test(t.name || '') ? 3 : 0) + (TYPICAL_CUISINE.test(t.cuisine || '') ? 2.5 : 0)
+    + (t.website || t['contact:website'] ? 0.6 : 0) + (t.opening_hours ? 0.4 : 0) + (t.phone || t['contact:phone'] ? 0.2 : 0)
+    - (t.wikidata || t.wikipedia ? 2.5 : 0) - (t.tourism ? 1.5 : 0) - (t['name:en'] && t['name:en'] !== t.name ? 0.8 : 0)
+    - (/^(pizza|italian)$/.test(t.cuisine || '') && !TYPICAL_NAME.test(t.name || '') ? 0.5 : 0);
 }
-async function forTopic(topic) {
-  const key = topic.toLowerCase();
+const CUISINE_IT = { regional: 'cucina del territorio', local: 'cucina del territorio', italian: 'cucina italiana', pizza: 'pizzeria', seafood: 'pesce', fish: 'pesce', japanese: 'cucina giapponese', turkish: 'cucina turca', french: 'cucina francese', spanish: 'cucina spagnola', greek: 'cucina greca', vegetarian: 'vegetariano', vegan: 'vegano' };
+const cuisineIt = c => { const first = String(c || '').split(/[;,]/)[0].trim().toLowerCase(); if (!first) return ''; if (CUISINE_IT[first]) return CUISINE_IT[first]; const r = first.match(/^(lombard|piedmontese|ligurian|tuscan|roman|venetian|emilian|sicilian|apulian|sardinian|neapolitan)/); return r ? `cucina ${{ lombard: 'lombarda', piedmontese: 'piemontese', ligurian: 'ligure', tuscan: 'toscana', roman: 'romana', venetian: 'veneta', emilian: 'emiliana', sicilian: 'siciliana', apulian: 'pugliese', sardinian: 'sarda', neapolitan: 'napoletana' }[r[1]]}` : ''; };
+const kindIt = n => (n.match(/\b(osteria|hostaria|trattoria|locanda|taverna|bacaro|enoteca|cantina|crotto|agriturismo|vineria|bistrot)\b/i)?.[1] || '').replace(/^./, c => c.toUpperCase());
+export function gemCards(elements, city, center, max = 3) {
+  const seen = new Set();
+  return (elements || []).map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; if (!t.name || lat == null || closedTag(t)) return null; return { t, lat, lon, s: gemScore(t) - (center ? Math.min(1.5, distM(center, { lat, lon }) / 3000) : 0) }; })
+    .filter(x => x && x.s > 1.5).sort((a, b) => b.s - a.s)
+    .filter(x => { const k = x.t.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, max)
+    .map(({ t, lat, lon }) => { const site = t.website || t['contact:website'] || ''; const addr = addressOf(t);
+      return { kind: 'place', title: String(t.name).slice(0, 80), url: /^https?:\/\//.test(site) ? site : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.name} ${addr} ${city}`)}`,
+        text: [kindIt(t.name) || 'Ristorante', cuisineIt(t.cuisine), addr].filter(Boolean).join(' · ').slice(0, 160), city, lat, lon, source: 'OpenStreetMap' }; });
+}
+async function gemsIn(city) {
+  const key = `gems|${city.toLowerCase()}`;
   const hit = forYouCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
-  const W = 'https://it.wikipedia.org/w/api.php?format=json&formatversion=1&action=query';
-  const wiki = (async () => {
-    const s = await getJson(`${W}&list=search&srlimit=1&srsearch=${encodeURIComponent(topic)}`);
-    const main = s?.query?.search?.[0]?.title;
-    if (!main) return [];
-    const j = await getJson(`${W}&generator=search&gsrlimit=6&gsrsearch=${encodeURIComponent(`morelike:${main}`)}&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exsentences=2&exlimit=6&piprop=thumbnail&pithumbsize=640&pilimit=6`);
-    return wikiCards(j, main);
-  })().catch(() => []);
-  const news = getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 3)).catch(() => []);
-  const [w, n] = await Promise.all([wiki, news]);
-  const value = [...w.slice(0, 3), ...n].map(c => ({ ...c, topic }));
-  if (forYouCache.size > 500) forYouCache.clear();
-  forYouCache.set(key, { value, exp: Date.now() + 6 * 3600_000 });
+  let value = [];
+  try {
+    const center = await coordsOf(city);
+    if (center) {
+      const q = `[out:json][timeout:20];nwr[amenity=restaurant]["name"](around:4000,${center.lat},${center.lon});out center tags 300;`;
+      const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(22000) });
+      if (res.ok) value = gemCards((await res.json()).elements, city.split(',')[0].trim(), center, 4);
+    }
+  } catch { value = []; }
+  forYouCache.set(key, { value, exp: Date.now() + 24 * 3600_000 });
+  return value;
+}
+async function newsToday(topic) {
+  const key = `news|${topic.toLowerCase()}`;
+  const hit = forYouCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  let value = [];
+  try { value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:1d`)}&hl=it&gl=IT&ceid=IT:it`), 3, { since: Date.now() - 30 * 3600_000 }).map(c => ({ ...c, topic })); } catch { value = []; }
+  forYouCache.set(key, { value, exp: Date.now() + 2 * 3600_000 });
   return value;
 }
 export async function handleForYou(req, res) {
@@ -710,13 +738,19 @@ export async function handleForYou(req, res) {
     const userId = await userFromRequest(req);
     if (!userId) return json(res, 401, { error: 'unauthorized' });
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
-    const topics = (new URL(req.url, 'http://x').searchParams.get('t') || '').split('|').map(t => t.trim()).filter(t => /^[\p{L}\p{N}#][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 4);
-    if (!topics.length) return json(res, 400, { error: 'bad_topics' });
-    const lists = await Promise.all(topics.map(t => forTopic(t.replace(/^#/, ''))));
-    // Interleave so the first cards cover different subjects.
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const topics = (sp.get('t') || '').split('|').map(t => t.trim().replace(/^#/, '')).filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 4);
+    const city = (sp.get('city') || '').trim();
+    const okCity = city.length >= 2 && city.length <= 80 && /^[\p{L}\p{N} ,.'’-]+$/u.test(city);
+    if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });
+    if (forYouCache.size > 800) forYouCache.clear();
+    const [places, ...lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), ...topics.map(newsToday)]);
+    // A place first when you are somewhere, then news, one subject after another.
     const cards = []; const seen = new Set();
-    for (let i = 0; i < 6; i++) for (const l of lists) { const c = l[i]; if (c && !seen.has(c.url)) { seen.add(c.url); cards.push(c); } }
-    return json(res, 200, { cards: cards.slice(0, 18) });
+    const push = c => { if (c && !seen.has(c.url)) { seen.add(c.url); cards.push(c); } };
+    push(places[0]);
+    for (let i = 0; i < 3; i++) { for (const l of lists) push(l[i]); push(places[i + 1]); }
+    return json(res, 200, { cards: cards.slice(0, 14) });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }

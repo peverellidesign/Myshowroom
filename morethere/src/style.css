@@ -5112,3 +5112,34 @@ html body main.detailPage button.textlink.danger.deleteItem,html body main.detai
 .homePage .sectionRow .combineRow{flex:1 0 100%}
 html body .homePage .fyCard .rdActs .fySkip{min-height:32px!important;padding:0 6px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;font-size:13.5px!important;font-weight:500!important;color:#6e6e73!important}
 html body .homePage .fyCard.rdCover .rdActs .fySkip{color:rgba(255,255,255,.85)!important}
+
+/* «Sposta e condividi»: one quiet row that opens the four actions */
+html body .detailPage .actFold{margin:0 0 16px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px #ececef;overflow:hidden}
+html body .detailPage .actFold .actHead{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;border:0;background:#fff;text-align:left;cursor:pointer;color:inherit;font:inherit}
+html body .detailPage .actFold .actHead:active{background:#f5f5f7}
+html body .detailPage .actFold .actHead .ixi{width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:var(--accent-soft,#ecf0f8);color:var(--accent,#2b4c9b);display:grid;place-items:center}
+html body .detailPage .actFold .actHead .ixi svg{width:17px;height:17px}
+html body .detailPage .actFold .actHead>span:nth-child(2){flex:1 1 auto;min-width:0;display:grid;gap:2px}
+html body .detailPage .actFold .actHead strong{font-size:15.5px;font-weight:600;color:#1d1d1f}
+html body .detailPage .actFold .actHead small{font-size:12.5px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .detailPage .actFold .actChev{width:18px;height:18px;color:#8e8e93;transition:transform .25s ease}
+html body .detailPage .actFold.open .actChev{transform:rotate(180deg)}
+html body .detailPage .actFold .actGroup{margin:0!important;border-radius:0!important;box-shadow:none!important;border-top:1px solid #ececef;animation:actIn .25s ease}
+@keyframes actIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* Combina: one quiet line under the title, the list opens in a sheet (no sideways scrolling) */
+.homePage .sectionRow .combineBtn{flex:1 0 100%;display:inline-flex;align-items:center;gap:6px;justify-content:flex-start;margin:10px 0 0;padding:6px 0;border:0;background:none;color:var(--accent,#2b4c9b);font:600 14.5px/1.2 inherit;cursor:pointer;text-align:left}
+.homePage .sectionRow .combineBtn:active{opacity:.55}
+.homePage .sectionRow:has(.combineBtn){flex-wrap:wrap}
+.combineSheet .sheetHead p{margin:4px 0 0;font-size:13px}
+.combineSheet .fRow .fName{display:grid;gap:2px;flex:1 1 auto;text-align:left}
+.combineSheet .fRow .fName small{font-size:12.5px;color:#8e8e93;font-weight:400}
+.combineSheet .fRow .fGo{color:var(--accent,#2b4c9b);flex:0 0 18px}
+
+/* New collection: a small, quiet card instead of the big striped cover */
+html body .ncCover{width:min(180px,48vw)!important;aspect-ratio:5/4!important;border-radius:18px!important;background:#f5f5f7!important;background-image:none!important;box-shadow:0 0 0 1px #ececef,0 12px 24px -18px rgba(0,0,0,.25)!important;transform:none!important;padding:16px!important;gap:4px}
+html body .ncCover::before,html body .ncCover::after{display:none!important}
+html body .ncCover .ncSpine{display:none!important}
+html body .ncCover .ncName{color:#1d1d1f!important;font-size:19px!important;line-height:1.15!important;letter-spacing:-.01em;text-shadow:none!important}
+html body .ncCover .ncMeta{color:#8e8e93!important;font-size:12.5px!important;text-shadow:none!important}
+html body .ncCover:not(.named) .ncName{opacity:.5}
