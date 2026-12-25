@@ -1,4 +1,5 @@
 import { themesTouched } from './interests.js';
+import { canonicalUrl } from './foryou.js';
 // "Perché ti interessa", argued from what morethere knows about you — no AI.
 //
 // Runs on the device, on your own data: what you save and when, how you file
@@ -17,6 +18,8 @@ export const namesIn = text => {
   return new Set(found.filter(w => !(shouting && w === w.toUpperCase()))
     .map(w => fold(w).replace(/[’'.-]+$/, '')).filter(w => w.length >= 4 && !STOP.has(w)));
 };
+// Full names (two or more capitalised words in a row, «Gae Aulenti», «Patricia Urquiola»): unambiguous, unlike «Roma».
+export const fullNamesIn = text => (String(text || '').match(/\b\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)+/gu) || []).map(n => fold(n)).filter(n => !/^(il|lo|la|le|gli|un|una|the|mostra|museo) /.test(n));
 // Topic words: names plus longer content words, singular and plural folded together.
 const stem = w => (w.length > 6 ? w.slice(0, -1) : w);
 export const termsIn = text => new Set([...namesIn(text), ...wordsOf(text).filter(w => w.length >= 6)].map(stem));
@@ -59,10 +62,12 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   const others = items.filter(i => i.id !== item.id);
   const signals = []; // { score, text }
   const body = fold(text);
+  const myThemes = themesTouched(text); const myFullNames = fullNamesIn(text);
   const kindOf = f => (o => f.kinds.includes(o.kind) || f.words.some(w => fold(`${o.title} ${ownWords(o.note)}`).includes(w)));
 
   // 0. Already in your collection: the same link saved before.
-  const norm = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+  // Copies: the same link once tracking parameters, «www.», the fragment and a trailing slash are set aside.
+  const norm = u => (u ? canonicalUrl(u).toLowerCase() : '');
   // (Only earlier copies: the first one you saved is the original.)
   const twin = item.url && others.filter(o => o.url && norm(o.url) === norm(item.url) && (!item.created || o.created < item.created)).sort((a, b) => a.created - b.created)[0];
   duplicate = twin || null;
@@ -72,11 +77,19 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   const seen = new Map();
   for (const o of others) {
     if (item.url && o.url && norm(o.url) === norm(item.url)) continue; // copies of the same link do not count
-    const theirs = termsIn(`${o.title} ${ownWords(o.note)}`);
-    for (const t of terms) if (theirs.has(t)) { const list = seen.get(t) || []; list.push(o); seen.set(t, list); }
+    if (item.title && o.title && fold(o.title).trim() === fold(item.title).trim()) continue; // the same title saved again is a copy too
+    const ownText = `${o.title} ${ownWords(o.note)}`; const theirs = termsIn(ownText);
+    const shared = [...terms].filter(t => theirs.has(t));
+    // One word in common across different worlds (Roma the club, Roma the city) is no link: it needs a shared theme or two terms.
+    if (shared.length === 1 && !themesTouched(ownText).some(th => myThemes.includes(th)) && !fullNamesIn(ownText).some(n => myFullNames.includes(n))) continue;
+    for (const t of shared) { const list = seen.get(t) || []; list.push(o); seen.set(t, list); }
   }
   const byName = [...seen.entries()].filter(([t]) => [...names].some(n => stem(n) === t));
-  const best = (byName.length ? byName : [...seen.entries()]).sort((a, b) => b[1].length - a[1].length)[0];
+  // Option (off by default, see docs/algoritmi.md): weigh a shared term by its rarity in your collection (IDF),
+  // so a word in half your saves counts less than a rare name. Compared on W01–W08 and the holdout: no gain, kept off.
+  const idf = t => Math.log((others.length + 1) / ((seen.get(t)?.length || 0) + 1)) + 1;
+  const weight = ([t, list]) => (me.rarity ? list.length * idf(t) : list.length);
+  const best = (byName.length ? byName : [...seen.entries()]).sort((a, b) => weight(b) - weight(a) || (a[0] < b[0] ? -1 : 1))[0];
   if (best && best[1].length >= 1 && (byName.length || best[1].length >= 2)) {
     const [term, list] = best;
     // Show the word as written in the title, not its folded stem.
@@ -129,7 +142,11 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   for (const a of asks) {
     const place = a.place ? fold(a.place) : '';
     const askTerms = termsIn(a.title);
-    if ((place && body.includes(place)) || [...askTerms].some(t => terms.has(t) && t.length >= 5)) {
+    // «Sushi a Lugano»: the place AND what was asked must both be there; a request without a place needs its subject.
+    const subjectTerms = [...askTerms].filter(t => !place || !place.split(/\s+/).includes(t));
+    const placeOk = place && new RegExp(`(^|[^a-z])${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(body);
+    const subjectOk = subjectTerms.some(t => terms.has(t) && t.length >= 4);
+    if (place ? placeOk && (subjectOk || !subjectTerms.length) : subjectOk) {
       signals.push({ score: 12, text: `Ti sarà utile per «${short(a.title, 40)}»: è la richiesta che hai fatto ai tuoi amici il ${fmtDay(a.created_at)}.` });
       break;
     }
@@ -175,7 +192,7 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
 export const ownWords = note => String(note || '').split('\n').filter(l => !/^(Perché ti interessa:|Contesto:|— )/.test(l.trim())).join('\n');
 
 export function relatedItems(item, items, max = 3) {
-  const norm = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+  const norm = u => (u ? canonicalUrl(u).toLowerCase() : '');
   const text = `${item.title} ${ownWords(item.note)}`;
   const names = new Set([...namesIn(text)].map(stem));
   const terms = termsIn(text);

@@ -3,6 +3,10 @@
 const suites = [
   ['todo', () => import('../tests/scenarios/todo.cases.mjs').then(m => [...m.TODO_CASES, ...m.TODO_EDGES, ...m.TODO_EXTRA]), () => import('./baseline/lib/todo.js'), () => import('../src/lib/todo.js')],
   ['places', () => import('../tests/scenarios/places.cases.mjs').then(m => m.PLACES_CASES), () => import('../tests/scenarios/places.cases.mjs').then(m => m.placesAdapters()).then(a => a.base), () => import('../tests/scenarios/places.cases.mjs').then(m => m.placesAdapters()).then(a => a.cur)],
+  ['keyword', () => import('../tests/scenarios/keyword.cases.mjs').then(m => m.KEYWORD_CASES), () => import('./baseline/lib/keyword.js'), () => import('../src/lib/keyword.js')],
+  ['why', () => import('../tests/scenarios/why.cases.mjs').then(m => m.WHY_CASES), () => import('../tests/scenarios/why.cases.mjs').then(m => m.whyAdapters()).then(a => a.base), () => import('../tests/scenarios/why.cases.mjs').then(m => m.whyAdapters()).then(a => a.cur)],
+  ['gifts', () => import('../tests/scenarios/gifts.cases.mjs').then(m => m.GIFTS_CASES), () => import('./baseline/lib/gifts.js'), () => import('../src/lib/gifts.js')],
+  ['groups', () => import('../tests/scenarios/groups.cases.mjs').then(m => m.GROUPS_CASES), () => import('./baseline/lib/groups.js'), () => import('../src/lib/groups.js')],
   ['foryou', () => import('../tests/scenarios/foryou.cases.mjs').then(m => m.FORYOU_CASES), () => import('../tests/scenarios/foryou.cases.mjs').then(m => m.foryouAdapters()).then(a => a.base), () => import('../tests/scenarios/foryou.cases.mjs').then(m => m.foryouAdapters()).then(a => a.cur)],
 ];
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;

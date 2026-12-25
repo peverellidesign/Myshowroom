@@ -10,6 +10,7 @@ const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 
 // Signals: pattern -> the noun phrase used in the sentence.
 const UP = [
+  [/perdit[ae][^.]{0,30}(si dimezza|dimezzat|in calo|si riduc|ridott|scend)|riduce le perdite|rosso (si riduce|in calo)|meno perdite/, 'perdite in calo'],
   [/\brecord\b/, 'risultati record'],
   [/batte le attese|sopra le attese|supera (le )?attese|meglio del previsto/, 'attese superate'],
   [/(ricavi|fatturato|utile|vendite)[^.]{0,60}(\+\s?\d|aumento|crescit|raddopp)|(\+\s?\d+[,.]?\d*\s?%)/, 'conti in forte crescita'],
@@ -20,6 +21,7 @@ const UP = [
   [/lancia|presenta|nuovo modello|novità/, 'una novità importante'],
 ];
 const DOWN = [
+  [/(non|mancat\w*)\s+(ha\s+|hanno\s+)?(superato|battuto|raggiunto|rispettato)\s+(le\s+)?attese|sotto le attese|delude|deludent/, 'attese mancate'],
   [/ribass|crollo|crolla|in calo|cala\b|perdit[ae] settimanal|scende|giù del/, 'un titolo in calo'],
   [/dimission|lascia l'incarico|si dimette|addio del ceo/, 'un cambio al vertice'],
   [/indag|inchiesta|sec indaga|procura|accusa|sotto inchiesta/, "un'indagine in corso"],
@@ -29,7 +31,15 @@ const DOWN = [
   [/condannat|processo|tribunale/, 'una vicenda giudiziaria'],
   [/infortun|stop|fermo ai box|slitta/, 'uno stop forzato'],
 ];
-const found = (text, list) => list.filter(([re]) => re.test(text)).map(([, label]) => label);
+// A signal that is negated («non ha superato le attese») or that is really its opposite («le perdite calano»)
+// must not count in the other direction: those phrases are masked before the other list is read.
+const NEGATED_UP = /\b(non|mai|senza|mancat\w*)\s+(ha\s+|hanno\s+|e\s+|sono\s+)?(\w+\s+)?(superat|battut|raggiunt|rispettat|record|crescit|vint|premiat)\w*(\s+(le\s+)?attese)?/g;
+const NEGATED_DOWN = /\b(non|nessun\w*|niente|senza|esclude|smentisce)\s+(e\s+|è\s+|c'e\s+|ci sono\s+|una?\s+|alcun\w*\s+)?(\w+\s+)?(crisi|calo|crollo|indagin\w*|inchiesta|tagli|licenzia\w*|esuberi|dimission\w*|rischio)/g;
+const LOSS_EASING = /perdit[ae][^.]{0,30}(si dimezza\w*|dimezzat\w*|in calo|si riduc\w*|ridott\w*|scend\w*)|riduce le perdite|rosso (si riduce|in calo)|meno perdite/g;
+const found = (text, list) => {
+  const t = list === UP ? text.replace(NEGATED_UP, ' ') : text.replace(LOSS_EASING, ' ').replace(NEGATED_DOWN, ' ');
+  return list.filter(([re]) => re.test(list === UP ? t + ' ' + (text.match(LOSS_EASING) || []).join(' ') : t)).map(([, label]) => label);
+};
 const unique = a => [...new Set(a)];
 const list2 = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}` : a[0] || '');
 const fact = (points, label) => points.find(p => p.startsWith(label))?.slice(label.length).replace(/^:\s*/, '').trim() || '';
@@ -103,6 +113,8 @@ export function judge({ subject = '', sector = '', kind = '', title = '', points
   else if (down.length && upBefore.length) judgment = `Il quadro su ${S} sta cambiando: dopo ${list2(upBefore.slice(0, 1))}, ora ${list2(down.slice(0, 2))}.`;
   else if (up.length && downBefore.length) judgment = `${S} sta reagendo: dopo ${list2(downBefore.slice(0, 1))}, ${up.length > 1 ? 'arrivano' : 'arriva'} ${list2(up.slice(0, 2))}.`;
   else if (down.length) judgment = `Per ${S} è un momento delicato: ${list2(down.slice(0, 2))}.`;
+  // Losses shrinking is an improvement, not a profit: say exactly that.
+  else if (up.length === 1 && up[0] === 'perdite in calo') judgment = `I conti di ${S} migliorano: le perdite si riducono, anche se non vuol dire che sia già in attivo.`;
   else if (up.length) judgment = `${S} è in una fase favorevole: ${list2(up.slice(0, 2))}.`;
   if (!judgment) return '';
   return judgment;

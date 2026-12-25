@@ -67,8 +67,9 @@ const ACTIVITIES = {
   teatro: [' teatro', '~ opera ', ' balletto', '~ scala '],
   piante: [' piante', '~ pianta', ' giardin', '~ fiori', '~ orto '],
   benessere: [' terme', ' spa ', ' benessere', ' massagg', ' sauna'],
+  ceramica: [' ceramic', ' tornio', ' argilla', ' terracott', ' azulejo', ' porcellan'],
 };
-const ACT_LABEL = { corsa: 'la corsa', yoga: 'lo yoga', sci: 'lo sci', surf: 'il surf', trekking: 'la montagna', bici: 'la bici', fotografia: 'la fotografia', cucinare: 'cucinare', lettura: 'leggere', musica: 'la musica', cinema: 'il cinema', teatro: 'il teatro', piante: 'le piante', benessere: 'il benessere' };
+const ACT_LABEL = { ceramica: 'la ceramica', corsa: 'la corsa', yoga: 'lo yoga', sci: 'lo sci', surf: 'il surf', trekking: 'la montagna', bici: 'la bici', fotografia: 'la fotografia', cucinare: 'cucinare', lettura: 'leggere', musica: 'la musica', cinema: 'il cinema', teatro: 'il teatro', piante: 'le piante', benessere: 'il benessere' };
 const CUI_LABEL = { giapponese: 'la cucina giapponese', vino: 'il vino', caffe: 'il caffè', gelato: 'il gelato', pizza: 'la pizza', cocktail: 'i cocktail', dolci: 'i dolci', tradizionale: 'la cucina di tradizione', pesce: 'il pesce', birra: 'la birra', cioccolato: 'il cioccolato', pasta: 'la pasta fatta in casa' };
 const THEME_LABEL = { economy: 'l’economia', tech: 'la tecnologia', sport: 'lo sport', design: 'il design', travel: 'i viaggi', food: 'il buon cibo', art: 'l’arte', fashion: 'la moda', world: 'l’attualità' };
 // Crude theme words, so the engine stands on its own (the app's richer themes are merged in).
@@ -114,20 +115,33 @@ const STRENGTH = { ask: 4, wish: 3.5, react: 3, shared: 2, profile: 1.5 };
 const REACT = { adoro: 1, andare: 1.1, provare: 1, fame: 0.9, mah: -0.4, no: -1.2 };
 const HALF_LIFE = 150;
 
+// «Non mi piace il sushi», «odio il calcio», «sono allergica ai crostacei»: the facets named in that clause are a dislike.
+const DISLIKE = /\b(non (mi piace|mi piacciono|amo|mangio|bevo|sopporto|fa per me)|odio|detesto|allergic\w*|intolleran\w*|evito|niente|no al(la|le|lo|l)?)\b([^.;!?]*)/gi;
+const dislikedIn = text => { const out = new Set(); for (const m of String(text || '').matchAll(DISLIKE)) facetsOf(m[0]).filter(f => !f.startsWith('theme:')).forEach(f => out.add(f)); return out; };
+const canonKey = s => `${s.kind}|${s.react || ''}|${String(s.url || '').replace(/[?#].*$/, '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') || fold(s.title || s.place || s.text).trim()}`;
+
 export function buildProfile(signals, now = Date.now()) {
   const w = {}; const ev = {}; const srcs = {}; const dest = {};
-  for (const s of signals) {
+  // Only the friend's own signals: your saves (mine) say nothing about them. Copies of the same signal count once.
+  const once = new Set();
+  const own = (signals || []).filter(s => { if (!s || s.mine) return false; const k = canonKey(s); if (once.has(k)) return false; once.add(k); return true; });
+  for (const s of own) {
     const days = s.at ? Math.max(0, (now - Date.parse(s.at)) / 864e5) : 30;
     let k = STRENGTH[s.kind] || 1;
     if (s.kind === 'react') k *= REACT[s.react] ?? 0;
     // A trip that is still ahead keeps all its strength; everything else fades with time.
     const fade = s.kind === 'ask' && days < 60 ? 1 : Math.pow(0.5, days / HALF_LIFE);
     const facets = new Set([...(s.facets || facetsOf(`${s.title || ''} ${s.text || ''}`, s.themes || [])), ...(s.place ? [`place:${canonPlace(s.place)}`] : [])]);
+    // A dislike said in words weighs against those facets, strongly and for a long time.
+    const disliked = dislikedIn(`${s.title || ''} ${s.text || ''}`);
+    for (const f of disliked) { facets.delete(f); w[f] = (w[f] || 0) - 4 * Math.pow(0.5, days / (HALF_LIFE * 2)); (srcs[f] ||= new Set()); }
+    // 👎 or 🤔 on one place is about that place: only a quarter of it reaches the cuisine or the theme.
+    const instance = s.kind === 'react' && k < 0;
     // A place is a destination when they are going (ask), want to go (✈️), wish for it, or save it as travel.
     const going = s.kind === 'ask' || s.kind === 'wish' || (s.kind === 'react' && s.react === 'andare') || facets.has('theme:travel');
     for (const f of facets) {
       if (going && k > 0 && f.startsWith('place:')) dest[f] = true;
-      w[f] = (w[f] || 0) + k * fade;
+      w[f] = (w[f] || 0) + k * fade * (instance && !f.startsWith('place:') ? 0.25 : 1);
       if (k > 0) { (ev[f] ||= []).push({ ...s, weight: k * fade }); (srcs[f] ||= new Set()).add(`${s.kind}:${s.title || s.place}`); }
     }
   }
@@ -145,7 +159,7 @@ const canonPlace = p => { const t = fold(p); const hit = PLACES.find(([w]) => t.
 // Two-facet concepts are where surprise lives; their base is higher, but both facets must be there.
 const CUISINE_AT = { giapponese: 'Una cena omakase', vino: 'Una degustazione in cantina', caffe: 'Un tour delle torrefazioni', gelato: 'Il giro delle gelaterie storiche', pizza: 'Una serata nella pizzeria migliore', cocktail: 'Un cocktail bar nascosto', dolci: 'Il tour delle pasticcerie storiche', tradizionale: 'Una cena in un’osteria storica', pesce: 'Una cena di pesce sul mare', birra: 'La visita a un birrificio artigianale', cioccolato: 'Una cioccolateria storica', pasta: 'Un corso di pasta fresca' };
 const CUISINE_SOLO = { giapponese: ['🍣', 'Un corso di sushi, a due'], vino: ['🍷', 'Una degustazione guidata con un sommelier'], caffe: ['☕', 'Un caffè specialty e una moka di design'], gelato: ['🍨', 'Una gelatiera per farlo in casa'], pizza: ['🍕', 'Una serata da pizzaiolo, con un maestro'], cocktail: ['🍸', 'Una masterclass di mixology'], dolci: ['🥐', 'Un corso di pasticceria'], tradizionale: ['🍝', 'Una cena in una trattoria storica'], pesce: ['🦪', 'Una cena di crudo'], birra: ['🍺', 'Una degustazione di birre artigianali'], cioccolato: ['🍫', 'Una degustazione di cioccolato'], pasta: ['🍝', 'Un mattarello e un corso di sfoglia'] };
-const ACT_SOLO = { corsa: ['🏃', 'L’iscrizione a una corsa in una città da scoprire'], yoga: ['🧘', 'Un ritiro yoga di un weekend'], sci: ['⛷️', 'Una giornata sugli sci, skipass compreso'], surf: ['🏄', 'Una lezione di surf'], trekking: ['🏔️', 'Una notte in un rifugio in quota'], bici: ['🚲', 'Un giro guidato in bici tra le vigne'], fotografia: ['📷', 'Un workshop di fotografia di strada'], cucinare: ['🔪', 'Un coltello giapponese forgiato a mano'], lettura: ['📚', 'Una prima edizione di un libro che ama'], musica: ['🎶', 'Due biglietti per un concerto'], cinema: ['🎬', 'Una serata in un cinema d’essai'], teatro: ['🎭', 'Due biglietti per l’opera'], piante: ['🪴', 'Una pianta rara in un vaso fatto a mano'], benessere: ['♨️', 'Una giornata alle terme'] };
+const ACT_SOLO = { ceramica: ['🏺', 'Un corso di ceramica al tornio'], corsa: ['🏃', 'L’iscrizione a una corsa in una città da scoprire'], yoga: ['🧘', 'Un ritiro yoga di un weekend'], sci: ['⛷️', 'Una giornata sugli sci, skipass compreso'], surf: ['🏄', 'Una lezione di surf'], trekking: ['🏔️', 'Una notte in un rifugio in quota'], bici: ['🚲', 'Un giro guidato in bici tra le vigne'], fotografia: ['📷', 'Un workshop di fotografia di strada'], cucinare: ['🔪', 'Un coltello giapponese forgiato a mano'], lettura: ['📚', 'Una prima edizione di un libro che ama'], musica: ['🎶', 'Due biglietti per un concerto'], cinema: ['🎬', 'Una serata in un cinema d’essai'], teatro: ['🎭', 'Due biglietti per l’opera'], piante: ['🪴', 'Una pianta rara in un vaso fatto a mano'], benessere: ['♨️', 'Una giornata alle terme'] };
 const THEME_SOLO = { economy: ['📈', 'Un abbonamento a un giornale di economia'], tech: ['🎧', 'Un accessorio tech che ancora non ha'], sport: ['🏟️', 'Biglietti per una partita'], design: ['🪑', 'Un oggetto di design per la casa'], travel: ['🧭', 'Un weekend fuori, destinazione a sorpresa'], food: ['🍽️', 'Una cena in un posto che non ha ancora provato'], art: ['🖼️', 'Biglietti per una mostra'], fashion: ['👜', 'Un accessorio nello stile che ama'], world: ['📰', 'Un abbonamento a una rivista di attualità'] };
 const PLACE_WITH = { // place × passion
   'theme:art': ['🖼️', p => `Una mostra a ${p}, nei giorni in cui ci sarà`],
@@ -159,6 +173,7 @@ const PLACE_WITH = { // place × passion
   'act:corsa': ['🏃', p => `Una corsa all’alba nei posti più belli di ${p}`],
   'theme:fashion': ['🛍️', p => `Un pomeriggio nelle botteghe e nel vintage di ${p}`],
   'theme:sport': ['🏟️', p => `Una partita a ${p}`],
+  'act:ceramica': ['🏺', p => `Un laboratorio di ceramica a ${p}, con un pezzo da portare a casa`],
 };
 const PAIRS = [ // two passions that rarely meet in one gift
   ['theme:travel', 'act:fotografia', '📸', 'Una fotocamera istantanea per il prossimo viaggio'],

@@ -1377,7 +1377,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const signals = [
       ...asks.incoming.filter(a => (a.owner_id || a.owner?.id) === p.id).map(a => ({ kind: 'ask', title: a.title, place: a.place, text: a.note || '', at: a.created_at })),
       ...reactions.filter(r => r.user_id === p.id).map(r => { const it = items.find(i => i.id === r.item_id); return it && { kind: 'react', react: r.kind, emoji: STICKER[r.kind]?.e, title: it.title, text: ownWords(it.note), at: r.created_at }; }).filter(Boolean),
-      ...sharedAll.map(i => ({ kind: 'shared', title: i.title, text: ownWords(i.note), at: i.created_at })),
+      ...sharedAll.map(i => ({ kind: 'shared', title: i.title, url: i.url, text: ownWords(i.note), at: i.created_at, mine: !!api.me && (i.owner_id || i.user_id) === api.me })),
       ...thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id).map(t => ({ kind: 'shared', title: t.item?.title || t.item_title || '', text: t.message || '', at: t.created_at })),
       ...wishes.map(w => ({ kind: 'wish', title: w.title, text: ownWords(w.note), at: w.created_at })),
       ...(p.subtitle ? [{ kind: 'profile', text: p.subtitle }] : []),

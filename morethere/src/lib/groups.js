@@ -10,8 +10,8 @@ const fold = s => ` ${String(s || '').toLowerCase().normalize('NFD').replace(/[Ì
 // words: stems in title, note or link; hosts: sites that only hold that kind.
 export const GROUPS = [
   { name: 'Hotel', one: 'hotel', many: 'hotel', words: [' hotel', ' relais', ' resort', ' b b ', ' bnb', ' bed and breakfast', ' agriturismo', ' locanda', ' albergo', ' alberghi', ' boutique hotel', ' suite', ' ostello', ' glamping'], hosts: ['booking.com', 'hotels.com', 'expedia.', 'trivago.', 'mrandmrssmith.com', 'designhotels.com', 'slh.com', 'relaischateaux.com'] },
-  { name: 'Case vacanza', one: 'casa vacanza', many: 'case vacanza', words: [' casa vacanz', ' case vacanz', ' villa in affitto', ' appartamento vacanz'], hosts: ['airbnb.', 'vrbo.com', 'plumguide.com'] },
-  { name: 'Ristoranti', one: 'ristorante', many: 'ristoranti', words: [' ristorant', ' trattoria', ' osteria', ' pizzeria', ' bistrot', ' bistro ', ' sushi', ' enoteca', ' braceria', ' stellato', ' michelin', ' tavola'], hosts: ['thefork.', 'tripadvisor.', 'gamberorosso.it', 'guide.michelin.com', 'opentable.'] },
+  { name: 'Case vacanza', one: 'casa vacanza', many: 'case vacanza', words: [' casa vacanz', ' case vacanz', ' villa in affitto', ' appartamento vacanz', ' appartament', ' apartment', ' intero alloggio', ' alloggio intero', ' bilocale', ' trilocale', ' monolocale', ' cucina privata', ' casa intera', ' intera casa', ' loft ', ' intero ', ' intera '], hosts: ['airbnb.', 'vrbo.com', 'plumguide.com'] },
+  { name: 'Ristoranti', one: 'ristorante', many: 'ristoranti', words: [' ristorant', ' trattoria', ' osteria', ' pizzeria', ' bistrot', ' bistro ', ' sushi', ' enoteca', ' braceria', ' stellato', ' michelin', ' tavola', ' menu ', ' prenota', ' un tavolo', ' tavolo per', ' degustazione'], hosts: ['thefork.', 'tripadvisor.', 'gamberorosso.it', 'guide.michelin.com', 'opentable.'] },
   { name: 'Bar e caffÃ¨', one: 'bar', many: 'bar', words: [' cocktail', ' caffetteria', ' pasticceria', ' gelateria', ' cocktail bar', ' wine bar', ' aperitiv', ' rooftop', ' speakeasy'] },
   { name: 'Ricette', one: 'ricetta', many: 'ricette', words: [' ricett', ' recipe', ' ingredienti', ' come preparare', ' come si fa', ' impasto', ' al forno'], hosts: ['giallozafferano.it', 'cucchiaio.it', 'cookist.', 'nytcooking', 'cooking.nytimes.com', 'allrecipes.com'] },
   { name: 'Musei e mostre', one: 'mostra', many: 'musei e mostre', words: [' museo', ' musei', ' mostra', ' mostre', ' galleria', ' esposizione', ' biennale', ' fondazione', ' pinacoteca'] },
@@ -27,20 +27,26 @@ export const GROUPS = [
 const hostOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
 const pathOf = u => { try { return decodeURIComponent(new URL(u).pathname); } catch { return ''; } };
 
-/** The group a discovery belongs to, or null. Hosts win over words. */
-export function groupOf(item) {
+// A site counts only as the link's own host (booking.com, www.booking.com, m.booking.com), never inside a path.
+const onHost = (host, h) => (h.endsWith('.') ? host.startsWith(h) || host.includes(`.${h}`) : host === h || host.endsWith(`.${h}`));
+
+/**
+ * Every group with its evidence: words in title, note and link path (1 each), the link's site (+2, a strong hint
+ * but not a verdict: a whole apartment on a hotel portal is a holiday home). Sorted, best first; ties by name.
+ */
+export function groupScores(item) {
   const host = item.url ? hostOf(item.url) : '';
-  if (host) {
-    const g = GROUPS.find(g => g.hosts?.some(h => host.includes(h)));
-    if (g) return g;
-  }
-  const t = fold(`${item.title} ${item.note || ''} ${host.replace(/\./g, ' ')} ${item.url ? pathOf(item.url) : ''}`);
-  let best = null; let score = 0;
-  for (const g of GROUPS) {
-    const s = g.words.filter(w => t.includes(w)).length;
-    if (s > score) { best = g; score = s; }
-  }
-  return best;
+  const t = fold(`${item.title} ${item.note || ''} ${item.url ? pathOf(item.url) : ''}`);
+  return GROUPS.map(g => { const words = g.words.filter(w => t.includes(w)); const site = !!host && !!g.hosts?.some(h => onHost(host, h)); return { g, score: words.length + (site ? 2 : 0), words, site }; })
+    .filter(x => x.score > 0).sort((a, b) => b.score - a.score || (a.g.name < b.g.name ? -1 : 1));
+}
+
+/** The group a discovery belongs to, or null when nothing fits or two groups are equally likely (it abstains). */
+export function groupOf(item) {
+  const [a, b] = groupScores(item);
+  if (!a) return null;
+  if (b && b.score === a.score) return null;
+  return a.g;
 }
 
 /** A name for a handful of discoveries picked together: the group most of them
@@ -64,9 +70,12 @@ export function nameFor(list, themeLabelOf = () => '') {
  * @returns {{ name, phrase, items }} or null
  */
 export function suggestGroup(items, { loose = i => !i.collection || i.collection === 'Idee', dismissed = [] } = {}) {
-  const by = new Map();
+  const by = new Map(); const seen = new Set();
+  const copyKey = i => (i.url ? String(i.url).replace(/[?#].*$/, '').replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/\/$/, '').toLowerCase() : '') || fold(i.title).trim();
   for (const i of items) {
     if (!loose(i)) continue;
+    // Copies (same link without tracking, or same title) count once.
+    const k = copyKey(i); const kt = 't:' + fold(i.title).trim(); if (seen.has(k) || seen.has(kt)) continue; seen.add(k); seen.add(kt);
     const g = groupOf(i);
     if (!g || dismissed.includes(g.name)) continue;
     if (!by.has(g.name)) by.set(g.name, { g, items: [] });
