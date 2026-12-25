@@ -49,3 +49,23 @@ test('S07 numeri in evidenza e ritmo a parole', () => {
   assert.equal(paceLabel(Array(12).fill({ count: 0 })), 'Nessuna scoperta nelle ultime settimane');
   assert.equal(paceLabel([{ count: 3 }, ...Array(11).fill({ count: 0 })]), 'una ogni 28 giorni in media');
 });
+test('S08 curva della memoria: il totale cresce settimana dopo settimana, partendo da quelle più vecchie', async () => {
+  const { growth, countByWeek } = await import('../../src/lib/stats.js');
+  const g = growth([{ created: at(200) }, { created: at(8) }, { created: at(0) }, { created: at(1) }], { now: NOW });
+  assert.deepEqual(g.slice(-3).map(w => w.count), [1, 2, 4]);
+  assert.equal(g[0].count, 1, 'the old one is already counted');
+  assert.equal(countByWeek([new Date(NOW).toISOString(), at(1), at(100)], { now: NOW }).at(-1).count, 2);
+});
+test('S09 le tue fonti: social, giornali col loro nome, altri siti dal dominio, foto e idee; il resto in «Altri»', async () => {
+  const { siteOf, topSources } = await import('../../src/lib/stats.js');
+  assert.equal(siteOf({ url: 'https://www.instagram.com/p/abc' }), 'Instagram');
+  assert.equal(siteOf({ url: 'https://www.corriere.it/cronache/x.html' }), 'Corriere della Sera');
+  assert.equal(siteOf({ url: 'https://ricette.giallozafferano.it/Tiramisu.html' }), 'Giallozafferano');
+  assert.equal(siteOf({ url: 'https://www.bbc.co.uk/news/1' }), 'BBC');
+  assert.equal(siteOf({ url: 'https://shop.example.co.uk/x' }), 'Example');
+  assert.equal(siteOf({ image_path: 'a.jpg' }), 'Foto');
+  assert.equal(siteOf({ title: 'idea' }), 'Idee');
+  const items = [...Array(5)].map(() => ({ url: 'https://instagram.com/p/1' })).concat([{ url: 'https://a.it' }, { url: 'https://b.it' }, { url: 'https://c.it' }, { url: 'https://d.it' }, { url: 'https://e.it' }, { url: 'https://f.it' }]);
+  const t = topSources(items);
+  assert.equal(t.length, 6); assert.deepEqual([t[0].label, t[0].count], ['Instagram', 5]); assert.deepEqual([t[5].label, t[5].count], ['Altri 2 siti', 2]);
+});

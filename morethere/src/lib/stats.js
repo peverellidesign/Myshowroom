@@ -3,6 +3,7 @@
 
 import { fold } from './text.js';
 import { CITIES } from './worldCities.js';
+import { sourceOf } from './interests.js';
 
 const DAY = 864e5;
 const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -20,6 +21,19 @@ export function savesByWeek(items, { now = Date.now(), n = 12 } = {}) {
     if (slot) slot.count += 1;
   }
   return weeks;
+}
+
+/** Any timestamps per week, the last `n` weeks (oldest first). */
+export function countByWeek(times, { now = Date.now(), n = 12 } = {}) {
+  return savesByWeek((times || []).map(t => ({ created: typeof t === 'number' ? t : Date.parse(t) || 0 })), { now, n });
+}
+
+/** Running total per week: how many discoveries you had at the end of each of the last `n` weeks. */
+export function growth(items, { now = Date.now(), n = 12 } = {}) {
+  const weeks = savesByWeek(items, { now, n });
+  const first = weeks[0]?.start ?? now;
+  let total = (items || []).filter(i => { const t = createdOf(i); return t && t < first; }).length;
+  return weeks.map(w => ({ ...w, count: (total += w.count) }));
 }
 
 /** Saves per weekday, Monday first. */
@@ -114,4 +128,32 @@ export function paceLabel(weeks) {
   if (perWeek >= 1) return `${Math.round(perWeek)} a settimana in media`;
   const days = Math.round(7 / perWeek);
   return days <= 31 ? `una ogni ${days} giorni in media` : 'qualcuna ogni tanto';
+}
+
+// Sites by their usual names; any other site by its domain («giallozafferano.it» → «Giallozafferano»).
+const SITE_NAMES = { 'corriere.it': 'Corriere della Sera', 'repubblica.it': 'la Repubblica', 'ilsole24ore.com': 'Il Sole 24 Ore', 'lastampa.it': 'La Stampa', 'ilpost.it': 'Il Post',
+  'gazzetta.it': 'La Gazzetta dello Sport', 'ansa.it': 'ANSA', 'ilfattoquotidiano.it': 'Il Fatto Quotidiano', 'open.online': 'Open', 'wired.it': 'Wired', 'vogue.it': 'Vogue', 'medium.com': 'Medium',
+  'nytimes.com': 'The New York Times', 'theguardian.com': 'The Guardian', 'bbc.com': 'BBC', 'bbc.co.uk': 'BBC', 'amazon.it': 'Amazon', 'amazon.com': 'Amazon', 'google.com': 'Google', 'maps.app.goo.gl': 'Google Maps',
+  'spotify.com': 'Spotify', 'open.spotify.com': 'Spotify', 'airbnb.it': 'Airbnb', 'airbnb.com': 'Airbnb', 'booking.com': 'Booking', 'tripadvisor.it': 'Tripadvisor', 'wikipedia.org': 'Wikipedia', 'reddit.com': 'Reddit' };
+export function siteOf(item) {
+  const social = sourceOf(item);
+  if (social) return social.label === 'Note' ? 'Idee' : social.label;
+  let host = '';
+  try { host = new URL(item.url).hostname.toLowerCase().replace(/^(www|m|amp|edition)\./, ''); } catch { return ''; }
+  if (SITE_NAMES[host]) return SITE_NAMES[host];
+  const base = host.split('.').slice(-2).join('.');
+  if (SITE_NAMES[base]) return SITE_NAMES[base];
+  if (/(^|\.)wikipedia\.org$/.test(host)) return 'Wikipedia';
+  const name = (host.split('.').length > 2 && /^(co|com|org|gov|ac)$/.test(host.split('.').at(-2)) ? host.split('.').at(-3) : host.split('.').at(-2)) || host;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Where your discoveries come from: the sites, social networks, your photos and ideas, top `max` and the rest as «Altri». */
+export function topSources(items, max = 6) {
+  const m = new Map();
+  for (const i of items || []) { const s = siteOf(i); if (s) m.set(s, (m.get(s) || 0) + 1); }
+  const all = [...m].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'it'));
+  if (all.length <= max) return all;
+  const rest = all.slice(max - 1).reduce((s, x) => s + x.count, 0);
+  return [...all.slice(0, max - 1), { label: `Altri ${all.length - max + 1} siti`, count: rest, other: true }];
 }

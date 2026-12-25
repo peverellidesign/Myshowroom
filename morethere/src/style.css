@@ -5308,3 +5308,28 @@ html body .detailPage .updRow .relatedThumb{color:var(--accent,#2b4c9b);backgrou
 .chatsPage .chatPane.friends .chatList .chatRow.unread::before,.chatsPage .chatPane.friends .chatList .chatRow.unread+.chatRow::before{background:transparent!important}
 .chatsPage .chatPane.friends .chatList .rowRibbon{left:4px!important;top:20px;bottom:20px;width:3px}
 @media (hover:hover){.chatsPage .chatPane.friends .chatList .chatRow:hover{background:#f7f8fb!important}}
+/* Dashboard curves: one blue line on soft light, recessive grid, a crosshair that follows the finger. */
+.dbRange{display:flex;gap:4px;padding:4px;background:#f2f3f5;border-radius:14px;align-self:start}
+.dbRange button{flex:1;border:0;background:none;font:inherit;font-size:13.5px;font-weight:500;color:#6e6e73;padding:8px 10px;border-radius:10px;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s}
+.dbRange button.on{background:#fff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dbCurve{position:relative;padding-top:44px;margin:0 -4px}
+.dbCurve svg{display:block;touch-action:pan-y;cursor:crosshair;outline:0;-webkit-tap-highlight-color:transparent;overflow:visible}
+.dbCurve svg:focus-visible{outline:2px solid #2b4c9b;outline-offset:4px;border-radius:8px}
+.dbCurveTip{position:absolute;top:0;width:max-content;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;background:#1d1d1f;color:#fff;border-radius:12px;padding:6px 11px;white-space:nowrap;pointer-events:none;transition:left .12s ease-out;z-index:1}
+.dbCurveTip b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.dbCurveTip small{font-size:11px;color:rgba(255,255,255,.7)}
+.dbCurveTip::after{content:"";position:absolute;bottom:-5px;left:50%;width:10px;height:10px;background:#1d1d1f;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+.dbGrid{stroke:#eef0f3;stroke-width:1;stroke-dasharray:2 4}
+.dbBase{stroke:#e3e5ea;stroke-width:1}
+.dbYl{font-size:10.5px;fill:#8e8e93;text-anchor:end;font-variant-numeric:tabular-nums}
+.dbXl{font-size:10.5px;fill:#8e8e93}
+.dbLine{fill:none;stroke:#2b4c9b;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:dbDraw 1.1s cubic-bezier(.3,.7,.2,1) forwards}
+.dbArea{opacity:0;animation:dbFade .9s .35s ease-out forwards}
+.dbCross{stroke:#2b4c9b;stroke-width:1;stroke-dasharray:3 3;opacity:.45;transition:x1 .12s,x2 .12s}
+.dbHalo{fill:#2b4c9b;opacity:.14;transition:cx .12s,cy .12s}
+.dbDot{fill:#fff;stroke:#2b4c9b;stroke-width:2.5;transition:cx .12s,cy .12s}
+@keyframes dbDraw{to{stroke-dashoffset:0}}
+@keyframes dbFade{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dbLine{animation:none;stroke-dashoffset:0}.dbArea{animation:none;opacity:1}.dbCurveTip,.dbHalo,.dbDot,.dbCross{transition:none}}
+.dbBars button{grid-template-columns:minmax(0,44%) 1fr auto}
+.dbBarTrack{min-width:60px}
