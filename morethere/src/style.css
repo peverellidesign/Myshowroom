@@ -5199,3 +5199,23 @@ html body .occGroup .memberStack>*:first-child{margin-left:0}
 html body .occGroup .occWhen{background:none!important;padding:0!important;border-radius:0!important}
 html body .occGroup .memberStack>*{box-shadow:0 0 0 2px #fff!important;border:0!important}
 html body .memberStack>.mav{box-shadow:0 0 0 2px #fff!important;border:0!important}
+
+/* ---- Detail: «Cosa ne pensi?» and «Collegati» as the same white cards as «Sposta e condividi» ---- */
+html body .detailPage .reactBar{background:#fff!important;box-shadow:0 0 0 1px #ececef,0 10px 24px -22px rgba(0,0,0,.3)!important;border-radius:20px!important;padding:14px 12px 14px!important;margin:22px 0 14px!important}
+html body .detailPage .reactBar::before{content:"Cosa ne pensi?"!important;margin:0 4px 10px!important;font-size:15.5px!important;font-weight:600!important;color:#1d1d1f!important}
+html body .detailPage .sticker .stkE{background:#f5f5f7!important;box-shadow:none!important}
+html body .detailPage .sticker:hover .stkE{background:#ececef!important}
+html body .detailPage .sticker.on .stkE{background:var(--accent-soft,#ecf0f8)!important;box-shadow:0 0 0 2px var(--accent,#2b4c9b)!important}
+html body .detailPage .sticker .stkL{color:#8e8e93!important}
+html body .detailPage .sticker.on .stkL{color:var(--accent,#2b4c9b)!important}
+
+html body .detailPage .related{margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:20px;background:#fff;box-shadow:0 0 0 1px #ececef,0 10px 24px -22px rgba(0,0,0,.3);overflow:hidden}
+html body .detailPage .relatedHead{display:flex;align-items:center;gap:8px;margin:0!important;padding:14px 16px 6px;font-size:15.5px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:#1d1d1f!important}
+html body .detailPage .relatedHead::after{content:"Le tue scoperte sullo stesso tema";margin-left:auto;font-size:12px;font-weight:500;color:#8e8e93}
+html body .detailPage .relatedRow{position:relative;padding:10px 16px!important;gap:12px!important}
+html body .detailPage .relatedRow+.relatedRow::before{content:"";position:absolute;top:0;left:72px;right:0;height:1px;background:#ececef}
+html body .detailPage .relatedRow:active{background:#f5f5f7}
+html body .detailPage .relatedThumb{width:44px!important;height:44px!important;border-radius:11px!important;background:#f2f2f4!important}
+html body .detailPage .relatedText strong{font-size:15px!important;color:#1d1d1f}
+html body .detailPage .relatedText small{font-size:12.5px!important;color:#8e8e93!important}
+html body .detailPage .relatedRow>svg:last-child{color:#c7c7cc!important;width:17px;height:17px}
