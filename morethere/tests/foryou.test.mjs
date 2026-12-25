@@ -4,7 +4,8 @@ import { topicsOf, subjectsOf } from '../src/lib/foryou.js';
 import { parseNewsRss, gemCards, gemScore } from '../preview.mjs';
 
 const now = Date.UTC(2026, 11, 25);
-const it = (title, note = '', daysAgo = 1) => ({ title, note, created: now - daysAgo * 86400000 });
+// Saved links (only public material counts for «Per te»: a link's title and its «In breve» lines).
+let seq = 0; const it = (title, note = '', daysAgo = 1) => ({ title, note, url: `https://example.org/${++seq}`, created: now - daysAgo * 86400000 });
 
 test('the subjects you keep saving come first, generic words never', () => {
   const items = [

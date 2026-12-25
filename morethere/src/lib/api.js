@@ -2,6 +2,8 @@
 // database decides what that user may read or change (see supabase/migrations).
 
 import { supabase } from './supabase.js';
+// Map candidates per city, kept for an hour on the phone: switching between your taste and a friend's needs no new request.
+const poolCache = new Map(); const poolInflight = new Map();
 
 const ERRORS = {
   profile_not_found: 'Nessuna persona con questo nome utente.',
@@ -589,11 +591,20 @@ export function createRemoteApi(user) {
     async saveWorldDecision(worldId, { id = null, question, outcome = null, decided = false }) { return must(await supabase.rpc('save_world_decision', { p_world: worldId, p_id: id, p_question: question, p_outcome: outcome, p_decided: !!decided })); },
     async deleteWorldDecision(id) { return must(await supabase.rpc('delete_world_decision', { p_id: id })); },
     // Scelti per te: places like the ones you save, in the city you're going to.
-    async suggestPlaces(city, kinds, cues = []) {
-      const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}&kinds=${encodeURIComponent(kinds.join(','))}&cues=${encodeURIComponent(cues.join(','))}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
-      if (!res.ok) throw new Error('suggest_unavailable');
-      return (await res.json()).places || [];
+    async suggestPlaces(city) {
+      // Only the city leaves the phone; the candidates come back the same for everyone and are chosen here (src/lib/places.js).
+      const key = String(city || '').trim().toLowerCase();
+      const hit = poolCache.get(key); if (hit && hit.at > Date.now() - 3600e3) return hit.places;
+      if (poolInflight.has(key)) return poolInflight.get(key);
+      const run = (async () => {
+        const { data } = await supabase.auth.getSession();
+        const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+        if (!res.ok) throw new Error('suggest_unavailable');
+        const places = (await res.json()).places || [];
+        if (poolCache.size > 30) poolCache.clear();
+        poolCache.set(key, { at: Date.now(), places }); return places;
+      })().finally(() => poolInflight.delete(key));
+      poolInflight.set(key, run); return run;
     },
     // @ in chat: real places for what you typed.
     async searchPlaces(q) {

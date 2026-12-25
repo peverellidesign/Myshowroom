@@ -13,12 +13,13 @@ import {
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
-import { topicsOf } from './lib/foryou.js';
+import { topicsOf, visibleCards, latestOnly } from './lib/foryou.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { suggestGroup, nameFor, groupOf } from './lib/groups.js';
+import { CUES, tasteOf, pickPlaces } from './lib/places.js';
 import { interestReason, themesOf, sourceOf, themeLabel, THEMES } from './lib/interests.js';
 import { giftIdeas as engineIdeas, facetsOf } from './lib/gifts.js';
 import { watermark } from './lib/watermark.js';
@@ -94,48 +95,7 @@ const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); ret
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 // A date or a time in a message ("domani", "alle otto", "venerdì", "12/3"): an appointment to remember.
 const mapsUrl = pl => MAPS + encodeURIComponent([pl.name, pl.address].filter(Boolean).join(', '));
-// What you like, from the words in your own discoveries (no AI): each kind and the words that say it.
-const TASTE = {
-  restaurant: ['ristorante', 'trattoria', 'osteria', 'cucina', 'cena', 'pranzo', 'pizza', 'pizzeria', 'sushi', 'ramen', 'pasta', 'menu', 'chef', 'bistrot', 'restaurant', 'tavola', 'street food'],
-  cafe: ['caffe', 'caffetteria', 'colazione', 'brunch', 'cappuccino', 'coffee', 'cafe', 'specialty'],
-  bar: ['bar', 'cocktail', 'aperitivo', 'aperitivi', 'spritz', 'vino', 'vini', 'enoteca', 'wine', 'birra', 'pub', 'rooftop'],
-  sweets: ['gelato', 'gelateria', 'pasticceria', 'dolce', 'dolci', 'torta', 'cioccolato', 'brioche', 'cornetto', 'bakery', 'forno'],
-  museum: ['museo', 'mostra', 'arte', 'galleria', 'esposizione', 'museum', 'gallery', 'fondazione'],
-  view: ['vista', 'panorama', 'panoramico', 'tramonto', 'belvedere', 'terrazza', 'alba', 'view'],
-  nature: ['parco', 'giardino', 'lago', 'passeggiata', 'natura', 'bosco', 'sentiero', 'spiaggia', 'mare', 'trekking', 'park', 'garden'],
-  books: ['libro', 'libri', 'libreria', 'bookshop', 'lettura'],
-  market: ['mercato', 'mercatino', 'market', 'bazar', 'bazaar'],
-  sights: ['chiesa', 'duomo', 'basilica', 'castello', 'villa', 'palazzo', 'moschea', 'monumento', 'rovine', 'tempio', 'storia', 'storico'],
-  design: ['design', 'arredo', 'vintage', 'artigiano', 'artigianato', 'negozio', 'concept store', 'ceramica'],
-  hotel: ['hotel', 'albergo', 'dormire', 'b&b', 'resort'],
-};
 const TASTE_WHY = { restaurant: 'i ristoranti', cafe: 'i caffè', bar: 'i bar e i cocktail', sweets: 'i dolci', museum: "i musei e l'arte", view: 'i panorami', nature: 'i parchi e la natura', books: 'le librerie', market: 'i mercati', sights: 'i luoghi storici', design: 'il design', hotel: 'gli hotel' };
-// Narrower tastes inside a kind (the server knows how to find them on the map), and how to say them.
-const CUES = {
-  sushi: [['sushi', 'giapponese', 'japanese', 'omakase'], 'il sushi'], ramen: [['ramen', 'udon', 'noodle', 'noodles'], 'il ramen'],
-  pizza: [['pizza', 'pizzeria', 'napoletana'], 'la pizza'], pasta: [['pasta', 'trattoria', 'osteria', 'carbonara'], 'la cucina di casa'],
-  burger: [['burger', 'hamburger'], 'i burger'], seafood: [['pesce', 'crudo', 'ostriche', 'seafood', 'frutti di mare'], 'il pesce'],
-  vegan: [['vegano', 'vegana', 'vegan', 'plant based'], 'la cucina vegana'], vegetarian: [['vegetariano', 'vegetariana', 'vegetarian', 'veggie'], 'la cucina vegetariana'],
-  coffee: [['specialty', 'specialty coffee', 'torrefazione', 'roastery', 'flat white', 'pour over'], 'il caffè fatto bene'], brunch: [['brunch', 'colazione', 'breakfast', 'pancake'], 'il brunch'],
-  wine: [['vino', 'vini', 'enoteca', 'wine', 'natural wine', 'calice'], 'il vino'], cocktail: [['cocktail', 'mixology', 'speakeasy', 'negroni', 'martini'], 'i cocktail'],
-  beer: [['birra', 'birre', 'craft', 'birrificio', 'brewery'], 'la birra artigianale'], icecream: [['gelato', 'gelateria'], 'il gelato'],
-  rooftop: [['rooftop', 'terrazza', 'terrazzo'], 'i rooftop'], art: [['arte', 'galleria', 'contemporanea', 'mostra'], "l'arte"],
-  history: [['storia', 'storico', 'antico', 'rovine', 'medievale'], 'la storia'], vintage: [['vintage', 'usato', 'second hand', 'mercatino'], 'il vintage'],
-};
-// What you love, from the words in your own discoveries (recent ones count more, those you tried and liked a bit more still):
-// the kinds in order, the narrower tastes, and one of your own discoveries as the example for each.
-const tasteOf = list => {
-  const score = {}; const example = {}; const cue = {}; const cueEx = {};
-  (list || []).forEach((i, n) => {
-    const t = ` ${fold([i.title, i.note, i.collection, i.category].join(' ')).replace(/[^a-z0-9&]+/g, ' ')} `;
-    const w = (1 + Math.max(0, 1 - n / 60)) * (i.done_at ? 1.3 : 1);
-    Object.entries(TASTE).forEach(([k, words]) => { if (words.some(x => t.includes(` ${x} `))) { score[k] = (score[k] || 0) + w; if (!example[k]) example[k] = i.title; } });
-    Object.entries(CUES).forEach(([c, [words]]) => { if (words.some(x => t.includes(` ${x} `))) { cue[c] = (cue[c] || 0) + w; if (!cueEx[c]) cueEx[c] = i.title; } });
-  });
-  const kinds = Object.keys(score).sort((a, b) => score[b] - score[a]).slice(0, 4);
-  const cues = Object.keys(cue).sort((a, b) => cue[b] - cue[a]).slice(0, 5);
-  return { kinds: kinds.length ? kinds : ['restaurant', 'cafe', 'sights'], example, cues, cueEx, known: kinds.length > 0 };
-};
 // Why a place was chosen, in plain words: «Ami il sushi, come «Sushi B»» or «Ti piacciono i panorami».
 const whyOf = (pl, taste, who) => { const subj = who ? `${who} ama` : 'Ami'; const subj2 = who ? `A ${who} piacciono` : 'Ti piacciono';
   if (pl.cue && CUES[pl.cue]) return `${subj} ${CUES[pl.cue][1]}${taste.cueEx[pl.cue] ? `, come «${taste.cueEx[pl.cue]}»` : ''}`;
@@ -1895,22 +1855,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Older ones first — the joy is finding again what you had forgotten.
   const agoLong = ts => { const d = Math.max(0, Math.floor((Date.now() - ts) / 86400000)); return d < 1 ? 'oggi' : d === 1 ? 'ieri' : d < 14 ? `${d} giorni fa` : d < 60 ? `${Math.round(d / 7)} settimane fa` : d < 365 ? `${Math.round(d / 30)} mesi fa` : `${Math.round(d / 365) === 1 ? 'un anno' : `${Math.round(d / 365)} anni`} fa`; };
   // «Per te»: what the web offers around the subjects you save most (Wikipedia, news), refreshed daily.
-  const fyTopics = useMemo(() => topicsOf(items), [items]);
+  // Friends' names never become a subject that leaves the phone.
+  const fyFriendNames = accepted.map(c => c.other?.display_name).filter(Boolean).join('|');
+  const fyTopics = useMemo(() => topicsOf(items, { exclude: fyFriendNames.split('|') }), [items, fyFriendNames]);
+  const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
   const fyWhere = whereOf(api.me);
   const fyCity = fyWhere ? String(fyWhere.place || '').split(',')[0].trim() : '';
   const fyKey = [fyTopics.map(t => t.topic).join('|'), fyCity].join('@');
   useEffect(() => {
     if (fyKey === '@' || !api.forYou) return undefined;
-    const day = new Date().toISOString().slice(0, 10);
-    try { const c = JSON.parse(localStorage.getItem('mt.foryou') || 'null'); if (c && c.key === fyKey && c.day === day && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
-    let alive = true;
-    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem('mt.foryou', JSON.stringify({ key: fyKey, day, cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    // The phone keeps the last answer for 2 hours (old news drop out at display time anyway, see visibleCards).
+    try { const c = JSON.parse(localStorage.getItem('mt.foryou') || 'null'); if (c && c.key === fyKey && Date.now() - (c.at || 0) < 2 * 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
+    let alive = true; const current = fyLatest.current();
+    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem('mt.foryou', JSON.stringify({ key: fyKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
-  const savedTitles = useMemo(() => items.map(i => fold(i.title || '')).join('\n'), [items]);
-  const fyList = forYou.filter(c => c.kind !== 'wiki' && !savedUrls.has(c.url) && !fyGone.includes(c.url) && !(c.kind === 'wiki' && savedTitles.includes(fold(c.title.replace(/\s*\(.*\)$/, '')))));
+  const fyList = visibleCards(forYou, { gone: fyGone, saved: [...savedUrls] });
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
   const fyCount = c => fyTopics.find(t => t.topic === c.topic)?.n || 0;
   const rediscover = (() => {
@@ -1984,7 +1946,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const openStory = x => {
     const { list, share } = storyFor(x.id, x.place);
     const city = x.place;
-    const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city, taste.kinds, taste.cues) : Promise.resolve([])).catch(() => []).then(found => setStory(st => {
+    const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city) : Promise.resolve([])).catch(() => []).then(pool => pickPlaces(pool, taste)).then(found => setStory(st => {
       if (!st || st.city !== city || st.me !== !who) return st;
       const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
       const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));

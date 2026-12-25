@@ -9,6 +9,7 @@
 //   * 5 s timeout, 1.5 MB read limit, HTML only;
 //   * per-user rate limit; results cached for an hour.
 
+import { composeCards } from './src/lib/foryou.js';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import http from 'node:http';
@@ -500,62 +501,74 @@ const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interp
 const suggestCache = new Map();
 const suggestHits = new Map();
 const distM = (a, b) => { const R = 6371000, t = Math.PI / 180; const x = (b.lon - a.lon) * t * Math.cos((a.lat + b.lat) / 2 * t), y = (b.lat - a.lat) * t; return Math.hypot(x, y) * R; };
-// How good a place looks from its own data: known (Wikidata, Wikipedia), cared for (site, hours, photo), close to the centre;
-// a chain counts less, a match with what you love counts more.
-const rankOf = (tags, d, radius, cues = []) => (tags.wikidata ? 3 : 0) + (tags.wikipedia ? 1 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.4 : 0) + (tags.image || tags.wikimedia_commons ? 0.4 : 0) + (tags.description ? 0.2 : 0)
-  + (tags.brand || tags['brand:wikidata'] ? -3 : 0) + 1.2 * Math.max(0, 1 - d / radius) + cues.reduce((a, c) => a + (SUGGEST_CUES[c]?.(tags) ? 2.5 : 0), 0);
-const cueOf = (tags, cues) => cues.find(c => SUGGEST_CUES[c]?.(tags)) || null;
+// How good a place looks from its own public data, for everyone alike: cared for (site, hours, photo), close to the
+// centre; a chain counts less. Being on Wikidata/Wikipedia helps a little, no longer enough to beat a place that fits
+// what you love (that part is scored on the phone, src/lib/places.js).
+export const baseRank = (tags, d, radius) => (tags.wikidata ? 1.5 : 0) + (tags.wikipedia ? 0.5 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.2 : 0) + (tags.image || tags.wikimedia_commons ? 0.3 : 0) + (tags.description ? 0.2 : 0)
+  + (tags.brand || tags['brand:wikidata'] ? -3 : 0) + 1.2 * Math.max(0, 1 - d / radius);
+export const cuesOf = tags => Object.keys(SUGGEST_CUES).filter(c => SUGGEST_CUES[c](tags));
 const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
-async function overpassFor(center, kinds, radius, cues = []) {
+export const POOL_PER_KIND = 6; // best by public data
+export const POOL_PER_CUE = 2; // plus the best few for each narrower taste, so rare tastes are covered
+export const POOL_MAX_PER_KIND = 10;
+export const SUGGEST_RADIUS = 6000;
+async function overpassFor(center, kinds, radius) {
   const parts = kinds.map((k, i) => `(${SUGGEST_KINDS[k].osm.map(f => `nwr${f}["name"](around:${radius},${center.lat},${center.lon});`).join('')})->.k${i};.k${i} out center tags 120;`).join('');
-  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:20];${parts}`), signal: AbortSignal.timeout(22000) });
+  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:25];${parts}`), signal: AbortSignal.timeout(26000) });
   if (!res.ok) throw new Error('overpass');
   const els = (await res.json()).elements || [];
   const kindOf = t => kinds.find(k => SUGGEST_KINDS[k].osm.some(f => { const m = f.match(/^\[(\w+)(=|~)"?([^"\]]+)"?\]$/); return m && t[m[1]] && (m[2] === '=' ? t[m[1]] === m[3] : new RegExp(m[3]).test(t[m[1]])); }));
   return els.map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; const kind = kindOf(t); if (!kind || !t.name || lat == null) return null;
     if (closedTag(t)) return null;
-    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, cue: cueOf(t, cues), score: rankOf(t, distM(center, { lat, lon }), radius, cues) }; }).filter(Boolean);
+    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, cues: cuesOf(t), base: +baseRank(t, distM(center, { lat, lon }), radius).toFixed(2) }; }).filter(Boolean);
 }
 async function nominatimFor(city, kinds) {
   const out = [];
-  for (const k of kinds.slice(0, 3)) {
+  for (const k of kinds) {
     const wait = lastGeocode + 1100 - Date.now();
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     lastGeocode = Date.now();
-    const q = `?format=jsonv2&limit=12&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
+    const q = `?format=jsonv2&limit=8&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
     const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) continue;
-    for (const h of await res.json()) { const t = h.extratags || {}; const a = h.address || {}; const name = String(h.name || '').trim(); if (!name) continue;
-      out.push({ name: name.slice(0, 80), kind: k, address: [[a.road, a.house_number].filter(Boolean).join(' '), a.suburb].filter(Boolean).join(', ').slice(0, 120), lat: Number(h.lat), lon: Number(h.lon), score: (t.wikidata ? 3 : 0) + (t.website ? 1 : 0) + Number(h.importance || 0) }); }
+    for (const h of await res.json()) { const t = h.extratags || {}; const a = h.address || {}; const name = String(h.name || '').trim(); if (!name || closedTag(t)) continue;
+      out.push({ name: name.slice(0, 80), kind: k, address: [[a.road, a.house_number].filter(Boolean).join(' '), a.suburb].filter(Boolean).join(', ').slice(0, 120), lat: Number(h.lat), lon: Number(h.lon), cues: cuesOf(t), base: (t.wikidata ? 1.5 : 0) + (t.website ? 1 : 0) }); }
   }
   return out;
 }
-export async function suggestPlaces(city, kinds, cues = []) {
-  const key = `${city.trim().toLowerCase()}|${kinds.join(',')}|${cues.join(',')}`;
+/**
+ * A limited, varied set of public candidates for a city, the same for everyone: per kind the best few by public
+ * data plus the best two for each narrower taste. Duplicates (same name within 90 m) and places outside the
+ * radius, also from the fallback geocoder, are dropped. The phone personalises from here.
+ */
+export function composePool(found, center, { perKind = POOL_PER_KIND, perCue = POOL_PER_CUE, maxPerKind = POOL_MAX_PER_KIND, radius = SUGGEST_RADIUS } = {}) {
+  const inside = found.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && (!center || distM(center, p) <= radius));
+  const uniq = [];
+  for (const p of inside.sort((a, b) => b.base - a.base || (a.name < b.name ? -1 : 1))) if (!uniq.some(q => q.name.toLowerCase() === p.name.toLowerCase() && distM(q, p) < 90)) uniq.push(p);
+  const out = [];
+  for (const k of Object.keys(SUGGEST_KINDS)) {
+    const list = uniq.filter(p => p.kind === k); const take = list.slice(0, perKind);
+    for (const c of Object.keys(SUGGEST_CUES)) list.filter(p => p.cues.includes(c) && !take.includes(p)).slice(0, perCue).forEach(p => take.length < maxPerKind && take.push(p));
+    out.push(...take);
+  }
+  return out;
+}
+export async function cityCandidates(city) {
+  const key = city.trim().toLowerCase();
   const hit = suggestCache.get(key);
   if (hit && hit.at > Date.now() - 86_400_000) return hit.places;
   const center = await coordsOf(city);
   if (!center) return [];
+  const kinds = Object.keys(SUGGEST_KINDS);
   let found = [];
-  try { found = await overpassFor(center, kinds, 6000, cues); } catch { found = []; }
-  if (found.length < 4) { try { found = found.concat(await nominatimFor(city, kinds)); } catch { /* keep what we have */ } }
-  // Kinds come in order of how much you love them: the first gets more places (4, 3, 2, 1 of 9),
-  // each list takes its best first, and two picks are never next door to each other.
-  const share = [4, 3, 2, 1].slice(0, kinds.length); const sum = share.reduce((a, b) => a + b, 0);
-  const quota = share.map(w => Math.max(1, Math.round((9 * w) / sum)));
-  const byKind = kinds.map(k => found.filter(p => p.kind === k).sort((a, b) => b.score - a.score));
-  const picked = []; const seen = new Set();
-  const take = (list, k) => { while (list.length) { const p = list.shift(); const n = p.name.toLowerCase(); if (seen.has(n)) continue; if (picked.some(q => distM(q, p) < 90)) continue; seen.add(n); picked.push({ ...p, slot: k }); return true; } return false; };
-  for (let round = 0; picked.length < 9 && round < 9; round++) byKind.forEach((list, k) => { if (picked.length < 9 && picked.filter(p => p.slot === k).length < quota[k]) take(list, k); });
-  for (let k = 0; picked.length < 9 && k < byKind.length; k++) while (picked.length < 9 && take(byKind[k], k));
-  // Mixed for reading: one of each kind in turn, best first.
-  const order = []; const lanes = kinds.map((_, k) => picked.filter(p => p.slot === k));
-  while (order.length < picked.length) lanes.forEach(l => { if (l.length) order.push(l.shift()); });
-  const places = order.map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: p.lat, lon: p.lon, cue: p.cue || null }));
+  try { found = await overpassFor(center, kinds, SUGGEST_RADIUS); } catch { found = []; }
+  if (found.length < 4) { try { found = found.concat(await nominatimFor(city, ['restaurant', 'cafe', 'sights'])); } catch { /* keep what we have */ } }
+  const places = composePool(found, center).map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cues: p.cues, base: p.base }));
   if (suggestCache.size > 500) suggestCache.clear();
   suggestCache.set(key, { at: Date.now(), places });
   return places;
 }
+/** GET /api/suggest?city=… → { places, center? } Only the city is read: kinds or tastes sent by older apps are ignored. */
 export async function handleSuggest(req, res) {
   try {
     const userId = await userFromRequest(req);
@@ -563,12 +576,9 @@ export async function handleSuggest(req, res) {
     const now = Date.now();
     const list = (suggestHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); suggestHits.set(userId, list);
     if (list.length > 30) return json(res, 429, { error: 'rate_limited' });
-    const sp = new URL(req.url, 'http://x').searchParams;
-    const city = (sp.get('city') || '').trim();
-    const kinds = [...new Set((sp.get('kinds') || '').split(',').filter(k => SUGGEST_KINDS[k]))].slice(0, 4);
-    const cues = [...new Set((sp.get('cues') || '').split(',').filter(c => SUGGEST_CUES[c]))].slice(0, 5);
-    if (city.length < 2 || city.length > 80 || !kinds.length) return json(res, 400, { error: 'bad_query' });
-    return json(res, 200, { places: await suggestPlaces(city, kinds, cues) });
+    const city = (new URL(req.url, 'http://x').searchParams.get('city') || '').trim();
+    if (city.length < 2 || city.length > 80) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await cityCandidates(city) });
   } catch {
     return json(res, 502, { error: 'places_unavailable' });
   }
@@ -745,12 +755,8 @@ export async function handleForYou(req, res) {
     if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });
     if (forYouCache.size > 800) forYouCache.clear();
     const [places, ...lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), ...topics.map(newsToday)]);
-    // A place first when you are somewhere, then news, one subject after another.
-    const cards = []; const seen = new Set();
-    const push = c => { if (c && !seen.has(c.url)) { seen.add(c.url); cards.push(c); } };
-    push(places[0]);
-    for (let i = 0; i < 3; i++) { for (const l of lists) push(l[i]); push(places[i + 1]); }
-    return json(res, 200, { cards: cards.slice(0, 14) });
+    // A place first when you are somewhere, then news, one subject after another (src/lib/foryou.js).
+    return json(res, 200, { cards: composeCards(places, lists) });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }
