@@ -150,7 +150,7 @@ const FAMILIES = {
 };
 const FAMILY_OF = new Map(Object.entries(FAMILIES).flatMap(([f, ws]) => ws.map(w => [w, f])));
 // Headline words that open a title but are not part of a name («Processo Grillo jr», «Caso Regeni»).
-const HEADLINE_HEAD = new Set('processo caso sentenza inchiesta indagine omicidio morte intervista video foto mostra concerto nuovo nuova ecco ultime ultima esclusiva breaking guerra crisi elezioni addio festa lutto'.split(' '));
+const HEADLINE_HEAD = new Set('anno anni giorno giorni settimana mese mesi oggi ieri domani puntata episodio capitolo parte numero processo caso sentenza inchiesta indagine omicidio morte intervista video foto mostra concerto nuovo nuova ecco ultime ultima esclusiva breaking guerra crisi elezioni addio festa lutto'.split(' '));
 // «Fanpage.it on Instagram: "…"», «Il Post su TikTok: …»: the account is the messenger, the quote is the content.
 const SOCIAL_PREFIX = /^\s*[^:"“«]{1,60}?\s+(?:on|su|da)\s+(?:instagram|tiktok|facebook|youtube|x|twitter|threads|linkedin)\s*:?\s*/i;
 const contentOf = title => {
@@ -179,10 +179,26 @@ const otherBearer = (headline, topic, own) => {
 };
 const wordsOf = t => key(t).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean);
 
+// «Aggiornamenti» are for newspaper articles only: not posts, videos, podcasts, music, shops, places or encyclopedias.
+const NOT_NEWS = /(^|\.)(instagram|facebook|fb|tiktok|youtube|youtu|x|twitter|threads|pinterest|linkedin|reddit|tumblr|snapchat|vimeo|twitch|spotify|soundcloud|deezer|music\.apple|podcasts\.apple|podcasts\.google|audible|amazon|ebay|etsy|zalando|aliexpress|shein|ikea|booking|airbnb|tripadvisor|expedia|thefork|maps\.google|goo\.gl|wikipedia|wikimedia|github|gitlab|medium|substack|google|apple|netflix|primevideo|disneyplus|raiplay|mediasetinfinity|imdb|goodreads|behance|dribbble|etsy|vinted|subito|idealista|immobiliare|giallozafferano)\.[a-z.]+$/i;
+const NEWS_HOST = /(news|today|corriere|repubblica|lastampa|stampa|giornale|gazzetta|sole24ore|ilsole24ore|ansa|tgcom|fanpage|ilpost|rainews|skytg24|open\.online|ilfattoquotidiano|huffingtonpost|agi\.it|adnkronos|ilmessaggero|ilmattino|quotidiano|lanazione|ilrestodelcarlino|ilgiorno|leggo|avvenire|internazionale|espresso|panorama|wired|dagospia|money\.it|milanofinanza|tuttosport|corrieredellosport|bbc|nytimes|theguardian|reuters|cnn|washingtonpost|ft\.com|bloomberg|economist|lemonde|elpais|spiegel|apnews|politico|axios|theverge|techcrunch)/i;
+const MEDIA_PATH = /\/(reel|reels|p|video|videos|watch|shorts|podcast|podcasts|episode|episodes|episodio|puntata|track|album|playlist|product|prodotto|dp|shop|store|maps|place|hotel|ristorante|recipe|ricetta|ricette)(\/|$)/i;
+export function isNewsArticle(item) {
+  let u; try { u = new URL(String(item?.url || '')); } catch { return false; }
+  if (!/^https?:$/.test(u.protocol)) return false;
+  const host = u.hostname.replace(/^(www|m|amp|mobile)\./, '');
+  if (NOT_NEWS.test(host) || MEDIA_PATH.test(u.pathname)) return false;
+  if (/podcast|episodio|puntata/i.test(`${item?.category || ''} ${item?.collection || ''}`)) return false;
+  const segs = u.pathname.split('/').filter(Boolean);
+  const slug = segs.some(sg => sg.split(/[-_]+/).filter(w => /[a-z]{2}/i.test(w)).length >= 4);
+  const dated = /\/20\d\d[\/_-]?\d{1,2}|\/\d{1,2}_[a-z]+_\d{2}\//i.test(u.pathname);
+  return (NEWS_HOST.test(host) && (slug || dated || segs.length >= 2)) || ((slug || dated) && /\.s?html?$|\/$|[a-z0-9]$/i.test(u.pathname) && segs.length >= 2);
+}
+
 /** The story of a saved link: { topic, terms (stems of what it is about), families, query (up to 4 public words) }. */
 export function storyOf(item, { exclude = [] } = {}) {
   const none = { topic: '', terms: [], families: [], core: '', query: [], own: [] };
-  if (!item?.url || !/^https?:\/\//i.test(String(item.url))) return none;
+  if (!item?.url || !/^https?:\/\//i.test(String(item.url)) || !isNewsArticle(item)) return none;
   const title = contentOf(item.title);
   if (!title) return none;
   const banned = new Set(exclude.map(n => key(String(n || '').trim())).filter(Boolean));

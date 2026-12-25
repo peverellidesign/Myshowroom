@@ -11,7 +11,8 @@
 //      content.
 // Nothing leaves our server except the request to the page itself.
 
-import { pageHtml, htmlText, metaContent, decodeEntities, userFromRequest } from './preview.mjs';
+import { pageHtml, htmlText, metaContent, decodeEntities, userFromRequest, publicCoverage } from './preview.mjs';
+import { isBlockText, titleFromUrl } from './src/lib/text.js';
 
 // ---- 1. structured data -------------------------------------------------------
 const asArray = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
@@ -408,10 +409,33 @@ export async function handleDigest(req, res) {
     if (!/^https?:\/\//i.test(url) || url.length > 2048) return json(res, 400, { error: 'bad_url' });
     const interests = (Array.isArray(body.interests) ? body.interests : []).map(String).map(s => s.slice(0, 60)).slice(0, 30);
     const page = await pageHtml(url).catch(() => ({ html: '' }));
+    // An anti-bot wall instead of the article: only what is public (see publicDigest).
+    const wallTitle = (String(page.html || '').match(/<title[^>]*>([^<]*)/i) || [])[1] || '';
+    if (isBlockText(body.title) || isBlockText(wallTitle) || isBlockText(htmlText(page.html || '', 600))) {
+      const d = publicDigest({ title: isBlockText(body.title) ? '' : String(body.title || ''), url, cov: await publicCoverage(url).catch(() => null), interests });
+      return d ? json(res, 200, d) : json(res, 422, { error: 'no_digest' });
+    }
     const d = makeDigest({ html: page.html, title: String(body.title || '').slice(0, 300), description: String(body.description || '').slice(0, 3000), interests, url });
     return d ? json(res, 200, d) : json(res, 422, { error: 'no_digest' });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }
+}
+// «In breve» from public data only, for a page that will not let us read it: how other newsrooms titled the
+// same story (what each adds), then who published it and when. Never the wall's own text.
+export function publicDigest({ title = '', url = '', cov = null, interests = [] }) {
+  const headline = cov?.headline || title || titleFromUrl(url);
+  if (!headline) return null;
+  const points = [];
+  for (const o of cov?.others || []) {
+    const t = compact(o.title);
+    if (!t || repeats(headline, t) || points.some(p => overlap(p, t) > 0.6)) continue;
+    points.push(`${t} (${o.source})`);
+  }
+  const when = cov?.at ? new Date(cov.at).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' }) : '';
+  const section = (() => { try { const s = new URL(url).pathname.split('/').filter(Boolean)[0] || ''; return /^[a-z]{4,20}$/i.test(s) && !/^(news|notizie|articolo|article|amp)$/i.test(s) ? s.toLowerCase() : ''; } catch { return ''; } })();
+  if (cov?.source || when) points.push(['Pubblicato', cov?.source ? `da ${cov.source}` : '', when ? `il ${when}` : '', section ? `(${section})` : ''].filter(Boolean).join(' '));
+  if (!points.length) return null;
+  return { points: points.slice(0, 4), why: whyItMatters({ kind: 'read', title: headline, points, interests, section }), base: WHY.read ?? WHY[''], kind: 'read', when: '', title: headline, public: true };
 }
 export function handleDigestStatus(_req, res) { json(res, 200, { enabled: true }); }

@@ -7,17 +7,17 @@ const NOW = Date.parse('2026-12-25T12:00:00Z');
 const h = n => NOW - n * 3600e3;
 
 test('U01 argomento: il nome proprio più completo del titolo di un link', () => {
-  assert.equal(updateTopicOf({ url: 'https://x.it/a', title: 'Rolex Daytona, il cronografo più amato' }), 'Rolex Daytona');
-  assert.equal(updateTopicOf({ url: 'https://x.it/a', title: 'La lampada di Gae Aulenti' }), 'Gae Aulenti');
-  assert.equal(updateTopicOf({ url: 'https://x.it/a', title: 'Weekend a New York' }), 'New York');
+  assert.equal(updateTopicOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Rolex Daytona, il cronografo più amato' }), 'Rolex Daytona');
+  assert.equal(updateTopicOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'La lampada di Gae Aulenti' }), 'Gae Aulenti');
+  assert.equal(updateTopicOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Weekend a New York' }), 'New York');
 });
 test('U02 niente argomento per note, foto e titoli senza nomi: nulla esce dal telefono', () => {
   assert.equal(updateTopicOf({ title: 'Rolex Daytona' }), '', 'a note without a link');
   assert.equal(updateTopicOf({ url: 'file:///x', title: 'Rolex Daytona' }), '');
-  assert.equal(updateTopicOf({ url: 'https://x.it/a', title: 'ricetta del risotto' }), '');
+  assert.equal(updateTopicOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'ricetta del risotto' }), '');
 });
 test('U03 il nome di un amico non diventa mai l’argomento', () => {
-  assert.equal(updateTopicOf({ url: 'https://x.it/a', title: 'Edoardo Rossi alla mostra di Gae Aulenti' }, { exclude: ['Edoardo Rossi'] }), 'Gae Aulenti');
+  assert.equal(updateTopicOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Edoardo Rossi alla mostra di Gae Aulenti' }, { exclude: ['Edoardo Rossi'] }), 'Gae Aulenti');
 });
 test('U04 solo notizie che nominano l’argomento, dalla più recente', () => {
   const r = pickUpdates([
@@ -53,7 +53,7 @@ import { storyOf } from '../../src/lib/foryou.js';
 const news = (title, hours, n) => ({ title, url: `https://n.it/${n}`, source: 'S', at: NOW - hours * 3600e3 });
 
 test('U08 «Le botteghe storiche di Como»: aggiornamenti sulle botteghe di Como, non su Como', () => {
-  const st = storyOf({ url: 'https://x.it/a', title: 'Le botteghe storiche di Como' });
+  const st = storyOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Le botteghe storiche di Como' });
   assert.equal(st.topic, 'Como');
   const r = pickUpdates([
     news('Como, chiude una delle botteghe storiche del centro', 3, 1),
@@ -65,8 +65,8 @@ test('U08 «Le botteghe storiche di Como»: aggiornamenti sulle botteghe di Como
   assert.deepEqual(r.map(c => c.url), ['https://n.it/1', 'https://n.it/5']);
   assert.deepEqual(st.query.slice(0, 2), ['botteghe', 'storiche']);
 });
-test('U09 Ciro Grillo (post Instagram): la storia del processo, non tutto ciò che nomina Grillo', () => {
-  const st = storyOf({ url: 'https://www.instagram.com/p/x/', title: 'Fanpage.it on Instagram: "Ciro Grillo e i suoi amici condannati in appello per violenza sessuale"' });
+test('U09 Ciro Grillo (frase citata da un post): la storia del processo, non tutto ciò che nomina Grillo', () => {
+  const st = storyOf({ url: 'https://www.fanpage.it/attualita/ciro-grillo-condannati-in-appello/', title: 'Fanpage.it on Instagram: "Ciro Grillo e i suoi amici condannati in appello per violenza sessuale"' });
   assert.equal(st.topic, 'Ciro Grillo', 'the account that posted it is not the subject');
   assert.ok(st.families.includes('giustizia'));
   const r = pickUpdates([
@@ -82,9 +82,9 @@ test('U10 un post senza contenuto («Corriere on TikTok») non ha argomento', ()
   assert.equal(storyOf({ url: 'https://www.tiktok.com/@x/video/1', title: 'Corriere della Sera on TikTok' }).topic, '');
 });
 test('U11 detto in altro modo: «Grillo jr» con due parole della storia, «attività storiche» per le botteghe storiche', () => {
-  const g = storyOf({ url: 'https://x.it/a', title: 'Ciro Grillo e gli amici condannati in appello' });
+  const g = storyOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Ciro Grillo e gli amici condannati in appello' });
   assert.deepEqual(pickUpdates([news('Processo d’appello a Grillo jr e tre amici', 1, 1), news('Beppe Grillo, nuovo post sul blog', 0.5, 2), news('Grillo, appello al governo', 0.2, 3)], g).map(c => c.url), ['https://n.it/1']);
-  const c = storyOf({ url: 'https://x.it/a', title: 'Le botteghe storiche di Como' });
+  const c = storyOf({ url: 'https://www.ilpost.it/2026/12/25/notizia-del-giorno-oggi/', title: 'Le botteghe storiche di Como' });
   assert.deepEqual(pickUpdates([news('Como, la Regione premia 32 attività storiche', 1, 1), news('Como, nuova attività in centro', 0.5, 2), news('Ville storiche sul lago di Como', 0.2, 3)], c).map(x => x.url), ['https://n.it/1']);
 });
 
@@ -98,7 +98,7 @@ test('U12 i richiami del sito («Segui La Zampa su Facebook (clicca qui)… news
   assert.equal(tidyPreview({ title: 'Jax, il cane eroe', description: promo }, 'https://www.lastampa.it/la-zampa/x').description, '');
 });
 test('U13 «Jax» salvato non è «Jax Taylor» delle notizie; un nome solo vuole una parola della storia', () => {
-  const st = storyOf({ url: 'https://www.lastampa.it/la-zampa/x', title: 'Jax, il cane che ha salvato la sua padrona dal tumore' });
+  const st = storyOf({ url: 'https://www.lastampa.it/la-zampa/2026/12/20/news/jax-il-cane-eroe-123/', title: 'Jax, il cane che ha salvato la sua padrona dal tumore' });
   assert.equal(st.topic, 'Jax');
   const r = pickUpdates([
     news('Jax Taylor va in ospedale e scopre un tumore', 1, 1),
@@ -107,4 +107,14 @@ test('U13 «Jax» salvato non è «Jax Taylor» delle notizie; un nome solo vuol
     news('Jax, nuova puntata della serie', 0.5, 4),
   ], st);
   assert.deepEqual(r.map(c => c.url), ['https://n.it/3']);
+});
+
+import { isNewsArticle } from '../../src/lib/foryou.js';
+test('U14 aggiornamenti solo per gli articoli di giornale', () => {
+  for (const u of ['https://www.milanotoday.it/cronaca/caso-garlasco-respinti-ricorsi.html', 'https://www.corriere.it/cronache/26_dicembre_25/ciro-grillo-politica-a1b2.shtml', 'https://www.ilpost.it/2026/12/25/botteghe-storiche-como/'])
+    assert.ok(isNewsArticle({ url: u }), u);
+  for (const u of ['https://open.spotify.com/episode/abc', 'https://www.instagram.com/p/x/', 'https://www.youtube.com/watch?v=1', 'https://www.amazon.it/dp/B0', 'https://it.wikipedia.org/wiki/Como', 'https://www.trattoriamario.it/', 'https://www.giallozafferano.it/ricetta/risotto-alla-milanese'])
+    assert.ok(!isNewsArticle({ url: u }), u);
+  assert.ok(!isNewsArticle({ url: 'https://www.ilpost.it/2026/12/25/anno-nuovo-podcast-del-giorno/', collection: 'Podcast' }), 'a podcast collection is not news');
+  assert.equal(storyOf({ url: 'https://open.spotify.com/episode/abc', title: 'L’Anno che verrà: Biella e Mantova' }).topic, '');
 });

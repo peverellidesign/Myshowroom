@@ -37,6 +37,13 @@ export function searchItems(items, query, index = makeSearchIndex()) {
   });
 }
 
+/** Collections whose name holds every word of the query («pod» → «Podcast»), in their own order. */
+export function collectionHits(names, query) {
+  const words = flat(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return [...new Set(names || [])].filter(n => { const t = flat(n); return words.every(w => t.includes(w)); });
+}
+
 const byId = (a, b) => String(a.id).localeCompare(String(b.id));
 const coll = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 /**

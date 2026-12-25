@@ -162,6 +162,14 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 ---
 
+### Pagine bloccate («Accesso limitato») — `isBlockText`, `titleFromUrl` in `src/lib/text.js`, `publicCoverage` in `preview.mjs`, `publicDigest` in `digest.mjs`
+
+- Quando un sito risponde con un muro anti-bot («Accesso limitato… programmi automatici», «Just a moment», «Access denied», captcha), il suo testo **non è mai** contenuto.
+- **Titolo:** quello pubblico dell'indice delle notizie (stesso sito, parole del link, almeno 60% in comune); se manca, un titolo leggibile dal link stesso.
+- **«In breve» solo con dati pubblici:** come altre testate hanno titolato la stessa notizia (se aggiungono qualcosa al titolo), poi «Pubblicato da … il … (sezione)». Senza dati pubblici, nessun riassunto inventato.
+- **Scoperte già salvate:** all'apertura il titolo e «In breve» si sistemano da soli (una volta per scoperta); quello che hai scritto resta.
+- **Test:** B01–B05 e il test end-to-end «Accesso limitato».
+
 ### «Aggiornamenti» nella scheda di una scoperta — `storyOf`, `pickUpdates` + `handleUpdates` in `preview.mjs`
 
 Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa abbia una parola in comune.
@@ -177,11 +185,18 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
   - se c'è un **tema** (la parola con cui il titolo si apre, quando non è il protagonista): ne parla, anche detto in altro modo («attività/imprese storiche» per «botteghe storiche», con un'altra parola della storia); «ville storiche di Como» o «Calcio Como» restano fuori;
   - altrimenti: tocca almeno una parola della storia o della sua famiglia.
   - Poi: dalla più recente, senza la pagina salvata né copie, al massimo 3; la prima è «Ultimo».
+- **Solo articoli di giornale** (`isNewsArticle`): niente social, video, podcast, musica, negozi, mappe, ricette, Wikipedia, siti di locali, né scoperte in una raccolta «Podcast». Un articolo è un giornale noto con un percorso, oppure un link con titolo nel percorso (4+ parole) o una data. Parole come «Anno», «Oggi», «Puntata» non sono mai un protagonista.
 - **Stesso nome, altra persona:** se nella notizia il nome è accompagnato da un'altra parola maiuscola che il tuo titolo non ha («Jax» salvato, «Jax Taylor» nella notizia), è un'altra persona e resta fuori. Un nome di una sola parola vuole almeno una parola della storia, non solo della sua famiglia.
 - **Nome a inizio titolo:** «Jax, il pitbull…» (seguito da punteggiatura, o non a forma di parola italiana) resta un nome; «Botteghe storiche di Como» no.
 - **Richiami del sito** (`stripPromo` in `src/lib/text.js`): «Segui … su Facebook (clicca qui)», «iscriviti alla newsletter», «leggi anche», «riproduzione riservata» non sono contenuto. Vengono tolti dalla descrizione quando si legge la pagina, dalla nota quando la scheda la mostra (anche per le scoperte già salvate) e dalle parole della storia.
 - **Quando:** all'apertura della scoperta e quando tocchi il pulsante di aggiornamento.
 - **Test:** U01–U13 e il test end-to-end «Aggiornamenti». Verificato anche dal vivo su «Ciro Grillo» e «Le botteghe storiche di Como».
+
+---
+
+### Cercare una raccolta — `collectionHits` in `src/lib/library.js`
+
+- La barra di ricerca trova anche le raccolte per nome (parti di parola, accenti e maiuscole ignorati: «giappo» → «Viaggio in Giappone»). La raccolta trovata compare per prima e intera, anche se vuota. Test: A-C1 e il test end-to-end «Aggiornamenti».
 
 ---
 

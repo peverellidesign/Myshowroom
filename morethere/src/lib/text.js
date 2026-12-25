@@ -57,3 +57,24 @@ export function stripPromo(text) {
   if (!t || !isPromo(t)) return t;
   return t.split(/(?<=[.!?…])\s+|\s+[-–—]\s+/).filter(p => p.trim() && !isPromo(p)).join(' ').replace(/\s*\.{3}$|…$/, m => m).trim();
 }
+
+// Anti-bot walls and error pages answer instead of the article: «Accesso limitato… attività insolita, tipica dei
+// programmi automatici», «Just a moment…», «Access denied». Their words are not the content.
+const BLOCK = [
+  /\baccesso limitato\b/i, /\battività insolita\b/i, /\bprogrammi automatici\b/i, /\bindirizzo ip\b[^.]{0,60}\b(?:limitat|bloccat)/i,
+  /\bse pensi che il blocco sia un errore\b/i, /\bvietato l['’]uso di qualsiasi dispositivo\b/i, /\bnon sono un robot\b/i,
+  /^\s*just a moment/i, /\battention required\b/i, /\baccess denied\b/i, /\bverify (?:you are|that you are) (?:a )?human\b/i,
+  /\bare you a robot\b/i, /\bunusual (?:traffic|activity)\b/i, /\benable javascript and cookies\b/i, /\bcaptcha\b/i,
+  /^\s*(?:403 forbidden|forbidden|404 not found|pagina non trovata|errore 40[34])\s*$/i, /\brequest (?:blocked|rejected)\b/i,
+];
+export const isBlockText = s => BLOCK.some(re => re.test(String(s || '')));
+
+/** A readable title from the link itself: …/cronaca/sala-processo-santa-giulia-12345.html → «Sala processo santa giulia». */
+export function titleFromUrl(raw) {
+  let u; try { u = new URL(raw); } catch { return ''; }
+  const segs = u.pathname.split('/').filter(Boolean).map(s => decodeURIComponent(s).replace(/\.(s?html?|php|aspx?)$/i, ''));
+  const best = segs.filter(s => /[a-z]/i.test(s) && s.split(/[-_]+/).filter(w => /[a-z]{2}/i.test(w)).length >= 3).pop() || '';
+  const words = best.split(/[-_]+/).filter(w => w && !/^\d+$/.test(w) && !/^[a-z]?\d{3,}[a-z]?$/i.test(w) && !/^(?=.*\d)(?=.*[a-z])[a-z\d]{6,}$/i.test(w) && !/^(amp|index|html|news|articolo|article)$/i.test(w));
+  const t = words.join(' ').trim();
+  return t ? (t[0].toUpperCase() + t.slice(1)).slice(0, 140) : '';
+}

@@ -1730,7 +1730,8 @@ test('Aggiornamenti: the latest news on a discovery’s subject, on opening and 
   await admin.from('profiles').upsert({ id, handle: `upd${run}`, display_name: 'Ugo Test', first_name: 'Ugo', last_name: 'Test', gender: 'altro' });
   let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
   if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
-  await admin.from('items').insert({ owner_id: id, title: 'Rolex Daytona del 1970 all’asta', note: 'La mia nota privata su Ginevra', category: 'Appunti', collection_id: idee.id, url: 'https://upd.e2e.invalid/daytona' });
+  await admin.from('collections').insert({ owner_id: id, name: 'Viaggio in Giappone' });
+  await admin.from('items').insert({ owner_id: id, title: 'Rolex Daytona del 1970 all’asta', note: 'La mia nota privata su Ginevra', category: 'Appunti', collection_id: idee.id, url: 'https://news.e2e.invalid/economia/rolex-daytona-del-1970-all-asta.html' });
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
   const page = await context.newPage();
   const asked = [];
@@ -1742,6 +1743,11 @@ test('Aggiornamenti: the latest news on a discovery’s subject, on opening and 
   await page.goto(APP);
   await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Upd-pass-12345');
   await page.locator('form.authForm button[type=submit]').click();
+  // The search bar finds a collection by its name, even an empty one, first and whole.
+  await page.getByLabel('Cerca o incolla un link').fill('giappo');
+  await page.locator('.shelf .shelfHead', { hasText: 'Viaggio in Giappone' }).waitFor({ timeout: 15000 });
+  await shot(page, '31a-cerca-raccolta');
+  await page.getByLabel('Cerca o incolla un link').fill('');
   await page.locator('.item', { hasText: 'Rolex Daytona' }).first().locator('.itemtitle').click();
   const box = page.getByRole('region', { name: 'Aggiornamenti su Rolex Daytona' });
   await box.getByText('Il Rolex Daytona del 1970 battuto all’asta').waitFor({ timeout: 15000 });
@@ -1755,5 +1761,32 @@ test('Aggiornamenti: the latest news on a discovery’s subject, on opening and 
   // Only the subject's name was sent: no note, no title, no link of yours.
   for (const u of asked) { const sp = new URL(u).searchParams; assert.deepEqual([...sp.keys()].filter(k => k !== 'fresh'), ['t', 'q']); assert.equal(sp.get('t'), 'Rolex Daytona'); for (const w of sp.get('q').split('|')) assert.match('rolex daytona del 1970 all’asta lancio lancia nuovo', new RegExp(w)); assert.doesNotMatch(sp.get('q'), /ginevra|nota|privata/i); }
   assert.ok(asked.some(u => /fresh=1/.test(u)));
+  await context.close();
+});
+
+test('Accesso limitato: a discovery read from an anti-bot wall gets its public headline and a public «In breve»', async () => {
+  const email = `wall.${run}@e2e.morethere.local`;
+  const { data } = await admin.auth.admin.createUser({ email, password: 'Wall-pass-12345', email_confirm: true }); const id = data.user.id;
+  await admin.from('profiles').upsert({ id, handle: `wall${run}`, display_name: 'Wanda Test', first_name: 'Wanda', last_name: 'Test', gender: 'altro' });
+  let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
+  if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
+  const wallNote = "• L'accesso da questo indirizzo IP è stato limitato in automatico perché abbiamo rilevato un'attività insolita, tipica dei programmi automatici\n• Se pensi che il blocco sia un errore, completa la verifica qui sotto\n\nPerché ti interessa: Per Attivita è un momento delicato.\n\nLa mia nota";
+  const { data: it } = await admin.from('items').insert({ owner_id: id, title: 'Accesso limitato', note: wallNote, category: 'Appunti', collection_id: idee.id, url: 'https://wall.e2e.invalid/cronaca/caso-garlasco-respinti-ricorsi-sempio.html' }).select('id').single();
+  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
+  const page = await context.newPage();
+  await page.route('**/api/preview?**', r => r.fulfill({ json: { title: 'Caso Garlasco, respinti i ricorsi degli ex avvocati di Andrea Sempio', description: '', site: 'MilanoToday', blocked: true } }));
+  await page.route('**/api/digest', r => r.fulfill({ json: { points: ['Garlasco, il Riesame respinge i ricorsi degli ex legali di Sempio (Corriere Milano)', 'Pubblicato da MilanoToday il 25 dicembre 2026 (cronaca)'], why: '', base: 'Da leggere.', kind: 'read', when: '', public: true } }));
+  await page.route('**/api/updates**', r => r.fulfill({ json: { cards: [] } }));
+  await page.goto(APP);
+  await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Wall-pass-12345');
+  await page.locator('form.authForm button[type=submit]').click();
+  await page.locator('.item', { hasText: /Accesso limitato|Garlasco/ }).first().locator('.itemtitle').click();
+  await page.getByRole('heading', { name: 'Caso Garlasco, respinti i ricorsi degli ex avvocati di Andrea Sempio' }).waitFor({ timeout: 15000 });
+  await page.getByText('il Riesame respinge i ricorsi').waitFor({ timeout: 15000 });
+  const text = await page.locator('.detailPage').innerText();
+  assert.doesNotMatch(text, /indirizzo IP|programmi automatici|Per Attivita/);
+  assert.match(text, /La mia nota/, 'what you wrote stays');
+  await shot(page, '32-accesso-limitato');
+  for (let k = 0; k < 20; k++) { const { data: row } = await admin.from('items').select('title, note').eq('id', it.id).single(); if (/Riesame/.test(row.note)) { assert.match(row.title, /^Caso Garlasco/); assert.doesNotMatch(row.note, /indirizzo IP/); break; } if (k === 19) assert.fail('not saved'); await page.waitForTimeout(500); }
   await context.close();
 });

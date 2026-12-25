@@ -10,7 +10,7 @@
 //   * per-user rate limit; results cached for an hour.
 
 import { composeCards } from './src/lib/foryou.js';
-import { stripPromo } from './src/lib/text.js';
+import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import http from 'node:http';
@@ -253,12 +253,42 @@ export function tidyPreview(v, pageUrl) {
   return { ...v, title, description, site: network || v.site, author: author.slice(0, 80) };
 }
 
+// A page that answers with an anti-bot wall: what is public about it instead. Its headline from the news index
+// (same site, words of the link), and how other newsrooms titled the same story. Nothing of the wall is kept.
+const slugWords = url => foldText(titleFromUrl(url)).split(/\s+/).filter(w => w.length >= 3);
+const shareOf = (a, b) => { const B = new Set(foldText(b).split(/[^a-z0-9]+/)); const A = a.filter(Boolean); return A.length ? A.filter(w => B.has(w)).length / A.length : 0; };
+export async function publicCoverage(raw) {
+  const key = `cov|${raw}`;
+  const hit = resultCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  const host = new URL(raw).hostname.replace(/^(www|m|amp)\./, '');
+  const words = slugWords(raw).slice(0, 8);
+  let value = { headline: '', source: '', at: 0, others: [] };
+  if (words.length >= 2) {
+    const rss = q => getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 20), () => []);
+    const own = (await rss(`${words.join(' ')} site:${host}`)).map(c => ({ ...c, s: shareOf(words, c.title) })).filter(c => c.s >= 0.6).sort((a, b) => b.s - a.s)[0];
+    const headline = own?.title || '';
+    if (headline) {
+      const hw = foldText(headline).split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+      const seen = new Set([foldText(headline)]);
+      const others = (await rss(headline)).filter(c => c.source !== own.source && shareOf(hw, c.title) >= 0.35 && !seen.has(foldText(c.title)) && seen.add(foldText(c.title))).slice(0, 3).map(c => ({ title: c.title, source: c.source }));
+      value = { headline, source: own.source, at: own.at, others };
+    }
+  }
+  resultCache.set(key, { value, exp: Date.now() + 6 * 3600_000 });
+  return value;
+}
+
 export async function fetchPreview(raw) {
   const key = new URL(raw).href;
   const cached = resultCache.get(key);
   if (cached && cached.exp > Date.now()) return cached.value;
   const found = await previewUncached(raw);
-  const value = tidyPreview(found, found.url || raw);
+  let value = tidyPreview(found, found.url || raw);
+  if (isBlockText(value.title) || isBlockText(value.description)) {
+    const cov = await publicCoverage(found.url || raw).catch(() => ({ headline: '' }));
+    value = { ...value, title: cov.headline || titleFromUrl(found.url || raw), description: '', blocked: true };
+  }
   if (resultCache.size > 500) resultCache.delete(resultCache.keys().next().value);
   resultCache.set(key, { value, exp: Date.now() + 3600_000 });
   return value;

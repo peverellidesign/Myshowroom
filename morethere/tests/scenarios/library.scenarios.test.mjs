@@ -82,3 +82,13 @@ test('A-E1 eventi in arrivo (datati «adesso») non spostano «visto fino a»: n
   assert.equal(latestSeenable([]), 0);
   assert.equal(markSeen(markSeen(0, first), again), first, 'stable: setting it twice changes nothing');
 });
+
+import { collectionHits } from '../../src/lib/library.js';
+test('A-C1 cercare una raccolta per nome: parti di parola, accenti e maiuscole ignorati', () => {
+  const names = ['Podcast', 'Città da vedere', 'Idee regalo', 'Podcast'];
+  assert.deepEqual(collectionHits(names, 'pod'), ['Podcast']);
+  assert.deepEqual(collectionHits(names, 'citta vedere'), ['Città da vedere']);
+  assert.deepEqual(collectionHits(names, 'REGALO'), ['Idee regalo']);
+  assert.deepEqual(collectionHits(names, ''), []);
+  assert.deepEqual(collectionHits(names, 'mare'), []);
+});

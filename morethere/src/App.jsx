@@ -13,9 +13,9 @@ import {
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
-import { stripPromo, isPromo } from './lib/text.js';
+import { stripPromo, isPromo, isBlockText, titleFromUrl } from './lib/text.js';
 import { topicsOf, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
-import { makeSearchIndex, searchItems, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
+import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
@@ -220,7 +220,10 @@ function splitPoint(t) {
 }
 function NoteView({ note }) {
   const blocks = [];
+  // Read from an anti-bot wall («Accesso limitato…»): its lines go, and so does the why built on them.
+  const walled = String(note).split('\n').some(l => isBlockText(l));
   for (const raw of String(note).split('\n')) {
+    if (isBlockText(raw) || (walled && /^\s*Perché ti interessa:/.test(raw))) continue;
     // A site's calls to action («Segui … su Facebook (clicca qui)», «iscriviti alla newsletter») are not content.
     const line = raw.trim().startsWith('• ') ? (isPromo(raw) ? '' : raw.trim()) : stripPromo(raw.trim());
     const last = blocks[blocks.length - 1];
@@ -239,7 +242,7 @@ function NoteView({ note }) {
     const lines = parts.filter(x => x.text).map(x => x.text);
     return <>
       {stats && <div className="kpMeta">{stats.who && <span>@{stats.who.replace(/^@/, '')}</span>}<span>{stats.when}</span><span>{stats.likes} like</span><span>{stats.comments} commenti</span></div>}
-      {lines.length > 0 && <ul>{lines.map((t, j) => { const kw = /^#/.test(keywordOf(t)?.[1] || '') ? null : keywordOf(t); return <li key={j} style={{ '--j': j }}>{kw ? <>{kw[0]}<mark className="hl"><b>{kw[1]}</b></mark>{kw[2]}</> : t}</li>; })}</ul>}
+      {lines.length > 0 && <ul>{lines.map((t, j) => { const src = t.match(/^(.*?)(\s\([^()]{2,40}\))$/); const body = src ? src[1] : t; const tail = src ? src[2] : ''; const kw = /^Pubblicato\b/.test(t) || /^#/.test(keywordOf(body)?.[1] || '') ? null : keywordOf(body); return <li key={j} style={{ '--j': j }}>{kw ? <>{kw[0]}<mark className="hl"><b>{kw[1]}</b></mark>{kw[2]}</> : body}{tail}</li>; })}</ul>}
       {tags.length > 0 && <div className="kpTags">{tags.map(t => <span key={t}>{t}</span>)}</div>}
       {b.source && <p className="kpSource"><Link2 size={13} aria-hidden="true" /> {b.source}</p>}
     </>;
@@ -798,13 +801,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // On a fresh save it replaces the page's own description; on request it is
   // added above what you wrote.
   const digestText = d => [...d.points.map(p => `• ${p}`), d.why ? `\nPerché ti interessa: ${d.why}` : ''].filter(Boolean).join('\n');
-  const summarize = async (item, { fresh = false } = {}) => {
+  const summarize = async (item, { fresh = false, quiet = false } = {}) => {
     const url = safeUrl(item.url || '');
     if (!url || digesting === item.id) return false;
     setDigesting(item.id);
     try {
       const d = await api.digest({ url, title: item.title, description: (item.note || '').split('\n').filter(l => !/^— |^• |^Perché ti interessa|^Contesto:/.test(l)).join('\n'), interests: collections });
-      if (!d?.points?.length) { if (!fresh) toast('Non riesco a riassumere questa pagina.'); return false; }
+      if (!d?.points?.length) { if (!fresh && !quiet) toast('Non riesco a riassumere questa pagina.'); return false; }
       // "Perché ti interessa", argued from what morethere knows about you (on this device).
       // "Perché ti interessa" is a judgment: which way the facts point, here and in what you
       // saved on the subject, in the light of its field (from Wikipedia) and your interests.
@@ -1097,11 +1100,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Equal keys are broken by id: the same list always comes out in the same order.
   const tie = (a, b) => String(a.id).localeCompare(String(b.id));
   const orderCmp = order === 'new' ? (a, b) => b.created - a.created || tie(a, b) : order === 'old' ? (a, b) => a.created - b.created || tie(a, b) : order === 'az' ? (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'it', { sensitivity: 'base', numeric: true }) || tie(a, b) : null;
+  const orderedAll = useMemo(() => (search ? [...items.filter(matchesAll)].sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b) || b.created - a.created) : sorted), [items, filters, facets, search, sorted]); // eslint-disable-line react-hooks/exhaustive-deps
   const shelvesRaw = useMemo(() => {
     if (groupBy === 'collection') {
       const today = new Date().toISOString().slice(0, 10); const bare = sorted.length === filtered.length && filter === 'Tutti';
-      const rows = collectionRows.map(c => ({ key: c.name, name: c.name, link: c.name, id: c.id, due: c.due_on, items: sorted.filter(i => i.collection === c.name) }))
-        .filter(r => r.items.length || (bare && !entry.trim() && (r.id === focusCol || (r.due && r.due >= today))));
+      // Searching a collection by name: it comes first, whole (all its discoveries, even when empty).
+      const named = new Set(collectionHits(collectionRows.map(c => c.name), search));
+      const rows = collectionRows.map(c => ({ key: c.name, name: c.name, link: c.name, id: c.id, due: c.due_on, hit: named.has(c.name),
+        items: named.has(c.name) ? orderedAll.filter(i => i.collection === c.name) : sorted.filter(i => i.collection === c.name) }))
+        .filter(r => r.hit || r.items.length || (bare && !entry.trim() && (r.id === focusCol || (r.due && r.due >= today))));
+      if (named.size) rows.sort((a, b) => (b.hit ? 1 : 0) - (a.hit ? 1 : 0));
       const f = rows.findIndex(r => r.id === focusCol); if (f > 0) rows.unshift(rows.splice(f, 1)[0]);
       // Collections combined from the filter bar read in the order you added them: a plan in sequence.
       const picked = filters.filter(k => kindOfKey(k) === 'raccolta');
@@ -1124,7 +1132,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       return rows;
     }
     return byMonthOf(view === 'date' ? sorted : [...sorted].sort((a, b) => whenOf(b).localeCompare(whenOf(a)) || b.created - a.created), whenOf);
-  }, [groupBy, sorted, filtered, collections, collectionRows, focusCol, filter, entry, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groupBy, sorted, filtered, collections, collectionRows, focusCol, filter, entry, view, orderedAll, search]); // eslint-disable-line react-hooks/exhaustive-deps
   const shelves = useMemo(() => (orderCmp ? shelvesRaw.map(r => ({ ...r, items: [...r.items].sort(orderCmp) })) : shelvesRaw), [shelvesRaw, order]); // eslint-disable-line react-hooks/exhaustive-deps
   const byMonth = useMemo(() => {
     if (view !== 'date') return [];
@@ -1884,6 +1892,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       .catch(() => setUpd(m => ({ ...m, [topic]: { ...(m[topic] || {}), loading: false, failed: true } })));
   };
   useEffect(() => { if (!updTopic) return; const u = upd[updTopic]; if (u && (u.loading || (!u.failed && Date.now() - (u.at || 0) < 30 * 60e3))) return; loadUpdates(updTopic); }, [updTopic]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A discovery read from an anti-bot wall («Accesso limitato»): on opening, its public headline replaces the wall's
+  // title and «In breve» is rebuilt from public data only. Once per discovery and session.
+  const repaired = useRef(new Set());
+  useEffect(() => {
+    const it = selected; if (!it?.url || repaired.current.has(it.id)) return;
+    if (!isBlockText(it.title) && !String(it.note || '').split('\n').some(l => isBlockText(l))) return;
+    repaired.current.add(it.id);
+    (async () => {
+      const p = await api.linkPreview(it.url).catch(() => null);
+      const title = p?.title && !isBlockText(p.title) ? p.title.slice(0, 300) : (isBlockText(it.title) ? titleFromUrl(it.url) : it.title);
+      const note = String(it.note || '').split('\n').filter(l => !isBlockText(l) && !/^\s*(• |Perché ti interessa:)/.test(l)).join('\n').trim();
+      const fixed = { ...it, title: title || it.title, note };
+      await api.updateItem(it.id, { title: fixed.title, note }).catch(() => {});
+      setItems(arr => arr.map(i => (i.id === it.id ? { ...i, title: fixed.title, note } : i)));
+      setSelected(sel => (sel?.id === it.id ? { ...sel, title: fixed.title, note } : sel));
+      summarize(fixed, { quiet: true });
+    })();
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const fyTopics = useMemo(() => topicsOf(items, { exclude: fyFriendNames.split('|') }), [items, fyFriendNames]);
   const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
@@ -2408,7 +2434,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </div>}
         </div>; })()}{gatherHint && filter === 'Tutti' && !picking && !entry.trim() && <section className="gatherHint" aria-label="Suggerimento"><div className="ghTiles" aria-hidden="true">{gatherHint.items.slice(0, 3).map(i => <span key={i.id} className={'ghTile ' + hueFor(i.title)}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : (i.title[0] || '?').toUpperCase()}</span>)}</div><div className="ghText"><strong>Hai salvato {gatherHint.phrase}</strong><small>{collections.some(c => c.toLowerCase() === gatherHint.name.toLowerCase()) ? `Spostali nella raccolta «${gatherHint.name}».` : `Organizzali in una raccolta «${gatherHint.name}».`}</small></div><div className="ghActions"><button className="pill dark" disabled={busy} onClick={() => gatherInto(gatherHint.name, gatherHint.items.map(i => i.id))}>Organizza</button><button className="ghLater" aria-label="Non ora" onClick={() => dismissGather(gatherHint.name)}><X size={16} /></button></div></section>}<div className="sectionRow"><div className="sectionTop"><div className="sectionLabel">{picking ? 'Scegli le scoperte' : activeChips.length === 1 ? activeChips[0].label : activeChips.length > 1 ? activeChips.map(c => c.label).join(onlyCols ? ' → ' : ' · ') : 'La tua raccolta'}{!picking && activeChips.length > 0 && <small className="filterNote">{activeChips.length > 1 ? (onlyCols ? `${activeChips.length} raccolte in sequenza` : `${activeChips.length} filtri`) : filter.startsWith('tema:') ? 'Tema' : filter.startsWith('fonte:') ? 'Fonte' : 'Raccolta'} · {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</small>}</div>{activeCollection && !picking && <button type="button" className="colMenuBtn" aria-haspopup="dialog" aria-label={`Gestisci la raccolta ${activeCollection.name}`} onClick={() => setColMenu(true)}><Ellipsis size={20} /></button>}</div>
           {onlyCols && !picking && combinable.length > 0 && <button type="button" className="combineBtn" aria-haspopup="dialog" onClick={() => setCombineOpen(true)}><Plus size={16} aria-hidden="true" /> Combina con un'altra raccolta</button>}
-        </div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className={'shelf' + (sh.id && sh.id === focusCol ? ' focus' : '') + (freshCol === sh.name ? ' fresh' : '') + (!sh.items.length ? ' bare' : '')}><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}${dueLabel(sh.due) ? ', ' + dueLabel(sh.due).toLowerCase() : ''}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span>{dueLabel(sh.due) && <span className="shelfDue">{dueLabel(sh.due)}</span>}{sh.items.length > 0 && <span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span>}</button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{!sh.items.length ? startTiles(sh.name) : groupBy === 'collection' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</Rail></SortableContext> : <Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => renderCard(i))}</Rail>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && activeCollection && !search && filters.length === 1 && startTiles(activeCollection.name)}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && !(activeCollection && !search && filters.length === 1) && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Salva la tua prima scoperta', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
+        </div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className={'shelf' + (sh.id && sh.id === focusCol ? ' focus' : '') + (freshCol === sh.name ? ' fresh' : '') + (!sh.items.length ? ' bare' : '')}><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}${dueLabel(sh.due) ? ', ' + dueLabel(sh.due).toLowerCase() : ''}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span>{dueLabel(sh.due) && <span className="shelfDue">{dueLabel(sh.due)}</span>}{sh.items.length > 0 && <span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span>}</button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{!sh.items.length ? startTiles(sh.name) : groupBy === 'collection' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</Rail></SortableContext> : <Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => renderCard(i))}</Rail>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && activeCollection && !search && filters.length === 1 && startTiles(activeCollection.name)}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && !(activeCollection && !search && filters.length === 1) && !(search && collectionHits(collections, search).length) && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Salva la tua prima scoperta', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
 
     {screen === 'notifications' && <main className="notifPage">
       {(() => { const todo = notifs.filter(n => n.todo); const soon = notifs.filter(n => n.soon).sort((x, y) => x.n - y.n); const done = notifs.filter(n => !n.todo && !n.soon);
@@ -2896,7 +2922,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const body = <><span className="ncMark" aria-hidden="true">{Ic ? <Ic size={30} strokeWidth={1.8} /> : [...(u ? linkHost(u) : lab).replace(/^www\./, '')][0]?.toUpperCase()}</span><span className="ncLabel">{lab}</span>{u && <span className="ncGo" aria-hidden="true"><ExternalLink size={14} /></span>}</>;
         return u ? <a className="noCover" href={u} target="_blank" rel="noopener noreferrer" aria-hidden="true" tabIndex={-1}>{body}</a> : <div className="noCover" aria-hidden="true">{body}</div>; })()}
       {edit ? <div className="panel"><label htmlFor="e-title">Titolo</label><input id="e-title" maxLength={300} autoFocus={!!edit.fresh} onFocus={e => edit.fresh && e.target.select()} value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} /><label htmlFor="e-url">Link</label><input id="e-url" inputMode="url" autoCapitalize="none" placeholder="https://…" value={edit.url} onChange={e => setEdit({ ...edit, url: e.target.value })} /><label htmlFor="e-note">Nota</label><textarea id="e-note" rows="5" maxLength={10000} placeholder={edit.fresh ? 'Dove eravate, con chi, cosa ricordi…' : ''} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /><label htmlFor="e-date">Data del ricordo</label><div className="dateRow"><input id="e-date" type="date" className={edit.memory_date ? '' : 'empty'} aria-describedby="e-date-hint" min="1800-01-01" max="2200-12-31" value={edit.memory_date || ''} onChange={e => setEdit({ ...edit, memory_date: e.target.value })} />{edit.memory_date ? <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: '' })}>Togli</button> : <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: todayIso() })}>Oggi</button>}</div><button className="pill dark wide" disabled={busy} onClick={saveEdit}><Check size={18} /> Salva</button><button className="pill outline wide" onClick={() => setEdit(null)}>Annulla</button></div>
-        : <><h1>{selected.title}</h1><div className="detailCta">{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}<button type="button" className={'triedBtn' + (selected.done_at ? ' on' : '')} aria-pressed={!!selected.done_at} aria-label={selected.done_at ? `Provata · ${fmtDate(Date.parse(selected.done_at))}` : 'Segna come provata'} onClick={() => markTried(selected)}>{selected.done_at ? <><CircleCheck size={17} aria-hidden="true" /> Provata · {fmtDate(Date.parse(selected.done_at))}</> : <><CircleCheck size={17} aria-hidden="true" /> Provata?</>}</button></div>{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{selected.note && <NoteView note={selected.note} />}{reactionBar(selected, { own: true })}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}{updTopic && (() => { const u = upd[updTopic] || { loading: true }; const name = updStory.topic; const list = pickUpdates(u.cards, { ...updStory, selfUrl: selected.url });
+        : <><h1>{isBlockText(selected.title) ? (titleFromUrl(selected.url) || selected.title) : selected.title}</h1><div className="detailCta">{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}<button type="button" className={'triedBtn' + (selected.done_at ? ' on' : '')} aria-pressed={!!selected.done_at} aria-label={selected.done_at ? `Provata · ${fmtDate(Date.parse(selected.done_at))}` : 'Segna come provata'} onClick={() => markTried(selected)}>{selected.done_at ? <><CircleCheck size={17} aria-hidden="true" /> Provata · {fmtDate(Date.parse(selected.done_at))}</> : <><CircleCheck size={17} aria-hidden="true" /> Provata?</>}</button></div>{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{selected.note && <NoteView note={selected.note} />}{reactionBar(selected, { own: true })}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}{updTopic && (() => { const u = upd[updTopic] || { loading: true }; const name = updStory.topic; const list = pickUpdates(u.cards, { ...updStory, selfUrl: selected.url });
           return <section className="related updates" aria-label={`Aggiornamenti su ${name}`}><div className="relatedHead">Aggiornamenti<span className="updTopic">{name}</span><button type="button" className="updRefresh" aria-label={`Cerca l’ultimo aggiornamento su ${name}`} disabled={!!u.loading} onClick={() => loadUpdates(updTopic, true)}><RefreshCw size={16} className={u.loading ? 'spinning' : ''} /></button></div>
             {list.length ? list.map((c, k) => <a key={c.url} className="relatedRow updRow" href={c.url} target="_blank" rel="noopener noreferrer"><span className="relatedThumb"><Newspaper size={16} /></span><span className="relatedText"><strong>{c.title}</strong><small>{k === 0 && <b className="updLatest">Ultimo</b>}{c.source} · {agoLabel(c.at)}</small></span><ExternalLink size={16} /></a>)
               : <p className="updEmpty">{u.loading ? 'Cerco l’ultimo aggiornamento…' : u.failed ? 'Non riesco a raggiungere le notizie adesso. Riprova tra poco.' : `Ancora nessuna novità su questa storia.`}</p>}
