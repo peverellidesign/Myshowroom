@@ -2,7 +2,8 @@
 // Keeps the original string and positions; the folded form for matching is the same as fold() elsewhere
 // (lowercase, no accents). Links, quotes, money and version numbers are told apart before anything is lost.
 
-export const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Plain ASCII needs no decomposition (NFD leaves it as it is): the same result, without the cost.
+export const fold = s => { const l = String(s || '').toLowerCase(); return /[^\x00-\x7f]/.test(l) ? l.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : l; };
 
 const URL_RE = /\bhttps?:\/\/[^\s<>«»"“”]+|\bwww\.[^\s<>«»"“”]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|it|org|net|app|io|eu|co|ch|fr|de|es|uk)(?:\/[^\s<>«»"“”]*)?/gi;
 // «…», "…", “…”: someone else's words. A promise inside quotes is not yours.
@@ -11,7 +12,13 @@ const QUOTE_RE = /«[^»]*»|“[^”]*”|"[^"]*"/g;
 const NOT_TIME_RE = /(?:[€$£]\s?\d[\d.,]*)|(?:\d[\d.,]*\s?(?:€|euro|eur|\$|dollari|%|km|kg|mb|gb|cm|mm|ml|lt|mq)\b)|(?:\b(?:versione|version|release|ver|v|ios|android)\.?\s?\d+(?:\.\d+)+)/gi;
 
 /** Removes links and quoted text, keeping the rest. Returns the folded form and what was removed. */
+// The same message is read many times (every chat, every render): its analysis is kept, bounded. Callers never change it.
+const analysed = new Map();
 export function analyse(text) {
+  const key = String(text ?? ''); const hit = analysed.get(key); if (hit) return hit;
+  const a = analyseNow(key); if (analysed.size > 4000) analysed.clear(); analysed.set(key, a); return a;
+}
+function analyseNow(text) {
   const original = String(text || '');
   const links = original.match(URL_RE) || [];
   let rest = original.replace(URL_RE, ' ');
@@ -30,5 +37,6 @@ export function clauses(plain) {
 }
 
 /** True when the word is a whole word of the folded text (no stem hidden inside another word). */
-export const hasWord = (plain, w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(plain);
+const wordRe = new Map();
+export const hasWord = (plain, w) => { let re = wordRe.get(w); if (!re) { re = new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`); if (wordRe.size > 2000) wordRe.clear(); wordRe.set(w, re); } return re.test(plain); };
 export const words = plain => (String(plain || '').match(/[a-z0-9]+/g) || []);

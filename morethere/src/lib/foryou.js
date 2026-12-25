@@ -12,7 +12,7 @@ const GENERIC_HEAD = new Set(('new san santa saint sainte st grand gran grande b
 const NAME_RE = /(?:^|[\s(«"“'’-])((?:[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24})(?:\s+(?:di|de|del|della|da|von|van|&)?\s*[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24}){0,2})/gu;
 const TAG_RE = /#([\p{L}\p{N}_]{3,30})/gu;
 const clean = s => s.replace(/[.'’-]+$/g, '').trim();
-const key = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const key = s => { const l = String(s ?? '').toLowerCase(); return /[^\x00-\x7f]/.test(l) ? l.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : l; };
 
 export function subjectsOf(text) {
   const out = new Map();
@@ -43,7 +43,15 @@ export function subjectsOf(text) {
 }
 
 /** A link without what only tracks the click: utm_*, fbclid, gclid…, the fragment, «www.» and a trailing slash. */
+const canonCache = new Map();
 export function canonicalUrl(u) {
+  const raw = String(u ?? ''); const hit = canonCache.get(raw); if (hit !== undefined) return hit;
+  const v = canonicalNow(raw); if (canonCache.size > 20000) canonCache.clear(); canonCache.set(raw, v); return v;
+}
+function canonicalNow(u) {
+  // Plain links (no query, no fragment, no credentials, no port) need no parser: the same result, much cheaper.
+  const m = /^(https?):\/\/(?:www\.)?([a-z0-9.-]+)(\/[^?#\s@]*)?$/i.exec(u);
+  if (m) return `${m[1].toLowerCase()}://${m[2].toLowerCase()}${(m[3] || '/').replace(/\/$/, '') || ''}`.replace(/^(https?:\/\/[^/]+)$/, '$1');
   try {
     const x = new URL(String(u)); x.hash = ''; x.hostname = x.hostname.replace(/^www\./, '').toLowerCase();
     [...x.searchParams.keys()].forEach(k => { if (/^(utm_|fbclid|gclid|dclid|mc_|igshid|igsh|si$|ref$|ref_src|spm|_hs)/i.test(k)) x.searchParams.delete(k); });
@@ -57,33 +65,46 @@ const wordIn = (big, small) => ` ${big} `.includes(` ${small} `);
  * (never your own notes, never items without a link). Copies of the same link or title count once; a subject
  * needs two distinct saves; names of friends (`exclude`) never leave the phone. A month-old save counts half.
  */
+// What one discovery says (its link, title key and subjects) depends only on its own fields: read once per
+// item object, again only if one of those fields changed. Editing one discovery does not re-read the others.
+const itemReading = new WeakMap();
+function readItem(i) {
+  const hit = itemReading.get(i);
+  if (hit && hit.url === i.url && hit.title === i.title && hit.note === i.note && hit.pub === i.summary_public) return hit;
+  const bullets = i.summary_public === false ? '' : String(i.note || '').split('\n').filter(l => l.startsWith('• ')).slice(0, 3).join('\n');
+  const r = { url: i.url, title: i.title, note: i.note, pub: i.summary_public, id: canonicalUrl(i.url), tk: key(String(i.title || '')).trim(), seen: [...subjectsOf(`${i.title || ''}\n${bullets}`)] };
+  itemReading.set(i, r); return r;
+}
 export function topicsOf(items, { now = Date.now(), max = 4, exclude = [] } = {}) {
   const score = new Map(); const label = new Map(); const count = new Map();
   const banned = new Set(exclude.flatMap(n => { const k = key(String(n || '').trim()); return k ? [k, ...k.split(/\s+/).filter(w => w.length >= 3)] : []; }));
   const seenItems = new Set();
   for (const i of items || []) {
     if (!i?.url) continue;
-    const id = canonicalUrl(i.url); const tk = key(String(i.title || '')).trim();
+    const r = readItem(i); const { id, tk } = r;
     if (seenItems.has(id) || (tk && seenItems.has('t:' + tk))) continue;
     seenItems.add(id); if (tk) seenItems.add('t:' + tk);
     const age = Math.max(0, (now - (Number.isFinite(i.created) ? i.created : now)) / 86400000);
     const w = 1 / (1 + age / 30);
-    const bullets = String(i.note || '').split('\n').filter(l => l.startsWith('• ')).slice(0, 3).join('\n');
-    const seen = subjectsOf(`${i.title || ''}\n${i.summary_public === false ? '' : bullets}`);
-    for (const [k, v] of seen) {
-      if (banned.has(k) || k.split(/\s+/).some(w2 => banned.has(w2))) continue;
+    for (const [k, v] of r.seen) {
+      if (banned.size && (banned.has(k) || k.split(/\s+/).some(w2 => banned.has(w2)))) continue;
       score.set(k, (score.get(k) || 0) + w);
       count.set(k, (count.get(k) || 0) + 1);
       if (!label.has(k) || /[A-Z]/.test(v[0])) label.set(k, v);
     }
   }
-  return [...score.entries()]
+  const ranked = [...score.entries()]
     .filter(([k]) => (count.get(k) || 0) >= 2)
-    .sort((a, b) => b[1] - a[1] || (count.get(b[0]) - count.get(a[0])) || (a[0] < b[0] ? -1 : 1))
-    // «Rolex Daytona» and «Rolex»: one stays (whole words only: «Art» is not inside «Smart»).
-    .filter(([k], idx, arr) => !arr.slice(0, idx).some(([p]) => wordIn(p, k) || wordIn(k, p)))
-    .slice(0, max)
-    .map(([k]) => ({ topic: label.get(k), n: count.get(k) }));
+    .sort((a, b) => b[1] - a[1] || (count.get(b[0]) - count.get(a[0])) || (a[0] < b[0] ? -1 : 1));
+  // «Rolex Daytona» and «Rolex»: one stays (whole words only: «Art» is not inside «Smart»). Each entry is checked
+  // against every entry above it, as before; the scan stops as soon as there are enough.
+  const out = [];
+  for (let idx = 0; idx < ranked.length && out.length < max; idx++) {
+    const k = ranked[idx][0];
+    let clash = false; for (let j = 0; j < idx && !clash; j++) { const p = ranked[j][0]; clash = wordIn(p, k) || wordIn(k, p); }
+    if (!clash) out.push({ topic: label.get(k), n: count.get(k) });
+  }
+  return out;
 }
 
 export const NEWS_MAX_AGE_MS = 30 * 3600_000;

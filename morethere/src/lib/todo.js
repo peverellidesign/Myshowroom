@@ -96,9 +96,13 @@ const yearFor = (y, m, d, base) => { // a date without a year: this year, or nex
  * @returns {{ date: Date, hasTime: boolean, civil: {y,m,d,h,mi}, explicit: boolean, invalid?: boolean } | null}
  * null when nothing is said about time, or when a date is impossible (31/02): no date is invented then.
  */
+let whenHint = null;
+const WHEN_HINT = () => whenHint || (whenHint = new RegExp(`\\d|domani|oggi|stasera|stanotte|stamattina|stamani|weekend|fine settimana|mezzogiorno|mezzanotte|all una|${DAYS.join('|')}|${MONTHS.join('|')}|(alle|verso le|per le) (${NUMS.join('|')})`));
 export function parseWhen(text, at, tz = deviceZone()) {
   const a = typeof text === 'string' ? analyse(text) : text;
   const t = planText(a);
+  // Most messages name no day and no time: a quick superset test skips the rest (bench/run.mjs).
+  if (!WHEN_HINT().test(t)) return null;
   const base = civilOf(new Date(at), tz); if (!base) return null;
   let day = null; let m; let invalid = false; let explicitDay = false;
   if ((m = t.match(/(^|[^0-9])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![0-9])/))) {
@@ -160,13 +164,19 @@ export const whenLabel = (w, now = Date.now(), tz = deviceZone()) => {
 // ---------------------------------------------------------------------------------------------------------
 // Reading one message
 
-const isYes = (a) => { const o = a.original.trim(); if (/[👍👌✅🤝]/u.test(o)) return true; if (/(^|[^\p{L}])sì([^\p{L}]|$)/u.test(o)) return true; const t = a.plain.trim(); return /^si([^a-z]|$)/.test(t) && !/^si\s+[a-z]{3,}/.test(t.replace(/^si[,!.]\s*/, '')) ? true : YES_RE.test(t.replace(/^si\s+[a-z]{3,}.*$/, '')); };
-const isNo = a => NO_RE.test(a.plain) && !YES_RE.test(a.plain.replace(/(^|[^a-z])no([^a-z]|$)/g, ' '));
-const isTentative = a => TENTATIVE_RE.test(a.plain);
-const isPhatic = a => !a.hasLink && PHATIC_RE.test(a.plain.replace(/[^\p{L}\p{N}\p{Extended_Pictographic}\s!?.,]/gu, ' ').trim());
+// Per-text memo: analyse() returns the same object for the same text, so a judgment that depends only on the
+// words is made once (a WeakMap: nothing is kept once the text is gone).
+const byText = fn => { const m = new WeakMap(); return a => { let v = m.get(a); if (v === undefined) { v = fn(a); m.set(a, v); } return v; }; };
+
+const isYes = byText((a) => { const o = a.original.trim(); if (/[👍👌✅🤝]/u.test(o)) return true; if (/(^|[^\p{L}])sì([^\p{L}]|$)/u.test(o)) return true; const t = a.plain.trim(); return /^si([^a-z]|$)/.test(t) && !/^si\s+[a-z]{3,}/.test(t.replace(/^si[,!.]\s*/, '')) ? true : YES_RE.test(t.replace(/^si\s+[a-z]{3,}.*$/, '')); });
+const isNo = byText(a => NO_RE.test(a.plain) && !YES_RE.test(a.plain.replace(/(^|[^a-z])no([^a-z]|$)/g, ' ')));
+const isTentative = byText(a => TENTATIVE_RE.test(a.plain));
+const isPhatic = byText(a => !a.hasLink && PHATIC_RE.test(a.plain.replace(/[^\p{L}\p{N}\p{Extended_Pictographic}\s!?.,]/gu, ' ').trim()));
 const contentWords = s => new Set((fold(s).match(/[a-z]{4,}/g) || []).filter(w => !/^(sono|come|cosa|quando|dove|questo|questa|anche|ancora|allora|perche|molto|tutto|tutti|stasera|domani|oggi|ciao|grazie|fare|fatto|hai|ho|avete|abbiamo|puoi|mandarmi|mandi|giri|passi|essere|sei|siamo|vuoi|volete|tuoi|tue|mio|mia)$/.test(w)));
 const stem = w => w.replace(/(i|e|a|o)$/, '');
-const sharesWord = (a, b) => { const B = new Set([...contentWords(b)].map(stem)); return [...contentWords(a)].some(w => B.has(stem(w))); };
+const stemsMemo = new Map();
+const stemsOf = str => { let v = stemsMemo.get(str); if (!v) { v = new Set([...contentWords(str)].map(stem)); if (stemsMemo.size > 4000) stemsMemo.clear(); stemsMemo.set(str, v); } return v; };
+const sharesWord = (a, b) => { const B = stemsOf(b); for (const w of stemsOf(a)) if (B.has(w)) return true; return false; };
 const hasTimeExpr = a => WHEN_RE.test(planText(a)) || /(^|[^a-z])(verso le|alle|le) \d{1,2}|(^|[^0-9])\d{1,2}[:.]\d{2}|tra \d+ (minuti|ore)|(^|[^a-z])(adesso|subito|tra poco|fra poco|in serata|in mattinata|nel pomeriggio)([^a-z]|$)/.test(planText(a));
 const hasAmount = a => /\d/.test(a.plain);
 const hasPlaceRef = a => a.hasLink || /📍/u.test(a.original) || /(^|[^\p{L}])(a|in|da|al|alla|presso|vicino a)\s+\p{Lu}/u.test(a.original) || /(^|[^a-z])(in centro|a casa|da me|da te|qui|li|la vicino)([^a-z]|$)/.test(a.plain);
@@ -275,6 +285,25 @@ const readPromiseIn = a => clauses(a.plain).map(readPromise).find(Boolean) || nu
 // ---------------------------------------------------------------------------------------------------------
 // The whole conversation
 
+// One reading per text. analyse() returns the same object for the same text, so what depends only on the
+// words is worked out once (a WeakMap: nothing kept once the text is gone). The date also depends on when
+// it was written and the zone, so it is kept per text, minute and zone. Callers never modify these results.
+const readingOf = byText(a => ({
+  promises: clauses(a.plain).map(readPromise).filter(Boolean),
+  questions: readQuestions(a),
+  acts: activitiesOf(a.plain),
+  planish: isPlan(a.original),
+  cancel: CANCEL_RE.test(a.plain) && !negatedCancel(a.plain),
+  modify: MODIFY_RE.test(a.plain),
+}));
+const whenMemo = new WeakMap();
+const whenAt = (a, at, tz) => {
+  let m = whenMemo.get(a); if (!m) { m = new Map(); whenMemo.set(a, m); }
+  const k = `${tz}|${Math.floor(at / 6e4)}`; // at: milliseconds
+  if (!m.has(k)) { if (m.size > 64) m.clear(); m.set(k, parseWhen(a, at, tz)); }
+  return m.get(k);
+};
+
 const idOf = x => String(x.m?.id ?? x.t?.id ?? x.a?.id ?? x.id ?? `${x.kind}:${x.at}:${x.from}:${fold(x.m?.body || '').slice(0, 40)}`);
 /** One element per id (a message re-sent or edited keeps its last version), in time order; ties broken by id. */
 export function normalise(timeline) {
@@ -353,9 +382,7 @@ export function analyzeChat(timeline, me, { now = Date.now(), tz = deviceZone(),
     if (!a) continue;
     // 3. New promises (mine) and questions (theirs).
     if (mine) {
-      for (const c of clauses(a.plain)) {
-        const pr = readPromise(c);
-        if (!pr) continue;
+      for (const pr of readingOf(a).promises) {
         // «Sì, te lo mando»: a pronoun takes its object from the request it answers.
         let objects = pr.objects;
         if (!objects.length) { const req = questions.filter(q => q.kind === 'request' && q.rule === 'accepted-request' && q.state === 'resolved').pop(); if (req && promises.some(p => p.msgId === x.id)) continue; }
@@ -363,23 +390,24 @@ export function analyzeChat(timeline, me, { now = Date.now(), tz = deviceZone(),
         promises.push({ id: `promise:${x.id}`, type: 'promise', kind: pr.kind, from: me, msgId: x.id, msg: x, at: x.t0, objects, remaining: objects.slice(), state: 'open', rule: `promise-${pr.kind}`, sig: x.id });
       }
     } else if (x.kind === 'msg') {
-      readQuestions(a).forEach((q, i) => questions.push({ id: `question:${x.id}:${i}`, type: 'question', kind: q.kind, from: x.from, msgId: x.id, msg: x, at: x.t0, objects: q.objects || [], text: q.text, state: 'open', rule: `ask-${q.kind}`, sig: x.id }));
+      readingOf(a).questions.forEach((q, i) => questions.push({ id: `question:${x.id}:${i}`, type: 'question', kind: q.kind, from: x.from, msgId: x.id, msg: x, at: x.t0, objects: q.objects || [], text: q.text, state: 'open', rule: `ask-${q.kind}`, sig: x.id }));
     }
 
     // 4. Plans: proposal, acceptance, change, cancellation, decline.
     const active = plans.filter(p => p.state === 'active');
-    const acts = activitiesOf(a.plain);
+    const rd = readingOf(a);
+    const acts = rd.acts;
     // A cancel that names an activity («salta il tennis») only reaches a plan with that activity; without one, the latest plan.
     const target = () => (acts.length ? active.filter(p => p.activities.some(w => acts.includes(w))).pop() || null : active.slice().sort((p, q) => p.touched - q.touched).pop());
-    const cancel = CANCEL_RE.test(a.plain) && !negatedCancel(a.plain);
-    const w = parseWhen(a, x.at, tz);
-    const planish = isPlan(a.original);
+    const cancel = rd.cancel;
+    const w = whenAt(a, x.t0, tz);
+    const planish = rd.planish;
     const answering = questions.some(q => q.by === x.id && (q.kind === 'time' || q.kind === 'amount' || q.kind === 'place'));
-    if (cancel && active.length && !(MODIFY_RE.test(a.plain) && w)) {
+    if (cancel && active.length && !(rd.modify && w)) {
       const p = target(); if (p) { p.state = 'cancelled'; p.rule = 'cancelled'; p.by = x.id; p.touched = x.t0; }
       continue;
     }
-    if (active.length && MODIFY_RE.test(a.plain) && (w || /(^|[^a-z])alle\s/.test(planText(a)))) {
+    if (active.length && rd.modify && (w || /(^|[^a-z])alle\s/.test(planText(a)))) {
       const p = target();
       if (p) {
         // Only the fields the message corrects: a new time keeps the day, a new day keeps the time.
@@ -502,7 +530,21 @@ export const unreadCount = (timeline, me, readAt) => normalise(timeline).filter(
  */
 export function makeChatMemo(limit = 500) {
   const cache = new Map();
-  const sigOf = (tl, me, now) => { const last = tl[tl.length - 1]; let edits = 5381; for (const x of tl) { const b = `${x?.m?.id ?? ''}|${x?.m?.edited_at ?? ''}|${x?.m?.body ?? ''}|${x?.at ?? ''}`; for (let i = 0; i < b.length; i++) edits = ((edits << 5) + edits + b.charCodeAt(i)) | 0; } /* a hash of every message: any edit shows */ return `${me}|${tl.length}|${last ? (last.m?.id ?? last.t?.id ?? last.a?.id ?? '') + last.at : ''}|${edits}|${Math.floor(now / 60e3)}`; };
+  // Fingerprint of a chat: one hash per element, kept per message object (rows stay the same objects across
+  // renders, the wrappers around them do not), combined in order. Re-checked against the fields it covers.
+  const elHash = new WeakMap();
+  const hashStr = (str, h = 5381) => { for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return h; };
+  const hashOf = x => {
+    const m = x?.m; const at = x?.at ?? ''; const kind = x?.kind ?? ''; const from = x?.from ?? '';
+    if (m && typeof m === 'object') {
+      const c = elHash.get(m);
+      if (c && c.id === m.id && c.edited === m.edited_at && c.body === m.body && c.at === at && c.kind === kind && c.from === from) return c.h;
+      const h = hashStr(`${kind}|${from}|${m.id ?? ''}|${m.edited_at ?? ''}|${m.body ?? ''}|${at}`);
+      elHash.set(m, { id: m.id, edited: m.edited_at, body: m.body, at, kind, from, h }); return h;
+    }
+    return hashStr(`${kind}|${from}|${x?.t?.id ?? x?.a?.id ?? x?.id ?? ''}|${at}`);
+  };
+  const sigOf = (tl, me, now) => { let h = 5381; for (const x of tl) h = (Math.imul(h, 31) ^ hashOf(x)) | 0; const last = tl[tl.length - 1]; return `${me}|${tl.length}|${last?.m?.id ?? last?.at ?? ''}|${h}|${Math.floor(now / 60e3)}`; };
   return (id, tl, me, now, opts = {}) => {
     const sig = sigOf(tl, me, now); const hit = cache.get(id);
     if (hit && hit.sig === sig) return hit.r;
