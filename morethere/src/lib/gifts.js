@@ -161,6 +161,10 @@ const CUISINE_AT = { giapponese: 'Una cena omakase', vino: 'Una degustazione in 
 const CUISINE_SOLO = { giapponese: ['🍣', 'Un corso di sushi, a due'], vino: ['🍷', 'Una degustazione guidata con un sommelier'], caffe: ['☕', 'Un caffè specialty e una moka di design'], gelato: ['🍨', 'Una gelatiera per farlo in casa'], pizza: ['🍕', 'Una serata da pizzaiolo, con un maestro'], cocktail: ['🍸', 'Una masterclass di mixology'], dolci: ['🥐', 'Un corso di pasticceria'], tradizionale: ['🍝', 'Una cena in una trattoria storica'], pesce: ['🦪', 'Una cena di crudo'], birra: ['🍺', 'Una degustazione di birre artigianali'], cioccolato: ['🍫', 'Una degustazione di cioccolato'], pasta: ['🍝', 'Un mattarello e un corso di sfoglia'] };
 const ACT_SOLO = { ceramica: ['🏺', 'Un corso di ceramica al tornio'], corsa: ['🏃', 'L’iscrizione a una corsa in una città da scoprire'], yoga: ['🧘', 'Un ritiro yoga di un weekend'], sci: ['⛷️', 'Una giornata sugli sci, skipass compreso'], surf: ['🏄', 'Una lezione di surf'], trekking: ['🏔️', 'Una notte in un rifugio in quota'], bici: ['🚲', 'Un giro guidato in bici tra le vigne'], fotografia: ['📷', 'Un workshop di fotografia di strada'], cucinare: ['🔪', 'Un coltello giapponese forgiato a mano'], lettura: ['📚', 'Una prima edizione di un libro che ama'], musica: ['🎶', 'Due biglietti per un concerto'], cinema: ['🎬', 'Una serata in un cinema d’essai'], teatro: ['🎭', 'Due biglietti per l’opera'], piante: ['🪴', 'Una pianta rara in un vaso fatto a mano'], benessere: ['♨️', 'Una giornata alle terme'] };
 const THEME_SOLO = { economy: ['📈', 'Un abbonamento a un giornale di economia'], tech: ['🎧', 'Un accessorio tech che ancora non ha'], sport: ['🏟️', 'Biglietti per una partita'], design: ['🪑', 'Un oggetto di design per la casa'], travel: ['🧭', 'Un weekend fuori, destinazione a sorpresa'], food: ['🍽️', 'Una cena in un posto che non ha ancora provato'], art: ['🖼️', 'Biglietti per una mostra'], fashion: ['👜', 'Un accessorio nello stile che ama'], world: ['📰', 'Un abbonamento a una rivista di attualità'] };
+// Where the idea without a place is the same experience as the one in a city (a dinner in a trattoria, a
+// wine tasting…): only one of them is offered, the more precise. The others are different gifts (a sushi
+// course is not an omakase dinner).
+const SAME_EXPERIENCE = new Set(['tradizionale', 'pesce', 'vino', 'pasta', 'birra', 'cioccolato']);
 const PLACE_WITH = { // place × passion
   'theme:art': ['🖼️', p => `Una mostra a ${p}, nei giorni in cui ci sarà`],
   'theme:design': ['🛋️', p => `Una notte in un hotel di design a ${p}`],
@@ -204,10 +208,10 @@ function concepts(profile) {
   const places = facets.filter(f => f.startsWith('place:') && profile.dest[f]).sort((a, b) => has(b) - has(a)).slice(0, 3);
   const precise = { food: facets.some(f => f.startsWith('cuisine:')), travel: places.length > 0 };
   const out = [];
-  const add = (key, needs, base, emoji, title) => out.push({ key, needs, base, emoji, title });
+  const add = (key, needs, base, emoji, title, exp = key) => out.push({ key, needs, base, emoji, title, exp });
   for (const f of facets) {
     const [k, v] = f.split(':');
-    if (k === 'cuisine' && CUISINE_SOLO[v]) add(f, [f], 1, ...CUISINE_SOLO[v]);
+    if (k === 'cuisine' && CUISINE_SOLO[v]) add(f, [f], 1, ...CUISINE_SOLO[v], SAME_EXPERIENCE.has(v) ? `meal:${v}` : f);
     if (k === 'act' && ACT_SOLO[v]) add(f, [f], 1, ...ACT_SOLO[v]);
     if (k === 'theme' && THEME_SOLO[v] && !precise[v]) add(f, [f], 0.8, ...THEME_SOLO[v]);
   }
@@ -215,7 +219,7 @@ function concepts(profile) {
     const p = pf.slice(6);
     add(pf, [pf], 0.9, '🗺️', `Un’esperienza a ${p}, da fare appena arriva`);
     for (const f of facets) {
-      if (f.startsWith('cuisine:') && CUISINE_AT[f.slice(8)]) add(`${pf}|${f}`, [pf, f], 1.7, CUISINE_SOLO[f.slice(8)][0], `${CUISINE_AT[f.slice(8)]} a ${p}`);
+      if (f.startsWith('cuisine:') && CUISINE_AT[f.slice(8)]) add(`${pf}|${f}`, [pf, f], 1.7, CUISINE_SOLO[f.slice(8)][0], `${CUISINE_AT[f.slice(8)]} a ${p}`, `meal:${f.slice(8)}`);
       if (PLACE_WITH[f]) add(`${pf}|${f}`, [pf, f], 1.6, PLACE_WITH[f][0], PLACE_WITH[f][1](p));
     }
   }
@@ -255,7 +259,7 @@ export function giftIdeas({ signals, mine = [], exclude = [], now = Date.now(), 
     const evid = new Set(c.needs.flatMap(f => (profile.ev[f] || []).slice(0, 2).map(s => `${s.kind}:${s.title || s.place}`)));
     const surprise = c.needs.length > 1 && evid.size > 1;
     const score = c.base * g * (surprise ? 1.35 : 1) * (1 + 0.1 * Math.min(evid.size, 4));
-    cands.push({ key: c.key, emoji: c.emoji, title: c.title, needs: c.needs, score, surprise, why: reasonFor(profile, c.needs) });
+    cands.push({ key: c.key, emoji: c.emoji, title: c.title, needs: c.needs, exp: c.exp, score, surprise, why: reasonFor(profile, c.needs) });
   }
   // Your discoveries that meet at least two of their facets (or one very strong one).
   const ex = new Set(exclude.map(x => fold(x).trim()));
@@ -271,7 +275,7 @@ export function giftIdeas({ signals, mine = [], exclude = [], now = Date.now(), 
     const place = fs.find(f => f.startsWith('place:')); const other = fs.filter(f => !f.startsWith('place:'));
     const top = place ? [place, ...other.slice(0, 1)] : fs.slice(0, 2);
     const score = 1.2 * top.reduce((a, f) => a + has(f), 0) / top.length * (top.length > 1 ? 1.3 : 1);
-    cands.push({ key: `item:${it.id}`, item: it, title: it.title, needs: top, score, surprise: top.length > 1, why: `Tra le tue scoperte: ${[...top.filter(f => !f.startsWith('place:')).map(facetLabel), ...(top.length === 1 && place ? [facetLabel(place)] : [])].join(' e ')}${place && top.length > 1 ? ` a ${facetLabel(place)}` : ''}, proprio quello che ama` });
+    cands.push({ key: `item:${it.id}`, item: it, fromItem: true, title: it.title, needs: top, facets: all, score, surprise: top.length > 1, why: `Tra le tue scoperte: ${[...top.filter(f => !f.startsWith('place:')).map(facetLabel), ...(top.length === 1 && place ? [facetLabel(place)] : [])].join(' e ')}${place && top.length > 1 ? ` a ${facetLabel(place)}` : ''}, proprio quello che ama` });
   }
   // Varied choice: each pick makes the others that share its facets less likely.
   // Ideas and your own discoveries are varied separately: a concrete place you saved completes
@@ -284,6 +288,18 @@ export function giftIdeas({ signals, mine = [], exclude = [], now = Date.now(), 
   const wishedFacets = exclude.map(x => new Set(facetsOf(x)));
   const sameAsWish = c => c.needs.length > 1 && wishedFacets.some(w => c.needs.every(f => w.has(f)));
   for (let i = cands.length - 1; i >= 0; i -= 1) if (!cands[i].item && (nearWish(cands[i].title) || sameAsWish(cands[i]))) cands.splice(i, 1);
+  // The same experience never twice (G-E1): two ideas for it → the more precise; two of your discoveries
+  // for it in the same place → the first; an idea and your discovery for it → one card, the idea with the
+  // place you saved (and «Proponi»). Ideas that are objects (a moka, a knife) are not merged with places.
+  const placeOf = c => c.needs.find(f => f.startsWith('place:')) || '';
+  const mergeable = c => !c.fromItem && (placeOf(c) || String(c.exp || '').startsWith('meal:'));
+  const covers = (idea, it) => idea.needs.every(f => it.facets.includes(f)) && (!placeOf(idea) || placeOf(it) === placeOf(idea));
+  const sameExperience = (a, b) => {
+    if (!a.fromItem && !b.fromItem) return a.exp === b.exp;
+    if (a.fromItem && b.fromItem) return a.needs.length === b.needs.length && a.needs.every(f => b.needs.includes(f));
+    const [idea, it] = a.fromItem ? [b, a] : [a, b];
+    return mergeable(idea) && covers(idea, it);
+  };
   const picked = []; const used = { idea: {}, item: {} }; let items = 0;
   const pool = cands.sort((a, b) => b.score - a.score);
   while (picked.length < limit && pool.length) {
@@ -297,6 +313,17 @@ export function giftIdeas({ signals, mine = [], exclude = [], now = Date.now(), 
     if (best < 0 || bestS < 0.12) break;
     const [c] = pool.splice(best, 1);
     if (titles.has(fold(c.title))) continue;
+    const dup = picked.findIndex(p => sameExperience(p, c));
+    if (dup >= 0) {
+      const p = picked[dup];
+      if (!p.fromItem !== !c.fromItem && !p.merged) {
+        const [idea, it] = p.fromItem ? [c, p] : [p, c];
+        picked[dup] = { ...idea, item: it.item, merged: true, score: p.score, why: `${idea.why}; tra le tue scoperte c’è «${it.title}»` };
+        titles.add(fold(c.title));
+        if (c.fromItem) items += 1;
+      }
+      continue;
+    }
     titles.add(fold(c.title));
     const u = used[c.item ? 'item' : 'idea'];
     for (const f of c.needs) u[f] = (u[f] || 0) + 1;

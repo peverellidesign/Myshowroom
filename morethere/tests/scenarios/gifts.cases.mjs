@@ -13,4 +13,12 @@ export const GIFTS_CASES = [
   { id: 'G06', title: '150 giorni dimezzano prima della normalizzazione', run(G) { const p = G.buildProfile([{ kind: 'shared', title: 'Corso di yoga', at: ago(150) }, { kind: 'shared', title: 'Una giornata sugli sci, skipass', at: ago(0) }], NOW); const r = (p.raw['act:yoga'] || 0) / (p.raw['act:sci'] || 1); return { pass: Math.abs(r - 0.5) < 0.01 && Math.abs((p.w['act:yoga'] || 0) - 0.5) < 0.01, observed: `rapporto ${r.toFixed(3)}, normalizzato ${(p.w['act:yoga'] || 0).toFixed(3)}` }; } },
   { id: 'G07', title: '«torta» fuori dal cibo → niente pasticceria', run(G) { const f = G.facetsOf('Il grafico a torta del bilancio aziendale'); return { pass: !f.includes('cuisine:dolci'), observed: j(f) }; } },
   { id: 'G08', title: 'il mio salvataggio del rooftop non è dell’amico', run(G) { const r = ideas(G, [{ kind: 'shared', title: 'Rooftop con cocktail a Londra, viaggio', at: ago(3), mine: true }, { kind: 'shared', title: 'Lo speakeasy più bello, cocktail', at: ago(5), mine: true }]); return { pass: r.length === 0, observed: j(r.map(i => i.title)) }; } },
+  { id: 'G-E1', title: 'la stessa esperienza una volta sola: niente due cene in trattoria a Firenze; la trattoria salvata entra nell’idea', run(G) {
+    const s = [{ kind: 'ask', title: 'Dove mangio a Firenze?', place: 'Firenze', text: 'una trattoria tipica', at: ago(5) }, { kind: 'react', react: 'adoro', emoji: '😍', title: 'Trattoria Sostanza, Firenze: cucina toscana di casa', at: ago(8) }, { kind: 'shared', title: 'Osteria storica a Bologna, tortellini', at: ago(20) }];
+    const mine = [{ id: 'm1', title: 'Trattoria Mario, Firenze — cucina toscana tipica' }, { id: 'm2', title: 'Osteria dei Benci, Firenze: trattoria storica' }];
+    const r = G.giftIdeas({ signals: s, mine, now: NOW });
+    const trattoria = r.filter(i => /trattori|osteri/i.test(i.title + ' ' + (i.item?.title || '')));
+    const merged = trattoria[0];
+    return { pass: trattoria.length === 1 && !!merged?.item && !merged.fromItem && /tra le tue scoperte/.test(merged.why), observed: j(r.map(i => [i.title, i.item?.title || null])) };
+  } },
 ];

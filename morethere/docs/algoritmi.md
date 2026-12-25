@@ -204,6 +204,7 @@ Sono le altre tue scoperte sullo stesso soggetto:
 - **👎 su un solo posto** riguarda quel posto: alla cucina o al tema arriva solo un quarto del peso negativo. Un «no» a un ristorante giapponese non cancella la passione per la cucina giapponese.
 - **Copie:** lo stesso segnale (stesso link o titolo) conta una volta. Dieci copie non danno premio di convergenza.
 - **Solo i segnali dell'amico:** quello che hai salvato tu (`mine`) non si attribuisce all'amico.
+- **La stessa esperienza una volta sola** (G-E1): l'idea generica e quella in città («una cena in trattoria» / «a Firenze») non escono insieme, resta la più precisa. Una tua scoperta sulla stessa esperienza nello stesso posto entra nell'idea (una scheda, con «Proponi»). Due tue scoperte uguali per esperienza e posto: ne resta una.
 - **Nuova passione:** ceramica (con idee come «un laboratorio di ceramica a Lisbona»).
 
 4. **Scelta:** le idee vengono ordinate per punteggio e scelte una alla volta. Un'idea che ripete una sfaccettatura già usata perde peso, così la lista resta varia. Ogni idea porta con sé la prova («ha chiesto consigli su Lisbona»).
