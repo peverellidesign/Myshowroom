@@ -87,7 +87,7 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 import Rail from './Rail.jsx';
-import { isQuestion, latestPlan, openQuestion, sinceMyLast, groupTodos as groupTodosPure, openPromise, whenLabel as planWhen } from './lib/todo.js';
+import { isQuestion, sinceMyLast, groupTodos as groupTodosPure, analyzeChat, todoRows } from './lib/todo.js';
 
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
@@ -322,7 +322,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [mapWorlds, setMapWorlds] = useState({}); // what friends on the map share with you: { id: { items, share } }
   const [todoAll, setTodoAll] = useState('');
   // «Da fare»: what you ticked off stays ticked until something new arrives for it.
-  const [todoDone, setTodoDone] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.todoDone') || '{}') || {}; } catch { return {}; } });
+  // Ticks belong to the account: another account on the same phone starts clean. Ticks saved before (one shared key) move to the first account that opens.
+  const todoKey = `mt.todoDone:${api.me || 'anon'}`;
+  const readTodoDone = () => { try { const own = localStorage.getItem(todoKey); if (own) return JSON.parse(own) || {}; const legacy = localStorage.getItem('mt.todoDone'); if (legacy && api.me) { localStorage.setItem(todoKey, legacy); localStorage.removeItem('mt.todoDone'); return JSON.parse(legacy) || {}; } } catch { /* private mode */ } return {}; };
+  const [todoDone, setTodoDone] = useState(readTodoDone);
+  useEffect(() => { setTodoDone(readTodoDone()); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [todoLeaving, setTodoLeaving] = useState({});
   const [todoCheer, setTodoCheer] = useState({});
   const todoDrag = useRef(null);
@@ -678,6 +682,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...asks.incoming.filter(a => a.owner_id === id).map(a => ({ kind: 'ask', a, at: a.created_at, from: id })),
     ...dmWith(id).map(m => ({ kind: 'msg', m, at: m.created_at, from: m.sender_id })),
   ].sort((x, y) => new Date(x.at) - new Date(y.at));
+  // One analysis per chat, recomputed only when that chat changes (its last element) or the minute moves on.
+  const chatAnalysisCache = useRef(new Map());
+  const chatAnalysis = (id, tl, now) => { const last = tl[tl.length - 1]; const sig = `${api.me}|${tl.length}|${last ? (last.m?.id ?? last.t?.id ?? last.a?.id ?? '') + last.at : ''}|${Math.floor(now / 60e3)}`;
+    const hit = chatAnalysisCache.current.get(id); if (hit && hit.sig === sig) return hit.r;
+    const r = analyzeChat(tl, api.me, { now }); chatAnalysisCache.current.set(id, { sig, r }); if (chatAnalysisCache.current.size > 500) chatAnalysisCache.current.clear(); return r; };
   const chatUnread = id => { const r = chats.readAt[id]; return chats.messages.filter(m => m.sender_id === id && m.recipient_id === api.me && (!r || m.created_at > r)).length + thoughts.received.filter(t => t.sender_id === id && t.ask_id && !t.read_at).length + asks.incoming.filter(a => a.owner_id === id && !answeredBy(a.id).length && (!r || a.created_at > r)).length; };
   const msgsNew = chats.messages.filter(m => m.recipient_id === api.me && (!chats.readAt[m.sender_id] || m.created_at > chats.readAt[m.sender_id])).length;
   // The cronoprogramma of the space you're in, when you look at it.
@@ -694,22 +703,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const friends = accepted.map(c => c.other);
     asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, keep: true, go: () => openChat(p) }); });
     friends.forEach(p => {
+      // The chat read into commitments (questions that still need a fitting answer, promises, plans): src/lib/todo.js.
       const tl = chatTimeline(p.id); const fresh = chatUnread(p.id); const after = sinceMyLast(tl, api.me);
-      // A question stays until you answer, even if more messages follow it.
-      const q = openQuestion(tl, api.me); const lastMsg = [...after].reverse().find(x => x.kind === 'msg');
-      if (q) out.push({ key: 'q' + p.id, kind: 'reply', p, title: `${firstName(p)} aspetta una risposta`, sub: `«${clip(q.m.body)}»`, act: 'Rispondi', pri: 4 + (fresh ? 0.5 : 0), at: q.at, go: () => openChat(p) });
-      else if (fresh && lastMsg) out.push({ key: 'n' + p.id, kind: 'new', p, title: `${firstName(p)} ti ha scritto`, sub: `«${clip(lastMsg.m.body)}»`, act: 'Leggi', pri: 3, at: lastMsg.at, go: () => openChat(p) });
-      // Discoveries they sent you and you haven't opened yet.
+      const lastFresh = fresh ? [...after].reverse().find(x => x.kind === 'msg') : null;
       const unseen = thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id && !t.read_at);
-      if (unseen.length) { const t = unseen[unseen.length - 1]; out.push({ key: 's' + p.id, kind: 'disc', p, title: unseen.length > 1 ? `${firstName(p)} ti ha mandato ${unseen.length} scoperte` : `${firstName(p)} ti ha mandato una scoperta`, sub: `«${clip(t.item?.title || t.item_title || 'una scoperta')}»`, act: 'Vedi', pri: 3.2, at: t.created_at, go: () => openChat(p) }); }
-      const date = latestPlan(tl, now);
-      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) { const lbl = planWhen(date.when, now); const soon = date.when && new Date(date.when.date) - now < 864e5 * 1.5;
-        out.push({ key: 'd' + p.id, kind: 'date', p, title: lbl ? `${lbl} con ${firstName(p)}` : `Appuntamento con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, act: 'Apri', pri: soon ? 4.2 : 3.5, at: date.at, sig: date.at, keep: true, go: () => openChat(p) }); }
-      // What you promised and haven't done yet.
-      const prom = openPromise(tl, api.me, now);
-      if (prom) out.push({ key: 'pr' + p.id, kind: 'promise', p, title: `Hai promesso a ${firstName(p)}`, sub: `«${clip(prom.m.body)}»`, act: 'Fallo', pri: 3.6, at: prom.at, go: () => openChat(p) });
       const w = whereOf(p.id);
-      if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consiglia un posto da non perdere', act: 'Consiglia', pri: 2, at: w.updated_at || '', keep: true, go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
+      const rows = todoRows({ analysis: chatAnalysis(p.id, tl, now), person: p, name: firstName(p), fresh, lastFresh, unseen, trip: w, now });
+      rows.forEach(r => out.push({ ...r, go: r.kind === 'trip' ? () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } : () => openChat(p) }));
     });
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
@@ -743,14 +743,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         setTimeout(() => {
           setTodoDone(d => { const n = { ...d }; rows.forEach(t => [t, ...(t.more || [])].forEach(x => { n[x.key] = { sig: String(x.sig ?? x.at ?? ''), at: Date.now(), box }; }));
             const old = Date.now() - 14 * 864e5; Object.keys(n).forEach(k => { if (n[k].at < old) delete n[k]; });
-            try { localStorage.setItem('mt.todoDone', JSON.stringify(n)); } catch { /* private mode */ } return n; });
+            try { localStorage.setItem(todoKey, JSON.stringify(n)); } catch { /* private mode */ } return n; });
           setTodoLeaving(l => { const n = { ...l }; rows.forEach(t => { delete n[t.key]; }); return n; });
           if (last) { setTodoCheer({ box, at: Date.now() }); setTimeout(() => setTodoCheer({}), 5300); }
           clearTimeout(todoUndoTimer.current); setTodoUndo({ box, prev, n: rows.reduce((k, t) => k + 1 + (t.more?.length || 0), 0) });
           todoUndoTimer.current = setTimeout(() => setTodoUndo(null), 5000);
         }, 640); };
       const undo = () => { if (!todoUndo) return; clearTimeout(todoUndoTimer.current); setTodoCheer({});
-        setTodoDone(todoUndo.prev); try { localStorage.setItem('mt.todoDone', JSON.stringify(todoUndo.prev)); } catch { /* private mode */ } setTodoUndo(null); };
+        setTodoDone(todoUndo.prev); try { localStorage.setItem(todoKey, JSON.stringify(todoUndo.prev)); } catch { /* private mode */ } setTodoUndo(null); };
       const down = (e, t) => { if (e.pointerType === 'mouse') return; todoDrag.current = { key: t.key, x: e.clientX, y: e.clientY, dx: 0, el: e.currentTarget, on: false }; };
       const move = e => { const d = todoDrag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
         if (!d.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { todoDrag.current = null; return; } if (Math.abs(dx) < 10) return; d.on = true; }

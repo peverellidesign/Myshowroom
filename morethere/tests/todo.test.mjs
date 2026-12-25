@@ -107,6 +107,9 @@ test('promises stay until you keep them', () => {
   assert.equal(openPromise([m(ME, 'ti mando il link', 1), m(ME, 'https://x.it', 2)], ME, now), null, 'kept: a link');
   assert.equal(openPromise([m(ME, 'ti mando la foto', 1), m(ME, '', 2, { media_path: 'a.jpg' })], ME, now), null, 'kept: a photo');
   assert.equal(openPromise([m(ME, 'ti mando il link', 1), { kind: 'disc', from: ME, at: new Date(t0 + 2 * 3600e3).toISOString() }], ME, now), null, 'kept: a discovery');
-  assert.equal(openPromise([m(ME, 'ti faccio sapere', 1), m(BOB, 'perfetto grazie', 2)], ME, now), null, 'the friend thanked you');
+  // Before: the friend's thanks closed the promise. Now only a receipt does («ricevuto»), or your follow-up; the old rule stays behind an option.
+  assert.equal(openPromise([m(ME, 'ti faccio sapere', 1), m(BOB, 'perfetto grazie', 2)], ME, now, 3, { legacyThanks: true }), null, 'legacy: the friend thanked you');
+  assert.ok(openPromise([m(ME, 'ti faccio sapere', 1), m(BOB, 'perfetto grazie', 2)], ME, now), 'thanks for a promise do not keep it');
+  assert.equal(openPromise([m(ME, 'ti faccio sapere', 1), m(ME, 'allora confermo per sabato', 2)], ME, now), null, 'you let them know');
   assert.equal(openPromise([m(ME, 'ti mando il link', 1)], ME, t0 + 4 * 864e5), null, 'too old');
 });

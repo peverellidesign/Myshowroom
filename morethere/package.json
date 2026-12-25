@@ -12,7 +12,8 @@
     "test:authz": "node --test --test-concurrency=1 tests/authz.test.mjs tests/safety.test.mjs tests/whereabouts.test.mjs tests/chat-media.test.mjs tests/space-plans.test.mjs tests/media.test.mjs tests/asks.test.mjs tests/where.test.mjs tests/preview.test.mjs tests/digest.test.mjs tests/why.test.mjs tests/judge.test.mjs tests/interests.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.mjs tests/onboarding.test.mjs",
     "start": "node server.mjs",
-    "test:unit": "node --test tests/gifts.test.mjs tests/todo.test.mjs tests/keyword.test.mjs tests/foryou.test.mjs"
+    "test:unit": "node --test tests/gifts.test.mjs tests/todo.test.mjs tests/keyword.test.mjs tests/foryou.test.mjs tests/scenarios/*.test.mjs",
+    "bench:compare": "TZ=Europe/Rome node bench/compare.mjs all"
   },
   "dependencies": {
     "@capacitor/core": "^7.6.10",

@@ -1,0 +1,757 @@
+// Link previews: GET /api/preview?url=... (signed-in users only).
+//
+// The page is fetched on the server because browsers block cross-origin reads.
+// Safeguards against misuse as a proxy (SSRF):
+//   * only http/https on the default ports, no credentials in the URL;
+//   * every hostname is resolved and *all* its addresses must be public;
+//     the connection is pinned to the address we checked (no DNS rebinding);
+//   * redirects are re-checked hop by hop (max 3);
+//   * 5 s timeout, 1.5 MB read limit, HTML only;
+//   * per-user rate limit; results cached for an hour.
+
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
+
+const SUPABASE_URL = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+const ALLOW_PRIVATE = process.env.PREVIEW_ALLOW_PRIVATE === '1'; // tests only
+const MAX_BYTES = 1536 * 1024;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)\b/i;
+const TIMEOUT_MS = 5000;
+
+const tokenCache = new Map(); // token -> { userId, exp }
+const resultCache = new Map(); // url -> { value, exp }
+const hits = new Map(); // userId -> timestamps
+
+function ipv4ToInt(ip) { return ip.split('.').reduce((a, b) => (a << 8) + Number(b), 0) >>> 0; }
+function inV4(ip, cidr) {
+  const [base, bits] = cidr.split('/');
+  const mask = bits === '0' ? 0 : (~0 << (32 - Number(bits))) >>> 0;
+  return (ipv4ToInt(ip) & mask) === (ipv4ToInt(base) & mask);
+}
+const V4_BLOCK = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
+  '192.0.0.0/24', '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4'];
+
+export function isPublicAddress(ip) {
+  if (net.isIPv4(ip)) return !V4_BLOCK.some(c => inV4(ip, c));
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPublicAddress(mapped[1]);
+    if (v === '::' || v === '::1') return false;
+    if (/^f[cd]/.test(v) || /^fe[89ab]/.test(v) || /^ff/.test(v) || v.startsWith('64:ff9b:') || v.startsWith('2001:db8')) return false;
+    return true;
+  }
+  return false;
+}
+
+async function resolvePublic(hostname) {
+  const addrs = await dns.lookup(hostname, { all: true, verbatim: true });
+  if (!addrs.length) throw new Error('unresolvable');
+  if (!ALLOW_PRIVATE && !addrs.every(a => isPublicAddress(a.address))) throw new Error('blocked_address');
+  return addrs[0];
+}
+
+function fetchOnce(url, kind = 'html') {
+  return new Promise(async (resolve, reject) => {
+    let target;
+    try { target = await resolvePublic(url.hostname); } catch (e) { return reject(e); }
+    const lib = url.protocol === 'https:' ? https : http;
+    const req = lib.request(url, {
+      method: 'GET',
+      timeout: TIMEOUT_MS,
+      // Pin the connection to the address we checked. Node may ask for the list form.
+      lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: target.address, family: target.family }]) : cb(null, target.address, target.family)),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; morethere-preview/1.0; +link preview)',
+        Accept: kind === 'image' ? 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9' : kind === 'json' ? 'application/json' : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', // the standard browser list: some sites (Euronews) refuse a narrower one
+        'Accept-Language': 'it,en;q=0.8',
+      },
+    }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return resolve({ redirect: new URL(res.headers.location, url) });
+      }
+      const type = String(res.headers['content-type'] || '');
+      const okType = kind === 'image' ? IMAGE_TYPES.test(type) : kind === 'json' ? /json/i.test(type) : kind === 'xml' ? /xml|rss/i.test(type) : /text\/html|application\/xhtml/i.test(type);
+      if (res.statusCode !== 200 || !okType) { res.resume(); return reject(new Error(`not_${kind}`)); }
+      const limit = kind === 'image' ? MAX_IMAGE_BYTES : MAX_BYTES;
+      if (Number(res.headers['content-length'] || 0) > limit && kind === 'image') { res.destroy(); return reject(new Error('too_large')); }
+      const chunks = []; let size = 0; let truncated = false;
+      res.on('data', c => { size += c.length; if (size > limit) { truncated = true; res.destroy(); } else chunks.push(c); });
+      res.on('close', () => (kind === 'image' && truncated ? reject(new Error('too_large')) : resolve({ body: Buffer.concat(chunks), type })));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+function checkUrl(u) {
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('bad_scheme');
+  if (u.username || u.password) throw new Error('credentials');
+  if (u.port && !['80', '443'].includes(u.port) && !ALLOW_PRIVATE) throw new Error('bad_port');
+}
+
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', laquo: '«', raquo: '»', ndash: '–', mdash: '—', hellip: '…',
+  rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', euro: '€', copy: '©', deg: '°', middot: '·', bull: '•',
+  agrave: 'à', aacute: 'á', egrave: 'è', eacute: 'é', igrave: 'ì', iacute: 'í', ograve: 'ò', oacute: 'ó', ugrave: 'ù', uacute: 'ú',
+  ccedil: 'ç', ntilde: 'ñ', auml: 'ä', ouml: 'ö', uuml: 'ü', szlig: 'ß',
+};
+// Entities are decoded twice: some sites encode them twice ("&amp;nbsp;").
+const decode = s => decodeOnce(decodeOnce(s));
+const decodeOnce = s => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&([a-z]+);/gi, (m, n) => { const v = ENTITIES[n.toLowerCase()]; return v === undefined ? m : n[0] === n[0].toUpperCase() && n.length > 4 ? v.toUpperCase() : v; })
+  .replace(/\s+/g, ' ').trim();
+
+function meta(html, keys) {
+  for (const key of keys) {
+    const re = new RegExp(`<meta\\b[^>]*(?:property|name)\\s*=\\s*["']${key}["'][^>]*>`, 'i');
+    const tag = html.match(re)?.[0];
+    const content = tag?.match(/content\s*=\s*("([^"]*)"|'([^']*)')/i);
+    if (content) return decode(content[2] ?? content[3] ?? '');
+  }
+  return '';
+}
+
+export function parsePreview(html) {
+  // The whole <head>: some builders (Wix, Shopify) put hundreds of KB of
+  // scripts before the og: tags.
+  const end = html.search(/<\/head>/i);
+  const head = end > 0 ? html.slice(0, end) : html;
+  const title = meta(head, ['og:title', 'twitter:title']) || decode(head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const description = meta(head, ['og:description', 'twitter:description', 'description']);
+  const site = meta(head, ['og:site_name', 'application-name']);
+  const image = meta(head, ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'])
+    || decode(head.match(/<link\b[^>]*rel\s*=\s*["']image_src["'][^>]*>/i)?.[0]?.match(/href\s*=\s*("([^"]*)"|'([^']*)')/i)?.slice(2).find(Boolean) || '');
+  return { title: title.slice(0, 300), description: description.slice(0, 600), site: site.slice(0, 80), image };
+}
+
+// Sites that serve automated visitors an empty page but publish oEmbed,
+// the official way to describe a link (title, author, thumbnail).
+const OEMBED = [
+  [/^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/, 'https://www.youtube.com/oembed?format=json&url='],
+  [/^(www\.)?vimeo\.com$/, 'https://vimeo.com/api/oembed.json?url='],
+  [/^open\.spotify\.com$/, 'https://open.spotify.com/oembed?url='],
+  [/^(www\.)?soundcloud\.com$/, 'https://soundcloud.com/oembed?format=json&url='],
+  [/^(www\.)?flickr\.com$|^flic\.kr$/, 'https://www.flickr.com/services/oembed/?format=json&url='],
+  [/^(www\.)?tiktok\.com$/, 'https://www.tiktok.com/oembed?url='],
+];
+
+async function getJson(raw) {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url, 'json');
+    if (r.redirect) { url = r.redirect; continue; }
+    return JSON.parse(new TextDecoder('utf-8').decode(r.body));
+  }
+  throw new Error('too_many_redirects');
+}
+
+async function fromOembed(endpoint, pageUrl) {
+  const d = await getJson(endpoint);
+  const clean = v => (typeof v === 'string' ? decode(v) : '');
+  return {
+    title: clean(d.title).slice(0, 300),
+    description: (clean(d.description) || (d.author_name ? `${clean(d.author_name)}` : '')).slice(0, 600),
+    site: clean(d.provider_name).slice(0, 80),
+    image: typeof d.thumbnail_url === 'string' ? d.thumbnail_url : '',
+    url: pageUrl,
+  };
+}
+
+function absolute(src, base) {
+  if (!src) return '';
+  try { const u = new URL(src, base); return ['http:', 'https:'].includes(u.protocol) && u.href.length <= 2048 ? u.href : ''; } catch { return ''; }
+}
+
+async function previewUncached(raw) {
+  let url = new URL(raw);
+  const provider = OEMBED.find(([host]) => host.test(url.hostname));
+  if (provider) {
+    try {
+      const v = await fromOembed(provider[1] + encodeURIComponent(url.href), url.href);
+      if (v.title || v.image) return { ...v, image: absolute(v.image, url) };
+    } catch { /* fall back to the page itself */ }
+  }
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url);
+    if (r.redirect) { url = r.redirect; continue; }
+    const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
+    let text;
+    try { text = new TextDecoder(charset).decode(r.body); } catch { text = new TextDecoder('utf-8').decode(r.body); }
+    const parsed = parsePreview(text);
+    let value = { ...parsed, image: absolute(parsed.image, url), url: url.href };
+    // Missing title or image: try the oEmbed description the page links to.
+    if (!value.title || !value.image) {
+      const tag = text.slice(0, 1_000_000).match(/<link\b[^>]*type\s*=\s*["']application\/json\+oembed["'][^>]*>/i)?.[0];
+      const href = tag?.match(/href\s*=\s*("([^"]*)"|'([^']*)')/i);
+      const endpoint = absolute(href ? decode(href[2] ?? href[3] ?? '') : '', url);
+      if (endpoint) {
+        try {
+          const o = await fromOembed(endpoint, url.href);
+          value = { ...value, title: value.title || o.title, description: value.description || o.description, site: value.site || o.site, image: value.image || absolute(o.image, url) };
+        } catch { /* keep what we have */ }
+      }
+    }
+    return value;
+  }
+  throw new Error('too_many_redirects');
+}
+
+// Social posts describe themselves badly: Facebook puts view and reaction
+// counts, the whole post and the author in one title; Instagram writes
+// 'Name on Instagram: "…"'. Turn that into a short title, the post as the
+// description, and who posted it.
+const SOCIAL = [[/(^|\.)facebook\.com$|^fb\.watch$|^fb\.me$/, 'Facebook'], [/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)threads\.(net|com)$/, 'Threads']];
+const STATS = /^(visualizzazioni|reazioni|commenti|condivisioni|mi piace|views|reactions|comments|shares|likes|plays|riproduzioni)\b/i;
+export function shortTitle(text, max = 80) {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  // The first sentence; an emoji (🇮🇹, ✨) often ends one in social captions.
+  const sentence = t.match(/^(.{20,}?(?:[.!?…]|\p{Extended_Pictographic}|\p{Regional_Indicator}{2}))\s/u)?.[1];
+  if (sentence && sentence.length <= max) return sentence;
+  const cut = t.slice(0, max - 1);
+  return (cut.lastIndexOf(' ') > 40 ? cut.slice(0, cut.lastIndexOf(' ')) : cut).replace(/[\s,;:.\-–—|]+$/, '') + '…';
+}
+export function tidyPreview(v, pageUrl) {
+  const host = new URL(pageUrl).hostname.replace(/^(www|m|web|l)\./, '');
+  const network = SOCIAL.find(([re]) => re.test(host))?.[1] || '';
+  let title = (v.title || '').trim(); let description = (v.description || '').trim(); let author = '';
+  if (network) {
+    const parts = title.split(/\s+\|\s+/).filter(Boolean);
+    while (parts.length > 1 && STATS.test(parts[0])) parts.shift();
+    if (parts.length > 1) author = parts.pop();
+    title = parts.join(' | ');
+    const ig = title.match(/^(.+?) (?:on|su) (?:Instagram|Threads)\s*[:·]\s*["“]([\s\S]*?)["”]?\s*$/);
+    if (ig) { author = author || ig[1]; title = ig[2]; }
+    if (/^(facebook|instagram|threads|log in|accedi|login)\b/i.test(title) || STATS.test(title)) title = '';
+    if (author && /^(facebook|instagram|threads)$/i.test(author)) author = '';
+  }
+  // TikTok, YouTube and the like answer bots with their own generic page ("TikTok - Make Your Day"):
+  // that title is not the post's, so the app keeps its own label ("Video su TikTok").
+  if (/(^|\.)(tiktok\.com|youtube\.com|youtu\.be|pinterest\.[a-z.]+|x\.com|twitter\.com|linkedin\.com)$/.test(host)
+    && /^(tiktok( - make your day)?|youtube|pinterest|x|twitter|linkedin|log in|sign up|accedi|iscriviti)\b[^a-z]*$/i.test(title)) title = '';
+  if (/^tiktok - make your day$/i.test(description)) description = '';
+  if (title.length > 90) { if (description.length < title.length) description = title; title = shortTitle(title); }
+  return { ...v, title, description, site: network || v.site, author: author.slice(0, 80) };
+}
+
+export async function fetchPreview(raw) {
+  const key = new URL(raw).href;
+  const cached = resultCache.get(key);
+  if (cached && cached.exp > Date.now()) return cached.value;
+  const found = await previewUncached(raw);
+  const value = tidyPreview(found, found.url || raw);
+  if (resultCache.size > 500) resultCache.delete(resultCache.keys().next().value);
+  resultCache.set(key, { value, exp: Date.now() + 3600_000 });
+  return value;
+}
+
+export async function fetchImage(raw) {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url, 'image');
+    if (r.redirect) { url = r.redirect; continue; }
+    return r;
+  }
+  throw new Error('too_many_redirects');
+}
+
+async function userFromToken(token) {
+  const c = tokenCache.get(token);
+  if (c && c.exp > Date.now()) return c.userId;
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null;
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` } });
+  if (!res.ok) return null;
+  const user = await res.json();
+  if (tokenCache.size > 1000) tokenCache.clear();
+  tokenCache.set(token, { userId: user.id, exp: Date.now() + 300_000 });
+  return user.id;
+}
+
+function rateLimited(userId) {
+  const now = Date.now();
+  const list = (hits.get(userId) || []).filter(t => t > now - 600_000);
+  list.push(now);
+  hits.set(userId, list);
+  return list.length > 60;
+}
+
+const json = (res, status, body) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+// Node http handler (also mounted in the Vite dev server).
+export async function handlePreview(req, res) {
+  try {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const userId = token && await userFromToken(token);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const target = new URL(req.url, 'http://x').searchParams.get('url') || '';
+    if (!/^https?:\/\//i.test(target) || target.length > 2048) return json(res, 400, { error: 'bad_url' });
+    return json(res, 200, await fetchPreview(target));
+  } catch {
+    return json(res, 200, { title: '', description: '', site: '' });
+  }
+}
+
+// GET /api/preview-image?url=... — the page's cover image, fetched with the same
+// safeguards, so the browser can store it as a private photo of the item.
+export async function handlePreviewImage(req, res) {
+  try {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const userId = token && await userFromToken(token);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const target = new URL(req.url, 'http://x').searchParams.get('url') || '';
+    if (!/^https?:\/\//i.test(target) || target.length > 2048) return json(res, 400, { error: 'bad_url' });
+    const img = await fetchImage(target);
+    res.writeHead(200, {
+      'Content-Type': img.type.split(';')[0],
+      'Content-Length': img.body.length,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    });
+    return res.end(img.body);
+  } catch {
+    return json(res, 422, { error: 'image_unavailable' });
+  }
+}
+
+// ---- "Sono qui": GET /api/where?lat=..&lon=.. -> { place, area, country } ----
+// The phone's position, read once with the person's consent, becomes a city
+// name. Coordinates are rounded to ~1 km before leaving our server, the map
+// service sees our server (not the person), and nothing is stored here.
+const GEOCODER = process.env.GEOCODER_URL || 'https://nominatim.openstreetmap.org/reverse';
+const whereCache = new Map();
+const whereHits = new Map();
+function whereLimited(userId) {
+  const now = Date.now();
+  const list = (whereHits.get(userId) || []).filter(t => t > now - 600_000);
+  list.push(now);
+  whereHits.set(userId, list);
+  return list.length > 20;
+}
+let lastGeocode = 0; // the public geocoder allows one request per second
+export async function placeFrom(lat, lon) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const hit = whereCache.get(key);
+  if (hit) return hit;
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const q = `?format=jsonv2&zoom=10&accept-language=it&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
+  const res = await fetch(GEOCODER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('geocoder');
+  const data = await res.json();
+  const a = data.address || {};
+  const place = a.city || a.town || a.village || a.municipality || a.hamlet || a.suburb || a.county || data.name || '';
+  const out = { place: String(place).slice(0, 80), area: String(a.state || a.region || '').slice(0, 80), country: String(a.country || '').slice(0, 80) };
+  if (whereCache.size > 2000) whereCache.clear();
+  whereCache.set(key, out);
+  return out;
+}
+export async function handleWhere(req, res) {
+  try {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const userId = token && await userFromToken(token);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (whereLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const lat = Number(sp.get('lat')), lon = Number(sp.get('lon'));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json(res, 400, { error: 'bad_position' });
+    const out = await placeFrom(lat, lon);
+    return json(res, out.place ? 200 : 404, out.place ? out : { error: 'no_place' });
+  } catch {
+    return json(res, 502, { error: 'geocoder_unavailable' });
+  }
+}
+
+// ---- Mappa degli amici: GET /api/place?q=Firenze -> { lat, lon } ----------
+// Only a city name goes out (the one friends already see), never a person's
+// position. The answer is the city's centre, public information, cached here.
+const SEARCHER = process.env.GEOCODER_SEARCH_URL || 'https://nominatim.openstreetmap.org/search';
+const placeCache = new Map();
+const placeHits = new Map();
+export async function coordsOf(name) {
+  const key = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+  if (!key) return null;
+  if (placeCache.has(key)) return placeCache.get(key);
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const q = `?format=jsonv2&limit=1&accept-language=it&q=${encodeURIComponent(key)}`;
+  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('geocoder');
+  const hit = (await res.json())[0];
+  const out = hit ? { lat: Math.round(Number(hit.lat) * 100) / 100, lon: Math.round(Number(hit.lon) * 100) / 100 } : null;
+  if (out && (!Number.isFinite(out.lat) || !Number.isFinite(out.lon))) return null;
+  if (placeCache.size > 5000) placeCache.clear();
+  placeCache.set(key, out);
+  return out;
+}
+export async function handlePlace(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (placeHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placeHits.set(userId, list);
+    if (list.length > 120) return json(res, 429, { error: 'rate_limited' });
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    if (!q.trim() || q.length > 80) return json(res, 400, { error: 'bad_place' });
+    const out = await coordsOf(q);
+    return json(res, out ? 200 : 404, out || { error: 'no_place' });
+  } catch {
+    return json(res, 502, { error: 'geocoder_unavailable' });
+  }
+}
+
+// ---- @ in chat: GET /api/places?q=Firuz Milano -> [{ name, address, kind }] ----
+// What you type after @ becomes a search for real places (OpenStreetMap). Only the
+// words you typed go out, from our server; nothing about you, nothing stored here.
+const KINDS = { restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', pub: 'Pub', fast_food: 'Street food', ice_cream: 'Gelateria', bakery: 'Panetteria', pastry: 'Pasticceria', hotel: 'Hotel', hostel: 'Ostello', guest_house: 'B&B', museum: 'Museo', gallery: 'Galleria', attraction: 'Da vedere', viewpoint: 'Panorama', park: 'Parco', beach: 'Spiaggia', theatre: 'Teatro', cinema: 'Cinema', nightclub: 'Locale', wine: 'Enoteca', marketplace: 'Mercato', books: 'Libreria', clothes: 'Negozio', place_of_worship: 'Chiesa', castle: 'Castello', monument: 'Monumento', city: 'Città', town: 'Città', village: 'Paese' };
+const placesCache = new Map();
+const placesHits = new Map();
+export async function searchPlaces(text) {
+  const key = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+  if (key.length < 3) return [];
+  if (placesCache.has(key)) return placesCache.get(key);
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const q = `?format=jsonv2&limit=6&addressdetails=1&accept-language=it&q=${encodeURIComponent(key)}`;
+  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('geocoder');
+  const list = await res.json();
+  const out = (Array.isArray(list) ? list : []).map(h => {
+    const a = h.address || {};
+    const name = String(h.name || String(h.display_name || '').split(',')[0] || '').trim();
+    const street = [a.road || a.pedestrian || a.square, a.house_number].filter(Boolean).join(' ');
+    const city = a.city || a.town || a.village || a.municipality || '';
+    const address = [street, city].filter(Boolean).join(', ') || [a.state, a.country].filter(Boolean).join(', ');
+    return { name: name.slice(0, 80), address: address.slice(0, 120), kind: KINDS[h.type] || '' };
+  }).filter((p, i, all) => p.name && all.findIndex(o => o.name === p.name && o.address === p.address) === i);
+  if (placesCache.size > 3000) placesCache.clear();
+  placesCache.set(key, out);
+  return out;
+}
+export async function handlePlaces(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (placesHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placesHits.set(userId, list);
+    if (list.length > 90) return json(res, 429, { error: 'rate_limited' });
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    if (q.trim().length < 3 || q.length > 80) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await searchPlaces(q) });
+  } catch {
+    return json(res, 502, { error: 'geocoder_unavailable' });
+  }
+}
+
+// ---- Scelti per te: GET /api/suggest?city=Istanbul&kinds=cafe,museum -> { places } ----
+// The kinds of places you like (worked out on your phone from your own discoveries:
+// no AI) become a search for real places in the city you're going to (OpenStreetMap).
+// Only the city name and the kinds go out; ranked here with simple rules of ours.
+export const SUGGEST_KINDS = {
+  restaurant: { osm: ['[amenity=restaurant]'], phrase: 'restaurant', label: 'Ristorante' },
+  cafe: { osm: ['[amenity=cafe]'], phrase: 'cafe', label: 'Caffè' },
+  bar: { osm: ['[amenity~"^(bar|pub)$"]'], phrase: 'bar', label: 'Bar' },
+  sweets: { osm: ['[amenity=ice_cream]', '[shop~"^(pastry|confectionery)$"]'], phrase: 'pastry shop', label: 'Dolci' },
+  museum: { osm: ['[tourism~"^(museum|gallery)$"]'], phrase: 'museum', label: 'Museo' },
+  view: { osm: ['[tourism=viewpoint]'], phrase: 'viewpoint', label: 'Panorama' },
+  nature: { osm: ['[leisure~"^(park|garden)$"]'], phrase: 'park', label: 'Parco' },
+  books: { osm: ['[shop=books]'], phrase: 'bookshop', label: 'Libreria' },
+  market: { osm: ['[amenity=marketplace]'], phrase: 'market', label: 'Mercato' },
+  sights: { osm: ['[tourism=attraction]', '[historic~"^(castle|monument|palace|fort|archaeological_site)$"]'], phrase: 'attraction', label: 'Da vedere' },
+  design: { osm: ['[shop~"^(interior_decoration|furniture|art|second_hand)$"]'], phrase: 'design shop', label: 'Design' },
+  hotel: { osm: ['[tourism=hotel]'], phrase: 'hotel', label: 'Hotel' },
+};
+// Specific tastes read from your discoveries (sushi, vino, vegano…): an OSM place that matches one ranks higher.
+export const SUGGEST_CUES = {
+  sushi: t => /sushi|japanese/.test(t.cuisine || ''), ramen: t => /ramen|noodle|japanese/.test(t.cuisine || ''),
+  pizza: t => /pizza/.test(t.cuisine || ''), pasta: t => /italian|pasta/.test(t.cuisine || ''),
+  burger: t => /burger/.test(t.cuisine || ''), seafood: t => /seafood|fish/.test(t.cuisine || ''),
+  vegan: t => /yes|only/.test(t['diet:vegan'] || '') || /vegan/.test(t.cuisine || ''), vegetarian: t => /yes|only/.test(t['diet:vegetarian'] || '') || /vegetarian/.test(t.cuisine || ''),
+  coffee: t => /coffee/.test(t.cuisine || '') || /specialty|roast/i.test(t.name || ''), brunch: t => /brunch|breakfast/.test(t.cuisine || ''),
+  wine: t => /wine/.test(t.drink || '') || t['drink:wine'] === 'yes' || /wine|enoteca|vino/i.test(t.name || ''), cocktail: t => /cocktail/.test(t.cuisine || '') || t['drink:cocktail'] === 'yes' || /cocktail/i.test(t.name || ''),
+  beer: t => t.microbrewery === 'yes' || t['drink:craft_beer'] === 'yes' || /brew|birr/i.test(t.name || ''), icecream: t => t.amenity === 'ice_cream' || /ice_cream/.test(t.cuisine || ''),
+  rooftop: t => /roof/i.test(t.name || '') || t.roof === 'yes', art: t => t.tourism === 'gallery' || /art/.test(t.museum || ''),
+  history: t => !!t.historic || /history/.test(t.museum || ''), vintage: t => t.shop === 'second_hand' || /vintage/i.test(t.name || ''),
+};
+// A place that is closed, a chain or a placeholder is not a discovery.
+const closedTag = t => Object.keys(t).some(k => /^(disused|abandoned|demolished|was|razed):/.test(k)) || /^(closed|off)$/i.test(t.opening_hours || '');
+const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const suggestCache = new Map();
+const suggestHits = new Map();
+const distM = (a, b) => { const R = 6371000, t = Math.PI / 180; const x = (b.lon - a.lon) * t * Math.cos((a.lat + b.lat) / 2 * t), y = (b.lat - a.lat) * t; return Math.hypot(x, y) * R; };
+// How good a place looks from its own data: known (Wikidata, Wikipedia), cared for (site, hours, photo), close to the centre;
+// a chain counts less, a match with what you love counts more.
+const rankOf = (tags, d, radius, cues = []) => (tags.wikidata ? 3 : 0) + (tags.wikipedia ? 1 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.4 : 0) + (tags.image || tags.wikimedia_commons ? 0.4 : 0) + (tags.description ? 0.2 : 0)
+  + (tags.brand || tags['brand:wikidata'] ? -3 : 0) + 1.2 * Math.max(0, 1 - d / radius) + cues.reduce((a, c) => a + (SUGGEST_CUES[c]?.(tags) ? 2.5 : 0), 0);
+const cueOf = (tags, cues) => cues.find(c => SUGGEST_CUES[c]?.(tags)) || null;
+const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
+async function overpassFor(center, kinds, radius, cues = []) {
+  const parts = kinds.map((k, i) => `(${SUGGEST_KINDS[k].osm.map(f => `nwr${f}["name"](around:${radius},${center.lat},${center.lon});`).join('')})->.k${i};.k${i} out center tags 120;`).join('');
+  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:20];${parts}`), signal: AbortSignal.timeout(22000) });
+  if (!res.ok) throw new Error('overpass');
+  const els = (await res.json()).elements || [];
+  const kindOf = t => kinds.find(k => SUGGEST_KINDS[k].osm.some(f => { const m = f.match(/^\[(\w+)(=|~)"?([^"\]]+)"?\]$/); return m && t[m[1]] && (m[2] === '=' ? t[m[1]] === m[3] : new RegExp(m[3]).test(t[m[1]])); }));
+  return els.map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; const kind = kindOf(t); if (!kind || !t.name || lat == null) return null;
+    if (closedTag(t)) return null;
+    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, cue: cueOf(t, cues), score: rankOf(t, distM(center, { lat, lon }), radius, cues) }; }).filter(Boolean);
+}
+async function nominatimFor(city, kinds) {
+  const out = [];
+  for (const k of kinds.slice(0, 3)) {
+    const wait = lastGeocode + 1100 - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastGeocode = Date.now();
+    const q = `?format=jsonv2&limit=12&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
+    const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) continue;
+    for (const h of await res.json()) { const t = h.extratags || {}; const a = h.address || {}; const name = String(h.name || '').trim(); if (!name) continue;
+      out.push({ name: name.slice(0, 80), kind: k, address: [[a.road, a.house_number].filter(Boolean).join(' '), a.suburb].filter(Boolean).join(', ').slice(0, 120), lat: Number(h.lat), lon: Number(h.lon), score: (t.wikidata ? 3 : 0) + (t.website ? 1 : 0) + Number(h.importance || 0) }); }
+  }
+  return out;
+}
+export async function suggestPlaces(city, kinds, cues = []) {
+  const key = `${city.trim().toLowerCase()}|${kinds.join(',')}|${cues.join(',')}`;
+  const hit = suggestCache.get(key);
+  if (hit && hit.at > Date.now() - 86_400_000) return hit.places;
+  const center = await coordsOf(city);
+  if (!center) return [];
+  let found = [];
+  try { found = await overpassFor(center, kinds, 6000, cues); } catch { found = []; }
+  if (found.length < 4) { try { found = found.concat(await nominatimFor(city, kinds)); } catch { /* keep what we have */ } }
+  // Kinds come in order of how much you love them: the first gets more places (4, 3, 2, 1 of 9),
+  // each list takes its best first, and two picks are never next door to each other.
+  const share = [4, 3, 2, 1].slice(0, kinds.length); const sum = share.reduce((a, b) => a + b, 0);
+  const quota = share.map(w => Math.max(1, Math.round((9 * w) / sum)));
+  const byKind = kinds.map(k => found.filter(p => p.kind === k).sort((a, b) => b.score - a.score));
+  const picked = []; const seen = new Set();
+  const take = (list, k) => { while (list.length) { const p = list.shift(); const n = p.name.toLowerCase(); if (seen.has(n)) continue; if (picked.some(q => distM(q, p) < 90)) continue; seen.add(n); picked.push({ ...p, slot: k }); return true; } return false; };
+  for (let round = 0; picked.length < 9 && round < 9; round++) byKind.forEach((list, k) => { if (picked.length < 9 && picked.filter(p => p.slot === k).length < quota[k]) take(list, k); });
+  for (let k = 0; picked.length < 9 && k < byKind.length; k++) while (picked.length < 9 && take(byKind[k], k));
+  // Mixed for reading: one of each kind in turn, best first.
+  const order = []; const lanes = kinds.map((_, k) => picked.filter(p => p.slot === k));
+  while (order.length < picked.length) lanes.forEach(l => { if (l.length) order.push(l.shift()); });
+  const places = order.map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: p.lat, lon: p.lon, cue: p.cue || null }));
+  if (suggestCache.size > 500) suggestCache.clear();
+  suggestCache.set(key, { at: Date.now(), places });
+  return places;
+}
+export async function handleSuggest(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (suggestHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); suggestHits.set(userId, list);
+    if (list.length > 30) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const city = (sp.get('city') || '').trim();
+    const kinds = [...new Set((sp.get('kinds') || '').split(',').filter(k => SUGGEST_KINDS[k]))].slice(0, 4);
+    const cues = [...new Set((sp.get('cues') || '').split(',').filter(c => SUGGEST_CUES[c]))].slice(0, 5);
+    if (city.length < 2 || city.length > 80 || !kinds.length) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await suggestPlaces(city, kinds, cues) });
+  } catch {
+    return json(res, 502, { error: 'places_unavailable' });
+  }
+}
+
+// ---- shared with digest.mjs -------------------------------------------------
+export async function userFromRequest(req) {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  return token ? userFromToken(token) : null;
+}
+
+// A page's HTML for summaries. Same safety rules as previews: public
+// addresses only, size and time limits, redirects re-checked.
+export async function pageHtml(raw) {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url);
+    if (r.redirect) { url = r.redirect; continue; }
+    const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
+    try { return { html: new TextDecoder(charset).decode(r.body), url: url.href }; } catch { return { html: new TextDecoder('utf-8').decode(r.body), url: url.href }; }
+  }
+  throw new Error('too_many_redirects');
+}
+
+// The readable text of an HTML page: no scripts, styles, menus or markup.
+export function htmlText(html, max = 20000) {
+  const body = html.replace(/^[\s\S]*?<body\b[^>]*>/i, '');
+  return body
+    .replace(/<(script|style|noscript|svg|template|iframe|nav|footer|header|form|aside|button|select|figure|figcaption)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(p|span|div)\b[^>]*class\s*=\s*["'][^"']*(caption|didascalia|credit|photo-credit)[^"']*["'][^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|br|section|article|tr|td|blockquote)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .split('\n').map(l => decode(l)).filter(l => l.length > 1).join('\n')
+    .slice(0, max);
+}
+export { decode as decodeEntities, meta as metaContent };
+
+// ---- "Contesto": GET /api/context?topic=Nvidia -> { topic, text, source, url } ----
+// The opening sentence of the Italian Wikipedia article about a subject, as
+// background for "Perché ti interessa". Only the subject's name leaves our
+// server (to Wikipedia); answers are cached for a day.
+const contextCache = new Map();
+export async function topicContext(topic) {
+  const key = topic.toLowerCase();
+  const hit = contextCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  let value = null;
+  try {
+    const j = await getJson(`https://it.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic.replace(/\s+/g, '_'))}`);
+    if (j?.type === 'standard' && j.extract) {
+      const clean = j.extract.replace(/\s*\[[^\]]*\]/g, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+([,.;:])/g, '$1').replace(/\s+/g, ' ').trim();
+      const first = clean.match(/^(.{20,}?[.!?])(\s|$)/)?.[1] || '';
+      // The field it works in ("attiva nel settore dei semiconduttori") and its short description.
+      const sector = clean.match(/(?:attiv[aoei]|operante|specializzat[aoei]|leader|che opera)\s+(?:principalmente\s+)?(?:nel|nei|nell'|nella|negli|nelle)\s+(?:settore|campo|mercato|ambito)\s+(?:dei|delle|della|del|degli|dell')\s*([^,.;]{3,50})/i)?.[1]
+        || clean.match(/(?:settore|campo|ambito)\s+(?:dei|delle|della|del|degli|dell')\s*([^,.;]{3,50})/i)?.[1] || '';
+      // Without a stated sector, the description often says it: "azienda … di intelligenza artificiale".
+      const desc = (j.description || '').trim();
+      const field = sector.replace(/\s+(con sede|con|che|e con)\b.*$/i, '').trim()
+        || (/^(club|squadra|società sportiva)/i.test(desc) ? 'sport' : (desc.match(/^(?:azienda|società|impresa|gruppo|marchio|startup|casa)[^,]*?\bdi\s+([^,;]{3,50})$/i)?.[1] || ''));
+      if (first && first.length <= 260) value = { topic: j.title || topic, text: first, description: desc.slice(0, 80), sector: field, source: 'Wikipedia', url: j.content_urls?.mobile?.page || j.content_urls?.desktop?.page || '' };
+    }
+  } catch { /* no context */ }
+  if (contextCache.size > 1000) contextCache.clear();
+  contextCache.set(key, { value, exp: Date.now() + 86_400_000 });
+  return value;
+}
+export async function handleContext(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const topic = (new URL(req.url, 'http://x').searchParams.get('topic') || '').trim();
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,58}$/u.test(topic)) return json(res, 400, { error: 'bad_topic' });
+    const value = await topicContext(topic);
+    return value ? json(res, 200, value) : json(res, 404, { error: 'no_context' });
+  } catch {
+    return json(res, 502, { error: 'unavailable' });
+  }
+}
+
+// ---- «Per te»: GET /api/foryou?t=Rolex|Nvidia&city=Como&cues=wine -> { cards } ------
+// Only what is new today: the latest Italian news about the subjects you save most
+// (Google News RSS, last 24 hours), and, in the city where you are or are going,
+// a few typical places to eat that are not tourist traps (OpenStreetMap, our own rules).
+// No AI, no encyclopedias. Only subject and city names leave our server.
+const forYouCache = new Map();
+async function getXml(raw) {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url, 'xml');
+    if (r.redirect) { url = r.redirect; continue; }
+    return new TextDecoder('utf-8').decode(r.body);
+  }
+  throw new Error('too_many_redirects');
+}
+export function parseNewsRss(xml, max = 3, { since = 0 } = {}) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tag = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || '';
+    const un = v => decode(v.replace(/^<!\[CDATA\[|\]\]>$/g, '')).trim();
+    const source = un(tag('source'));
+    let title = un(tag('title'));
+    if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
+    const link = un(tag('link'));
+    const at = Date.parse(un(tag('pubDate'))) || 0;
+    if (!title || !/^https:\/\//.test(link) || (since && at < since)) continue;
+    out.push({ kind: 'news', title: title.slice(0, 200), url: link, source: source.slice(0, 60) || 'Notizie', at });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+// Typical, not mainstream: names and cuisines of the place (osteria, trattoria, cucina
+// regionale), no chains, no landmarks famous enough to have their own encyclopedia page.
+const TYPICAL_NAME = /\b(osteria|hostaria|trattoria|locanda|taverna|bacaro|enoteca|cantina|crotto|agriturismo|bottega|vineria|antica|vecchia|da [A-ZÀ-Ý][a-zà-ÿ]+|meyhane|lokanta|izakaya|bistrot|bouchon|tasca|taberna|mesón|fonda|bodega)\b/i;
+const TYPICAL_CUISINE = /regional|local|traditional|italian_regional|lombard|piedmont|ligur|tuscan|roman|venet|emilian|sicil|apulian|sardin|neapolitan|friul|trentin|turkish|ottoman|basque|catalan|provencal|lyonnais|kaiseki|izakaya/i;
+export function gemScore(t) {
+  if (t.brand || t['brand:wikidata'] || t.franchise) return -99;
+  if (/^(fast_food|food_court)$/.test(t.amenity || '')) return -99;
+  if (/burger|kebab|fast|chicken|donut|bubble_tea/i.test(t.cuisine || '')) return -99;
+  return (TYPICAL_NAME.test(t.name || '') ? 3 : 0) + (TYPICAL_CUISINE.test(t.cuisine || '') ? 2.5 : 0)
+    + (t.website || t['contact:website'] ? 0.6 : 0) + (t.opening_hours ? 0.4 : 0) + (t.phone || t['contact:phone'] ? 0.2 : 0)
+    - (t.wikidata || t.wikipedia ? 2.5 : 0) - (t.tourism ? 1.5 : 0) - (t['name:en'] && t['name:en'] !== t.name ? 0.8 : 0)
+    - (/^(pizza|italian)$/.test(t.cuisine || '') && !TYPICAL_NAME.test(t.name || '') ? 0.5 : 0);
+}
+const CUISINE_IT = { regional: 'cucina del territorio', local: 'cucina del territorio', italian: 'cucina italiana', pizza: 'pizzeria', seafood: 'pesce', fish: 'pesce', japanese: 'cucina giapponese', turkish: 'cucina turca', french: 'cucina francese', spanish: 'cucina spagnola', greek: 'cucina greca', vegetarian: 'vegetariano', vegan: 'vegano' };
+const cuisineIt = c => { const first = String(c || '').split(/[;,]/)[0].trim().toLowerCase(); if (!first) return ''; if (CUISINE_IT[first]) return CUISINE_IT[first]; const r = first.match(/^(lombard|piedmontese|ligurian|tuscan|roman|venetian|emilian|sicilian|apulian|sardinian|neapolitan)/); return r ? `cucina ${{ lombard: 'lombarda', piedmontese: 'piemontese', ligurian: 'ligure', tuscan: 'toscana', roman: 'romana', venetian: 'veneta', emilian: 'emiliana', sicilian: 'siciliana', apulian: 'pugliese', sardinian: 'sarda', neapolitan: 'napoletana' }[r[1]]}` : ''; };
+const kindIt = n => (n.match(/\b(osteria|hostaria|trattoria|locanda|taverna|bacaro|enoteca|cantina|crotto|agriturismo|vineria|bistrot)\b/i)?.[1] || '').replace(/^./, c => c.toUpperCase());
+export function gemCards(elements, city, center, max = 3) {
+  const seen = new Set();
+  return (elements || []).map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; if (!t.name || lat == null || closedTag(t)) return null; return { t, lat, lon, s: gemScore(t) - (center ? Math.min(1.5, distM(center, { lat, lon }) / 3000) : 0) }; })
+    .filter(x => x && x.s > 1.5).sort((a, b) => b.s - a.s)
+    .filter(x => { const k = x.t.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, max)
+    .map(({ t, lat, lon }) => { const site = t.website || t['contact:website'] || ''; const addr = addressOf(t);
+      return { kind: 'place', title: String(t.name).slice(0, 80), url: /^https?:\/\//.test(site) ? site : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.name} ${addr} ${city}`)}`,
+        text: [kindIt(t.name) || 'Ristorante', cuisineIt(t.cuisine), addr].filter(Boolean).join(' · ').slice(0, 160), city, lat, lon, source: 'OpenStreetMap' }; });
+}
+async function gemsIn(city) {
+  const key = `gems|${city.toLowerCase()}`;
+  const hit = forYouCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  let value = [];
+  try {
+    const center = await coordsOf(city);
+    if (center) {
+      const q = `[out:json][timeout:20];nwr[amenity=restaurant]["name"](around:4000,${center.lat},${center.lon});out center tags 300;`;
+      const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(22000) });
+      if (res.ok) value = gemCards((await res.json()).elements, city.split(',')[0].trim(), center, 4);
+    }
+  } catch { value = []; }
+  forYouCache.set(key, { value, exp: Date.now() + 24 * 3600_000 });
+  return value;
+}
+async function newsToday(topic) {
+  const key = `news|${topic.toLowerCase()}`;
+  const hit = forYouCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  let value = [];
+  try { value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:1d`)}&hl=it&gl=IT&ceid=IT:it`), 3, { since: Date.now() - 30 * 3600_000 }).map(c => ({ ...c, topic })); } catch { value = []; }
+  forYouCache.set(key, { value, exp: Date.now() + 2 * 3600_000 });
+  return value;
+}
+export async function handleForYou(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const topics = (sp.get('t') || '').split('|').map(t => t.trim().replace(/^#/, '')).filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 4);
+    const city = (sp.get('city') || '').trim();
+    const okCity = city.length >= 2 && city.length <= 80 && /^[\p{L}\p{N} ,.'’-]+$/u.test(city);
+    if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });
+    if (forYouCache.size > 800) forYouCache.clear();
+    const [places, ...lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), ...topics.map(newsToday)]);
+    // A place first when you are somewhere, then news, one subject after another.
+    const cards = []; const seen = new Set();
+    const push = c => { if (c && !seen.has(c.url)) { seen.add(c.url); cards.push(c); } };
+    push(places[0]);
+    for (let i = 0; i < 3; i++) { for (const l of lists) push(l[i]); push(places[i + 1]); }
+    return json(res, 200, { cards: cards.slice(0, 14) });
+  } catch {
+    return json(res, 502, { error: 'unavailable' });
+  }
+}

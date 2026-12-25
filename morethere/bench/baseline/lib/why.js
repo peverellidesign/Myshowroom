@@ -1,0 +1,210 @@
+import { themesTouched } from './interests.js';
+// "Perché ti interessa", argued from what morethere knows about you — no AI.
+//
+// Runs on the device, on your own data: what you save and when, how you file
+// it, the interests in your profile, the advice you asked for, the spaces you
+// share and what friends opened to you. Each signal that applies gets a score;
+// the two strongest become sentences, followed by what to do with it.
+
+const STOP = new Set(('il lo la i gli le un uno una di a da in con su per tra fra e ed o ma se che chi cui non più come anche già solo del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle è sono era essere ha hanno questo questa questi queste quello quella suo sua loro ci si mi ti vi ne stato stata fa fare molto tutto tutti ogni dove quando perché quindi poi così ancora sempre mai dopo prima oggi ieri domani anno anni volta volte nuovo nuova nuovi nuove grande prima primo the a an and or but of to in on for with at by from is are was were be has have this that it as not no so than can will just our your their we you they he she his her about into over more most some only other also all any new post video foto pagine notizie news facebook instagram reel ecco come cosa cose fatto fatti parte modo tempo giorno giorni mese mesi milioni miliardi euro dollari ceo presidente').split(' '));
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const wordsOf = s => (fold(s).match(/[a-z0-9]{3,}/g) || []).filter(w => !STOP.has(w));
+// Proper names: capitalised words (people, brands, places), the strongest clue.
+// A title in capitals ("SPEED RECORD ALERT") is shouting, not names: its all-caps words are skipped.
+export const namesIn = text => {
+  const found = String(text || '').match(/\b\p{Lu}[\p{L}\p{N}'’.-]{2,}/gu) || [];
+  const shouting = found.filter(w => w === w.toUpperCase() && /\p{L}{3}/u.test(w)).length >= 3;
+  return new Set(found.filter(w => !(shouting && w === w.toUpperCase()))
+    .map(w => fold(w).replace(/[’'.-]+$/, '')).filter(w => w.length >= 4 && !STOP.has(w)));
+};
+// Topic words: names plus longer content words, singular and plural folded together.
+const stem = w => (w.length > 6 ? w.slice(0, -1) : w);
+export const termsIn = text => new Set([...namesIn(text), ...wordsOf(text).filter(w => w.length >= 6)].map(stem));
+
+const fmtDay = d => new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const ORD = ['', 'prima', 'seconda', 'terza', 'quarta', 'quinta', 'sesta', 'settima', 'ottava', 'nona', 'decima'];
+const nth = n => (n < ORD.length ? ORD[n] : `${n}ª`);
+const short = (t, n = 48) => (t.length > n ? `${t.slice(0, n - 3).replace(/\s+\S*$/, '')}…` : t);
+const pretty = w => w.replace(/^\p{L}/u, c => c.toUpperCase());
+
+// Families of interests, so "Food" in a profile recognises a trattoria.
+const FAMILIES = [
+  { label: 'cibo e ristoranti', names: ['food', 'cibo', 'cucina', 'ristoranti', 'gastronomia', 'mangiare', 'vino', 'wine'], kinds: ['eat', 'cook'], words: ['ristorant', 'trattoria', 'osteria', 'cucina', 'ricett', 'chef', 'pizza', 'gelat', 'vino', 'cantina', 'piatto', 'menu', 'food', 'restaurant', 'recipe'] },
+  { label: 'viaggi e posti', names: ['travel', 'viaggi', 'viaggio', 'viaggiare', 'trip', 'turismo'], kinds: ['stay', 'visit'], words: ['viaggi', 'hotel', 'relais', 'villa', 'lago', 'gstaad', 'volo', 'voli', 'spiaggia', 'isola', 'museo', 'itinerari', 'weekend', 'travel', 'trip', 'resort', 'b&b'] },
+  { label: 'design e arredamento', names: ['architecture', 'architettura', 'design', 'interior', 'interni', 'arredamento', 'casa'], kinds: [], words: ['architett', 'design', 'mobili', 'divan', 'poltron', 'flexform', 'cassina', 'biancheria', 'arred', 'interni', 'lampad', 'furniture', 'mid-century', 'midcentury', 'progett', 'edifici', 'villa'] },
+  { label: 'tecnologia', names: ['tech', 'tecnologia', 'technology', 'ai', 'innovazione', 'startup'], kinds: [], words: ['tecnolog', 'nvidia', 'apple', 'google', 'microsoft', 'zuckerberg', 'anthropic', 'openai', 'silicon valley', 'jensen huang', 'chip', 'software', 'startup', 'intelligenza artificiale', 'smartphone', 'tech'] },
+  { label: 'economia e finanza', names: ['finance', 'finanza', 'economia', 'business', 'investimenti', 'borsa'], kinds: [], words: ['borsa', 'fatturat', 'utile', 'ricavi', 'mercat', 'azion', 'investiment', 'banca', 'banche', 'economi', 'finanz'] },
+  { label: 'arte e mostre', names: ['arte', 'art', 'mostre', 'cultura', 'musei'], kinds: ['visit'], words: ['mostra', 'museo', 'artista', 'galleria', 'opera', 'pittura', 'scultura', 'arte'] },
+  { label: 'sport', names: ['sport', 'fitness', 'running', 'calcio', 'bici'], kinds: [], words: ['sport', 'partita', 'serie a', 'fantacalcio', 'attaccante', 'skate', 'surf', 'campionat', 'atleta', 'allenament', 'corsa', 'skateboard', 'calcio', 'tennis', 'bici'] },
+  { label: 'moda', names: ['moda', 'fashion', 'style', 'stile'], kinds: ['shop', 'buy'], words: ['moda', 'fashion', 'collezione', 'stilista', 'abito', 'scarpe', 'mocassin', 'brand'] },
+  { label: 'musica', names: ['music', 'musica', 'concerti'], kinds: ['event'], words: ['concerto', 'album', 'canzone', 'musica', 'band', 'cantante', 'tour'] },
+];
+
+/**
+ * @param item      the discovery being summarised ({ id, title, url, collection })
+ * @param points    its key points
+ * @param kind      what it is (eat, read, watch, buy, event…), from the server
+ * @param base, fallback  the server's stock sentences: no longer used (they said nothing about the discovery)
+ * @param me        { items, collections, profile, asks, spaces, received, now }
+ */
+export function buildWhy(args) { return explainWhy(args).text; }
+
+/** Like buildWhy, plus the main subject (for background) and what you saved on it before. */
+export function explainWhy({ item, points = [], kind = '', base = '', fallback = '', me = {} }) {
+  let topic = ''; let previous = null; let since = null; let followed = 0; let related = []; let interestLabel = ''; let duplicate = null;
+  const { items = [], profile = null, asks = [], spaces = [], received = [], now = Date.now() } = me;
+  const text = [item.title, ...points].join(' ');
+  const names = namesIn(text);
+  const terms = termsIn(text);
+  const others = items.filter(i => i.id !== item.id);
+  const signals = []; // { score, text }
+  const body = fold(text);
+  const kindOf = f => (o => f.kinds.includes(o.kind) || f.words.some(w => fold(`${o.title} ${ownWords(o.note)}`).includes(w)));
+
+  // 0. Already in your collection: the same link saved before.
+  const norm = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+  // (Only earlier copies: the first one you saved is the original.)
+  const twin = item.url && others.filter(o => o.url && norm(o.url) === norm(item.url) && (!item.created || o.created < item.created)).sort((a, b) => a.created - b.created)[0];
+  duplicate = twin || null;
+  if (twin) signals.push({ score: 15, text: `L'avevi già salvato il ${fmtDay(twin.created)}.` });
+
+  // 1. A subject you keep coming back to: the name (or topic) most of your saves share.
+  const seen = new Map();
+  for (const o of others) {
+    if (item.url && o.url && norm(o.url) === norm(item.url)) continue; // copies of the same link do not count
+    const theirs = termsIn(`${o.title} ${ownWords(o.note)}`);
+    for (const t of terms) if (theirs.has(t)) { const list = seen.get(t) || []; list.push(o); seen.set(t, list); }
+  }
+  const byName = [...seen.entries()].filter(([t]) => [...names].some(n => stem(n) === t));
+  const best = (byName.length ? byName : [...seen.entries()]).sort((a, b) => b[1].length - a[1].length)[0];
+  if (best && best[1].length >= 1 && (byName.length || best[1].length >= 2)) {
+    const [term, list] = best;
+    // Show the word as written in the title, not its folded stem.
+    const label = pretty([...names].find(n => stem(n) === term) || (fold(text).match(new RegExp(`\\b${term}[a-z]*`)) || [term])[0]);
+    const latest = list.reduce((a, b) => (b.created > a.created ? b : a));
+    topic = label; previous = latest; related = list; since = list.reduce((a, b) => (b.created < a.created ? b : a)).created; followed = list.length + 1;
+    const count = list.length + 1;
+    // What this one adds to what you already have: a key point the earlier saves do not mention.
+    const known = termsIn(list.map(o => `${o.title} ${ownWords(o.note)}`).join(' '));
+    const lower = p => p.replace(/^(Il|Lo|La|I|Gli|Le|Un|Uno|Una|Dopo|Per|Con|In|Nel|Nella|Ora|Oggi)\b/, w => w.toLowerCase());
+    const freshRaw = points.map(p => String(p).replace(/^[^\p{L}\p{N}«"]+/u, '').trim()).find(p => p.length >= 12 && [...termsIn(p)].filter(t => !known.has(t)).length >= 2);
+    const fresh = freshRaw ? lower(freshRaw) : '';
+    signals.push(count >= 3
+      ? { score: 6 + count, text: fresh ? `Aggiorna quello che sai su ${label} (l'ultima il ${fmtDay(latest.created)}): ${short(fresh.replace(/[.;]+$/, ''), 110)}.` : `Va letto insieme a «${short(latest.title)}», che hai salvato il ${fmtDay(latest.created)}: parlano di ${label}.` }
+      : { score: 6, text: `Si collega a «${short(latest.title)}», che hai salvato il ${fmtDay(latest.created)}${fresh ? `, e aggiunge: ${short(fresh.replace(/[.;]+$/, ''), 90)}` : ''}.` });
+  }
+
+  // 2. Where it belongs: the collection holding most discoveries like this one
+  // (at least two). The default inbox ("Idee") says nothing, so it is skipped.
+  const fit = new Map();
+  for (const o of others) {
+    if (!o.collection || /^(idee|inbox|da vedere|varie)$/i.test(o.collection)) continue;
+    const shared = [...termsIn(`${o.title} ${ownWords(o.note)}`)].filter(t => terms.has(t)).length;
+    if (shared) fit.set(o.collection, (fit.get(o.collection) || 0) + 1);
+  }
+  const home = [...fit.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (home && home[1] >= 2 && home[0] !== item.collection) {
+    // Where to file it is not why it matters: the save sheet suggests the collection instead.
+  }
+
+  // 3. The interests you wrote in your profile ("Travel · Food · Architecture").
+  const declared = (profile?.subtitle || '').split(/[·,|/•]+/).map(s => s.trim()).filter(Boolean);
+  for (const interest of declared) {
+    const key = fold(interest);
+    const family = FAMILIES.find(f => f.names.includes(key));
+    const hit = family ? (family.kinds.includes(kind) || family.words.some(w => body.includes(w))) : body.includes(key);
+    if (hit) { interestLabel = interest.toLowerCase(); break; } // a label, not a reason: "it is your kind of thing" says nothing
+  }
+
+  // 3b. What you save most often, even with an empty profile.
+  // (Skipped when a subject you follow already says it, or the profile does.)
+  if (!interestLabel) {
+    for (const f of FAMILIES) {
+      if (!kindOf(f)({ title: text, kind })) continue;
+      if (others.filter(kindOf(f)).length >= 2) { interestLabel = f.label; break; }
+    }
+  }
+
+  // 4. Advice you asked your friends for: this may be the answer.
+  for (const a of asks) {
+    const place = a.place ? fold(a.place) : '';
+    const askTerms = termsIn(a.title);
+    if ((place && body.includes(place)) || [...askTerms].some(t => terms.has(t) && t.length >= 5)) {
+      signals.push({ score: 12, text: `Ti sarà utile per «${short(a.title, 40)}»: è la richiesta che hai fatto ai tuoi amici il ${fmtDay(a.created_at)}.` });
+      break;
+    }
+  }
+
+  // 5. A shared space where it would fit, and who you would share it with.
+  for (const s of spaces) {
+    if (s.myStatus && s.myStatus !== 'active') continue;
+    const spaceTerms = termsIn(`${s.name} ${(s.titles || []).join(' ')}`);
+    if ([...spaceTerms].some(t => terms.has(t) && t.length >= 5)) {
+      const who = (s.others || []).filter(m => m.status === 'active').map(m => (m.profile?.display_name || '').split(' ')[0]).filter(Boolean);
+      signals.push({ score: 7, text: `Potresti aggiungerlo a «${short(s.name, 40)}»${who.length ? `, lo spazio che condividi con ${who.slice(0, 2).join(' e ')}` : ''}.` });
+      break;
+    }
+  }
+
+  // 6. A friend who already opened something similar to you.
+  for (const r of received) {
+    const t = r.item?.title || r.item_title || '';
+    if ([...namesIn(t)].some(n => names.has(n))) {
+      const friend = (r.sender?.display_name || 'Un amico').split(' ')[0];
+      signals.push({ score: 6, text: `${friend} ti aveva aperto qualcosa di simile: «${short(t, 40)}».` });
+      break;
+    }
+  }
+
+  const chosen = signals.sort((a, b) => b.score - a.score).slice(0, 2).map(s => s.text);
+  // Without a subject you follow, the first proper name of the title is the subject.
+  if (!topic) topic = pretty([...namesIn(item.title)].sort((a, b) => b.length - a.length)[0] || '');
+  // Only concrete reasons: no stock ending ("Da guardare."), no generic fallback. Nothing concrete, nothing said.
+  const why = chosen.join(' ');
+  return { text: why, reasons: chosen, topic, previous, since, count: followed, related, interest: interestLabel, duplicate };
+}
+
+/**
+ * Your other discoveries about the same thing, best first: shared names (people,
+ * brands, places) weigh most, then shared topic words. Copies of the same link,
+ * and loose matches, are left out.
+ */
+// Only what the discovery says: morethere's own lines ("Perché ti interessa: …",
+// "Contesto: …", "— autore su Facebook") are the same on many items and would
+// make unrelated things look alike.
+export const ownWords = note => String(note || '').split('\n').filter(l => !/^(Perché ti interessa:|Contesto:|— )/.test(l.trim())).join('\n');
+
+export function relatedItems(item, items, max = 3) {
+  const norm = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+  const text = `${item.title} ${ownWords(item.note)}`;
+  const names = new Set([...namesIn(text)].map(stem));
+  const terms = termsIn(text);
+  const seen = new Set([norm(item.url) || item.id]);
+  const mine = themesTouched(text);
+  return items
+    .filter(o => o.id !== item.id)
+    .map(o => {
+      const theirs = termsIn(`${o.title} ${ownWords(o.note)}`);
+      const shared = [...theirs].filter(t => terms.has(t));
+      const score = shared.filter(t => names.has(t)).length * 2 + shared.filter(t => !names.has(t)).length;
+      // Same name, different worlds (Como the town, Como the club): needs much more in common.
+      const sameTheme = themesTouched(`${o.title} ${ownWords(o.note)}`).some(t => mine.includes(t));
+      return { o, score: sameTheme ? score : score - 3 };
+    })
+    .filter(x => x.score >= 2)
+    .sort((a, b) => b.score - a.score || b.o.created - a.o.created)
+    .filter(x => { const k = norm(x.o.url) || x.o.id; if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, max)
+    .map(x => x.o);
+}
+
+// Sentences that say nothing about the discovery itself ("you like tech", "to watch"):
+// written by earlier versions, they are dropped when a note is shown or rewritten.
+const GENERIC = [
+  /^Salvi spesso cose di /, /^Segui spesso /, /^Ti stai avvicinando /, /^Hai indicato .* tra i tuoi interessi/, /^Rientra in .*interessi/,
+  /^Starebbe bene in «/, /^Va con la tua raccolta «/, /^È la \S+ cosa che salvi su /, /^Per chi, come te,/, /^È un segnale da tenere d'occhio/,
+  /^(Un posto da provare|Un posto dove dormire, da tenere per il prossimo viaggio|Da visitare|Un negozio da ricordare|Da tenere d'occhio se ti interessa|Segnati la data|Da cucinare|Da leggere con calma|Da guardare|Da ritrovare quando ti serve)\.$/,
+  /^Da leggere: [^.]{1,40}\.$/,
+];
+export const concreteWhy = text => String(text || '').split(/(?<=[.!?])\s+(?=[\p{Lu}«"])/u).map(s => s.trim())
+  .filter(s => s && !GENERIC.some(re => re.test(s))).join(' ');
