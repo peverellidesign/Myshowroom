@@ -6,7 +6,10 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 - Nessuna AI: sono tutte regole scritte da noi, cioè liste di parole, espressioni regolari e punteggi pesati.
 - **Testo normalizzato:** prima di ogni confronto il testo passa in minuscolo, senza accenti (NFD, segni diacritici rimossi), e spesso con la punteggiatura ridotta a spazi. È la funzione `fold()`.
 - **Dove girano:** quasi tutti nel telefono (file in `src/lib/`), solo sui dati dell'utente. Quelli che usano internet girano sul server (`preview.mjs`), che riceve solo l'argomento o la città, mai i contenuti dell'utente.
-- **Test:** ogni algoritmo puro ha test automatici in `tests/*.test.mjs`. Comando: `npm run test:unit`.
+- **Test:** ogni algoritmo puro ha test automatici in `tests/*.test.mjs` e gli scenari con ID (T01…X04) in `tests/scenarios/`. Comando: `npm run test:unit`.
+- **Testo condiviso** (`src/lib/text.js`): `analyse()` toglie link e citazioni, tiene l'originale, produce la forma normalizzata (apostrofi e spazi multipli ridotti a uno spazio) e una versione senza prezzi, percentuali, misure e versioni. Lo stesso messaggio viene analizzato una volta sola (cache limitata).
+- **Date e fusi** (`src/lib/civil.js`): ora civile in un fuso esplicito (`civilOf`, `instantOf`), corretta anche al cambio dell'ora. L'orologio e il fuso si passano come parametri (`now`, `tz`).
+- **Privacy:** dal telefono escono solo un argomento pubblico idoneo o una città. Mai chat, note, nomi di amici, esempi salvati, posizione precisa o profili di gusto.
 
 ---
 
@@ -14,58 +17,57 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 
 **Scopo:** dalle conversazioni, l'elenco delle cose che l'utente deve fare.
 
-**Dati in ingresso:** la timeline di ogni chat, cioè messaggi, scoperte inviate e richieste di consiglio, ordinate per data. Ogni elemento ha la forma `{kind, from, at, m:{body, media_path, file_path}}`.
+**Come funziona ora:** la chat viene letta come una sequenza di *impegni*, ognuno con stato, regola che l'ha deciso e ID stabile (`analyzeChat(timeline, me, { now, tz })` → `{ questions, promises, plans, all }`).
+- **Stati:** `open`, `resolved`, `fulfilled`, `declined`, `cancelled`, `expired`. Ogni impegno ha `rule` (es. `answer-yesno`, `promise-send`, `withdrawn`), così un test vede *perché*.
+- **Messaggi:** prima `normalise()` toglie i doppioni (stesso ID → tiene l'ultima modifica) e ordina per orario, poi per ID. Messaggi fuori ordine, ripetuti dalla sincronizzazione o modificati danno lo stesso risultato.
 
-**Tipi di promemoria e priorità** (numero più alto = più in alto nella lista):
+**Domande** (`readQuestions`):
+- una per frase (`clauses()`), così «Mi mandi il PDF? E a che ora arrivi?» sono due domande;
+- tipi: richiesta, orario, quantità, luogo, sì/no, altro;
+- il `?` dentro un link non conta; «??» da solo non è una seconda domanda;
+- si chiude solo con una risposta **adatta** (punteggio 2 forte, 1 debole): «Alle 19» chiude l'orario ma non il PDF; «Buon Natale!» non chiude niente; un pari tra due domande non chiude nessuna delle due;
+- una richiesta accettata («Sì, te lo mando dopo») diventa una promessa con l'oggetto della richiesta.
 
-| Tipo | Quando compare | Priorità | Quando sparisce |
-|---|---|---|---|
-| Richiesta di consiglio | un amico ha chiesto un consiglio a cui non hai risposto | 5 | quando rispondi |
-| Domanda aperta | dopo il tuo ultimo messaggio, l'amico ha fatto una domanda | 4 (+0,5 se non letta) | quando scrivi qualsiasi cosa |
-| Appuntamento oggi/domani | piano con data entro 36 ore | 4,2 | finita la giornata o 3 h dopo l'ora fissata |
-| Gruppo: domanda | ultimo messaggio di un gruppo non letto ed è una domanda | 3,8 | quando leggi |
-| Promessa tua | hai scritto «ti mando…», «ti faccio sapere»… | 3,6 | quando la mantieni (vedi sotto) |
-| Appuntamento più lontano | piano con data futura | 3,5 | come sopra |
-| Scoperte ricevute | scoperte mandate dall'amico e non aperte | 3,2 | quando le apri |
-| Messaggio nuovo | messaggi non letti senza domande | 3 | quando leggi |
-| Gruppo: messaggio | ultimo messaggio di un gruppo non letto | 2,5 | quando leggi |
-| Amico in viaggio | un amico «sta andando» in una città entro 14 giorni | 2 | quando torna |
+**Promesse** (`readPromise`): invio, «ti faccio sapere», chiamata, azione.
+- Non sono promesse: negazioni («Non ti mando niente»), passato («Ti ho già mandato tutto»), condizionali («Se riesco forse…»), offerte con «?» («Ti giro il link?»), frasi citate («Luca ha scritto “ti mando il file”»).
+- Gli **oggetti** contano uno per uno: «il contratto e il listino» → contratto.pdf chiude il contratto e resta «manca: listino». Con un solo oggetto aperto basta la categoria giusta (una foto chiude «le foto», un PDF no).
+- Il «ricevuto» dell'amico chiude; «grazie in anticipo» no. Il vecchio comportamento (un «grazie» chiudeva) resta disponibile con l'opzione `legacyThanks: true`.
+- Durata: 3 giorni.
 
-**Regole di riconoscimento**
+**Appuntamenti:**
+- proposta → accettazione (sì / forse) → modifica («Facciamo alle 21 invece» cambia solo l'ora) → annullamento;
+- si sa **chi** ha accettato (`accepted`, `tentative`, `declined`);
+- «Salta il tennis» annulla solo il piano con quell'attività: se nessun piano ha quell'attività, non annulla niente;
+- «Non annulliamo la cena» non è un annullamento;
+- numeri che non sono orari (20,30 €, versione 12.1, +12%) non creano appuntamenti.
 
-- **Domanda** (`isQuestion`):
-  - un `?` nel testo, *esclusi i link*: gli URL vengono tolti prima del controllo;
-  - oppure una di queste frasi: «fammi sapere», «che ne dici», «ci stai», «ti va», «confermi», «mi dici», «puoi dirmi»…
-  - La domanda resta aperta finché l'utente non scrive qualcosa (`openQuestion` / `sinceMyLast`).
-- **Piano / appuntamento** (`isPlan`):
-  - serve un'espressione di tempo (`WHEN_RE`): oggi, stasera, domani, dopodomani, giorni della settimana, weekend, «alle 8», «alle otto», «12/1», «3 gennaio»;
-  - e in più un orario o una data precisi (`EXACT_RE`), oppure una parola da incontro (`MEET_RE`): cena, aperitivo, cinema, ci vediamo, prenoto, riunione…
-  - Esempio: «oggi sono stanco» non è un piano.
-- **Quando** (`whenOf`): ricava la data reale partendo dal momento in cui è stato scritto il messaggio.
-  - La data si cerca in quest'ordine: dd/mm → «3 gennaio» (anno successivo se è già passata da più di 30 giorni) → dopodomani → domani → oggi/stasera → giorno della settimana (lo stesso giorno = la settimana dopo) → weekend (sabato).
-  - L'ora può essere «alle 21:30», «20.30», «alle 8» o «alle otto».
-  - Un'ora da 1 a 7 diventa pomeriggio o sera (+12); un'ora da 8 a 11 diventa sera se c'è una parola serale (cena, aperitivo, cinema, stasera…), a meno che non ci sia scritto «di mattina».
-  - Un'ora senza giorno è la prossima volta che quell'ora arriva: «alle otto» scritto alle 14 vuol dire le 20.
-- **Etichetta** (`whenLabel`): «Oggi alle 20:00», «Domani», «Sab 28 dic alle 21:00».
-- **Piano attivo** (`latestPlan`): il piano più recente che rispetta tutte queste condizioni:
-  - è stato scritto negli ultimi 30 giorni;
-  - non è stato annullato dopo («salta», «annulliamo», «rimandiamo», «non riesco», «un'altra volta», «spostiamo»…);
-  - non è già passato.
-  - Se il piano non ha una data leggibile, resta 4 giorni.
-- **Promessa** (`openPromise`): un tuo messaggio con «ti mando», «te lo giro», «ti faccio sapere», «prenoto io», «ci penso io», «me ne occupo»… Sparisce se dopo:
-  - mandi un link, una foto, un file o una scoperta;
-  - oppure l'amico risponde «grazie», «perfetto», «ricevuto»;
-  - oppure passano 3 giorni.
-- **Raggruppamento** (`groupTodos`):
-  - una riga per persona o gruppo: vince la cosa più urgente e le altre diventano «+N»;
-  - le cose spuntate restano nascoste finché quel promemoria non cambia (firma = data del messaggio);
-  - dopo 10 giorni tutto scade, tranne gli elementi `keep` (consigli, viaggi, appuntamenti).
+**Quando** (`parseWhen(testo, momento del messaggio, fuso)`):
+- «domani» si calcola dal momento del messaggio; l'etichetta («Oggi alle 20:00») dal momento in cui guardi;
+- date impossibili (31/02) → nessuna data, mai «oggi a quell'ora»;
+- «07:00» e «di mattina» restano mattina; «alle 8» con cena diventa 20;
+- un'ora senza giorno è la prossima volta che arriva;
+- 29 marzo alle 9 è giusto anche il giorno del cambio dell'ora.
 
-**Limiti noti / da migliorare**
-- Le frasi indirette («vediamo come va», «sentiamoci in settimana») non vengono capite.
-- Ironia e negazioni complesse non vengono capite.
-- Riconosce solo l'italiano.
-- Non sa *chi* ha accettato un piano.
+**Scadenze (invariate):**
+
+| Finestra | Valore |
+|---|---|
+| Appuntamento «presto» (priorità 4,2) | entro 36 ore (≤) |
+| Dopo un appuntamento con ora | 3 ore |
+| Appuntamento con data senza ora | fine della giornata |
+| Ricerca dei piani | 30 giorni |
+| Piano senza data | 4 giorni |
+| Promessa | 3 giorni |
+| Righe senza `keep` | 10 giorni |
+| Viaggi di amici | 14 giorni |
+
+**Righe** (`todoRows`) e priorità (invariate): consiglio 5, domanda 4 (+0,5 se non letta), appuntamento presto 4,2, promessa 3,6, appuntamento 3,5, scoperte 3,2, messaggio nuovo 3, viaggio 2.
+- Chiavi per impegno: spuntare una domanda non nasconde l'altra. Le spunte salvate con le vecchie chiavi (`q`/`n`/`d`/`pr` + id) restano valide.
+- `groupTodos`: una riga per persona, le altre in «+N» contate **dopo** la deduplica; parità risolte per chiave.
+- Le spunte sono **per account** (`mt.todoDone:<id>`): la prima volta il vecchio valore condiviso passa al primo account che apre l'app.
+- **Memo per chat** (`makeChatMemo`): una chat viene riletta solo se cambia (un'impronta di ogni messaggio, anche se modificato) o passa il minuto. Il risultato è sempre uguale al ricalcolo completo (test X02).
+
+**Limiti noti:** riconosce solo l'italiano; ironia e negazioni molto lontane dal verbo non vengono capite; «Forse» a una domanda sì/no lascia la domanda aperta (vedi H27 nel registro).
 
 ---
 
@@ -91,9 +93,17 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 
 Le due frasi con il punteggio più alto vengono mostrate. Le frasi generiche («ti piace la tecnologia», «da guardare») sono vietate: un filtro le scarta (`concreteWhy`).
 
+**Regole aggiunte:**
+- **Copie:** lo stesso link (senza parametri di tracciamento, «www.», frammento e «/» finale) o lo stesso titolo è una copia: non crea collegamenti né falsa convergenza.
+- **Un solo nome in comune non basta** se le due scoperte sono di mondi diversi («Roma vince il derby» e «Roma, guida ai musei»). Serve un tema in comune, due termini, o un nome completo («Gae Aulenti»).
+- **Richieste di consiglio:** se la richiesta ha un luogo, servono luogo *e* soggetto («Sushi a Lugano»: una pizzeria a Lugano non è la risposta).
+- **Variante rarità (IDF):** opzione `me.rarity`, spenta. Confrontata con la versione senza: nessuna differenza sugli scenari, quindi resta spenta.
+
 ### b) Giudizio sui fatti (`judge`)
 - **Segnali positivi** (UP): record, attese superate, conti in crescita, IPO, accordi, premi, serie positive, lanci.
-- **Segnali negativi** (DOWN): perdite, dimissioni, indagini…
+- **Segnali negativi** (DOWN): perdite, dimissioni, indagini, attese mancate…
+- **Negazioni:** «non ha superato le attese» non è positivo; «Apple non è in crisi» non è negativo.
+- **Perdite che calano** («le perdite si dimezzano») sono un miglioramento, detto così: «i conti migliorano, anche se non vuol dire che sia già in attivo».
 - Contano solo le frasi che parlano del soggetto della scoperta: in «IPO record di Anthropic mentre Nvidia scende», il record vale per Anthropic e non per Nvidia.
 - **Contesto:** la prima frase della voce di Wikipedia sull'argomento (`/api/context` sul server, salvata per 24 h).
 - **Luoghi, eventi, prodotti e ricette:** il giudizio viene dai loro dati (indirizzo, prezzi, date).
@@ -116,13 +126,15 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 **Scopo:** in ogni punto elenco, la parola chiave in grassetto con l'evidenziatore giallo.
 
-**Ordine di scelta:**
-1. un numero: cifre, percentuali, voti, anni, date (anche «March 3, 2025»);
-2. altrimenti un nome proprio all'interno della frase;
-3. altrimenti il valore di un fatto «Etichetta: valore»;
-4. altrimenti la parola significativa più lunga.
+**API:** `keywordSpan(testo)` → `{ start, end, text, rule }` sulla stringa **originale** (`testo.slice(start, end) === text`), oppure `null`. `keywordOf` resta per compatibilità: `[prima, parola, dopo]`.
 
-**Non si evidenziano:** gli hashtag. Le statistiche di Instagram («176 likes, 12 comments») diventano una riga di dettagli a parte.
+**Ordine di scelta (regola):**
+1. `figure`: un numero intero con il suo segno e la sua unità (`+12,5%`, `1.250,50 €`, «March 3, 2025», anni);
+2. `name`: un nome proprio all'interno della frase («Patricia Urquiola»);
+3. `label`: il valore di «Etichetta: valore», anche con lettere accentate scomposte;
+4. `word`: la parola significativa più lunga.
+
+**Non si evidenziano:** i link (mascherati con spazi, così le posizioni restano giuste), gli hashtag e i contatori dei social («176 likes, 12 comments» → nessuna evidenziazione).
 
 ---
 
@@ -131,60 +143,47 @@ Sono le altre tue scoperte sullo stesso soggetto:
 **Scopo:** suggerimenti nuovi ogni giorno, presi da internet, sui temi che l'utente salva.
 
 **Argomenti dell'utente** (`topicsOf`, sul telefono):
-- **soggetti** (`subjectsOf`): nomi propri (anche di più parole) e hashtag;
-  - esclusi: parole vuote, mesi, e nomi comuni a inizio frase («Sport», «Hotel», «Ricetta»…);
-  - di un nome di più parole, anche la prima parola (se ha almeno 4 lettere) conta da sola;
-- **peso** di ogni scoperta: 1 / (1 + età in giorni / 30), quindi le recenti contano di più;
-- **soglia:** un soggetto deve comparire in almeno 2 scoperte;
-- **doppioni:** «Rolex» e «Rolex Daytona» si uniscono;
+- **solo materiale pubblico:** il titolo e le righe «In breve» di un link salvato. Mai le note scritte dall'utente, mai scoperte senza link;
+- i **nomi degli amici** (`exclude`) non diventano mai argomenti;
+- **soggetti** (`subjectsOf`): nomi propri (anche di più parole) e hashtag. Nessuna unione per prima parola generica: «New York» e «New Balance» restano distinti, «New» da solo non è un argomento. «Musei di New York» → «New York»;
+- **copie:** lo stesso link o titolo conta una volta; sei ripetizioni in un post contano una;
+- **peso:** 1 / (1 + età in giorni / 30);
+- **soglia:** almeno 2 scoperte distinte;
+- «Rolex» e «Rolex Daytona» non si ripetono (confronto per parole intere);
 - **risultato:** i 4 argomenti più forti.
 
-**Città:** dove l'utente ha detto di essere o di andare («Dove sei? Dove vai?»).
+**Sul server** (riceve solo argomenti e città): notizie del giorno (ultime 30 ore, cache 2 h), posti tipici entro 4 km (cache 24 h, punteggio invariato). **Composizione** (`composeCards`): prima un posto, poi notizie e posti alternati, massimo 14, nessun riempitivo. I doppioni con parametri di tracciamento si contano una volta (`canonicalUrl`).
 
-**Sul server** (riceve solo argomenti e città):
-- **Notizie del giorno** (`newsToday`): Google News RSS con `"argomento" when:1d`. Tiene solo le notizie delle ultime 30 ore; salvate per 2 h.
-- **Posti tipici** (`gemsIn` + `gemScore`): ristoranti entro 4 km dal centro della città, da OpenStreetMap (Overpass); salvati per 24 h. Punteggio:
-  - catene, marchi e fast food: −99 (esclusi);
-  - nome tipico (osteria, trattoria, bottega, cantina…): +3;
-  - cucina regionale o del territorio: +2,5;
-  - sito web: +0,6;
-  - presenza su Wikidata o Wikipedia: −2,5 (troppo famosi);
-  - attrazione turistica: −1,5;
-  - si tengono solo i posti sopra 1,5.
-- **Composizione:** prima un posto, poi notizie e posti alternati, al massimo 14 schede. Niente Wikipedia.
-
-**Sul telefono:**
-- si scartano le schede già salvate, quelle scartate con «Non mi interessa» e i titoli già presenti;
-- **cache:** 1 giorno per ogni combinazione di argomenti e città.
+**Sul telefono** (`visibleCards`):
+- le notizie più vecchie di 30 ore escono anche dalla cache;
+- niente Wikipedia, niente schede già salvate o scartate (scartate = per account, valgono anche offline);
+- cache di 2 ore per account;
+- solo l'ultima richiesta può aggiornare il carosello (`latestOnly`): se passi da Como a Lugano e la risposta di Como arriva dopo, resta Lugano.
 
 ---
 
-## 5. Posti consigliati nelle storie della mappa — `tasteOf` in `src/App.jsx` + `suggestPlaces` in `preview.mjs`
+## 5. Posti consigliati nelle storie della mappa — `src/lib/places.js` + `cityCandidates` in `preview.mjs`
 
 **Scopo:** tocchi un amico sulla mappa e vedi posti nella sua città, scelti in base ai gusti tuoi (o suoi).
 
-**Gusti** (`tasteOf`):
-- **tipi di posto** (TASTE): ristorante, caffè, bar, dolci, musei, panorami, natura, librerie, mercati, luoghi storici, design, hotel;
-- **gusti specifici** (CUES): sushi, ramen, pizza, pesce, vegano, caffè specialty, brunch, vino, cocktail, birra artigianale, gelato, rooftop, arte, storia, vintage;
-- vengono cercati nelle parole delle scoperte salvate;
-- **peso:** le scoperte recenti contano di più (1 + max(0, 1 − posizione/60)), quelle segnate «Provata» ×1,3;
-- **risultato:** i primi 4 tipi e i primi 5 gusti specifici, con una tua scoperta come esempio per ciascuno.
+**Confine telefono/server:**
+- **prima:** il telefono mandava città, tipi di posto preferiti e gusti specifici (`/api/suggest?city=…&kinds=…&cues=…`), cioè un profilo di gusto;
+- **ora:** esce solo la città (`/api/suggest?city=…`). Il server restituisce a tutti la stessa lista di candidati pubblici (OpenStreetMap), con i gusti pubblici che ogni posto soddisfa (cucina, vegano…). La scelta finale avviene sul telefono. I parametri vecchi, se arrivano, vengono ignorati.
+- Una sola richiesta per città, tenuta un'ora: passare dai gusti tuoi a quelli di un amico non fa nuove richieste.
 
-**Ricerca** (server, OpenStreetMap entro 6 km). Punteggio di ogni posto:
-- Wikidata: +3; Wikipedia: +1; sito web: +1; orari: +0,3; foto: +0,4;
-- catena o marchio: −3;
-- vicinanza al centro: fino a +1,2;
-- ogni gusto specifico che corrisponde: +2,5;
-- esclusi i posti chiusi o dismessi;
-- se i risultati sono meno di 4, si aggiungono quelli di Nominatim.
+**Candidati** (`composePool`, server):
+- per tipo, i migliori 6 per dati pubblici, più i migliori 2 per ogni gusto specifico (massimo 10 per tipo);
+- punteggio pubblico (`baseRank`): Wikidata +1,5, Wikipedia +0,5, sito +1, orari +0,3, foto +0,3, catena −3, vicinanza fino a +1,2;
+- fuori dal raggio di 6 km, doppioni (stesso nome entro 90 m), dismessi o chiusi: esclusi, anche nei risultati di ripiego (Nominatim).
 
-**Scelta:**
-- 9 posti, divisi tra i tipi in proporzione 4-3-2-1 (il tipo preferito ne ha di più);
-- mai due posti a meno di 90 m l'uno dall'altro;
-- l'ordine alterna i tipi;
-- cache di 24 h.
+**Gusti** (`tasteOf`, telefono): come prima (tipi e gusti specifici dalle parole delle scoperte), ma la recenza usa la data reale di salvataggio. Un desiderio conta ×1,3; «Provata» ×1,1 (dice che ci sei andato, non che ti è piaciuto).
 
-**Spiegazione:** «Ami il sushi, come «Sushi B»», oppure «Ti piacciono i panorami».
+**Scelta** (`pickPlaces`, telefono):
+- solo i tipi che ami, +2,5 per ogni gusto specifico soddisfatto;
+- 9 posti con quote 4-3-2-1 per **resto più grande** (`quotas`) = 3, 3, 2, 1. Prima con `Math.round` la somma era 10;
+- le quote che un tipo non riesce a riempire passano agli altri;
+- mai due posti a meno di 90 m (90 m esatti sono ammessi), nessun nome ripetuto, ordine a turni tra i tipi;
+- non dice mai «aperto ora».
 
 ---
 
@@ -200,6 +199,13 @@ Sono le altre tue scoperte sullo stesso soggetto:
    - convergenza: se più segnali diversi indicano la stessa cosa, +35% per ogni segnale in più (fino a 3);
    - pesi normalizzati da 0 a 1.
 3. **Catalogo:** concetti di regalo scritti da noi, legati a una o due sfaccettature. Le coppie insolite (la città in cui va + la cucina che ama) valgono di più, ma solo se entrambe sono davvero nel profilo. Anche le tue scoperte possono diventare idee, se toccano due sue sfaccettature.
+**Regole aggiunte:**
+- **Antipatie dette a parole** («Non mi piace il sushi», «odio», «allergica a»): peso −4 su quelle sfaccettature, che dura a lungo (dimezzamento in 300 giorni). Niente idee di sushi.
+- **👎 su un solo posto** riguarda quel posto: alla cucina o al tema arriva solo un quarto del peso negativo. Un «no» a un ristorante giapponese non cancella la passione per la cucina giapponese.
+- **Copie:** lo stesso segnale (stesso link o titolo) conta una volta. Dieci copie non danno premio di convergenza.
+- **Solo i segnali dell'amico:** quello che hai salvato tu (`mine`) non si attribuisce all'amico.
+- **Nuova passione:** ceramica (con idee come «un laboratorio di ceramica a Lisbona»).
+
 4. **Scelta:** le idee vengono ordinate per punteggio e scelte una alla volta. Un'idea che ripete una sfaccettatura già usata perde peso, così la lista resta varia. Ogni idea porta con sé la prova («ha chiesto consigli su Lisbona»).
 
 ---
@@ -208,16 +214,47 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 **Scopo:** capire che tipo di cosa è una scoperta, per proporre la raccolta giusta.
 - **Gruppi:** Hotel, Case vacanza, Ristoranti, Bar e caffè, Ricette, Musei e mostre, Spiagge, Libri, Film e serie, Musica, Arredamento, Abbigliamento, Allenamento. Ognuno ha le sue parole chiave e i siti che contengono solo quel tipo (booking.com = Hotel).
-- **Funzioni:** `groupOf` decide il gruppo; `suggestGroup` propone di raccogliere 2 o più scoperte simili non ancora in una raccolta.
+- **Funzioni:** `groupScores` dà le prove per ogni gruppo; `groupOf` decide il gruppo; `suggestGroup` propone di raccogliere 2 o più scoperte simili non ancora in una raccolta.
+- **Il sito è una prova, non un verdetto:** vale +2 e ogni parola +1. Un appartamento intero su booking.com è una casa vacanza. Il sito conta solo se è il dominio del link, mai se compare nel percorso di un altro sito.
+- **Astensione:** se i primi due gruppi sono pari (es. «Un libro sul museo»), nessun suggerimento.
+- **Copie:** lo stesso link o titolo conta una volta (due copie non fanno un gruppo).
 
 ---
 
-## 8. Altri meccanismi
-- **Ordina** (filtri): il mio ordine, più recenti, meno recenti, A–Z.
-- **Combina raccolte:** le raccolte scelte nei filtri vengono mostrate in sequenza, nell'ordine di selezione. Serve a pianificare in fila: Idee → Alberghi → Ristoranti.
-- **Ricerca:** testo normalizzato (minuscolo, senza accenti) su titolo, note, raccolta e fonte.
-- **Notifiche:** quando apri una notifica, viene segnata come letta e il pallino rosso non torna.
-- **Anteprima dei link** (`parsePreview`): titolo, immagine e descrizione presi da Open Graph / meta tag. Il server rifiuta gli indirizzi privati (protezione SSRF).
+## 8. Altri meccanismi — `src/lib/library.js`, `preview.mjs`
+- **Ricerca** (`searchItems`, `makeSearchIndex`): ogni scoperta viene normalizzata una volta sola (titolo, note, link decodificato, raccolta, tipo, data, fonte). Mentre scrivi si confrontano solo le parole. Accenti, lettere scomposte e maiuscole non contano; ogni scoperta compare una volta.
+- **Ordina** (`orderItems`): il mio ordine, più recenti, meno recenti, A–Z. A parità decide l'ID, così lo stesso elenco esce sempre nello stesso ordine. L'elenco originale non viene mai modificato.
+- **Combina raccolte / selezione** (`inPickOrder`): nell'ordine in cui le hai scelte.
+- **Notifiche** (`markSeen`, `newCount`): «visto fino a» per account (`mt-notif-seen:<id>`). Il valore va solo avanti: una vecchia risposta del server non riaccende il pallino, una notifica nuova sì. Ogni notifica conta una volta.
+- **Dati privati sul telefono per account** (`scopedKey`, `readScoped`): spunte, notifiche viste, reazioni viste, schede scartate e cache di «Per te». Un altro account sullo stesso telefono parte pulito (test X03).
+- **Anteprima dei link** (`parsePreview`):
+  - entità decodificate, immagine relativa risolta;
+  - ogni passaggio, anche dopo un redirect, passa da `guardHop` (schema, credenziali, porta, indirizzo pubblico) **prima** di connettersi;
+  - al massimo 3 redirect; pagine mancanti, malformate, troppo grandi o lente non bloccano niente.
+
+---
+
+## Verifica e misure
+
+| Cosa | Comando |
+|---|---|
+| Test puri + scenari con ID | `TZ=Europe/Rome npm run test:unit` |
+| Stessi input, prima e dopo, per ID | `npm run bench:compare` (`node bench/compare.mjs todo|places|keyword|why|gifts|groups|foryou`) |
+| Qualità sull'insieme congelato | `TZ=Europe/Rome node bench/quality.mjs` |
+| Prestazioni 100/1k/10k, 30 esecuzioni | `TZ=Europe/Rome node --expose-gc bench/run.mjs 30` |
+
+| Prima apertura a freddo (un processo per esecuzione) | `TZ=Europe/Rome node bench/cold.mjs 30` |
+
+**Perché è veloce a regime** (ogni ottimizzazione ha un test che ne confronta il risultato con il calcolo pieno, P01–P03 e X02):
+- un testo viene analizzato una volta, e le valutazioni che dipendono solo dalle parole (sì, no, forse, promesse, domande, attività) si fanno una volta per testo;
+- una chat viene riletta solo se cambia: l'impronta si calcola messaggio per messaggio e si conserva;
+- «Per te» rilegge solo le scoperte modificate;
+- la ricerca normalizza ogni scoperta una volta;
+- lo scarto del fuso si chiede a `Intl` due volte per ora, non per ogni messaggio (nelle ore con un cambio dell'ora si legge direttamente).
+
+- La versione di partenza è copiata in `bench/baseline/` (tag git `algo-baseline`). I risultati prima/dopo sono in `docs/rapporto-algoritmi.md`.
+- L'insieme congelato (`tests/fixtures/holdout/`) è stato scritto prima di cambiare le regole e non si usa per sviluppare.
+- Lo stato del lavoro è in `docs/registro-algoritmi.md`.
 
 ---
 
@@ -225,7 +262,7 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 Per ogni algoritmo conviene dare all'altro assistente:
 1. il codice del file (es. `src/lib/todo.js`);
-2. i test (es. `tests/todo.test.mjs`);
+2. i test (es. `tests/todo.test.mjs` e `tests/scenarios/todo.cases.mjs`);
 3. esempi reali (senza dati personali) di frasi gestite male e del risultato atteso.
 
 Vincoli da ricordare:
