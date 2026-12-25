@@ -1,0 +1,18 @@
+[
+  ["HR01", {"title": "Risotto alla milanese: ricetta facile", "note": "• Ingredienti: riso, zafferano, burro\n• Procedimento: tostare il riso"}, "Ricette"],
+  ["HR02", {"title": "Trattoria da Pino", "note": "• Indirizzo: Via Lecco 3, Milano\n• Menu del giorno, prenota un tavolo"}, "Ristoranti"],
+  ["HR03", {"title": "Bilocale vista mare, intero alloggio con cucina privata", "url": "https://www.booking.com/apartments/it/bilocale-mare.html"}, "Case vacanza"],
+  ["HR04", {"title": "Grand Hotel Tremezzo", "url": "https://www.booking.com/hotel/it/grand-tremezzo.html"}, "Hotel"],
+  ["HR05", {"title": "La mia recensione", "url": "https://blog.example.com/booking.com-recensione"}, null],
+  ["HR06", {"title": "Caravaggio a Palazzo Reale: la mostra"}, "Musei e mostre"],
+  ["HR07", {"title": "Il nome della rosa", "note": "• Romanzo di Umberto Eco"}, "Libri"],
+  ["HR08", {"title": "Bar Basso, i cocktail storici di Milano"}, "Bar e caffè"],
+  ["HR09", {"title": "Spiaggia dei Conigli, Lampedusa"}, "Spiagge"],
+  ["HR10", {"title": "Dune: il trailer ufficiale del film"}, "Film e serie"],
+  ["HR11", {"title": "Coldplay in concerto a San Siro"}, "Musica"],
+  ["HR12", {"title": "Divano modulare in velluto"}, "Arredamento"],
+  ["HR13", {"title": "Giacca in lana cotta"}, "Abbigliamento"],
+  ["HR14", {"title": "Scheda allenamento gambe in 30 minuti"}, "Allenamento"],
+  ["HR15", {"title": "Una bella giornata"}, null],
+  ["HR16", {"title": "Un libro sul museo"}, null]
+]
