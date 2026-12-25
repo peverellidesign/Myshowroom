@@ -162,6 +162,16 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 ---
 
+### «Aggiornamenti» nella scheda di una scoperta — `updateTopicOf`, `pickUpdates` + `handleUpdates` in `preview.mjs`
+
+- **Argomento** (`updateTopicOf`): il nome proprio più completo del titolo di un **link salvato** («Rolex Daytona», «Gae Aulenti»). Note, foto e titoli senza nomi propri non hanno argomento: la barra non compare e non esce niente dal telefono. I nomi degli amici sono esclusi.
+- **Server** (`/api/updates?t=argomento`): riceve solo il nome. Cerca su Google News `"argomento"` senza limite di data, dalla notizia più recente. Tiene il risultato 30 minuti; con il pulsante (`fresh=1`) chiede di nuovo alla fonte (al massimo una volta al minuto per argomento).
+- **Scelta** (`pickUpdates`): solo notizie con tutte le parole dell'argomento nel titolo, dalla più recente, senza la pagina salvata e senza copie (stesso link pulito o stesso titolo). Al massimo 3; la prima è segnata «Ultimo».
+- **Quando:** all'apertura della scoperta (se non c'è già un risultato degli ultimi 30 minuti) e quando tocchi il pulsante di aggiornamento.
+- **Test:** U01–U07 e il test end-to-end «Aggiornamenti».
+
+---
+
 ## 5. Posti consigliati nelle storie della mappa — `src/lib/places.js` + `cityCandidates` in `preview.mjs`
 
 **Scopo:** tocchi un amico sulla mappa e vedi posti nella sua città, scelti in base ai gusti tuoi (o suoi).

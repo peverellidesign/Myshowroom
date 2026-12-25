@@ -311,6 +311,14 @@ export function createRemoteApi(user) {
       const res = await fetch(`/api/foryou?t=${encodeURIComponent((topics || []).join('|'))}&city=${encodeURIComponent(city || '')}`, { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
+    // «Aggiornamenti»: the latest news on a discovery's subject (only the subject's name is sent).
+    async updates(topic, { fresh = false } = {}) {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token || !topic) return null;
+      const res = await fetch(`/api/updates?t=${encodeURIComponent(topic)}${fresh ? '&fresh=1' : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+      return res.ok ? res.json() : null;
+    },
     // Background on a subject: the opening of its Wikipedia article (only the name is sent).
     async context(topic) {
       const { data } = await supabase.auth.getSession();

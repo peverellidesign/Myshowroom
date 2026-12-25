@@ -131,3 +131,45 @@ export function composeCards(places, lists, max = 14) {
 }
 /** Only the newest request may write: an older answer that arrives later is dropped. */
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }
+
+// ---- «Aggiornamenti» on a discovery ------------------------------------------------------------
+// The subject to follow: the main proper name of the title of a saved link (public material only: a note or
+// a photo of yours has no subject that leaves the phone). Multi-word names first («Rolex Daytona» over «Rolex»),
+// then the first in the title. A name made only of a generic first word («New») is not a subject.
+export function updateTopicOf(item, { exclude = [] } = {}) {
+  if (!item?.url || !/^https?:\/\//i.test(String(item.url))) return '';
+  const title = String(item.title || '').replace(/\s[—–|·-]\s.*$/, m => (m.length > 40 ? '' : m));
+  const banned = new Set(exclude.map(n => key(String(n || '').trim())).filter(Boolean));
+  const order = [...subjectsOf(title)].map(([k, v]) => ({ k, v, at: key(title).indexOf(k), n: v.split(/\s+/).length }))
+    .filter(x => x.at >= 0 && !banned.has(x.k) && !x.k.split(/\s+/).some(w => banned.has(w)) && /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(x.v));
+  order.sort((a, b) => b.n - a.n || a.at - b.at);
+  return order[0]?.v || '';
+}
+
+/**
+ * The updates to show: news about the subject (its name in the title), newest first, without the page you
+ * saved itself or copies of one link, at most `max`. Cards: { title, url, source, at }.
+ */
+export function pickUpdates(cards, { topic, selfUrl = '', max = 3 } = {}) {
+  const words = key(topic).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const self = selfUrl ? canonicalUrl(selfUrl) : ''; const seen = new Set(); const seenTitle = new Set();
+  return (cards || [])
+    .filter(c => c && /^https:\/\//.test(String(c.url || '')) && c.title && Number.isFinite(c.at))
+    .filter(c => { const t = ` ${key(c.title).replace(/[^\p{L}\p{N}]+/gu, ' ')} `; return words.every(w => t.includes(` ${w} `)); })
+    .sort((a, b) => b.at - a.at || (a.url < b.url ? -1 : 1))
+    .filter(c => { const u = canonicalUrl(c.url); const tk = key(c.title).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); if (u === self || seen.has(u) || seenTitle.has(tk)) return false; seen.add(u); seenTitle.add(tk); return true; })
+    .slice(0, max);
+}
+
+/** «adesso», «12 min fa», «3 ore fa», «ieri», «4 giorni fa», then the date. */
+export function agoLabel(at, now = Date.now()) {
+  const d = Math.max(0, now - at);
+  if (d < 60e3) return 'adesso';
+  if (d < 3600e3) return `${Math.floor(d / 60e3)} min fa`;
+  if (d < 24 * 3600e3) { const h = Math.floor(d / 3600e3); return h === 1 ? '1 ora fa' : `${h} ore fa`; }
+  const days = Math.floor(d / 864e5);
+  if (days === 1) return 'ieri';
+  if (days < 7) return `${days} giorni fa`;
+  return new Date(at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric' });
+}

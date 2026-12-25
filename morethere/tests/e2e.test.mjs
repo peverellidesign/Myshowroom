@@ -1722,3 +1722,37 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   await shot(page, '30-combina');
   await context.close();
 });
+
+test('Aggiornamenti: the latest news on a discovery’s subject, on opening and on demand; only the subject leaves the phone', async () => {
+  const email = `upd.${run}@e2e.morethere.local`;
+  const { data } = await admin.auth.admin.createUser({ email, password: 'Upd-pass-12345', email_confirm: true }); const id = data.user.id;
+  await admin.from('profiles').upsert({ id, handle: `upd${run}`, display_name: 'Ugo Test', first_name: 'Ugo', last_name: 'Test', gender: 'altro' });
+  let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
+  if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
+  await admin.from('items').insert({ owner_id: id, title: 'Rolex Daytona del 1970, la storia', note: 'La mia nota privata su Ginevra', category: 'Appunti', collection_id: idee.id, url: 'https://upd.e2e.invalid/daytona' });
+  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
+  const page = await context.newPage();
+  const asked = [];
+  await page.route('**/api/updates**', r => { asked.push(r.request().url()); const fresh = /fresh=1/.test(r.request().url()); r.fulfill({ json: { topic: 'Rolex Daytona', at: Date.now(), cards: [
+    ...(fresh ? [{ title: 'Rolex Daytona, il prezzo sale ancora', url: 'https://news.example.com/nuovo', source: 'Nuovo Giornale', at: Date.now() - 5 * 60e3 }] : []),
+    { title: 'Il Rolex Daytona del 1970 battuto all’asta', url: 'https://news.example.com/asta', source: 'Il Sole 24 ORE', at: Date.now() - 2 * 3600e3 },
+    { title: 'Orologi, il mercato rallenta', url: 'https://news.example.com/altro', source: 'Altro', at: Date.now() - 60e3 },
+  ] } }); });
+  await page.goto(APP);
+  await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Upd-pass-12345');
+  await page.locator('form.authForm button[type=submit]').click();
+  await page.locator('.item', { hasText: 'Rolex Daytona' }).first().locator('.itemtitle').click();
+  const box = page.getByRole('region', { name: 'Aggiornamenti su Rolex Daytona' });
+  await box.getByText('Il Rolex Daytona del 1970 battuto all’asta').waitFor({ timeout: 15000 });
+  assert.equal(await box.getByText('Orologi, il mercato rallenta').count(), 0, 'news that do not name the subject stay out');
+  assert.match(await box.locator('.updRow').first().innerText(), /Ultimo/);
+  await shot(page, '31-aggiornamenti');
+  // On demand: the newest available now.
+  await box.getByRole('button', { name: /Cerca l’ultimo aggiornamento/ }).click();
+  await box.getByText('Rolex Daytona, il prezzo sale ancora').waitFor();
+  assert.match(await box.locator('.updRow').first().innerText(), /prezzo sale ancora[\s\S]*Ultimo|Ultimo[\s\S]*prezzo sale ancora/);
+  // Only the subject's name was sent: no note, no title, no link of yours.
+  for (const u of asked) { const sp = new URL(u).searchParams; assert.deepEqual([...sp.keys()].filter(k => k !== 'fresh'), ['t']); assert.equal(sp.get('t'), 'Rolex Daytona'); }
+  assert.ok(asked.some(u => /fresh=1/.test(u)));
+  await context.close();
+});
