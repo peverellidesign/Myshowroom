@@ -4999,3 +4999,35 @@ html body .homePage .chips.quick .gatherBtn:not(.newColBtn){order:100}
 .authSeg button small{font-size:12px;font-weight:500;color:#8e8e93}
 .authSeg button.on{color:var(--ink,#1d1d1f)}
 .authSeg button.on small{color:var(--accent,#2b4c9b)}
+
+/* ---- Detail: "Cosa ne pensi?" as one calm card, actions as quiet outline chips ---- */
+html body .detailPage .reactBar{margin:24px 0 14px;padding:16px 14px 14px;border:0;border-radius:22px;background:#f5f5f7;gap:10px}
+html body .detailPage .reactBar::before{content:"Cosa ne pensi?";margin:0 2px 4px;font-size:15px;font-weight:650;letter-spacing:-.01em;color:#1d1d1f}
+html body .detailPage .stickers{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+html body .detailPage .stickers.n6{grid-template-columns:repeat(6,minmax(0,1fr))}
+html body .detailPage .sticker{display:grid;justify-items:center;gap:6px;min-height:0;padding:0;border:0!important;background:none!important;border-radius:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body .detailPage .sticker .stkE{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#fff;font-size:21px;line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 10px -6px rgba(0,0,0,.18);transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .2s,background .2s}
+html body .detailPage .sticker .stkL{font-size:11px;font-weight:500;color:#6e6e73;max-width:100%}
+html body .detailPage .sticker:active .stkE{transform:scale(.88)}
+html body .detailPage .sticker.on .stkE{background:var(--accent-soft,#ecf0f8);box-shadow:0 0 0 2px var(--accent,#2b4c9b);transform:scale(1.06)}
+html body .detailPage .sticker.on .stkL{color:var(--accent,#2b4c9b);font-weight:650}
+html body .detailPage .wishHint{margin:2px 2px 0;font-size:12.5px;color:#6e6e73}
+html body .detailPage .theirReacts{margin-top:2px}
+html body .detailPage .theirReact{background:#fff;color:#3a3a3c}
+@media(max-width:360px){html body .detailPage .sticker .stkE{width:38px;height:38px;font-size:19px}html body .detailPage .sticker .stkL{font-size:10px}}
+
+html body .detailPage .detailtools{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:0 0 18px!important}
+html body .detailPage .detailtools:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .detailPage .detailtools:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .detailPage .detailtools .textlink{min-height:44px!important;flex-direction:row!important;gap:7px!important;padding:0 10px!important;border:1px solid #d1d1d6!important;border-radius:999px!important;background:#fff!important;color:#1d1d1f!important;font-size:14.5px!important;font-weight:500!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none!important}
+html body .detailPage .detailtools .textlink svg{width:16px;height:16px;flex:0 0 16px;color:#1d1d1f!important}
+html body .detailPage .detailtools .textlink:active{transform:scale(.97);background:#f2f2f4!important}
+html body .detailPage .detailtools .textlink.danger{grid-column:1/-1;color:#d70015!important;border-color:#f2c9cc!important}
+html body .detailPage .detailtools .textlink.danger svg{color:#d70015!important}
+
+/* Organizza and Nuova: words only, no outline, in the action colour */
+html body .homePage .chips.quick .gatherBtn{border:0!important;background:none!important;box-shadow:none!important;padding:8px 6px!important;color:var(--accent,#2b4c9b)!important;font-weight:600!important}
+html body .homePage .chips.quick .gatherBtn svg{color:var(--accent,#2b4c9b)!important}
+html body .homePage .chips.quick .gatherBtn:active{opacity:.55;transform:none}
+html body .homePage .chips.quick .gatherBtn.on{background:var(--accent,#2b4c9b)!important;color:#fff!important;padding:8px 14px!important;border-radius:999px!important}
+html body .homePage .chips.quick .gatherBtn.on svg{color:#fff!important}
