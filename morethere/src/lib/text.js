@@ -17,14 +17,16 @@ export function analyse(text) {
   let rest = original.replace(URL_RE, ' ');
   const quotes = rest.match(QUOTE_RE) || [];
   rest = rest.replace(QUOTE_RE, ' ');
-  const plain = fold(rest).replace(/['’`]/g, ' ');
+  // Apostrophes become spaces; runs of spaces become one (a new line stays: it ends a clause).
+  const plain = fold(rest).replace(/['’`]/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim();
   const noNumbers = plain.replace(NOT_TIME_RE, ' ');
   return { original, links, quotes, plain, noNumbers, hasLink: links.length > 0 };
 }
 
 /** Clauses: split on sentence ends and question marks, so «Mi mandi il PDF? E a che ora arrivi?» is two. */
 export function clauses(plain) {
-  return String(plain || '').split(/(?<=[?!.;\n])\s*/).map(s => s.trim()).filter(Boolean);
+  // A clause needs a word: «??» or «!!» alone is punctuation, not a second question.
+  return String(plain || '').split(/(?<=[?!.;\n])\s*/).map(s => s.trim()).filter(s => /[a-z0-9]/.test(s));
 }
 
 /** True when the word is a whole word of the folded text (no stem hidden inside another word). */

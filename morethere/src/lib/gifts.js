@@ -16,7 +16,7 @@
 //    so the app can say why in the friend's own terms.
 
 const STOP = new Set(['della', 'delle', 'dello', 'degli', 'nella', 'nelle', 'nello', 'sulla', 'sulle', 'questa', 'questo', 'quella', 'quello', 'come', 'dove', 'anche', 'tutto', 'tutti', 'sono']);
-const fold = s => ` ${(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+const fold = s => ` ${String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
 
 // ---- Lexicons -------------------------------------------------------------------------------
 const PLACES = [

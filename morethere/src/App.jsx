@@ -14,6 +14,7 @@ import {
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
 import { topicsOf, visibleCards, latestOnly } from './lib/foryou.js';
+import { makeSearchIndex, searchItems, markSeen, newCount, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
@@ -88,7 +89,7 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 import Rail from './Rail.jsx';
-import { isQuestion, sinceMyLast, groupTodos as groupTodosPure, analyzeChat, todoRows } from './lib/todo.js';
+import { isQuestion, sinceMyLast, groupTodos as groupTodosPure, makeChatMemo, todoRows } from './lib/todo.js';
 
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
@@ -250,6 +251,10 @@ function NoteView({ note }) {
 }
 
 export default function App({ api, pendingInvite, onInviteHandled, pendingShare, onShareHandled }) {
+  // Private things kept on the phone belong to one account: another account on the same phone starts clean.
+  // A value saved before under the shared key moves to the first account that reads it.
+  const acct = k => scopedKey(k, api.me);
+  const readAcct = (k, fallback) => { try { return readScoped(localStorage, k, api.me, fallback); } catch { return fallback; } };
   const social = api.social;
 
   // ---- personal archive ----------------------------------------------------
@@ -283,8 +288,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [todoAll, setTodoAll] = useState('');
   // «Da fare»: what you ticked off stays ticked until something new arrives for it.
   // Ticks belong to the account: another account on the same phone starts clean. Ticks saved before (one shared key) move to the first account that opens.
-  const todoKey = `mt.todoDone:${api.me || 'anon'}`;
-  const readTodoDone = () => { try { const own = localStorage.getItem(todoKey); if (own) return JSON.parse(own) || {}; const legacy = localStorage.getItem('mt.todoDone'); if (legacy && api.me) { localStorage.setItem(todoKey, legacy); localStorage.removeItem('mt.todoDone'); return JSON.parse(legacy) || {}; } } catch { /* private mode */ } return {}; };
+  const todoKey = acct('mt.todoDone');
+  const readTodoDone = () => { try { return JSON.parse(readAcct('mt.todoDone', '{}')) || {}; } catch { return {}; } };
   const [todoDone, setTodoDone] = useState(readTodoDone);
   useEffect(() => { setTodoDone(readTodoDone()); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [todoLeaving, setTodoLeaving] = useState({});
@@ -303,8 +308,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // Reactions on what is on screen (your discoveries, what friends opened to you or share with you).
   const [reactions, setReactions] = useState([]);
   const [reactTick, setReactTick] = useState(0);
-  const [notifSeen, setNotifSeen] = useState(() => { try { return Number(localStorage.getItem('mt-notif-seen')) || 0; } catch { return 0; } });
-  const [reactSeen, setReactSeen] = useState(() => { try { return Number(localStorage.getItem('mt-react-seen')) || 0; } catch { return 0; } });
+  // When you last opened the notifications, per account (another account on the same phone starts clean; the old shared value moves to the first one).
+  const readNotifSeen = () => Number(readAcct('mt-notif-seen', '0')) || 0;
+  const [notifSeen, setNotifSeenRaw] = useState(readNotifSeen);
+  useEffect(() => { setNotifSeenRaw(readNotifSeen()); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only forward: a late answer from the server can't move it back and relight the dot.
+  const setNotifSeen = v => setNotifSeenRaw(prev => { const n = markSeen(prev, v); try { localStorage.setItem(seenKey(api.me), String(n)); } catch { /* private mode */ } return n; });
+  const [reactSeen, setReactSeen] = useState(() => Number(readAcct('mt-react-seen', '0')) || 0);
 
   // ---- ui ------------------------------------------------------------------
   const [screen, setScreenRaw] = useState('home');
@@ -429,7 +439,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const setActOpen = v => { setActOpenRaw(v); try { localStorage.setItem('mt.actOpen', v ? '1' : '0'); } catch { /* ignore */ } };
   const [combineOpen, setCombineOpen] = useState(false);
   const [forYou, setForYou] = useState([]); const [fyN, setFyN] = useState(0);
-  const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.fygone') || '[]'); } catch { return []; } });
+  const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(readAcct('mt.fygone', '[]')) || []; } catch { return []; } });
+  // Account switch on the same phone: reload what belongs to the new account; the old shared «Per te» cache is dropped.
+  useEffect(() => { try { localStorage.removeItem('mt.foryou'); } catch { /* private mode */ } setReactSeen(Number(readAcct('mt-react-seen', '0')) || 0); try { setFyGone(JSON.parse(readAcct('mt.fygone', '[]')) || []); } catch { setFyGone([]); } setForYou([]); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rdFlip, setRdFlip] = useState(null); const rdTouch = useRef(null); const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [newChatOpen, setNewChatOpen] = useState(false); const [newChatQ, setNewChatQ] = useState(''); const [rediscoverN, setRediscoverN] = useState(0); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
@@ -642,11 +654,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...asks.incoming.filter(a => a.owner_id === id).map(a => ({ kind: 'ask', a, at: a.created_at, from: id })),
     ...dmWith(id).map(m => ({ kind: 'msg', m, at: m.created_at, from: m.sender_id })),
   ].sort((x, y) => new Date(x.at) - new Date(y.at));
-  // One analysis per chat, recomputed only when that chat changes (its last element) or the minute moves on.
-  const chatAnalysisCache = useRef(new Map());
-  const chatAnalysis = (id, tl, now) => { const last = tl[tl.length - 1]; const sig = `${api.me}|${tl.length}|${last ? (last.m?.id ?? last.t?.id ?? last.a?.id ?? '') + last.at : ''}|${Math.floor(now / 60e3)}`;
-    const hit = chatAnalysisCache.current.get(id); if (hit && hit.sig === sig) return hit.r;
-    const r = analyzeChat(tl, api.me, { now }); chatAnalysisCache.current.set(id, { sig, r }); if (chatAnalysisCache.current.size > 500) chatAnalysisCache.current.clear(); return r; };
+  // One analysis per chat, recomputed only when that chat changes or the minute moves on (src/lib/todo.js).
+  const chatMemo = useRef(null); if (!chatMemo.current) chatMemo.current = makeChatMemo();
+  const chatAnalysis = (id, tl, now) => chatMemo.current(id, tl, api.me, now);
   const chatUnread = id => { const r = chats.readAt[id]; return chats.messages.filter(m => m.sender_id === id && m.recipient_id === api.me && (!r || m.created_at > r)).length + thoughts.received.filter(t => t.sender_id === id && t.ask_id && !t.read_at).length + asks.incoming.filter(a => a.owner_id === id && !answeredBy(a.id).length && (!r || a.created_at > r)).length; };
   const msgsNew = chats.messages.filter(m => m.recipient_id === api.me && (!chats.readAt[m.sender_id] || m.created_at > chats.readAt[m.sender_id])).length;
   // The cronoprogramma of the space you're in, when you look at it.
@@ -1043,9 +1053,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const kindOfKey = k => (k.startsWith('tema:') ? 'tema' : k.startsWith('fonte:') ? 'fonte' : k.startsWith('stato:') ? 'stato' : 'raccolta');
   const matchesAll = i => ['tema', 'fonte', 'stato', 'raccolta'].every(kd => { const on = filters.filter(k => kindOfKey(k) === kd); return !on.length || on.some(k => matches(i, k)); });
   // Search is your memory: every word must appear somewhere (title, note, link, raccolta, tipo, date), accents ignored.
-  const haystack = i => { let u = i.url || ''; try { u = decodeURIComponent(u); } catch { /* keep */ } return fold([i.title, i.note, u, i.collection, i.category, i.memory_date && fmtMemory(i.memory_date, true)].filter(Boolean).join(' ').replace(/[-_/+.]+/g, ' ')); };
-  const words = fold(search).split(/\s+/).filter(Boolean);
-  const filtered = useMemo(() => items.filter(i => matchesAll(i) && (!words.length || (h => words.every(w => h.includes(w)))(haystack(i)))), [items, filters, search, facets]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each discovery is folded once (src/lib/library.js); typing a letter only compares.
+  const searchIndex = useRef(null); if (!searchIndex.current) searchIndex.current = makeSearchIndex(i => [i.memory_date && fmtMemory(i.memory_date, true), sourceOf(i)?.label].filter(Boolean).join(' '));
+  const filtered = useMemo(() => searchItems(items.filter(matchesAll), search, searchIndex.current), [items, filters, search, facets]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Per data": by the date of the memory (or when it was saved), grouped by month.
   const posOf = i => i.position ?? -i.created;
   // Mouse: drag after a few pixels. Touch: long press, so scrolling still works.
@@ -1055,7 +1065,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const whenOf = i => i.memory_date || new Date(i.created).toISOString().slice(0, 10);
-  const sorted = useMemo(() => (view === 'date' ? [...filtered].sort((a, b) => whenOf(b).localeCompare(whenOf(a)) || b.created - a.created) : [...filtered].sort((a, b) => posOf(a) - posOf(b))), [filtered, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sorted = useMemo(() => (view === 'date' ? [...filtered].sort((a, b) => whenOf(b).localeCompare(whenOf(a)) || b.created - a.created || String(a.id).localeCompare(String(b.id))) : [...filtered].sort((a, b) => posOf(a) - posOf(b) || String(a.id).localeCompare(String(b.id)))), [filtered, view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Drag and drop: the moved discovery lands halfway between its new neighbours.
   const onDragEnd = async ({ active, over, delta }) => {
     dragging.current = false;
@@ -1082,7 +1092,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const monthLabel = key => { const [y, m] = key.split('-').map(Number); const l = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); return l.charAt(0).toUpperCase() + l.slice(1); };
   const byMonthOf = (list, when) => { const g = []; for (const i of list) { const key = when(i).slice(0, 7); if (g[g.length - 1]?.key !== key) g.push({ key, name: monthLabel(key), items: [] }); g[g.length - 1].items.push(i); } return g; };
   const groupBy = view === 'shelves' && !collections.includes(filter) ? 'collection' : view === 'recent' ? 'period' : 'month';
-  const orderCmp = order === 'new' ? (a, b) => b.created - a.created : order === 'old' ? (a, b) => a.created - b.created : order === 'az' ? (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'it', { sensitivity: 'base' }) : null;
+  // Equal keys are broken by id: the same list always comes out in the same order.
+  const tie = (a, b) => String(a.id).localeCompare(String(b.id));
+  const orderCmp = order === 'new' ? (a, b) => b.created - a.created || tie(a, b) : order === 'old' ? (a, b) => a.created - b.created || tie(a, b) : order === 'az' ? (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'it', { sensitivity: 'base', numeric: true }) || tie(a, b) : null;
   const shelvesRaw = useMemo(() => {
     if (groupBy === 'collection') {
       const today = new Date().toISOString().slice(0, 10); const bare = sorted.length === filtered.length && filter === 'Tutti';
@@ -1426,7 +1438,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // News: reactions by friends to your discoveries since you last looked.
   const myIds = useMemo(() => new Set(items.map(i => i.id)), [items]);
   const newReacts = reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.parse(r.created_at) > reactSeen);
-  const seeReacts = () => { const now = Date.now(); setReactSeen(now); try { localStorage.setItem('mt-react-seen', String(now)); } catch { /* private mode */ } };
+  const seeReacts = () => { const now = Date.now(); setReactSeen(now); try { localStorage.setItem(acct('mt-react-seen'), String(now)); } catch { /* private mode */ } };
 
   const openFriend = async (person) => {
     setFriend(person); setFriendData(null); setScreen('friend');
@@ -1866,9 +1878,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   useEffect(() => {
     if (fyKey === '@' || !api.forYou) return undefined;
     // The phone keeps the last answer for 2 hours (old news drop out at display time anyway, see visibleCards).
-    try { const c = JSON.parse(localStorage.getItem('mt.foryou') || 'null'); if (c && c.key === fyKey && Date.now() - (c.at || 0) < 2 * 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
+    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyKey && Date.now() - (c.at || 0) < 2 * 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem('mt.foryou', JSON.stringify({ key: fyKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
@@ -2156,10 +2168,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   })();
   // The red number counts only what arrived after you last opened the notifications: once seen, it goes away
   // (what still needs doing stays in the list). Today's and tomorrow's events light it once a day.
-  const notifNew = notifs.filter(n => !n.soon && Date.parse(n.at) > notifSeen).length + (notifs.some(n => n.soon && n.n <= 1) && notifSeen < new Date(new Date().toDateString()).getTime() ? 1 : 0);
+  const notifNew = newCount(notifs, notifSeen);
   const notifLatest = Math.max(0, ...notifs.map(n => Date.parse(n.at) || 0));
-  useEffect(() => { if (screen === 'notifications' && notifLatest > notifSeen) { setNotifSeen(notifLatest); try { localStorage.setItem('mt-notif-seen', String(notifLatest)); } catch { /* private mode */ } } }, [screen, notifLatest]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openNotifs = () => { setScreen('notifications'); const now = Math.max(Date.now(), ...notifs.map(n => Date.parse(n.at) || 0)); setNotifSeen(now); try { localStorage.setItem('mt-notif-seen', String(now)); } catch { /* private mode */ } seeReacts(); };
+  useEffect(() => { if (screen === 'notifications' && notifLatest > notifSeen) setNotifSeen(notifLatest); }, [screen, notifLatest]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openNotifs = () => { setScreen('notifications'); const now = Math.max(Date.now(), ...notifs.map(n => Date.parse(n.at) || 0)); setNotifSeen(now); seeReacts(); };
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
     { id: 'circle', label: 'Circle', aria: 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} /> },
@@ -2334,7 +2346,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next memory.
         const turn = dir => { if (rdFlip) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } if (fyCard) setFyN(n => n + dir); else setRediscoverN(n => n + dir); };
         const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.kind === 'place' ? [`• ${c.text}`, `• Città: ${c.city}`].join('\n') : c.text ? `• ${c.text}` : '', category: c.kind === 'place' ? 'Luoghi' : 'Pagine', ...dest() }), `Salvata in «${focusRow?.name || 'Idee'}»`); if (r) refreshArchive(); };
-        const skipFy = c => { const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem('mt.fygone', JSON.stringify(next)); } catch { /* ignore */ } };
+        const skipFy = c => { const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
         const fyFace = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
           <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b>{r.kind === 'place' ? <UtensilsCrossed size={34} strokeWidth={1.6} /> : r.kind === 'news' ? <Newspaper size={34} strokeWidth={1.6} /> : (r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</a>
           <div className="rdBody">

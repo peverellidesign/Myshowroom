@@ -49,17 +49,19 @@ export function isPublicAddress(ip) {
   return false;
 }
 
-async function resolvePublic(hostname) {
-  const addrs = await dns.lookup(hostname, { all: true, verbatim: true });
+async function resolvePublic(hostname, lookup = dns.lookup) {
+  const addrs = await lookup(hostname, { all: true, verbatim: true });
   if (!addrs.length) throw new Error('unresolvable');
   if (!ALLOW_PRIVATE && !addrs.every(a => isPublicAddress(a.address))) throw new Error('blocked_address');
   return addrs[0];
 }
 
+/** Every hop, the first and each redirect: scheme, credentials and port, then the address it resolves to, before any connection. */
+export async function guardHop(url, lookup = dns.lookup) { checkUrl(url); return resolvePublic(url.hostname, lookup); }
 function fetchOnce(url, kind = 'html') {
   return new Promise(async (resolve, reject) => {
     let target;
-    try { target = await resolvePublic(url.hostname); } catch (e) { return reject(e); }
+    try { target = await guardHop(url); } catch (e) { return reject(e); }
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.request(url, {
       method: 'GET',
@@ -174,7 +176,7 @@ function absolute(src, base) {
   try { const u = new URL(src, base); return ['http:', 'https:'].includes(u.protocol) && u.href.length <= 2048 ? u.href : ''; } catch { return ''; }
 }
 
-async function previewUncached(raw) {
+async function previewUncached(raw, hop = fetchOnce) {
   let url = new URL(raw);
   const provider = OEMBED.find(([host]) => host.test(url.hostname));
   if (provider) {
@@ -183,9 +185,9 @@ async function previewUncached(raw) {
       if (v.title || v.image) return { ...v, image: absolute(v.image, url) };
     } catch { /* fall back to the page itself */ }
   }
-  for (let hop = 0; hop <= 3; hop++) {
+  for (let n = 0; n <= 3; n++) {
     checkUrl(url);
-    const r = await fetchOnce(url);
+    const r = await hop(url);
     if (r.redirect) { url = r.redirect; continue; }
     const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
     let text;
@@ -215,6 +217,8 @@ async function previewUncached(raw) {
 // description, and who posted it.
 const SOCIAL = [[/(^|\.)facebook\.com$|^fb\.watch$|^fb\.me$/, 'Facebook'], [/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)threads\.(net|com)$/, 'Threads']];
 const STATS = /^(visualizzazioni|reazioni|commenti|condivisioni|mi piace|views|reactions|comments|shares|likes|plays|riproduzioni)\b/i;
+/** For tests: the same page reading with a stand-in for the network (each hop still goes through guardHop there). */
+export const previewWith = (raw, hop) => previewUncached(raw, hop);
 export function shortTitle(text, max = 80) {
   const t = text.replace(/\s+/g, ' ').trim();
   if (t.length <= max) return t;
@@ -594,9 +598,9 @@ export async function userFromRequest(req) {
 // addresses only, size and time limits, redirects re-checked.
 export async function pageHtml(raw) {
   let url = new URL(raw);
-  for (let hop = 0; hop <= 3; hop++) {
+  for (let n = 0; n <= 3; n++) {
     checkUrl(url);
-    const r = await fetchOnce(url);
+    const r = await hop(url);
     if (r.redirect) { url = r.redirect; continue; }
     const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
     try { return { html: new TextDecoder(charset).decode(r.body), url: url.href }; } catch { return { html: new TextDecoder('utf-8').decode(r.body), url: url.href }; }

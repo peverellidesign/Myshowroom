@@ -369,7 +369,8 @@ export function analyzeChat(timeline, me, { now = Date.now(), tz = deviceZone(),
     // 4. Plans: proposal, acceptance, change, cancellation, decline.
     const active = plans.filter(p => p.state === 'active');
     const acts = activitiesOf(a.plain);
-    const target = () => (acts.length && active.filter(p => p.activities.some(w => acts.includes(w))).pop()) || active.slice().sort((p, q) => p.touched - q.touched).pop();
+    // A cancel that names an activity («salta il tennis») only reaches a plan with that activity; without one, the latest plan.
+    const target = () => (acts.length ? active.filter(p => p.activities.some(w => acts.includes(w))).pop() || null : active.slice().sort((p, q) => p.touched - q.touched).pop());
     const cancel = CANCEL_RE.test(a.plain) && !negatedCancel(a.plain);
     const w = parseWhen(a, x.at, tz);
     const planish = isPlan(a.original);
@@ -494,3 +495,19 @@ export function todoRows({ analysis, person, name = '', fresh = 0, lastFresh = n
 
 /** Unread messages from others after you read the chat: reading is not resolving, and a resolved item can stay unread. */
 export const unreadCount = (timeline, me, readAt) => normalise(timeline).filter(x => x.kind === 'msg' && x.from !== me && (!readAt || x.t0 > +new Date(readAt))).length;
+
+/**
+ * One analysis per chat, recomputed only when that chat changes (length, last element, an edit) or the minute
+ * moves on: the result is always the same as a fresh analyzeChat (checked by X02).
+ */
+export function makeChatMemo(limit = 500) {
+  const cache = new Map();
+  const sigOf = (tl, me, now) => { const last = tl[tl.length - 1]; let edits = 5381; for (const x of tl) { const b = `${x?.m?.id ?? ''}|${x?.m?.edited_at ?? ''}|${x?.m?.body ?? ''}|${x?.at ?? ''}`; for (let i = 0; i < b.length; i++) edits = ((edits << 5) + edits + b.charCodeAt(i)) | 0; } /* a hash of every message: any edit shows */ return `${me}|${tl.length}|${last ? (last.m?.id ?? last.t?.id ?? last.a?.id ?? '') + last.at : ''}|${edits}|${Math.floor(now / 60e3)}`; };
+  return (id, tl, me, now, opts = {}) => {
+    const sig = sigOf(tl, me, now); const hit = cache.get(id);
+    if (hit && hit.sig === sig) return hit.r;
+    const r = analyzeChat(tl, me, { now: Math.floor(now / 60e3) * 60e3, ...opts });
+    if (cache.size >= limit) cache.clear();
+    cache.set(id, { sig, r }); return r;
+  };
+}

@@ -12,7 +12,7 @@ const GENERIC_HEAD = new Set(('new san santa saint sainte st grand gran grande b
 const NAME_RE = /(?:^|[\s(«"“'’-])((?:[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24})(?:\s+(?:di|de|del|della|da|von|van|&)?\s*[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24}){0,2})/gu;
 const TAG_RE = /#([\p{L}\p{N}_]{3,30})/gu;
 const clean = s => s.replace(/[.'’-]+$/g, '').trim();
-const key = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const key = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function subjectsOf(text) {
   const out = new Map();
