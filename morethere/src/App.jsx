@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
+import { stripPromo, isPromo } from './lib/text.js';
 import { topicsOf, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -220,7 +221,8 @@ function splitPoint(t) {
 function NoteView({ note }) {
   const blocks = [];
   for (const raw of String(note).split('\n')) {
-    const line = raw.trim();
+    // A site's calls to action («Segui … su Facebook (clicca qui)», «iscriviti alla newsletter») are not content.
+    const line = raw.trim().startsWith('• ') ? (isPromo(raw) ? '' : raw.trim()) : stripPromo(raw.trim());
     const last = blocks[blocks.length - 1];
     if (!line) { if (last?.type === 'text') last.closed = true; continue; }
     if (line.startsWith('• ')) { if (last?.type === 'points') last.items.push(line.slice(2)); else blocks.push({ type: 'points', items: [line.slice(2)] }); continue; }

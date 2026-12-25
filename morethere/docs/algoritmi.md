@@ -177,8 +177,11 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
   - se c'è un **tema** (la parola con cui il titolo si apre, quando non è il protagonista): ne parla, anche detto in altro modo («attività/imprese storiche» per «botteghe storiche», con un'altra parola della storia); «ville storiche di Como» o «Calcio Como» restano fuori;
   - altrimenti: tocca almeno una parola della storia o della sua famiglia.
   - Poi: dalla più recente, senza la pagina salvata né copie, al massimo 3; la prima è «Ultimo».
+- **Stesso nome, altra persona:** se nella notizia il nome è accompagnato da un'altra parola maiuscola che il tuo titolo non ha («Jax» salvato, «Jax Taylor» nella notizia), è un'altra persona e resta fuori. Un nome di una sola parola vuole almeno una parola della storia, non solo della sua famiglia.
+- **Nome a inizio titolo:** «Jax, il pitbull…» (seguito da punteggiatura, o non a forma di parola italiana) resta un nome; «Botteghe storiche di Como» no.
+- **Richiami del sito** (`stripPromo` in `src/lib/text.js`): «Segui … su Facebook (clicca qui)», «iscriviti alla newsletter», «leggi anche», «riproduzione riservata» non sono contenuto. Vengono tolti dalla descrizione quando si legge la pagina, dalla nota quando la scheda la mostra (anche per le scoperte già salvate) e dalle parole della storia.
 - **Quando:** all'apertura della scoperta e quando tocchi il pulsante di aggiornamento.
-- **Test:** U01–U11 e il test end-to-end «Aggiornamenti». Verificato anche dal vivo su «Ciro Grillo» e «Le botteghe storiche di Como».
+- **Test:** U01–U13 e il test end-to-end «Aggiornamenti». Verificato anche dal vivo su «Ciro Grillo» e «Le botteghe storiche di Como».
 
 ---
 

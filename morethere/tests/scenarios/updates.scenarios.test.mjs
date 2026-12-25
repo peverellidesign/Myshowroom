@@ -87,3 +87,24 @@ test('U11 detto in altro modo: «Grillo jr» con due parole della storia, «atti
   const c = storyOf({ url: 'https://x.it/a', title: 'Le botteghe storiche di Como' });
   assert.deepEqual(pickUpdates([news('Como, la Regione premia 32 attività storiche', 1, 1), news('Como, nuova attività in centro', 0.5, 2), news('Ville storiche sul lago di Como', 0.2, 3)], c).map(x => x.url), ['https://n.it/1']);
 });
+
+import { stripPromo } from '../../src/lib/text.js';
+import { tidyPreview } from '../../preview.mjs';
+test('U12 i richiami del sito («Segui La Zampa su Facebook (clicca qui)… newsletter») non sono contenuto', () => {
+  const promo = 'Segui La Zampa su Facebook (clicca qui), Instagram (clicca qui) e X (clicca qui) - Non perderti le migliori notizie e storie, iscriviti alla newsletter settima...';
+  assert.equal(stripPromo(promo), '');
+  assert.equal(stripPromo(`Il cane Jax ha salvato la padrona. ${promo}`), 'Il cane Jax ha salvato la padrona.');
+  assert.equal(stripPromo('Una mostra a Milano su Gae Aulenti.'), 'Una mostra a Milano su Gae Aulenti.');
+  assert.equal(tidyPreview({ title: 'Jax, il cane eroe', description: promo }, 'https://www.lastampa.it/la-zampa/x').description, '');
+});
+test('U13 «Jax» salvato non è «Jax Taylor» delle notizie; un nome solo vuole una parola della storia', () => {
+  const st = storyOf({ url: 'https://www.lastampa.it/la-zampa/x', title: 'Jax, il cane che ha salvato la sua padrona dal tumore' });
+  assert.equal(st.topic, 'Jax');
+  const r = pickUpdates([
+    news('Jax Taylor va in ospedale e scopre un tumore', 1, 1),
+    news('L’attore Jax Taylor: «Ho avuto un tumore al rene»', 2, 2),
+    news('Il cane Jax torna a casa dopo il tumore', 4, 3),
+    news('Jax, nuova puntata della serie', 0.5, 4),
+  ], st);
+  assert.deepEqual(r.map(c => c.url), ['https://n.it/3']);
+});

@@ -40,3 +40,20 @@ export function clauses(plain) {
 const wordRe = new Map();
 export const hasWord = (plain, w) => { let re = wordRe.get(w); if (!re) { re = new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`); if (wordRe.size > 2000) wordRe.clear(); wordRe.set(w, re); } return re.test(plain); };
 export const words = plain => (String(plain || '').match(/[a-z0-9]+/g) || []);
+
+// A site's own calls to action are not the content: «Segui La Zampa su Facebook (clicca qui)…»,
+// «iscriviti alla newsletter», «leggi anche», «abbonati». Sentences (or « - » pieces) that are only that go.
+const PROMO = [
+  /\bsegui(?:ci|teci)?\b[^.!?]{0,60}\b(?:su|on)\s+(?:facebook|instagram|x|twitter|telegram|whatsapp|tiktok|youtube|threads|linkedin|google news)\b/i,
+  /\(?\bclicca qui\b\)?/i, /\bclick here\b/i,
+  /\biscriviti\b[^.!?]{0,40}\bnewsletter\b/i, /\bnewsletter\b[^.!?]{0,30}\b(?:settimanale|gratuita|quotidiana)\b/i,
+  /\bnon perder(?:ti|e)\b[^.!?]{0,40}\b(?:notizie|aggiornamenti|storie|novità)\b/i,
+  /^\s*(?:leggi anche|potrebbe interessarti|guarda anche|abbonati|scarica l['’]app|riproduzione riservata)\b/i,
+  /\b(?:follow us|sign up for|subscribe to)\b/i, /©\s*riproduzione riservata/i,
+];
+export const isPromo = s => PROMO.some(re => re.test(String(s || '')));
+export function stripPromo(text) {
+  const t = String(text || '').trim();
+  if (!t || !isPromo(t)) return t;
+  return t.split(/(?<=[.!?…])\s+|\s+[-–—]\s+/).filter(p => p.trim() && !isPromo(p)).join(' ').replace(/\s*\.{3}$|…$/, m => m).trim();
+}

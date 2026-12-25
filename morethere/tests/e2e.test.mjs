@@ -760,7 +760,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.locator('.chatBlock .chatRow').first().waitFor();
   // Da fare: from the conversations, the appointment she wrote to Bob.
   const todo = alice.getByRole('region', { name: 'Da fare' });
-  await todo.getByRole('button', { name: /^(Oggi|Domani) alle 20:00 con Bob/ }).waitFor();
+  // «alle otto» is the next eight o'clock: tonight at 20:00, or tomorrow at 8:00 when the test runs after 20:00.
+  await todo.getByRole('button', { name: /^(Oggi|Domani) alle (20:00|0?8:00) con Bob/ }).waitFor();
   await shot(alice, '09c3-chat-list');
   if (SHOTS) { const vp = alice.viewportSize(); await alice.setViewportSize({ width: 1280, height: 860 }); await alice.waitForTimeout(300); await alice.screenshot({ path: `${SHOTS}/09c4-chat-list-desktop.png` }).catch(() => {}); await alice.setViewportSize(vp); }
   // Chat has three tabs like Circle: Amici, Gruppi, Mappa. On the map Bob's portrait sits on Florence.

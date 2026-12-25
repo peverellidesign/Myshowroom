@@ -1,3 +1,4 @@
+import { isPromo } from './text.js';
 // «Per te»: the subjects you keep saving, read from your discoveries without AI.
 // A subject is a proper name (brand, person, place) or a hashtag that comes back
 // across several saves; recent saves weigh more. Returns the strongest few.
@@ -160,17 +161,27 @@ const contentOf = title => {
   return t.replace(/\s[—–|·-]\s.*$/, m => (m.length > 40 ? '' : m)).trim();
 };
 // Singular and plural, masculine and feminine meet: bottega/botteghe → botteg, storica/storiche → storic.
-const QUERY_SKIP = new Set('suoi sue suo loro tutti tutte tutto ecco cosa come dove quando perché perche oggi ieri anni anno dopo prima ancora sempre molto più piu nostro nostra vostro'.split(' '));
+const QUERY_SKIP = new Set('anche nuove nuovi nuova nuovo suoi sue suo loro tutti tutte tutto ecco cosa come dove quando perché perche oggi ieri anni anno dopo prima ancora sempre molto più piu nostro nostra vostro'.split(' '));
 const stemOf = w => (w.length > 4 ? w.replace(/(?:zioni|zione|mente|i|e|o|a)$/, '').replace(/([cg])h$/, '$1') : w);
 // The same thing said otherwise: «botteghe storiche» are also «negozi», «attività», «imprese storiche».
 const SAME_AS = [['bottega', 'negozio', 'attività', 'impresa', 'esercizio', 'locale'], ['ristorante', 'trattoria', 'osteria', 'locale'], ['mostra', 'esposizione', 'rassegna'], ['concerto', 'tour', 'live']]
   .map(g => g.map(w => stemOf(key(w))));
 const sameAs = stem => new Set(SAME_AS.filter(g => g.includes(stem)).flat());
+const otherBearer = (headline, topic, own) => {
+  const toks = String(headline || '').split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
+  const nm = topic.split(/\s+/).map(key); const n = nm.length;
+  for (let i = 0; i + n <= toks.length; i++) {
+    if (!nm.every((w, k) => key(toks[i + k]) === w)) continue;
+    const near = [toks[i + n], n === 1 ? toks[i - 1] : null].filter(Boolean);
+    if (near.some(t => /^\p{Lu}\p{Ll}/u.test(t) && !own.has(key(t)) && !STOP.has(key(t)) && !COMMON.has(key(t)) && !HEADLINE_HEAD.has(key(t)) && !FAMILY_OF.has(key(t)))) return true;
+  }
+  return false;
+};
 const wordsOf = t => key(t).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean);
 
 /** The story of a saved link: { topic, terms (stems of what it is about), families, query (up to 4 public words) }. */
 export function storyOf(item, { exclude = [] } = {}) {
-  const none = { topic: '', terms: [], families: [], core: '', query: [] };
+  const none = { topic: '', terms: [], families: [], core: '', query: [], own: [] };
   if (!item?.url || !/^https?:\/\//i.test(String(item.url))) return none;
   const title = contentOf(item.title);
   if (!title) return none;
@@ -184,13 +195,16 @@ export function storyOf(item, { exclude = [] } = {}) {
   }).filter(x => x.at >= 0 && x.v.length >= 3 && !HEADLINE_HEAD.has(x.k) && !STOP.has(x.k) && !COMMON.has(x.k) && !banned.has(x.k) && !x.k.split(/\s+/).some(w => banned.has(w)) && /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(x.v));
   // A capitalised word opening the title is often just grammar («Botteghe storiche di Como»): when the title
   // has another name, that one is the protagonist.
-  const ranked = names.length > 1 ? names.filter(x => !(x.at === 0 && x.n === 1)) : names;
+  // A name set off by punctuation («Jax, il pitbull…») or not shaped like an Italian word («Nvidia» is, «Jax»
+  // is not) stays a name.
+  const opener = x => x.at === 0 && x.n === 1 && !new RegExp(`^\\W*${x.v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[,:;—–-]`).test(title) && /[aeiouàèéìòù]$/i.test(x.v);
+  const ranked = names.length > 1 && names.some(x => !opener(x)) ? names.filter(x => !opener(x)) : names;
   ranked.sort((a, b) => b.n - a.n || a.at - b.at);
   const topic = ranked[0]?.v || '';
   if (!topic) return none;
   const nameWords = new Set(wordsOf(topic));
-  const bullets = item.summary_public === false ? '' : String(item.note || '').split('\n').filter(l => l.startsWith('• ')).slice(0, 4).join(' ');
-  const raw = [...wordsOf(title), ...wordsOf(bullets)].filter(w => w.length >= 5 && !STOP.has(w) && !nameWords.has(w) && !/^\d+$/.test(w) && !banned.has(w));
+  const bullets = item.summary_public === false ? '' : String(item.note || '').split('\n').filter(l => l.startsWith('• ') && !isPromo(l)).slice(0, 4).join(' ');
+  const raw = [...wordsOf(title), ...wordsOf(bullets)].filter(w => w.length >= 5 && !STOP.has(w) && !QUERY_SKIP.has(w) && !nameWords.has(w) && !/^\d+$/.test(w) && !banned.has(w));
   const terms = [...new Set(raw.map(stemOf))].slice(0, 10);
   const families = [...new Set([...wordsOf(title), ...wordsOf(bullets)].map(w => FAMILY_OF.get(w)).filter(Boolean))];
   // The theme the title opens with («Le botteghe storiche di Como» → botteghe): when the title does not open
@@ -200,7 +214,9 @@ export function storyOf(item, { exclude = [] } = {}) {
   // What the search adds to the name: the story's own words from the title first, then the family's core words.
   const titleWords = [...new Set(wordsOf(title).filter(w => w.length >= 4 && !STOP.has(w) && !nameWords.has(w) && !QUERY_SKIP.has(w) && !/^\d+$/.test(w)))];
   const query = [...new Set([...(core ? [core] : []), ...titleWords.filter(w => FAMILY_OF.has(w)), ...titleWords, ...families.flatMap(f => FAMILIES[f].slice(0, 3))])].slice(0, 4);
-  return { topic, terms, families, core: core ? stemOf(core) : '', query };
+  // Every word of the saved title: «Jax Taylor» in a headline is someone else when «Taylor» is not in yours.
+  const own = [...new Set(wordsOf(String(item.title || '')))];
+  return { topic, terms, families, core: core ? stemOf(core) : '', query, own };
 }
 /** Compatible: the protagonist only. */
 export const updateTopicOf = (item, opts) => storyOf(item, opts).topic;
@@ -210,7 +226,7 @@ export const updateTopicOf = (item, opts) => storyOf(item, opts).topic;
  * family), newest first, without the page you saved or copies, at most `max`. With no story words known,
  * the name alone decides. Cards: { title, url, source, at }.
  */
-export function pickUpdates(cards, { topic, terms = [], families = [], core = '', selfUrl = '', max = 3 } = {}) {
+export function pickUpdates(cards, { topic, terms = [], families = [], core = '', own = [], selfUrl = '', max = 3 } = {}) {
   const names = wordsOf(topic);
   if (!names.length) return [];
   const stems = new Set(terms); const fam = new Set(families);
@@ -223,6 +239,11 @@ export function pickUpdates(cards, { topic, terms = [], families = [], core = ''
     // The full name; or, for a person, the surname with two words of the story («Grillo jr … appello … condannati»).
     const named = names.every(n => ws.includes(n)) || (names.length > 1 && ws.includes(names[names.length - 1]) && storyHits >= 1 && storyHits + famHits >= 2);
     if (!named) return false;
+    // The same name but someone else: «Jax» saved, «Jax Taylor» in the headline (a capitalised word right after
+    // or before the name that your title does not have).
+    if (own.length && otherBearer(c.title, topic, new Set(own))) return false;
+    // A single name is weak («Jax», «Como»): it needs a word of the story itself, not only of its family.
+    if (names.length === 1 && !core && stems.size && !storyHits) return false;
     if (core) {
       if (st.includes(core)) return true;
       // Said otherwise («attività storiche» for «botteghe storiche»): only with another word of the story.
