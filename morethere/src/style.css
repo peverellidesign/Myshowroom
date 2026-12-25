@@ -5172,3 +5172,6 @@ html body .ncSheet .ncTitle{font-family:inherit!important;font-size:30px!importa
 html body .ncSheet .ncIdea{font-family:inherit;font-size:14px;font-weight:500}
 html body .ncSheet .ncCreate:not(:disabled){background:var(--accent,#2b4c9b)!important;border-color:var(--accent,#2b4c9b)!important;color:#fff!important}
 html body .ncSheet .sheetGrab{margin:0 auto 6px}
+
+/* Top segmented control (Chat, Circle): only the chosen tab, in a deeper navy */
+html body .app nav.circleSeg .csThumb{background:#1e3772!important;box-shadow:0 6px 14px -8px rgba(20,38,82,.7)!important}
