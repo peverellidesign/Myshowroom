@@ -48,3 +48,42 @@ test('U07 etichetta del tempo', () => {
   assert.equal(agoLabel(h(30), NOW), 'ieri');
   assert.equal(agoLabel(h(24 * 4), NOW), '4 giorni fa');
 });
+
+import { storyOf } from '../../src/lib/foryou.js';
+const news = (title, hours, n) => ({ title, url: `https://n.it/${n}`, source: 'S', at: NOW - hours * 3600e3 });
+
+test('U08 «Le botteghe storiche di Como»: aggiornamenti sulle botteghe di Como, non su Como', () => {
+  const st = storyOf({ url: 'https://x.it/a', title: 'Le botteghe storiche di Como' });
+  assert.equal(st.topic, 'Como');
+  const r = pickUpdates([
+    news('Como, chiude una delle botteghe storiche del centro', 3, 1),
+    news('Como, riapre il museo storico', 1, 2),
+    news('Calcio Como, vittoria al Sinigaglia', 0.5, 3),
+    news('Le botteghe artigiane di Bergamo', 2, 4),
+    news('Como, la bottega del liutaio compie 100 anni', 5, 5),
+  ], { ...st });
+  assert.deepEqual(r.map(c => c.url), ['https://n.it/1', 'https://n.it/5']);
+  assert.deepEqual(st.query.slice(0, 2), ['botteghe', 'storiche']);
+});
+test('U09 Ciro Grillo (post Instagram): la storia del processo, non tutto ciò che nomina Grillo', () => {
+  const st = storyOf({ url: 'https://www.instagram.com/p/x/', title: 'Fanpage.it on Instagram: "Ciro Grillo e i suoi amici condannati in appello per violenza sessuale"' });
+  assert.equal(st.topic, 'Ciro Grillo', 'the account that posted it is not the subject');
+  assert.ok(st.families.includes('giustizia'));
+  const r = pickUpdates([
+    news('Ciro Grillo, la Cassazione conferma le condanne', 2, 1),
+    news('Beppe Grillo, nuovo post sul blog', 1, 2),
+    news('Ciro Grillo avvistato in vacanza a Ibiza', 0.5, 3),
+    news('Processo a Ciro Grillo: la difesa ricorre', 30, 4),
+  ], { ...st });
+  assert.deepEqual(r.map(c => c.url), ['https://n.it/1', 'https://n.it/4']);
+  assert.ok(st.query.every(w => !/suoi/.test(w)) && st.query.includes('appello'));
+});
+test('U10 un post senza contenuto («Corriere on TikTok») non ha argomento', () => {
+  assert.equal(storyOf({ url: 'https://www.tiktok.com/@x/video/1', title: 'Corriere della Sera on TikTok' }).topic, '');
+});
+test('U11 detto in altro modo: «Grillo jr» con due parole della storia, «attività storiche» per le botteghe storiche', () => {
+  const g = storyOf({ url: 'https://x.it/a', title: 'Ciro Grillo e gli amici condannati in appello' });
+  assert.deepEqual(pickUpdates([news('Processo d’appello a Grillo jr e tre amici', 1, 1), news('Beppe Grillo, nuovo post sul blog', 0.5, 2), news('Grillo, appello al governo', 0.2, 3)], g).map(c => c.url), ['https://n.it/1']);
+  const c = storyOf({ url: 'https://x.it/a', title: 'Le botteghe storiche di Como' });
+  assert.deepEqual(pickUpdates([news('Como, la Regione premia 32 attività storiche', 1, 1), news('Como, nuova attività in centro', 0.5, 2), news('Ville storiche sul lago di Como', 0.2, 3)], c).map(x => x.url), ['https://n.it/1']);
+});

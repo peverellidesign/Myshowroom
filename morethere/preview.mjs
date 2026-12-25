@@ -749,12 +749,20 @@ async function newsToday(topic) {
 }
 // «Aggiornamenti»: the latest news on one public subject (only its name arrives), newest first, for any date.
 // Kept 30 minutes; `fresh=1` (the refresh button) asks the source again at most once a minute per subject.
-async function latestNews(topic, fresh = false) {
-  const key = `upd|${topic.toLowerCase()}`;
+async function latestNews(topic, words = [], fresh = false) {
+  const key = `upd|${topic.toLowerCase()}|${words.join(' ').toLowerCase()}`;
   const hit = forYouCache.get(key);
   if (hit && (fresh ? Date.now() - hit.at < 60_000 : hit.exp > Date.now())) return hit.value;
   let value = [];
-  try { value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`"${topic}"`)}&hl=it&gl=IT&ceid=IT:it`), 30).sort((a, b) => b.at - a.at).slice(0, 12); } catch { value = hit?.value || []; }
+  // The story first («"Ciro Grillo" (appello OR condannati …)»), then the name alone to fill in; the phone keeps
+  // only what belongs to the same story (src/lib/foryou.js: pickUpdates).
+  const rss = q => getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 30), () => []);
+  try {
+    const lists = await Promise.all([words.length ? rss(`"${topic}" (${words.join(' OR ')})`) : Promise.resolve([]), rss(`"${topic}"`)]);
+    const seen = new Set();
+    value = lists.flat().filter(c => !seen.has(c.url) && seen.add(c.url)).sort((a, b) => b.at - a.at).slice(0, 30);
+    if (!value.length && hit?.value?.length) value = hit.value;
+  } catch { value = hit?.value || []; }
   forYouCache.set(key, { value, at: Date.now(), exp: Date.now() + 30 * 60_000 });
   return value;
 }
@@ -766,8 +774,10 @@ export async function handleUpdates(req, res) {
     const sp = new URL(req.url, 'http://x').searchParams;
     const topic = (sp.get('t') || '').trim().replace(/^#/, '');
     if (!/^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(topic)) return json(res, 400, { error: 'bad_query' });
+    // Up to 4 words of the story (public words of the saved page's title), each a plain word.
+    const words = (sp.get('q') || '').split('|').map(w => w.trim()).filter(w => /^[\p{L}\p{N}]{3,24}$/u.test(w)).slice(0, 4);
     if (forYouCache.size > 800) forYouCache.clear();
-    return json(res, 200, { topic, cards: await latestNews(topic, sp.get('fresh') === '1'), at: Date.now() });
+    return json(res, 200, { topic, cards: await latestNews(topic, words, sp.get('fresh') === '1'), at: Date.now() });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }

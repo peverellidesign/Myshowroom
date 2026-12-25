@@ -162,13 +162,23 @@ Sono le altre tue scoperte sullo stesso soggetto:
 
 ---
 
-### «Aggiornamenti» nella scheda di una scoperta — `updateTopicOf`, `pickUpdates` + `handleUpdates` in `preview.mjs`
+### «Aggiornamenti» nella scheda di una scoperta — `storyOf`, `pickUpdates` + `handleUpdates` in `preview.mjs`
 
-- **Argomento** (`updateTopicOf`): il nome proprio più completo del titolo di un **link salvato** («Rolex Daytona», «Gae Aulenti»). Note, foto e titoli senza nomi propri non hanno argomento: la barra non compare e non esce niente dal telefono. I nomi degli amici sono esclusi.
-- **Server** (`/api/updates?t=argomento`): riceve solo il nome. Cerca su Google News `"argomento"` senza limite di data, dalla notizia più recente. Tiene il risultato 30 minuti; con il pulsante (`fresh=1`) chiede di nuovo alla fonte (al massimo una volta al minuto per argomento).
-- **Scelta** (`pickUpdates`): solo notizie con tutte le parole dell'argomento nel titolo, dalla più recente, senza la pagina salvata e senza copie (stesso link pulito o stesso titolo). Al massimo 3; la prima è segnata «Ultimo».
-- **Quando:** all'apertura della scoperta (se non c'è già un risultato degli ultimi 30 minuti) e quando tocchi il pulsante di aggiornamento.
-- **Test:** U01–U07 e il test end-to-end «Aggiornamenti».
+Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa abbia una parola in comune.
+
+- **La storia** (`storyOf`, solo per i **link salvati**): il **protagonista** (il nome proprio più completo del titolo) e **di cosa parla** (le parole del titolo e del riassunto pubblico «In breve», mai le tue note).
+  - Nei post social («Fanpage.it on Instagram: "…"») conta la frase citata, non l'account che l'ha pubblicata.
+  - «Processo Grillo jr» → protagonista «Grillo»; «Le botteghe storiche di Como» → protagonista «Como», **tema** «botteghe».
+  - **Famiglia** della storia (giustizia, conti, sport, evento, politica, prodotto, salute): le sue parole tipiche valgono come parole della storia («la Cassazione conferma» continua «condannati in appello»).
+  - I nomi degli amici non diventano mai il protagonista.
+- **Server** (`/api/updates?t=protagonista&q=parole`): riceve il protagonista e fino a 4 parole pubbliche del titolo. Cerca su Google News `"protagonista" (parola1 OR parola2 …)` e poi `"protagonista"`, unisce, dalla più recente. Cache 30 minuti; il pulsante (`fresh=1`) chiede di nuovo (al massimo una volta al minuto).
+- **Scelta** (`pickUpdates`), una notizia entra solo se:
+  - nomina il protagonista (o, per una persona, il cognome con almeno una parola della storia e un'altra della storia o della famiglia: «Grillo jr … appello … condannati»);
+  - se c'è un **tema** (la parola con cui il titolo si apre, quando non è il protagonista): ne parla, anche detto in altro modo («attività/imprese storiche» per «botteghe storiche», con un'altra parola della storia); «ville storiche di Como» o «Calcio Como» restano fuori;
+  - altrimenti: tocca almeno una parola della storia o della sua famiglia.
+  - Poi: dalla più recente, senza la pagina salvata né copie, al massimo 3; la prima è «Ultimo».
+- **Quando:** all'apertura della scoperta e quando tocchi il pulsante di aggiornamento.
+- **Test:** U01–U11 e il test end-to-end «Aggiornamenti». Verificato anche dal vivo su «Ciro Grillo» e «Le botteghe storiche di Como».
 
 ---
 

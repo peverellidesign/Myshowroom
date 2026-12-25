@@ -133,32 +133,109 @@ export function composeCards(places, lists, max = 14) {
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }
 
 // ---- «Aggiornamenti» on a discovery ------------------------------------------------------------
-// The subject to follow: the main proper name of the title of a saved link (public material only: a note or
-// a photo of yours has no subject that leaves the phone). Multi-word names first («Rolex Daytona» over «Rolex»),
-// then the first in the title. A name made only of a generic first word («New») is not a subject.
-export function updateTopicOf(item, { exclude = [] } = {}) {
-  if (!item?.url || !/^https?:\/\//i.test(String(item.url))) return '';
-  const title = String(item.title || '').replace(/\s[—–|·-]\s.*$/, m => (m.length > 40 ? '' : m));
+// An update is news about the same story, not about anything that shares a word with it. A story is
+// its protagonist (the main proper name) and what it is about: the words of the title and of the public
+// summary («In breve», read from the page; never your notes), plus the family of the subject (a trial, a
+// company's accounts, a match…), whose usual words count too: «la Cassazione conferma» continues
+// «condannati in appello».
+const FAMILIES = {
+  giustizia: 'processo processi sentenza sentenze condanna condanne condannato condannata condannati condannate assolto assolta assolti assoluzione appello cassazione udienza udienze tribunale giudice giudici procura procuratore pm accusa accusato accusata accusati imputato imputati difesa avvocato avvocati pena pene carcere ricorso indagine indagini indagato indagati inchiesta inchieste arresto arrestato arrestati violenza stupro reato reati verdetto giuria testimone testimoni prescrizione patteggiamento'.split(' '),
+  conti: 'utili utile ricavi fatturato perdite perdita trimestre trimestrale bilancio conti borsa azioni titolo quotazione ipo dividendo dividendi guidance acquisizione acquisisce fusione investimento investimenti valutazione round miliardi milioni'.split(' '),
+  sport: 'partita partite gol vittoria vince vinto sconfitta pareggio classifica campionato coppa finale semifinale allenatore mercato trasferimento squadra gara gare torneo derby champions scudetto medaglia record'.split(' '),
+  evento: 'mostra mostre concerto concerti tour festival biglietti date data apertura inaugurazione rassegna esposizione spettacolo prima'.split(' '),
+  politica: 'governo ministro ministra elezioni voto voti legge decreto parlamento senato camera partito sondaggio sondaggi premier presidente maggioranza opposizione riforma'.split(' '),
+  prodotto: 'lancio lancia nuovo nuova modello modelli prezzo prezzi uscita versione presentato presenta svelato edizione limitata collezione asta aggiornamento'.split(' '),
+  salute: 'malattia ricovero ricoverato ospedale morto morta morte lutto salute diagnosi cura terapia'.split(' '),
+};
+const FAMILY_OF = new Map(Object.entries(FAMILIES).flatMap(([f, ws]) => ws.map(w => [w, f])));
+// Headline words that open a title but are not part of a name («Processo Grillo jr», «Caso Regeni»).
+const HEADLINE_HEAD = new Set('processo caso sentenza inchiesta indagine omicidio morte intervista video foto mostra concerto nuovo nuova ecco ultime ultima esclusiva breaking guerra crisi elezioni addio festa lutto'.split(' '));
+// «Fanpage.it on Instagram: "…"», «Il Post su TikTok: …»: the account is the messenger, the quote is the content.
+const SOCIAL_PREFIX = /^\s*[^:"“«]{1,60}?\s+(?:on|su|da)\s+(?:instagram|tiktok|facebook|youtube|x|twitter|threads|linkedin)\s*:?\s*/i;
+const contentOf = title => {
+  let t = String(title || '');
+  const social = SOCIAL_PREFIX.test(t); t = t.replace(SOCIAL_PREFIX, '');
+  const q = t.match(/^["“«](.+?)["”»]?\s*$/); if (q) t = q[1];
+  if (social && !/[\p{L}]{3}/u.test(t)) return '';
+  return t.replace(/\s[—–|·-]\s.*$/, m => (m.length > 40 ? '' : m)).trim();
+};
+// Singular and plural, masculine and feminine meet: bottega/botteghe → botteg, storica/storiche → storic.
+const QUERY_SKIP = new Set('suoi sue suo loro tutti tutte tutto ecco cosa come dove quando perché perche oggi ieri anni anno dopo prima ancora sempre molto più piu nostro nostra vostro'.split(' '));
+const stemOf = w => (w.length > 4 ? w.replace(/(?:zioni|zione|mente|i|e|o|a)$/, '').replace(/([cg])h$/, '$1') : w);
+// The same thing said otherwise: «botteghe storiche» are also «negozi», «attività», «imprese storiche».
+const SAME_AS = [['bottega', 'negozio', 'attività', 'impresa', 'esercizio', 'locale'], ['ristorante', 'trattoria', 'osteria', 'locale'], ['mostra', 'esposizione', 'rassegna'], ['concerto', 'tour', 'live']]
+  .map(g => g.map(w => stemOf(key(w))));
+const sameAs = stem => new Set(SAME_AS.filter(g => g.includes(stem)).flat());
+const wordsOf = t => key(t).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean);
+
+/** The story of a saved link: { topic, terms (stems of what it is about), families, query (up to 4 public words) }. */
+export function storyOf(item, { exclude = [] } = {}) {
+  const none = { topic: '', terms: [], families: [], core: '', query: [] };
+  if (!item?.url || !/^https?:\/\//i.test(String(item.url))) return none;
+  const title = contentOf(item.title);
+  if (!title) return none;
   const banned = new Set(exclude.map(n => key(String(n || '').trim())).filter(Boolean));
-  const order = [...subjectsOf(title)].map(([k, v]) => ({ k, v, at: key(title).indexOf(k), n: v.split(/\s+/).length }))
-    .filter(x => x.at >= 0 && !banned.has(x.k) && !x.k.split(/\s+/).some(w => banned.has(w)) && /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(x.v));
-  order.sort((a, b) => b.n - a.n || a.at - b.at);
-  return order[0]?.v || '';
+  const tk = key(title);
+  const names = [...subjectsOf(title)].map(([k, v]) => {
+    let ws = v.split(/\s+/);
+    while (ws.length > 1 && HEADLINE_HEAD.has(key(ws[0]))) ws = ws.slice(1);
+    const name = ws.join(' ');
+    return { k: key(name), v: name, at: tk.indexOf(key(name)), n: ws.length };
+  }).filter(x => x.at >= 0 && x.v.length >= 3 && !HEADLINE_HEAD.has(x.k) && !STOP.has(x.k) && !COMMON.has(x.k) && !banned.has(x.k) && !x.k.split(/\s+/).some(w => banned.has(w)) && /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(x.v));
+  // A capitalised word opening the title is often just grammar («Botteghe storiche di Como»): when the title
+  // has another name, that one is the protagonist.
+  const ranked = names.length > 1 ? names.filter(x => !(x.at === 0 && x.n === 1)) : names;
+  ranked.sort((a, b) => b.n - a.n || a.at - b.at);
+  const topic = ranked[0]?.v || '';
+  if (!topic) return none;
+  const nameWords = new Set(wordsOf(topic));
+  const bullets = item.summary_public === false ? '' : String(item.note || '').split('\n').filter(l => l.startsWith('• ')).slice(0, 4).join(' ');
+  const raw = [...wordsOf(title), ...wordsOf(bullets)].filter(w => w.length >= 5 && !STOP.has(w) && !nameWords.has(w) && !/^\d+$/.test(w) && !banned.has(w));
+  const terms = [...new Set(raw.map(stemOf))].slice(0, 10);
+  const families = [...new Set([...wordsOf(title), ...wordsOf(bullets)].map(w => FAMILY_OF.get(w)).filter(Boolean))];
+  // The theme the title opens with («Le botteghe storiche di Como» → botteghe): when the title does not open
+  // with the protagonist, an update must speak of it too, not of anything else in Como.
+  const lead = wordsOf(title).filter(w => !STOP.has(w));
+  const core = lead.length && !nameWords.has(lead[0]) && lead[0].length >= 4 && !/^\d+$/.test(lead[0]) ? lead[0] : '';
+  // What the search adds to the name: the story's own words from the title first, then the family's core words.
+  const titleWords = [...new Set(wordsOf(title).filter(w => w.length >= 4 && !STOP.has(w) && !nameWords.has(w) && !QUERY_SKIP.has(w) && !/^\d+$/.test(w)))];
+  const query = [...new Set([...(core ? [core] : []), ...titleWords.filter(w => FAMILY_OF.has(w)), ...titleWords, ...families.flatMap(f => FAMILIES[f].slice(0, 3))])].slice(0, 4);
+  return { topic, terms, families, core: core ? stemOf(core) : '', query };
 }
+/** Compatible: the protagonist only. */
+export const updateTopicOf = (item, opts) => storyOf(item, opts).topic;
 
 /**
- * The updates to show: news about the subject (its name in the title), newest first, without the page you
- * saved itself or copies of one link, at most `max`. Cards: { title, url, source, at }.
+ * The updates to show: news that name the protagonist and touch the same story (a word of it, or of its
+ * family), newest first, without the page you saved or copies, at most `max`. With no story words known,
+ * the name alone decides. Cards: { title, url, source, at }.
  */
-export function pickUpdates(cards, { topic, selfUrl = '', max = 3 } = {}) {
-  const words = key(topic).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
+export function pickUpdates(cards, { topic, terms = [], families = [], core = '', selfUrl = '', max = 3 } = {}) {
+  const names = wordsOf(topic);
+  if (!names.length) return [];
+  const stems = new Set(terms); const fam = new Set(families);
   const self = selfUrl ? canonicalUrl(selfUrl) : ''; const seen = new Set(); const seenTitle = new Set();
+  const alike = core ? sameAs(core) : new Set();
+  const related = c => {
+    const ws = wordsOf(c.title); const st = ws.map(stemOf);
+    const storyHits = new Set(st.filter(w => w.length >= 4 && stems.has(w))).size;
+    const famHits = new Set(ws.filter(w => fam.has(FAMILY_OF.get(w)) && !stems.has(stemOf(w)))).size;
+    // The full name; or, for a person, the surname with two words of the story («Grillo jr … appello … condannati»).
+    const named = names.every(n => ws.includes(n)) || (names.length > 1 && ws.includes(names[names.length - 1]) && storyHits >= 1 && storyHits + famHits >= 2);
+    if (!named) return false;
+    if (core) {
+      if (st.includes(core)) return true;
+      // Said otherwise («attività storiche» for «botteghe storiche»): only with another word of the story.
+      return st.some(w => alike.has(w)) && new Set(st.filter(w => w !== core && stems.has(w))).size >= 1;
+    }
+    if (!stems.size && !fam.size) return true;
+    return storyHits > 0 || ws.some(w => fam.has(FAMILY_OF.get(w)));
+  };
   return (cards || [])
     .filter(c => c && /^https:\/\//.test(String(c.url || '')) && c.title && Number.isFinite(c.at))
-    .filter(c => { const t = ` ${key(c.title).replace(/[^\p{L}\p{N}]+/gu, ' ')} `; return words.every(w => t.includes(` ${w} `)); })
+    .filter(related)
     .sort((a, b) => b.at - a.at || (a.url < b.url ? -1 : 1))
-    .filter(c => { const u = canonicalUrl(c.url); const tk = key(c.title).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); if (u === self || seen.has(u) || seenTitle.has(tk)) return false; seen.add(u); seenTitle.add(tk); return true; })
+    .filter(c => { const u = canonicalUrl(c.url); const tk = wordsOf(c.title).join(' '); if (u === self || seen.has(u) || seenTitle.has(tk)) return false; seen.add(u); seenTitle.add(tk); return true; })
     .slice(0, max);
 }
 

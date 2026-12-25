@@ -1729,7 +1729,7 @@ test('Aggiornamenti: the latest news on a discovery’s subject, on opening and 
   await admin.from('profiles').upsert({ id, handle: `upd${run}`, display_name: 'Ugo Test', first_name: 'Ugo', last_name: 'Test', gender: 'altro' });
   let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
   if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
-  await admin.from('items').insert({ owner_id: id, title: 'Rolex Daytona del 1970, la storia', note: 'La mia nota privata su Ginevra', category: 'Appunti', collection_id: idee.id, url: 'https://upd.e2e.invalid/daytona' });
+  await admin.from('items').insert({ owner_id: id, title: 'Rolex Daytona del 1970 all’asta', note: 'La mia nota privata su Ginevra', category: 'Appunti', collection_id: idee.id, url: 'https://upd.e2e.invalid/daytona' });
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
   const page = await context.newPage();
   const asked = [];
@@ -1752,7 +1752,7 @@ test('Aggiornamenti: the latest news on a discovery’s subject, on opening and 
   await box.getByText('Rolex Daytona, il prezzo sale ancora').waitFor();
   assert.match(await box.locator('.updRow').first().innerText(), /prezzo sale ancora[\s\S]*Ultimo|Ultimo[\s\S]*prezzo sale ancora/);
   // Only the subject's name was sent: no note, no title, no link of yours.
-  for (const u of asked) { const sp = new URL(u).searchParams; assert.deepEqual([...sp.keys()].filter(k => k !== 'fresh'), ['t']); assert.equal(sp.get('t'), 'Rolex Daytona'); }
+  for (const u of asked) { const sp = new URL(u).searchParams; assert.deepEqual([...sp.keys()].filter(k => k !== 'fresh'), ['t', 'q']); assert.equal(sp.get('t'), 'Rolex Daytona'); for (const w of sp.get('q').split('|')) assert.match('rolex daytona del 1970 all’asta lancio lancia nuovo', new RegExp(w)); assert.doesNotMatch(sp.get('q'), /ginevra|nota|privata/i); }
   assert.ok(asked.some(u => /fresh=1/.test(u)));
   await context.close();
 });
