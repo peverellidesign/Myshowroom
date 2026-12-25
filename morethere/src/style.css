@@ -5031,3 +5031,61 @@ html body .homePage .chips.quick .gatherBtn svg{color:var(--accent,#2b4c9b)!impo
 html body .homePage .chips.quick .gatherBtn:active{opacity:.55;transform:none}
 html body .homePage .chips.quick .gatherBtn.on{background:var(--accent,#2b4c9b)!important;color:#fff!important;padding:8px 14px!important;border-radius:999px!important}
 html body .homePage .chips.quick .gatherBtn.on svg{color:#fff!important}
+
+/* ---- Detail, reorganised: each block has its own edges ---- */
+html body .detailPage .detailCta{display:flex;gap:8px;align-items:stretch;margin:4px 0 22px}
+html body .detailPage .detailCta .outlink{flex:1 1 auto;margin:0!important;min-height:46px;border:0!important;border-radius:999px!important;background:var(--accent,#2b4c9b)!important;color:#fff!important;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+html body .detailPage .detailCta .outlink svg{color:#fff}
+html body .detailPage .detailCta .triedBtn{flex:0 0 auto;margin:0!important;min-height:46px;padding:0 16px!important;border-radius:999px!important}
+html body .detailPage .detailCta:not(:has(.outlink)) .triedBtn{flex:0 0 auto}
+
+html body .detailPage .keyPoints{margin:0 0 16px;padding:16px 16px 14px;border-radius:22px;background:#fff;box-shadow:0 0 0 1px #ececef,0 10px 24px -20px rgba(0,0,0,.25)}
+html body .detailPage .keyPoints .kpHead{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;font-weight:650;letter-spacing:.01em;color:var(--accent,#2b4c9b);text-transform:none}
+html body .detailPage .keyPoints ul{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+html body .detailPage .keyPoints li{position:relative;padding-left:16px;font-size:15.5px;line-height:1.45;color:#1d1d1f}
+html body .detailPage .keyPoints li::before{content:"";position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:#c7c7cc}
+.kpMeta{display:flex;flex-wrap:wrap;gap:4px 0;margin:-4px 0 12px;font-size:12.5px;color:#8e8e93}
+.kpMeta span+span::before{content:"·";margin:0 7px;color:#c7c7cc}
+.kpTags{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.kpTags span{font-size:12.5px;font-weight:500;color:var(--accent-ink,#1e3772);background:var(--accent-soft,#ecf0f8);border-radius:999px;padding:4px 10px}
+.kpSource{display:flex;align-items:center;gap:6px;margin:14px 0 0!important;padding-top:12px;border-top:1px solid #f0f0f2;font-size:12.5px;line-height:1.35;color:#8e8e93}
+.kpSource svg{flex:0 0 13px}
+html body .detailPage .noteSource{font-size:12.5px;color:#8e8e93}
+html body .detailPage .whyCard{margin:0 0 16px;border-radius:22px}
+html body .detailPage .notebody{margin:0 0 16px;font-size:15.5px;line-height:1.5}
+.kpSource{align-items:flex-start}
+.kpSource svg{margin-top:2px}
+.kpMeta span{white-space:nowrap}
+
+/* Detail: the three actions as one grouped list, like iOS Settings */
+html body .detailPage .actGroup{display:block!important;gap:0!important;margin:0 0 16px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px #ececef;overflow:hidden}
+html body .detailPage .actGroup .actRow{width:100%;margin:0!important;min-height:0!important;padding:12px 14px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;display:flex!important;align-items:center;gap:12px!important;position:relative}
+html body .detailPage .actGroup .actRow+.actRow::before{content:"";position:absolute;top:0;left:58px;right:0;height:1px;background:#ececef}
+html body .detailPage .actGroup .actRow:active{background:#f5f5f7!important}
+html body .detailPage .actGroup .ixi{width:32px!important;height:32px!important;flex:0 0 32px;border-radius:9px!important;background:var(--accent-soft,#ecf0f8)!important;color:var(--accent,#2b4c9b)!important;display:grid;place-items:center}
+html body .detailPage .actGroup .ixi svg{width:17px!important;height:17px!important}
+html body .detailPage .actGroup .actRow strong{font-size:15.5px!important;font-weight:600}
+html body .detailPage .actGroup .actRow small{font-size:12.5px!important;color:#8e8e93!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+html body .detailPage .actGroup .actRow>span:nth-child(2){flex:1 1 auto;min-width:0;text-align:left}
+html body .detailPage .actGroup .actRow>svg:last-child{width:17px;height:17px;color:#c7c7cc}
+
+/* Detail: collection is the first row of the action group */
+html body .detailPage .actGroup .colRow{cursor:pointer}
+html body .detailPage .actGroup .colRow select{flex:0 1 auto;max-width:48%;margin:0!important;padding:0 2px!important;min-height:0!important;border:0!important;background:none!important;box-shadow:none!important;font-size:15px;font-weight:500;color:var(--accent,#2b4c9b);text-align:right;text-align-last:right;-webkit-appearance:none;appearance:none;cursor:pointer}
+html body .detailPage .actGroup .colRow>span:nth-child(2){flex:1 1 auto}
+/* Edit, photo and delete: quiet words at the very end */
+html body .detailPage .footTools{display:flex!important;flex-wrap:wrap;justify-content:center;gap:4px 18px!important;margin:8px 0 6px!important;padding-top:6px}
+html body .detailPage .footTools .textlink{flex:0 0 auto!important;min-height:36px!important;padding:0 2px!important;border:0!important;background:none!important;color:#3a3a3c!important;font-size:14px!important;font-weight:500!important}
+html body .detailPage .footTools .textlink svg{width:15px!important;height:15px!important;color:#6e6e73!important}
+html body .detailPage .deleteItem{display:flex!important;margin:0 auto 12px!important;border:0!important;background:none!important;color:#d70015!important;font-size:14px!important;font-weight:500!important;min-height:36px}
+html body .detailPage .deleteItem svg{color:#d70015!important}
+html body main.detailPage{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}
+html body main.detailPage button.textlink.danger.deleteItem,html body main.detailPage button.textlink.danger.deleteItem *{color:#d70015!important}
+
+/* Filtri › Ordina: four quiet pills, the chosen one in the accent */
+.fsOrder{display:flex;flex-wrap:wrap;gap:8px}
+.fsOrder button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #d1d1d6;border-radius:999px;background:#fff;color:#1d1d1f;font:500 14.5px/1 inherit;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.fsOrder button svg{color:#6e6e73}
+.fsOrder button.on{background:var(--accent,#2b4c9b);border-color:var(--accent,#2b4c9b);color:#fff}
+.fsOrder button.on svg{color:#fff}
+.fsOrder button:active{transform:scale(.97)}
