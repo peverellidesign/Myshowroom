@@ -14,6 +14,8 @@ import {
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
 import { stripPromo, isPromo, isBlockText, titleFromUrl } from './lib/text.js';
+import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './lib/contacts.js';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { topicsOf, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -511,7 +513,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     setCollectionRows(a.collections);
     setItems(a.items);
   }, [api]);
-  const refreshCircle = useCallback(async () => { if (social) setCircle(await api.loadCircle()); }, [api, social]);
+  const circleReady = useRef(false);
+  const refreshCircle = useCallback(async () => { if (social) { setCircle(await api.loadCircle()); circleReady.current = true; } }, [api, social]);
   const refreshThoughts = useCallback(async () => { if (social) setThoughts(await api.loadThoughts()); }, [api, social]);
   const refreshWorlds = useCallback(async () => { if (social) setWorlds(await api.loadWorlds()); }, [api, social]);
   const refreshProfile = useCallback(async () => { if (social) setProfile(await api.loadProfile()); }, [api, social]);
@@ -1802,6 +1805,72 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       toast(r === 'accepted' ? 'Ora siete connessi' : 'Richiesta inviata: la vedrai qui finché non accetta');
       await refreshCircle();
     }
+    return r;
+  };
+  // «Trova i tuoi amici»: right after signing up (once, while you have no friends) and from «Aggiungi una persona».
+  // Friends of friends, and the people of your address book already here: the address book stays on the phone
+  // (only fingerprints are compared, src/lib/contacts.js), the rest can be invited with your link.
+  const [findOpen, setFindOpen] = useState(false);
+  const [found, setFound] = useState({ suggested: null, matches: null, invite: 0, reading: false, phoneSaved: false });
+  const [myPhone, setMyPhone] = useState('');
+  const vcfRef = useRef(null);
+  const openFind = async () => {
+    setFindOpen(true);
+    const [sug, has] = await Promise.all([api.suggestPeople?.().catch(() => null), api.hasPhoneKey?.().catch(() => false)]);
+    setFound(f => ({ ...f, suggested: sug || [], phoneSaved: !!has }));
+  };
+  useEffect(() => {
+    if (!social || !loaded || findOpen || !circleReady.current || pendingInvite || invite) return;
+    if (accepted.length || incoming.length || circle.connections.length) return;
+    if (readAcct('mt.findShown', false)) return;
+    try { localStorage.setItem(acct('mt.findShown'), 'true'); } catch { /* private mode */ }
+    openFind();
+  }, [social, loaded, circle, pendingInvite, invite]); // eslint-disable-line react-hooks/exhaustive-deps
+  // An invitation takes the stage: accept it first (its friend may be the first one you have).
+  useEffect(() => { if (invite) setFindOpen(false); }, [invite]);
+  const matchList = async raw => {
+    const contacts = tidyContacts(raw);
+    if (!contacts.length) { setFound(f => ({ ...f, reading: false })); return toast('Nessun contatto con numero o email'); }
+    const { hashes, byHash } = await fingerprints(contacts);
+    const rows = await run(() => api.matchContacts(hashes));
+    if (!rows) { setFound(f => ({ ...f, reading: false })); return; }
+    const on = new Set(rows.map(r => byHash.get(r.key_hash)).filter(Boolean));
+    setFound(f => ({ ...f, reading: false, matches: rows.map(r => ({ ...r, contactName: byHash.get(r.key_hash)?.name || '' })), invite: contacts.length - on.size }));
+  };
+  const readContacts = async () => {
+    setFound(f => ({ ...f, reading: true }));
+    try {
+      if (Capacitor.isNativePlatform?.() && Capacitor.isPluginAvailable?.('Contacts')) {
+        const Contacts = registerPlugin('Contacts');
+        const perm = await Contacts.requestPermissions().catch(() => ({ contacts: 'denied' }));
+        if (perm.contacts !== 'granted' && perm.contacts !== 'limited') { setFound(f => ({ ...f, reading: false })); return toast('Per cercare i tuoi amici serve l’accesso ai contatti (Impostazioni › morethere)'); }
+        const r = await Contacts.getContacts({ projection: { name: true, phones: true, emails: true } });
+        return await matchList(r?.contacts || []);
+      }
+      if ('contacts' in navigator && 'select' in navigator.contacts) {
+        const picked = await navigator.contacts.select(['name', 'email', 'tel'], { multiple: true });
+        return await matchList(picked || []);
+      }
+      setFound(f => ({ ...f, reading: false }));
+      vcfRef.current?.click();
+    } catch { setFound(f => ({ ...f, reading: false })); }
+  };
+  const readVcf = async file => {
+    if (!file) return;
+    setFound(f => ({ ...f, reading: true }));
+    try { await matchList(parseVcf(await file.text())); } catch { setFound(f => ({ ...f, reading: false })); toast('Non riesco a leggere questo file'); }
+  };
+  const addFound = async p => {
+    const r = await requestConnection(p.handle);
+    if (!r) return;
+    const rel = r === 'accepted' ? 'friend' : 'sent';
+    setFound(f => ({ ...f, suggested: (f.suggested || []).map(x => (x.id === p.id ? { ...x, relation: rel } : x)), matches: f.matches && f.matches.map(x => (x.id === p.id ? { ...x, relation: rel } : x)) }));
+  };
+  const savePhone = async () => {
+    const n = normPhone(myPhone);
+    if (!n) return toast('Scrivi il numero con il prefisso, es. +39 333 123 4567');
+    const hash = await sha256Hex(n);
+    if (await run(() => api.setPhoneKey(hash), 'Numero salvato: ora i tuoi amici possono trovarti')) { setMyPhone(''); setFound(f => ({ ...f, phoneSaved: true })); }
   };
   // Typing a name shows the people it matches, as in a social network.
   const [peopleFound, setPeopleFound] = useState(null);
@@ -3337,6 +3406,40 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <button className="pill primary wide ncCreate" type="submit" disabled={busy || !nm}>{nm ? `Crea «${nm.length > 22 ? nm.slice(0, 21) + '…' : nm}»` : 'Crea la raccolta'}</button>
         </form></div></div>; })()}
 
+    {findOpen && social && (() => { const row = (p, sub) => <div key={p.id} role="listitem" className="foundRow"><span className="av" aria-hidden="true">{initial(p)}</span><span className="frText"><strong>{p.display_name}</strong><small>{sub}</small></span>
+        {p.relation === 'friend' ? <span className="foundState"><Check size={14} /> Amici</span>
+          : p.relation === 'sent' ? <span className="foundState">In attesa</span>
+          : <button className="pill dark small" disabled={busy} aria-label={`${p.relation === 'received' ? 'Accetta' : 'Aggiungi'} ${p.display_name}`} onClick={() => addFound(p)}>{p.relation === 'received' ? 'Accetta' : <><UserRoundPlus size={15} /> Aggiungi</>}</button>}</div>;
+      const addable = (found.matches || []).filter(p => p.relation === 'none' || p.relation === 'received');
+      return <div className="overlay" role="presentation" onClick={() => setFindOpen(false)}><div className="modal sheet findSheet" role="dialog" aria-modal="true" aria-label="Trova i tuoi amici" onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setFindOpen(false)}><X size={20} /></button>
+        <h2>Trova i tuoi amici</h2>
+        <p className="muted findLead">morethere è più bello con chi conosci: vedi cosa salvano, consigliatevi posti, organizzate insieme.</p>
+        {found.suggested?.length > 0 && <section className="findBlock" aria-label="Amici di amici"><div className="findHead">Amici di amici</div><div className="peopleFound" role="list">{found.suggested.map(p => row(p, p.mutual === 1 ? '1 amico in comune' : `${p.mutual} amici in comune`))}</div></section>}
+        <section className="findBlock" aria-label="Dalla rubrica">
+          <div className="findHead">Dalla tua rubrica</div>
+          {found.matches === null ? <>
+            <button className="pill primary wide" disabled={found.reading} onClick={readContacts}><UsersRound size={18} /> {found.reading ? 'Cerco…' : 'Cerca nella rubrica'}</button>
+            <small className="findNote">I contatti restano sul telefono: confrontiamo solo un’impronta cifrata di numeri ed email, e non la salviamo.</small>
+            {!Capacitor.isNativePlatform?.() && !('contacts' in navigator) && <small className="findNote">Su iPhone dal browser: in Contatti tieni premuto su «Tutti i contatti» › Esporta, poi scegli qui il file.</small>}
+            <input ref={vcfRef} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden aria-label="File dei contatti" onChange={e => { readVcf(e.target.files?.[0]); e.target.value = ''; }} />
+          </> : <>
+            {found.matches.length ? <>
+              <div className="peopleFound" role="list">{found.matches.map(p => row(p, p.contactName && p.contactName !== p.display_name ? `In rubrica come ${p.contactName}` : `@${p.handle}`))}</div>
+              {addable.length > 1 && <button className="pill outline wide" disabled={busy} onClick={async () => { for (const p of addable) await addFound(p); }}><UserRoundPlus size={17} /> Aggiungi tutti ({addable.length})</button>}
+            </> : <p className="hint">Nessuno dei tuoi contatti è ancora su morethere.</p>}
+            {found.invite > 0 && <button className="pill outline wide" disabled={busy} onClick={copyInvite}><Link2 size={17} /> Invita gli altri {found.invite === 1 ? '(1 contatto)' : `(${found.invite} contatti)`}</button>}
+          </>}
+        </section>
+        <section className="findBlock" aria-label="Fatti trovare">
+          <div className="findHead">Fatti trovare</div>
+          {found.phoneSaved ? <p className="hint"><Check size={14} className="inline" /> Il tuo numero è salvato come impronta: chi ti ha in rubrica ti trova.</p> : <>
+            <div className="findPhone"><input type="tel" inputMode="tel" autoComplete="tel" aria-label="Il tuo numero di telefono" placeholder="Il tuo numero (facoltativo)" value={myPhone} onChange={e => setMyPhone(e.target.value)} /><button className="pill dark small" disabled={busy || !myPhone.trim()} onClick={savePhone}>Salva</button></div>
+            <small className="findNote">Lo salviamo solo come impronta cifrata: nessuno può leggerlo, serve solo a farti trovare da chi ti ha in rubrica.</small>
+          </>}
+        </section>
+        <button className="textlink findLater" onClick={() => setFindOpen(false)}>{accepted.length || [...(found.suggested || []), ...(found.matches || [])].some(p => p.relation === 'sent' || p.relation === 'friend') || found.phoneSaved ? 'Fatto' : 'Più tardi'}</button>
+      </div></div>; })()}
+
     {showAddPerson && social && <div className="overlay" role="presentation" onClick={() => setShowAddPerson(false)}><div className="modal sheet" role="dialog" aria-modal="true" aria-label="Aggiungi una persona" onClick={e => e.stopPropagation()}><button className="close" aria-label="Chiudi" onClick={() => setShowAddPerson(false)}><X /></button><h2>Aggiungi una persona</h2><p className="muted">Entra tra le tue persone quando accetta. Nessuno vede nulla di te finché non lo decidi tu.</p>
       <label htmlFor="handle">Se è già su morethere</label><div className="search peopleSearch"><Search size={19} /><input id="handle" type="search" enterKeyHint="search" placeholder="Cerca per nome o @nomeutente" autoCapitalize="none" autoCorrect="off" value={handleInput} onChange={e => setHandleInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && peopleFound === null) requestConnection(); }} /></div>
       {peopleFound && (peopleFound.length ? <div className="peopleFound" role="list">{peopleFound.map(p => <div key={p.id} role="listitem" className="foundRow"><span className="av" aria-hidden="true">{initial(p)}</span><span className="frText"><strong>{p.display_name}</strong><small>@{p.handle}</small></span>
@@ -3344,6 +3447,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           : p.relation === 'sent' ? <span className="foundState">In attesa</span>
           : <button className="pill dark small" disabled={busy} aria-label={`${p.relation === 'received' ? 'Accetta' : 'Aggiungi'} ${p.display_name} (@${p.handle})`} onClick={() => requestConnection(p.handle)}>{p.relation === 'received' ? 'Accetta' : <><UserRoundPlus size={15} /> Aggiungi</>}</button>}
       </div>)}</div> : <p className="hint">Nessuno con questo nome. Invitalo con un link qui sotto.</p>)}
+      <button className="pill outline wide findFromBook" disabled={busy} onClick={() => { setShowAddPerson(false); openFind(); }}><UsersRound size={18} /> Trova dalla rubrica</button>
       <div className="orLine"><span>oppure</span></div>
       <label>Se non c'è ancora</label><button className="pill outline wide" disabled={busy} onClick={copyInvite}><Link2 size={18} /> Invita con un link</button>{inviteLink && <input readOnly aria-label="Link d'invito" value={inviteLink} onFocus={e => e.target.select()} />}<small className="sheetNote">Il link è personale, vale una volta e scade dopo 7 giorni.{profile ? <> Il tuo nome utente è <strong>@{profile.handle}</strong>.</> : null}</small>
       {pendingInvites.map(i => <div key={i.id} className="inviteRow"><span>Invito del {fmtDate(i.created_at)} · scade il {fmtDate(i.expires_at)}</span><button className="textlink" onClick={async () => { await run(() => api.revokeInvitation(i.id), 'Invito revocato'); refreshCircle(); }}>Revoca</button></div>)}</div></div>}

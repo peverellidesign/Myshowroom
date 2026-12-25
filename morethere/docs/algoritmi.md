@@ -200,6 +200,19 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
 
 ---
 
+### «Trova i tuoi amici» — `src/lib/contacts.js` + `match_contacts`, `suggest_people`, `set_phone_key` (migrazione `20261226000000_contact_match.sql`)
+
+- **Quando:** subito dopo il primo accesso, una volta sola, se non hai ancora amici né richieste (non sopra un invito: l'invito viene prima). Sempre raggiungibile da «Aggiungi una persona» › «Trova dalla rubrica».
+- **Amici di amici** (`suggest_people`): chi è amico dei tuoi amici e non lo è ancora tuo, con quanti amici in comune (al massimo 12).
+- **Dalla rubrica:** app iPhone con il permesso ai contatti (plugin nativo), Android con il selettore dei contatti del browser, iPhone da browser con il file esportato da Contatti (.vcf).
+  - Sul telefono: numeri in un solo formato internazionale (+39 per i numeri italiani senza prefisso), email minuscole, senza copie (`normPhone`, `normEmail`, `parseVcf`, `tidyContacts`).
+  - **Partono solo impronte SHA-256** (al massimo 3000): il server le confronta con l'impronta dell'email di ogni account e con quella del numero di chi l'ha salvato, poi le dimentica. Restituisce solo nome, nome utente e relazione (come la ricerca per nome). Quale contatto corrisponde a quale impronta resta sul telefono, per mostrare «In rubrica come …» e quanti invitare.
+- **Fatti trovare:** il tuo numero, facoltativo, salvato solo come impronta (`private.phone_keys`, non leggibile da nessuno, eliminabile).
+- **Invita gli altri:** il link d'invito personale, per i contatti non ancora qui.
+- **Test:** C01–C07 (telefono), CT1–CT5 (database: corrispondenza, niente in chiaro, impronta non leggibile, anonimi esclusi, amici di amici), onboarding «Trova i tuoi amici» (nessun dato della rubrica in chiaro nelle richieste, una volta sola).
+
+---
+
 ## 5. Posti consigliati nelle storie della mappa — `src/lib/places.js` + `cityCandidates` in `preview.mjs`
 
 **Scopo:** tocchi un amico sulla mappa e vedi posti nella sua città, scelti in base ai gusti tuoi (o suoi).

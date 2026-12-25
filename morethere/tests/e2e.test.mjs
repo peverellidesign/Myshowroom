@@ -13,6 +13,15 @@ import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 
 const require = createRequire(import.meta.url);
+
+// «Trova i tuoi amici» opens by itself for a new account without friends: the tests about other things close it
+// when it shows up (the «Trova i tuoi amici» test turns this off with keepFind).
+let keepFind = false;
+function quietFind(b) {
+  const make = b.newContext.bind(b);
+  b.newContext = async (...a) => { const c = await make(...a); c.on('page', p => p.addLocatorHandler(p.getByRole('dialog', { name: 'Trova i tuoi amici' }), async d => { if (!keepFind) await d.getByRole('button', { name: /^(Più tardi|Fatto)$/ }).click({ timeout: 2500 }).catch(() => {}); }, { noWaitAfter: true })); return c; };
+}
+
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(process.env.PLAYWRIGHT_PATH || '/opt/node-tools/node_modules/playwright'); }
 
@@ -100,6 +109,7 @@ before(async () => {
   await new Promise(r => pageServer.listen(0, '127.0.0.1', r));
   pageUrl = `http://127.0.0.1:${pageServer.address().port}/trattoria`;
   browser = await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  quietFind(browser);
   for (const n of Object.keys(people)) {
     ctx[n] = await browser.newContext({ viewport: { width: Number(process.env.VW || 390), height: Number(process.env.VH || 844) }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] });
     // Trasferisci a AI opens Claude or ChatGPT in a new window: record where, offline.

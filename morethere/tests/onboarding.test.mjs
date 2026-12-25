@@ -19,6 +19,14 @@ const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVIC
 const run = Date.now().toString(36);
 const mail = n => `${n}.${run}@onboard.morethere.local`;
 let browser;
+
+// «Trova i tuoi amici» opens by itself for a new account without friends: the tests about other things close it
+// when it shows up (the «Trova i tuoi amici» test turns this off with keepFind).
+let keepFind = false;
+function quietFind(b) {
+  const make = b.newContext.bind(b);
+  b.newContext = async (...a) => { const c = await make(...a); c.on('page', p => p.addLocatorHandler(p.getByRole('dialog', { name: 'Trova i tuoi amici' }), async d => { if (!keepFind) await d.getByRole('button', { name: /^(Più tardi|Fatto)$/ }).click({ timeout: 2500 }).catch(() => {}); }, { noWaitAfter: true })); return c; };
+}
 const phone = () => browser.newContext({ viewport: { width: 390, height: 844 } });
 
 async function inviteFrom(name) {
@@ -42,7 +50,7 @@ async function lastMail(to) {
 }
 const linkIn = m => (m.Text || m.HTML).match(/https?:\/\/[^\s"<>)]+verify[^\s"<>)]+/)[0].replace(/&amp;/g, '&');
 
-before(async () => { browser = await playwright.chromium.launch(); });
+before(async () => { browser = await playwright.chromium.launch(); quietFind(browser); });
 after(async () => {
   await browser?.close();
   const { data } = await admin.auth.admin.listUsers({ perPage: 200 });
@@ -150,4 +158,40 @@ test('forgot password: real email, link opened on another device, new password w
   await p3.getByText('Il link non è più valido').waitFor();
   await p3.getByRole('button', { name: 'Invia link' }).waitFor();
   await c.close(); await other.close();
+});
+
+test('Trova i tuoi amici: right after the first sign-in, from the address book (fingerprints only), once', async () => {
+  const olga = mail('olga'); const zoe = mail('zoe');
+  await admin.auth.admin.createUser({ email: olga, password: 'Olga-pass-1234', email_confirm: true, user_metadata: { display_name: 'Olga Neri' } });
+  await admin.auth.admin.createUser({ email: zoe, password: 'Zoe-pass-12345', email_confirm: true, user_metadata: { display_name: 'Zoe Verdi' } });
+  keepFind = true;
+  const c = await phone(); const page = await c.newPage();
+  const sent = [];
+  page.on('request', r => { if (/match_contacts|set_phone_key/.test(r.url())) sent.push(r.postData() || ''); });
+  await page.goto(APP);
+  await page.getByLabel('EMAIL').fill(zoe); await page.getByLabel('PASSWORD').fill('Zoe-pass-12345');
+  await page.getByRole('button', { name: 'Entra' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Trova i tuoi amici' });
+  await sheet.waitFor({ timeout: 20000 });
+  // From an exported address book (.vcf): Olga by her email, one more contact not here yet.
+  const vcf = `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Olghina\r\nEMAIL:${olga.toUpperCase()}\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Piero\r\nTEL:347 000 1234\r\nEND:VCARD\r\n`;
+  await sheet.getByLabel('File dei contatti').setInputFiles({ name: 'contatti.vcf', mimeType: 'text/vcard', buffer: Buffer.from(vcf) });
+  await sheet.getByText('In rubrica come Olghina').waitFor({ timeout: 15000 });
+  await sheet.getByRole('button', { name: 'Invita gli altri (1 contatto)' }).waitFor();
+  await sheet.getByRole('button', { name: 'Aggiungi Olga Neri' }).click();
+  await sheet.getByText('In attesa').waitFor();
+  // Be found: your number, kept only as a fingerprint.
+  await sheet.getByLabel('Il tuo numero di telefono').fill('333 000 1111');
+  await sheet.getByRole('button', { name: 'Salva' }).click();
+  await sheet.getByText('Il tuo numero è salvato come impronta').waitFor();
+  await page.screenshot({ path: `${process.env.SCREENSHOT_DIR || '/tmp'}/40-trova-amici.png` }).catch(() => {});
+  assert.ok(sent.length >= 2);
+  for (const body of sent) { assert.doesNotMatch(body, /olga|onboard|347|333 ?000|piero/i, 'nothing of the address book in clear'); assert.match(body, /[0-9a-f]{64}/); }
+  await sheet.getByRole('button', { name: /^(Più tardi|Fatto)$/ }).click();
+  await page.reload();
+  await page.getByLabel('Cerca o incolla un link').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(2500);
+  assert.equal(await page.getByRole('dialog', { name: 'Trova i tuoi amici' }).count(), 0, 'only once');
+  keepFind = false;
+  await c.close();
 });

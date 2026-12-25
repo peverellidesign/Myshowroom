@@ -416,6 +416,30 @@ export function createRemoteApi(user) {
       if (res.error?.code === 'PGRST202') return null; // database without the search migration
       return must(res);
     },
+    // «Trova i tuoi amici»: people whose email or phone fingerprint you send (the address book stays on the phone).
+    async matchContacts(hashes) {
+      if (!hashes?.length) return [];
+      const res = await supabase.rpc('match_contacts', { p_hashes: hashes.slice(0, 3000) });
+      if (res.error?.code === 'PGRST202') return null; // database without the contacts migration
+      return must(res);
+    },
+    // Friends of your friends, most friends in common first.
+    async suggestPeople() {
+      const res = await supabase.rpc('suggest_people');
+      if (res.error?.code === 'PGRST202') return null;
+      return must(res);
+    },
+    // Your phone number, only as its fingerprint, so friends who have you in their address book find you.
+    async setPhoneKey(hash) {
+      const res = await supabase.rpc('set_phone_key', { p_hash: hash || '' });
+      if (res.error?.code === 'PGRST202') return null;
+      must(res); return true;
+    },
+    async hasPhoneKey() {
+      const res = await supabase.rpc('has_phone_key');
+      if (res.error) return false;
+      return !!res.data;
+    },
     // Idee regalo: a friend's wishes (only if they chose to show them), and your own consent.
     async friendWishes(friendId) {
       const res = await supabase.rpc('friend_wishes', { p_friend: friendId });

@@ -5235,3 +5235,14 @@ html body .detailPage .updRow .relatedThumb{color:var(--accent,#2b4c9b);backgrou
 .updRow .relatedText strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal!important}
 .updLatest{font-weight:600;color:var(--accent,#2b4c9b);margin-right:6px}
 .updEmpty{margin:0;padding:4px 16px 14px;font-size:13.5px;color:#8e8e93}
+
+/* «Trova i tuoi amici»: one calm sheet, three short blocks. */
+.findSheet h2{margin:2px 0 6px;font-size:24px;letter-spacing:-.4px}
+.findLead{margin:0 0 16px;font-size:14.5px;line-height:1.45}
+.findBlock{margin:0 0 18px;display:grid;gap:10px}
+.findHead{font-size:13.5px;font-weight:600;color:#1d1d1f}
+.findNote{display:block;font-size:12.5px;line-height:1.4;color:#8e8e93}
+.findPhone{display:flex;gap:8px;align-items:center}
+.findPhone input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid #e5e5ea;padding:0 12px;font-size:16px;background:#fff}
+.findLater{display:block;margin:4px auto 0}
+.findFromBook{margin-top:10px}
