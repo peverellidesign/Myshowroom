@@ -9,13 +9,14 @@ import {
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
   Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
   CalendarClock, GanttChart,
-  FolderOpen, Newspaper, ArrowUpDown, ArrowDownWideNarrow, ArrowUpNarrowWide,
+  FolderOpen, Newspaper, BarChart3, ArrowUpDown, ArrowDownWideNarrow, ArrowUpNarrowWide,
 } from 'lucide-react';
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
 import { stripPromo, isPromo, isBlockText, titleFromUrl } from './lib/text.js';
 import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './lib/contacts.js';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import Dashboard from './Dashboard.jsx';
 import { topicsOf, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -391,6 +392,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [moreOpen, setMoreOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [setsOpen, setSetsOpen] = useState(false);
+  const [dashOpen, setDashOpen] = useState(false);
+  const [spendRows, setSpendRows] = useState(null);
   const [friendSearch, setFriendSearch] = useState('');
   const friendMatch = p => { const q = friendSearch.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!q) return true; const t = `${nameOf(p)} ${p.first_name || ''} ${p.last_name || ''} ${p.handle || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return q.split(/\s+/).every(w => t.includes(w)); };
   // Files in spaces (PDF, DWG, PNG): signed links for the PNG previews on screen.
@@ -3184,6 +3187,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <div className="panel"><div className="nameRow"><div><label htmlFor="pn">Nome</label><input id="pn" maxLength={40} autoComplete="given-name" value={profileDraft.first_name} onChange={e => setProfileDraft({ ...profileDraft, first_name: e.target.value })} /></div><div><label htmlFor="pl">Cognome</label><input id="pl" maxLength={40} autoComplete="family-name" value={profileDraft.last_name} onChange={e => setProfileDraft({ ...profileDraft, last_name: e.target.value })} /></div></div><label id="pg-l">Sesso</label><div className="seg3" role="radiogroup" aria-labelledby="pg-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={profileDraft.gender === v} className={profileDraft.gender === v ? 'on' : ''} onClick={() => setProfileDraft({ ...profileDraft, gender: v })}>{l}</button>)}</div><label htmlFor="ph">Nome utente</label><input id="ph" maxLength={31} autoCapitalize="none" autoCorrect="off" value={profileDraft.handle} onChange={e => setProfileDraft({ ...profileDraft, handle: e.target.value })} /><label htmlFor="ps">Di cosa ti occupi</label><input id="ps" maxLength={120} placeholder="Travel · Food · Architecture" value={profileDraft.subtitle} onChange={e => setProfileDraft({ ...profileDraft, subtitle: e.target.value })} /><button className="pill dark wide" disabled={busy || !profileDirty} onClick={saveProfile}><Check size={18} /> {profileDirty ? 'Salva' : 'Salvato'}</button></div>
       <p className="hint">Nome e nome utente servono agli amici per trovarti quando ti cercano. La descrizione la vedono solo le persone del tuo Circle e degli spazi condivisi.</p>
       </>}
+      <button type="button" className={'setsToggle dashToggle' + (dashOpen ? ' on' : '')} aria-expanded={dashOpen} onClick={() => { setDashOpen(v => !v); if (!spendRows && social) api.loadMySpending?.().then(r => setSpendRows(r || [])).catch(() => setSpendRows([])); }}>
+        <span className="stIco" aria-hidden="true"><BarChart3 size={19} /></span><span className="stTxt"><strong>Dashboard</strong><small>Le tue statistiche: scoperte, amici, mete, spese</small></span><ChevronDown size={19} className="stChev" aria-hidden="true" />
+      </button>
+      {dashOpen && <Dashboard me={api.me} items={items} collections={collections} friends={accepted.map(c => ({ id: c.other?.id, name: c.other?.display_name || '' })).filter(f => f.id)} spaces={worlds} messages={chats.messages || []} thoughts={thoughts} going={whereabouts[api.me] || null} expenses={spendRows || []} />}
       <button type="button" className={'setsToggle' + (setsOpen ? ' on' : '')} aria-expanded={setsOpen} onClick={() => setSetsOpen(v => !v)}>
         <span className="stIco" aria-hidden="true"><Settings size={19} /></span><span className="stTxt"><strong>Impostazioni</strong><small>Compleanno, privacy, dati, aiuto</small></span><ChevronDown size={19} className="stChev" aria-hidden="true" />
       </button>
@@ -3256,7 +3263,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             return <>
               {gs.length > 0 && dashBox('groups', groupTodos(gOut, 30), 'Nei gruppi', gIdle)}
               {gs.length ? (() => { const gRow = (w, k, work) => { const last = spaceChats.last[w.id]; const nNew = spaceChats.unread[w.id] || 0; const who = last ? (last.sender_id === api.me ? 'Tu' : firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno') : '';
-              const preview = last ? `${who}: ${last.body}` : `${(w.others || []).length + 1} persone · scrivete per organizzarvi`;
+              const preview = last ? `${who}: ${last.body}` : ((w.others || []).length ? `${(w.others || []).length + 1} persone · scrivete per organizzarvi` : 'Solo tu, per ora · invita qualcuno');
               return <button key={w.id} type="button" className={'chatRow groupRow' + (work ? ' work' : ' fun') + (nNew ? ' unread' : '')} style={{ '--k': k, '--h': hueOf({ id: w.id }) }} aria-label={`Gruppo ${w.name}: ${nNew ? `${nNew} da leggere` : preview}`} onClick={() => openWorld(w, { sec: 'chat' })}>
                 {nNew > 0 && <span className="rowRibbon" aria-hidden="true" />}
                 <span className="chatAv" aria-hidden="true">{(() => { const t = spaceTiles(w)[0]; return <>{t.img ? <span className="av gAv"><img src={t.img} alt="" /></span> : <span className={'av gAv ' + (work ? 'gWork' : hueFor(w.name))}>{[...w.name.trim()][0]?.toUpperCase()}</span>}<i className="gKind">{work ? <Briefcase size={11} /> : <PartyPopper size={11} />}</i></>; })()}</span>

@@ -416,6 +416,12 @@ export function createRemoteApi(user) {
       if (res.error?.code === 'PGRST202') return null; // database without the search migration
       return must(res);
     },
+    // Dashboard: the expenses of your shared spaces (only those you are a member of, by the database rules).
+    async loadMySpending() {
+      const res = await supabase.from('world_expenses').select('world_id, paid_by, amount_cents').limit(5000);
+      if (res.error) return [];
+      return res.data || [];
+    },
     // «Trova i tuoi amici»: people whose email or phone fingerprint you send (the address book stays on the phone).
     async matchContacts(hashes) {
       if (!hashes?.length) return [];
