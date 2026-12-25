@@ -14,7 +14,7 @@ import {
 import { explainWhy, relatedItems, ownWords, concreteWhy } from './lib/why.js';
 import { keywordOf } from './lib/keyword.js';
 import { topicsOf, visibleCards, latestOnly } from './lib/foryou.js';
-import { makeSearchIndex, searchItems, markSeen, newCount, seenKey, scopedKey, readScoped } from './lib/library.js';
+import { makeSearchIndex, searchItems, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
 import { judge } from './lib/judge.js';
@@ -2169,9 +2169,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // The red number counts only what arrived after you last opened the notifications: once seen, it goes away
   // (what still needs doing stays in the list). Today's and tomorrow's events light it once a day.
   const notifNew = newCount(notifs, notifSeen);
-  const notifLatest = Math.max(0, ...notifs.map(n => Date.parse(n.at) || 0));
+  // Upcoming events carry «now» as their time (recomputed every render): they light the dot once a day through
+  // newCount and must not move «seen up to», or the notifications screen would update itself forever.
+  const notifLatest = latestSeenable(notifs);
   useEffect(() => { if (screen === 'notifications' && notifLatest > notifSeen) setNotifSeen(notifLatest); }, [screen, notifLatest]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openNotifs = () => { setScreen('notifications'); const now = Math.max(Date.now(), ...notifs.map(n => Date.parse(n.at) || 0)); setNotifSeen(now); seeReacts(); };
+  const openNotifs = () => { setScreen('notifications'); const now = Math.max(Date.now(), latestSeenable(notifs)); setNotifSeen(now); seeReacts(); };
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
     { id: 'circle', label: 'Circle', aria: 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} /> },

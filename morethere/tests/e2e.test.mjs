@@ -106,8 +106,9 @@ before(async () => {
     await ctx[n].addInitScript(() => { window.open = u => { window.__opened = String(u); return {}; }; });
     people[n].page = await ctx[n].newPage();
     people[n].page.on('pageerror', e => console.log('PAGEERROR', n, e.message));
-    people[n].page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_|WebSocket|net::|404|400|401|403|429/.test(m.text())) console.log('CONSOLEERR', n, m.text().slice(0, 200)); });
+    people[n].page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_|WebSocket|net::|404|400|401|403|429/.test(m.text())) console.log('CONSOLEERR', n, m.text().slice(0, process.env.CONSOLE_FULL ? 6000 : 200)); });
     people[n].page.on('pageerror', e => console.error(`[${n}] pageerror`, e.message));
+    if (process.env.CONSOLE_FULL) { const cdp = await ctx[n].newCDPSession(people[n].page); await cdp.send('Runtime.enable'); let shown = 0; cdp.on('Runtime.consoleAPICalled', e => { const t = (e.args || []).map(x => x.value || '').join(' '); if (/Maximum update depth/.test(t) && shown++ < 2) console.log('LOOPSTACK', n, (e.stackTrace?.callFrames || []).map(f => `${f.functionName}@${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`).join(' <- ')); }); }
   }
 });
 
@@ -785,8 +786,10 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await st.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
   await shot(alice, '09c5a-map-story');
   // After her own places: places chosen for her in Kyoto, like the ones she saves (sunsets → views).
-  const kinds = new URL(suggestUrl).searchParams.get('kinds').split(',');
-  assert.ok(kinds.includes('view'), 'a sunset she saved says she likes views: ' + kinds);
+  // Only the city leaves the phone (no tastes): the choice by taste is made on the phone (M06).
+  const sp = new URL(suggestUrl).searchParams;
+  assert.deepEqual([...sp.keys()], ['city'], 'only the city is sent: ' + suggestUrl);
+  assert.equal(sp.get('city'), 'Kyoto');
   for (let k = 0; k < 4 && !(await st.getByText(/^Scelto per te/).count()); k++) await st.getByRole('button', { name: 'Posto successivo' }).click();
   await st.getByRole('heading', { name: 'Kyoto Tower' }).waitFor();
   await st.getByText(/Ti piacciono i panorami, come «Tramonto a Kyoto»/).waitFor();
@@ -803,7 +806,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // A friend's portrait: places for them in their city, to recommend in one tap.
   const bs = alice.getByRole('dialog', { name: 'I posti di Bob a Firenze' });
   await bs.getByText(/^Per Bob · /).first().waitFor();
-  assert.ok(new URL(suggestUrl).searchParams.has('cues'), 'tastes travel with the request');
+  // A friend's tastes never leave the phone either: the request names only the city (M06).
+  assert.deepEqual([...new URL(suggestUrl).searchParams.entries()], [['city', 'Firenze']], 'only the city: ' + suggestUrl);
   await bs.getByRole('button', { name: 'Consiglialo' }).waitFor();
   await shot(alice, '09c5b0-friend-for-them');
   await bs.getByRole('button', { name: 'Chiudi' }).click();
@@ -1679,7 +1683,8 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
   if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
   const alb = (await admin.from('collections').insert({ owner_id: id, name: 'Alberghi', position: 2 }).select('id').single()).data;
-  const mk = (title, col) => ({ owner_id: id, title, note: '', category: 'Appunti', collection_id: col.id });
+  // Links: only public material (a saved link's title) becomes a topic, never a note of your own (F01–F08).
+  const mk = (title, col) => ({ owner_id: id, title, note: '', category: 'Appunti', collection_id: col.id, url: `https://fy.e2e.invalid/${encodeURIComponent(title)}` });
   await admin.from('items').insert([mk('Rolex Daytona, il cronografo più amato', idee), mk('Rolex Submariner in acciaio', idee), mk('Sport watches #rolex', idee), mk('Hotel Lutetia Parigi', alb)]);
   await admin.from('whereabouts').upsert({ user_id: id, place: 'Como', mode: 'here', expires_at: new Date(Date.now() + 86400000).toISOString() });
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });

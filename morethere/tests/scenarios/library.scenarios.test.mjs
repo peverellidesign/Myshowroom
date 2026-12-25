@@ -1,7 +1,7 @@
 // A01–A10: search, order, selection, notifications (src/lib/library.js); link previews (preview.mjs) with a mocked network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchItems, makeSearchIndex, orderItems, inPickOrder, markSeen, newCount, seenKey } from '../../src/lib/library.js';
+import { searchItems, makeSearchIndex, orderItems, inPickOrder, markSeen, newCount, seenKey, latestSeenable } from '../../src/lib/library.js';
 import { guardHop, previewWith, parsePreview, isPublicAddress } from '../../preview.mjs';
 
 const items = [
@@ -70,4 +70,15 @@ test('A10 anteprima mancante, malformata, troppo grande o lenta → ripiego sicu
   const big = parsePreview(`<head><title>${'x'.repeat(5000)}</title></head>`); assert.ok(big.title.length <= 300);
   await assert.rejects(previewWith('https://slow.example/', async () => { throw new Error('timeout'); }), /timeout/);
   let n = 0; await assert.rejects(previewWith('https://loop.example/', async u => ({ redirect: new URL(`https://loop.example/${++n}`) })), /too_many_redirects/);
+});
+
+test('A-E1 eventi in arrivo (datati «adesso») non spostano «visto fino a»: niente ciclo di aggiornamenti', () => {
+  // Found by the e2e run of 25/12: New Year within 7 days made the notifications screen update itself forever.
+  const base = [{ key: 'chat-1', at: '2026-12-24T10:00:00Z' }, { key: 'occ-ny', soon: true, at: new Date().toISOString() }];
+  const first = latestSeenable(base);
+  const again = latestSeenable(base.map(n => (n.soon ? { ...n, at: new Date(Date.now() + 5).toISOString() } : n)));
+  assert.equal(first, Date.parse('2026-12-24T10:00:00Z'));
+  assert.equal(again, first, 'a re-render does not move it');
+  assert.equal(latestSeenable([]), 0);
+  assert.equal(markSeen(markSeen(0, first), again), first, 'stable: setting it twice changes nothing');
 });

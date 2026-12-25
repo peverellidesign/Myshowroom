@@ -62,6 +62,8 @@ export function inPickOrder(items, picked) {
 /** When you last looked, per account. Only moves forward: an old answer from the server can't move it back. */
 export const seenKey = me => `mt-notif-seen:${me || 'anon'}`;
 export const markSeen = (prev, latest) => Math.max(Number(prev) || 0, Number(latest) || 0);
+/** The newest time «seen up to» can move to: upcoming events (soon) are dated «now» and do not count. */
+export const latestSeenable = notifs => Math.max(0, ...(notifs || []).filter(n => n && !n.soon).map(n => Date.parse(n.at) || 0));
 /**
  * How many notifications are new: arrived after you last looked. Upcoming events (soon) light it once a day
  * when one is today or tomorrow. Each notification counts once, by its key.

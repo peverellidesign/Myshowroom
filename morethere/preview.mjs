@@ -600,7 +600,7 @@ export async function pageHtml(raw) {
   let url = new URL(raw);
   for (let n = 0; n <= 3; n++) {
     checkUrl(url);
-    const r = await hop(url);
+    const r = await fetchOnce(url);
     if (r.redirect) { url = r.redirect; continue; }
     const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
     try { return { html: new TextDecoder(charset).decode(r.body), url: url.href }; } catch { return { html: new TextDecoder('utf-8').decode(r.body), url: url.href }; }
