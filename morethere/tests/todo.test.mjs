@@ -61,3 +61,52 @@ test('one row per person or space; the most urgent leads, the rest ride along', 
   assert.deepEqual(list.map(x => x.key), ['q-bob', 'w1', 'n-ann']);
   assert.deepEqual(list[0].more.map(x => x.key), ['n-bob']);
 });
+
+import { whenOf, whenLabel, isCancel, isPromise, openPromise } from '../src/lib/todo.js';
+const local = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi);
+
+test('when: the day and the time a plan means, from the day it was written', () => {
+  const wed = local(2026, 12, 23, 10); // Wednesday
+  const W = t => whenOf(t, wed);
+  assert.deepEqual(W('domani alle 8 cena?').date, local(2026, 12, 24, 20), 'a dinner at 8 is in the evening');
+  assert.deepEqual(W('Ci vediamo venerdì alle 21:30').date, local(2026, 12, 25, 21, 30));
+  assert.deepEqual(W('il 28/12 concerto').date, local(2026, 12, 28));
+  assert.deepEqual(W('3 gennaio parto').date, local(2027, 1, 3), 'next year');
+  assert.deepEqual(W('oggi alle tre caffè').date, local(2026, 12, 23, 15));
+  assert.deepEqual(W('domani alle 9 di mattina colazione').date, local(2026, 12, 24, 9));
+  assert.deepEqual(W('mercoledì aperitivo').date, local(2026, 12, 30), 'the same weekday is next week');
+  assert.deepEqual(whenOf('ci vediamo alle otto', local(2026, 12, 23, 14)).date, local(2026, 12, 23, 20), 'a bare time is the next one');
+  assert.equal(W('bella foto'), null);
+  assert.equal(whenLabel(W('domani alle 8 cena?'), wed), 'Domani alle 20:00');
+  assert.equal(whenLabel(W('oggi alle tre caffè'), wed), 'Oggi alle 15:00');
+  assert.match(whenLabel(W('il 28/12 concerto'), wed), /^Lun 28 dic$/);
+});
+
+test('a plan goes away when its day is over or it is called off', () => {
+  const t0 = local(2026, 12, 21, 10); const m = (from, body, d) => ({ kind: 'msg', from, at: new Date(t0.getTime() + d * 864e5).toISOString(), m: { body } });
+  const tl = [m(BOB, 'Domani cena da me alle 20?', 0)];
+  assert.ok(latestPlan(tl, local(2026, 12, 22, 12).getTime()).when, 'ahead: it shows, with its date');
+  assert.equal(latestPlan(tl, local(2026, 12, 23, 9).getTime()), null, 'the day after: gone');
+  const off = [...tl, m(ME, 'Scusa non riesco, facciamo un\'altra volta', 0.1)];
+  assert.equal(latestPlan(off, local(2026, 12, 21, 18).getTime()), null, 'called off');
+  for (const t of ['salta tutto', 'annulliamo', 'rimandiamo a settimana prossima', 'non riesco stasera']) assert.ok(isCancel(t), t);
+  assert.ok(!isCancel('ci sono!'));
+});
+
+test('a link is not a question nor a plan', () => {
+  assert.ok(!isQuestion('guarda qui https://maps.google.com/?q=Cova'));
+  assert.ok(!isPlan('https://site.com/eventi/domani-alle-8'));
+});
+
+test('promises stay until you keep them', () => {
+  const t0 = Date.parse('2026-12-21T10:00:00Z'); const m = (from, body, h, extra = {}) => ({ kind: 'msg', from, at: new Date(t0 + h * 3600e3).toISOString(), m: { body, ...extra } });
+  for (const t of ['ok ti mando il link', 'te lo giro stasera', 'ti faccio sapere domani', 'prenoto io', 'ci penso io']) assert.ok(isPromise(t), t);
+  for (const t of ['mandami il link', 'grazie', 'ti voglio bene']) assert.ok(!isPromise(t), t);
+  const now = t0 + 5 * 3600e3;
+  assert.equal(openPromise([m(BOB, 'mi mandi il posto?', 0), m(ME, 'sì ti mando il link dopo', 1)], ME, now).m.body, 'sì ti mando il link dopo');
+  assert.equal(openPromise([m(ME, 'ti mando il link', 1), m(ME, 'https://x.it', 2)], ME, now), null, 'kept: a link');
+  assert.equal(openPromise([m(ME, 'ti mando la foto', 1), m(ME, '', 2, { media_path: 'a.jpg' })], ME, now), null, 'kept: a photo');
+  assert.equal(openPromise([m(ME, 'ti mando il link', 1), { kind: 'disc', from: ME, at: new Date(t0 + 2 * 3600e3).toISOString() }], ME, now), null, 'kept: a discovery');
+  assert.equal(openPromise([m(ME, 'ti faccio sapere', 1), m(BOB, 'perfetto grazie', 2)], ME, now), null, 'the friend thanked you');
+  assert.equal(openPromise([m(ME, 'ti mando il link', 1)], ME, t0 + 4 * 864e5), null, 'too old');
+});

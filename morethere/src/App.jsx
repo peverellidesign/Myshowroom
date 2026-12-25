@@ -87,7 +87,7 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 import Rail from './Rail.jsx';
-import { isQuestion, latestPlan, openQuestion, sinceMyLast, groupTodos as groupTodosPure } from './lib/todo.js';
+import { isQuestion, latestPlan, openQuestion, sinceMyLast, groupTodos as groupTodosPure, openPromise, whenLabel as planWhen } from './lib/todo.js';
 
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
@@ -703,7 +703,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const unseen = thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id && !t.read_at);
       if (unseen.length) { const t = unseen[unseen.length - 1]; out.push({ key: 's' + p.id, kind: 'disc', p, title: unseen.length > 1 ? `${firstName(p)} ti ha mandato ${unseen.length} scoperte` : `${firstName(p)} ti ha mandato una scoperta`, sub: `«${clip(t.item?.title || t.item_title || 'una scoperta')}»`, act: 'Vedi', pri: 3.2, at: t.created_at, go: () => openChat(p) }); }
       const date = latestPlan(tl, now);
-      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) out.push({ key: 'd' + p.id, kind: 'date', p, title: `Appuntamento con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, act: 'Apri', pri: 3.5, at: date.at, go: () => openChat(p) });
+      if (date && !out.some(o => o.p === p && o.sub === `«${clip(date.m.body)}»`)) { const lbl = planWhen(date.when, now); const soon = date.when && new Date(date.when.date) - now < 864e5 * 1.5;
+        out.push({ key: 'd' + p.id, kind: 'date', p, title: lbl ? `${lbl} con ${firstName(p)}` : `Appuntamento con ${firstName(p)}`, sub: `«${clip(date.m.body)}»`, act: 'Apri', pri: soon ? 4.2 : 3.5, at: date.at, sig: date.at, keep: true, go: () => openChat(p) }); }
+      // What you promised and haven't done yet.
+      const prom = openPromise(tl, api.me, now);
+      if (prom) out.push({ key: 'pr' + p.id, kind: 'promise', p, title: `Hai promesso a ${firstName(p)}`, sub: `«${clip(prom.m.body)}»`, act: 'Fallo', pri: 3.6, at: prom.at, go: () => openChat(p) });
       const w = whereOf(p.id);
       if (w && w.mode === 'going' && (!w.starts_on || new Date(w.starts_on) - now < 14 * 864e5)) out.push({ key: 'g' + p.id, kind: 'trip', p, title: `${firstName(p)} va a ${w.place}`, sub: 'Consiglia un posto da non perdere', act: 'Consiglia', pri: 2, at: w.updated_at || '', keep: true, go: () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } });
     });
@@ -714,7 +718,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   // Drop what you ticked or what went stale; one row per person or space, the most urgent leads, the rest ride along as «+N».
   const groupTodos = (out, maxDays = 10) => groupTodosPure(out, todoDone, Date.now(), maxDays);
-  const DASH_ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, trip: Plane, req: UserRoundPlus, disc: Link2, bday: Gift, invite: UsersRound, gift: Gift, holiday: CalendarDays, plan: CalendarDays };
+  const DASH_ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, promise: Send, trip: Plane, req: UserRoundPlus, disc: Link2, bday: Gift, invite: UsersRound, gift: Gift, holiday: CalendarDays, plan: CalendarDays };
   // One dashboard box for any section: tick or swipe to clear, undo, a ring of progress.
   const dashBox = (box, list, title, idle) => { const all = todoAll === box; const folded = !!dashFold[box]; const shown = all ? list : list.slice(0, 3); const ICON = DASH_ICON;
       const today = new Date().toDateString();
