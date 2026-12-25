@@ -2331,15 +2331,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             </button>
           </section>}
           <section className="block"><div className="blockHead"><h2>In calendario</h2>{rest.length > 0 && <span className="count">{rest.length}</span>}</div>
-            {rest.length ? <div className="occList">{rest.map(o => <button key={o.key} type="button" className="occRow" aria-label={`${o.kind === 'bday' ? `Compleanno di ${nameOf(o.people[0])}` : o.title}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openOcc(o)}>
-              {dateTile(o)}<span className="frText"><strong>{o.kind === 'bday' ? o.title : `${o.emoji} ${o.title}`}</strong><small>{occLine(o)}</small></span>
+            {rest.length ? <div className="occList occGroup">{rest.map(o => <button key={o.key} type="button" className="occRow" aria-label={`${o.kind === 'bday' ? `Compleanno di ${nameOf(o.people[0])}` : o.title}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openOcc(o)}>
+              {dateTile(o)}<span className="frText"><strong>{o.title}</strong><small><span className={'occWhen' + (o.n <= 7 ? ' soon' : '')}>{whenLabel(o.n)}</span>{(o.kind === 'bday' ? giftBits(o.people[0]) : [o.line]).filter(Boolean).map((x, k) => <React.Fragment key={k}> · {x}</React.Fragment>)}</small></span>
               {o.kind === 'bday' ? <span className="av" aria-hidden="true">{face(o.people[0])}</span> : memberStack(o.people, 3)}
               <ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
               : <p className="blockEmpty">{hero ? 'Nient\'altro nei prossimi mesi.' : 'Nessuna data in vista. Quando i tuoi amici aggiungono il compleanno nel Profilo, compare qui.'}</p>}
           </section>
           <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
             <p className="blockSub">Le cose che tu e un amico volete entrambi.</p>
-            {groups.length ? <div className="occList">{groups.map(({ p, m }) => <button key={p.id} type="button" className="occRow" aria-label={`Tu e ${nameOf(p)}: ${m.length} ${m.length === 1 ? 'cosa' : 'cose'} in comune`} onClick={() => openMatch(p)}>
+            {groups.length ? <div className="occList occGroup">{groups.map(({ p, m }) => <button key={p.id} type="button" className="occRow" aria-label={`Tu e ${nameOf(p)}: ${m.length} ${m.length === 1 ? 'cosa' : 'cose'} in comune`} onClick={() => openMatch(p)}>
               <span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.slice(0, 2).map(x => x.item.title).join(' · ')}{m.length > 2 ? ` e altre ${m.length - 2}` : ''}</small></span>
               <span className="occCount">{m.length}</span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
               : <p className="blockEmpty">Reagite con gli sticker alle scoperte che vi mandate: quando una cosa piace a entrambi, compare qui.</p>}
