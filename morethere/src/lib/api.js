@@ -301,6 +301,14 @@ export function createRemoteApi(user) {
       if (!res.ok) return null;
       return res.json();
     },
+    // «Per te»: suggestions around your subjects (only the subject names are sent).
+    async forYou(topics) {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token || !topics?.length) return null;
+      const res = await fetch(`/api/foryou?t=${encodeURIComponent(topics.join('|'))}`, { headers: { Authorization: `Bearer ${token}` } });
+      return res.ok ? res.json() : null;
+    },
     // Background on a subject: the opening of its Wikipedia article (only the name is sent).
     async context(topic) {
       const { data } = await supabase.auth.getSession();

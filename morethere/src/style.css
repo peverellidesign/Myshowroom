@@ -5089,3 +5089,26 @@ html body main.detailPage button.textlink.danger.deleteItem,html body main.detai
 .fsOrder button.on{background:var(--accent,#2b4c9b);border-color:var(--accent,#2b4c9b);color:#fff}
 .fsOrder button.on svg{color:#fff}
 .fsOrder button:active{transform:scale(.97)}
+
+/* «Per te»: the book carousel now shows suggestions from the web */
+.fyCard .fyText{margin:2px 0 6px;font-size:13.5px;line-height:1.4;color:#3a3a3c;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fyCard.rdCover .fyText{color:rgba(255,255,255,.88)}
+.fyCard a.rdTitle{color:inherit;text-decoration:none;display:block}
+.fyCard a.rdMedia{display:block}
+.fyCard .rdMedia img{width:100%;height:100%;object-fit:cover;display:block}
+.fyCard .rdActs{align-items:center}
+.fyCard .fySkip{min-height:32px;padding:0 4px;border:0;background:none;font-size:13px;font-weight:500;color:#6e6e73;margin-right:auto}
+.fyCard.rdCover .fySkip{color:rgba(255,255,255,.8)}
+
+/* Combina con: the other collections, one tap away, to plan in sequence */
+.combineRow{display:flex;align-items:center;gap:10px;margin:12px 0 2px;min-width:0}
+.combineRow .cbLabel{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--accent,#2b4c9b)}
+.combineRow .cbChips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.combineRow .cbChips::-webkit-scrollbar{display:none}
+.combineRow .cbChip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px 0 4px;border:1px solid #d1d1d6;border-radius:999px;background:#fff;color:#1d1d1f;font:500 14px/1 inherit;cursor:pointer;white-space:nowrap}
+.combineRow .cbChip:active{transform:scale(.97);background:#f2f2f4}
+.combineRow .cbCov{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--accent,#2b4c9b)}
+.homePage .sectionRow:has(.combineRow){flex-wrap:wrap}
+.homePage .sectionRow .combineRow{flex:1 0 100%}
+html body .homePage .fyCard .rdActs .fySkip{min-height:32px!important;padding:0 6px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;font-size:13.5px!important;font-weight:500!important;color:#6e6e73!important}
+html body .homePage .fyCard.rdCover .rdActs .fySkip{color:rgba(255,255,255,.85)!important}

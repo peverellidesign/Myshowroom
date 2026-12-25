@@ -76,7 +76,7 @@ function fetchOnce(url, kind = 'html') {
         return resolve({ redirect: new URL(res.headers.location, url) });
       }
       const type = String(res.headers['content-type'] || '');
-      const okType = kind === 'image' ? IMAGE_TYPES.test(type) : kind === 'json' ? /json/i.test(type) : /text\/html|application\/xhtml/i.test(type);
+      const okType = kind === 'image' ? IMAGE_TYPES.test(type) : kind === 'json' ? /json/i.test(type) : kind === 'xml' ? /xml|rss/i.test(type) : /text\/html|application\/xhtml/i.test(type);
       if (res.statusCode !== 200 || !okType) { res.resume(); return reject(new Error(`not_${kind}`)); }
       const limit = kind === 'image' ? MAX_IMAGE_BYTES : MAX_BYTES;
       if (Number(res.headers['content-length'] || 0) > limit && kind === 'image') { res.destroy(); return reject(new Error('too_large')); }
@@ -645,6 +645,78 @@ export async function handleContext(req, res) {
     if (!/^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,58}$/u.test(topic)) return json(res, 400, { error: 'bad_topic' });
     const value = await topicContext(topic);
     return value ? json(res, 200, value) : json(res, 404, { error: 'no_context' });
+  } catch {
+    return json(res, 502, { error: 'unavailable' });
+  }
+}
+
+// ---- «Per te»: GET /api/foryou?t=Rolex|Nvidia -> { cards } ------------------------
+// Suggestions around the subjects you save most, from public sources, no AI:
+// Wikipedia articles "more like" each subject (with a picture) and the latest
+// Italian news about it (Google News RSS). Only the subject names leave our
+// server; answers are cached for six hours.
+const forYouCache = new Map();
+async function getXml(raw) {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    checkUrl(url);
+    const r = await fetchOnce(url, 'xml');
+    if (r.redirect) { url = r.redirect; continue; }
+    return new TextDecoder('utf-8').decode(r.body);
+  }
+  throw new Error('too_many_redirects');
+}
+export function parseNewsRss(xml, max = 3) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tag = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || '';
+    const un = v => decode(v.replace(/^<!\[CDATA\[|\]\]>$/g, '')).trim();
+    const source = un(tag('source'));
+    let title = un(tag('title'));
+    if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
+    const link = un(tag('link'));
+    if (!title || !/^https:\/\//.test(link)) continue;
+    out.push({ kind: 'news', title: title.slice(0, 200), url: link, source: source.slice(0, 60) || 'Notizie', at: Date.parse(un(tag('pubDate'))) || 0 });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+export function wikiCards(j, skip = '') {
+  const pages = Object.values(j?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+  return pages.filter(p => p.title && p.title.toLowerCase() !== skip.toLowerCase() && !/^(Lista|Elenco|Disambigua)\b/i.test(p.title) && (p.extract || '').length > 40)
+    .map(p => ({ kind: 'wiki', title: p.title, url: p.fullurl || `https://it.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/\s+/g, '_'))}`, image: p.thumbnail?.source || '', text: p.extract.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().match(/^(.{20,220}?[.!?])(\s|$)/)?.[1] || p.extract.slice(0, 200), source: 'Wikipedia' }));
+}
+async function forTopic(topic) {
+  const key = topic.toLowerCase();
+  const hit = forYouCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  const W = 'https://it.wikipedia.org/w/api.php?format=json&formatversion=1&action=query';
+  const wiki = (async () => {
+    const s = await getJson(`${W}&list=search&srlimit=1&srsearch=${encodeURIComponent(topic)}`);
+    const main = s?.query?.search?.[0]?.title;
+    if (!main) return [];
+    const j = await getJson(`${W}&generator=search&gsrlimit=6&gsrsearch=${encodeURIComponent(`morelike:${main}`)}&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exsentences=2&exlimit=6&piprop=thumbnail&pithumbsize=640&pilimit=6`);
+    return wikiCards(j, main);
+  })().catch(() => []);
+  const news = getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 3)).catch(() => []);
+  const [w, n] = await Promise.all([wiki, news]);
+  const value = [...w.slice(0, 3), ...n].map(c => ({ ...c, topic }));
+  if (forYouCache.size > 500) forYouCache.clear();
+  forYouCache.set(key, { value, exp: Date.now() + 6 * 3600_000 });
+  return value;
+}
+export async function handleForYou(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    const topics = (new URL(req.url, 'http://x').searchParams.get('t') || '').split('|').map(t => t.trim()).filter(t => /^[\p{L}\p{N}#][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 4);
+    if (!topics.length) return json(res, 400, { error: 'bad_topics' });
+    const lists = await Promise.all(topics.map(t => forTopic(t.replace(/^#/, ''))));
+    // Interleave so the first cards cover different subjects.
+    const cards = []; const seen = new Set();
+    for (let i = 0; i < 6; i++) for (const l of lists) { const c = l[i]; if (c && !seen.has(c.url)) { seen.add(c.url); cards.push(c); } }
+    return json(res, 200, { cards: cards.slice(0, 18) });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }

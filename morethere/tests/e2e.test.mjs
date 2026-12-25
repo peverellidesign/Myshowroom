@@ -324,7 +324,7 @@ test('drag and drop: your own order, kept on every device', async () => {
     const before = await book.locator(':scope > .rediscover .rdTitle').textContent();
     // Freeze the turn a third of the way, for the picture.
     const freeze = await page.addStyleTag({ content: '.rdPage,.rdGloss,.rdCast,.rdBook>.rediscover{animation-play-state:paused!important;animation-delay:-.2s!important}' });
-    await book.getByRole('button', { name: "Sfoglia: un'altra scoperta" }).click();
+    await book.getByRole('button', { name: /^Sfoglia: un/ }).click();
     await page.locator('.rdBook.flipping .rdPage').waitFor();
     await book.screenshot({ path: SHOTS ? `${SHOTS}/05d-flip.png` : undefined });
     await freeze.evaluate(el => el.remove());
@@ -334,7 +334,7 @@ test('drag and drop: your own order, kept on every device', async () => {
     const sizes = new Set();
     for (let k = 0; k < 5; k++) {
       const b = await book.locator(':scope > .rediscover').boundingBox(); sizes.add(`${Math.round(b.width)}x${Math.round(b.height)}`);
-      await book.getByRole('button', { name: "Sfoglia: un'altra scoperta" }).click();
+      await book.getByRole('button', { name: /^Sfoglia: un/ }).click();
       await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
     }
     assert.equal(sizes.size, 1, `same size for every page: ${[...sizes].join(', ')}`);
@@ -1662,4 +1662,45 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await list.getByRole('button', { name: /^Sblocca Alice/ }).click();
   await toast(page, 'Hai sbloccato');
   await list.getByText('Non hai bloccato nessuno.').waitFor();
+});
+
+test('Per te: suggestions around what you save, saved or dismissed; Combina con plans collections in sequence', async () => {
+  const email = `fy.${run}@e2e.morethere.local`;
+  const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); const id = data.user.id;
+  await admin.from('profiles').upsert({ id, handle: `fy${run}`, display_name: 'Fede Test', first_name: 'Fede', last_name: 'Test', gender: 'altro' });
+  let { data: idee } = await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle();
+  if (!idee) idee = (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
+  const alb = (await admin.from('collections').insert({ owner_id: id, name: 'Alberghi', position: 2 }).select('id').single()).data;
+  const mk = (title, col) => ({ owner_id: id, title, note: '', category: 'Appunti', collection_id: col.id });
+  await admin.from('items').insert([mk('Rolex Daytona, il cronografo più amato', idee), mk('Rolex Submariner in acciaio', idee), mk('Sport watches #rolex', idee), mk('Hotel Lutetia Parigi', alb)]);
+  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
+  const page = await context.newPage();
+  let asked = '';
+  await page.route('**/api/foryou**', r => { asked = new URL(r.request().url()).searchParams.get('t'); r.fulfill({ json: { cards: [
+    { kind: 'wiki', topic: 'Rolex', title: 'Omega Speedmaster', url: 'https://it.wikipedia.org/wiki/Omega_Speedmaster', image: '', text: 'Un cronografo prodotto dal 1957.', source: 'Wikipedia' },
+    { kind: 'news', topic: 'Rolex', title: 'Rolex, i nuovi modelli a Ginevra', url: 'https://news.example.com/rolex', source: 'Il Sole 24 ORE', at: Date.now() - 86400000 },
+  ] } }); });
+  await page.goto(APP);
+  await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345');
+  await page.locator('form.authForm button[type=submit]').click();
+  const card = page.getByRole('region', { name: 'Per te' });
+  await card.getByText('Omega Speedmaster').waitFor({ timeout: 15000 });
+  assert.equal(asked, 'Rolex', 'only the subject you save most is sent');
+  await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();
+  // Saved: it joins your discoveries and leaves the carousel.
+  await card.getByRole('button', { name: 'Salva' }).click();
+  await toast(page, 'Salvata in «Idee»');
+  await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor();
+  // Not for me: gone, and the memories come back.
+  await card.getByRole('button', { name: 'Non mi interessa' }).click();
+  await page.getByRole('region', { name: 'Te lo ricordi?' }).waitFor();
+  // Combina con: from «Idee», add «Alberghi» in one tap.
+  await page.locator('.shelf', { hasText: 'Idee' }).getByText('Vedi tutto').click();
+  await page.getByRole('button', { name: 'Combina con Alberghi' }).click();
+  await page.locator('.sectionLabel', { hasText: 'Idee → Alberghi' }).waitFor();
+  const rows = await page.locator('.shelf').allInnerTexts();
+  assert.match(rows[0], /^Idee/, 'the first row is the collection you started from');
+  assert.match(rows[1], /^Alberghi/, 'then the one you added');
+  await shot(page, '30-combina');
+  await context.close();
 });
