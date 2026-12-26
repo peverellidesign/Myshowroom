@@ -796,30 +796,22 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   const st = alice.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
   await st.getByRole('heading', { name: 'Tramonto a Kyoto' }).waitFor();
   await shot(alice, '09c5a-map-story');
-  // After her own places: places chosen for her in Kyoto, like the ones she saves (sunsets → views).
-  // Only the city leaves the phone (no tastes): the choice by taste is made on the phone (M06).
-  const sp = new URL(suggestUrl).searchParams;
-  assert.deepEqual([...sp.keys()], ['city'], 'only the city is sent: ' + suggestUrl);
-  assert.equal(sp.get('city'), 'Kyoto');
-  for (let k = 0; k < 4 && !(await st.getByText(/^Scelto per te/).count()); k++) await st.getByRole('button', { name: 'Posto successivo' }).click();
-  await st.getByRole('heading', { name: 'Kyoto Tower' }).waitFor();
-  await st.getByText(/Ti piacciono i panorami, come «Tramonto a Kyoto»/).waitFor();
-  await shot(alice, '09c5a2-map-for-you');
-  await st.getByRole('button', { name: 'Salva' }).click();
-  await toast(alice, 'Salvato nelle tue scoperte');
-  await st.getByRole('button', { name: 'Salvato' }).waitFor();
+  // Places people she knows saved come first: with her own places in Kyoto, nothing is asked to the internet.
+  await alice.waitForTimeout(800);
+  assert.equal(suggestUrl, '', 'no places from the internet when people you know saved some');
+  assert.equal(await st.getByText(/^Scelto per te/).count(), 0);
   await st.getByRole('button', { name: 'Chiudi' }).click();
   await st.waitFor({ state: 'detached' });
   await alice.waitForTimeout(2300);
   await map.locator('.fmTrip .fmPlane').waitFor({ state: 'attached' });
   await shot(alice, '09c5-map');
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).click();
-  // A friend's portrait: places for them in their city, to recommend in one tap.
+  // A friend's portrait: the places you saved in their city first, to recommend in one tap; nothing from the internet.
   const bs = alice.getByRole('dialog', { name: 'I posti di Bob a Firenze' });
-  await bs.getByText(/^Per Bob · /).first().waitFor();
-  // A friend's tastes never leave the phone either: the request names only the city (M06).
-  assert.deepEqual([...new URL(suggestUrl).searchParams.entries()], [['city', 'Firenze']], 'only the city: ' + suggestUrl);
-  await bs.getByRole('button', { name: 'Consiglialo' }).waitFor();
+  // Bob already saved the gelateria Alice sent him: it is his place there now, shown once.
+  await bs.getByRole('heading', { name: 'Gelateria dei Neri, Firenze' }).waitFor();
+  assert.equal(await bs.getByText(/^Per Bob · /).count(), 0, 'nothing from the internet');
+  assert.equal(suggestUrl, '', 'no places from the internet when you know some there');
   await shot(alice, '09c5b0-friend-for-them');
   await bs.getByRole('button', { name: 'Chiudi' }).click();
   await bs.waitFor({ state: 'detached' });

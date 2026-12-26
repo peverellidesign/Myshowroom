@@ -2114,20 +2114,23 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const next = rest.concat(picks.length ? picks : rest.length ? [] : [{ id: 'sg-none', none: true }]);
       return next.length ? { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() } : null;
     }));
+    // Places people you know saved there (only what they share with you), with their face on it: first the
+    // person's own, then your friends'. Places from the internet only when nobody you know saved anything there.
+    const seen = new Set(list.map(i => fold(i.title)));
+    const fresh = i => { const k = fold(i.title || ''); if (!k || seen.has(k)) return false; seen.add(k); return true; };
+    const fromFriends = accepted.map(c => c.other).filter(fp => fp.id !== x.id).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null }))).filter(fresh);
     if (x.id !== 'me') {
-      // A friend: what they saved there, then places for them, from what they love (what they share with you).
-      const taste = tasteOf(mapWorlds[x.id]?.items);
-      setStory({ p: x.p, me: false, first: x.first, face: x.face, city, list: [...list, { id: 'sg-wait', wait: true }], share, i: 0 });
-      fetchFor(taste, x.first); return;
+      // A friend: what they saved there, then what you saved there, then what your other friends saved.
+      const fromMe = placesIn(items, city).filter(fresh).map(i => ({ ...i, id: `me-${i.id}`, by: profile ? { ...profile, id: api.me } : null, byMe: true }));
+      const known = [...list, ...fromMe, ...fromFriends];
+      setStory({ p: x.p, me: false, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-wait', wait: true }], share, i: 0 });
+      if (!known.length) fetchFor(tasteOf(mapWorlds[x.id]?.items), x.first);
+      return;
     }
-    // Yours: what you saved there, then places chosen for you, like the ones you love.
-    const taste = tasteOf(items);
-    // What your friends saved there (only what they share with you), with their face on it.
-    const mine = new Set(list.map(i => fold(i.title)));
-    const fromFriends = accepted.map(c => c.other).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null })))
-      .filter(i => { const k = fold(i.title); if (mine.has(k)) return false; mine.add(k); return true; });
-    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: [...list, ...fromFriends, { id: 'sg-wait', wait: true }], share: null, i: 0 });
-    fetchFor(taste, null);
+    // Yours: what you saved there, then what your friends saved there.
+    const known = [...list, ...fromFriends];
+    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-wait', wait: true }], share: null, i: 0 });
+    if (!known.length) fetchFor(tasteOf(items), null);
   };
   // Their places in that city, one after the other, like a story: tap right for the next,
   // left for the one before, hold to pause, swipe down to close.
@@ -2161,7 +2164,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           : it.none ? <div className="stText"><h2>Per ora niente da proporti a {story.city}</h2><p>Salva qualche posto che ami: impariamo i tuoi gusti da lì.</p></div>
           : it.suggest ? <div className="stText"><em>{story.me ? 'Scelto per te' : `Per ${story.first}`} · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
           : <div className="stText">
-          {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>Salvato da {firstName(it.by)}</em> : it.collection && <em>{it.collection}</em>}
+          {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>{it.byMe ? 'Salvato da te' : `Salvato da ${firstName(it.by)}`}</em> : it.collection && <em>{it.collection}</em>}
           <h2>{it.title}</h2>
           {it.note && <p>{it.note}</p>}
           {it.url && <small>{hostOf(it.url)}</small>}
@@ -2171,7 +2174,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button type="button" className="stTap next" aria-label="Posto successivo" onClick={() => storyGo(1)} />
       <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
         {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> {it.suggest ? 'Mappa' : 'Apri'}</a>}
-        {it.suggest && !story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const u = it.url; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Ti consiglio «${t}» a ${story.city}: ${u}`); }}><Send size={16} aria-hidden="true" /> Consiglialo</button>}
+        {(it.suggest || it.byMe) && !story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const u = it.url; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Ti consiglio «${t}» a ${story.city}: ${u}`); }}><Send size={16} aria-hidden="true" /> Consiglialo</button>}
         {it.suggest && <button type="button" className={'stAct' + (story.me ? ' main' : '') + (it.saved ? ' done' : '')} disabled={busy || it.saved} onClick={async () => {
           const r = await run(() => api.addItem({ title: it.title, url: it.url, note: [`${it.label} a ${story.city}`, it.address].filter(Boolean).join(' · '), category: 'Luoghi', collection_id: collectionId('Viaggi') || collectionId('Idee') }), 'Salvato nelle tue scoperte');
           if (r) { refreshArchive(); setStory(st => st && { ...st, list: st.list.map(x => (x.id === it.id ? { ...x, saved: true } : x)) }); }
@@ -2315,7 +2318,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     thoughts.received.filter(t => !t.ask_id && !t.read_at && !accepted.some(c => c.other.id === t.sender_id && chatUnread(t.sender_id))).forEach(t => { const p = personById(t.sender_id); L.push({ key: `th-${t.id}`, todo: true, at: t.created_at, who: p, icon: '🔗', text: <>{nm(p)} ti ha mandato «{t.item?.title || t.item_title || 'una scoperta'}»</>, sub: t.message ? `«${t.message.slice(0, 90)}»` : '', open: () => openChat(p), acts: [['Apri', () => openChat(p), true]] }); });
     reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.now() - Date.parse(r.created_at) < 14 * 864e5).forEach(r => { const p = personById(r.user_id); const it = items.find(i => i.id === r.item_id); L.push({ key: `re-${r.user_id}-${r.item_id}-${r.kind}`, at: r.created_at, who: p, icon: STICKER[r.kind]?.e || '✨', text: <>{nm(p)} ha reagito {STICKER[r.kind]?.e} a «{it?.title || 'una tua scoperta'}»</>, open: it ? () => { setSelected(it); setEdit(null); setScreen('detail'); } : null }); });
     accepted.filter(c => !c.incoming && c.responded_at && Date.now() - Date.parse(c.responded_at) < 14 * 864e5).forEach(c => L.push({ key: `ok-${c.id}`, at: c.responded_at, who: c.other, icon: '🤝', text: <>{nm(c.other)} ha accettato la tua richiesta</>, open: () => openFriend(c.other) }));
-    accepted.map(c => c.other).forEach(p => { const w = whereOf(p.id); if (!w || Date.now() - Date.parse(w.updated_at) > 3 * 864e5) return; L.push({ key: `wh-${p.id}-${w.updated_at}`, at: w.updated_at, who: p, icon: w.mode === 'going' ? '✈️' : '📍', text: <>{nm(p)} {w.mode === 'going' ? `va a ${w.place}` : `è a ${w.place}`}</>, sub: 'Hai un posto da consigliare?', open: () => openChat(p), acts: [['Consiglia', () => openChat(p), true]] }); });
+    accepted.map(c => c.other).forEach(p => { const w = whereOf(p.id); if (!w || Date.now() - Date.parse(w.updated_at) > 3 * 864e5) return; // Your saved places there: the notification says how many, and Consiglia opens the chat on them, ready to send.
+      const city = String(w.place || '').split(',')[0].trim(); const mine = placesIn(items, city).length;
+      const advise = () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(city); setAttachOpen(true); }, 260); };
+      L.push({ key: `wh-${p.id}-${w.updated_at}`, todo: mine > 0, at: w.updated_at, who: p, icon: w.mode === 'going' ? '✈️' : '📍', text: <>{nm(p)} {w.mode === 'going' ? `va a ${w.place}` : `è a ${w.place}`}</>, sub: mine ? `Hai ${mine === 1 ? 'un posto salvato' : `${mine} posti salvati`} a ${city}: consigliaglieli` : 'Hai un posto da consigliare?', open: advise, acts: [['Consiglia', advise, true]] }); });
     { const dIn = d => Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5);
       const wById = id => worlds.find(w => w.id === id && w.myStatus === 'active');
       spaceUpcoming.plans.forEach(pl => { const w = wById(pl.world_id); if (!w) return; const n = dIn(pl.starts_on);
@@ -3331,8 +3337,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           {/* No row of faces on top: the same people are in the list right below, and the pencil starts a new chat. */}
           {dashBox('chat', todos(), 'Da fare')}
           {rows.length > 6 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
-          <section className="block chatBlock">
-          {rest.length > 0 && <div className="chatList">{rest.map(rowEl)}</div>}
+          <section className={'block chatBlock' + (dashFold['ch-list'] ? ' folded' : '')}>
+          {rows.length > 0 && <div className="gsHead frHead convHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['ch-list']} onClick={() => toggleFold('ch-list')}><span className="gsText"><strong>Conversazioni</strong></span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></div>}
+          {rest.length > 0 && !dashFold['ch-list'] && <div className="chatList">{rest.map(rowEl)}</div>}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat con questo nome.</div>}
           {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi qualcuno: potrete scrivervi e scambiarvi le scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
           </section></>}

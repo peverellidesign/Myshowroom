@@ -5440,3 +5440,12 @@ html body .app .frBox .frHead .gsToggle{flex:1;min-width:0}
 html body .app .frBox .friendSearch{margin:10px 0 10px!important;height:42px!important;min-height:42px!important}
 html body .app .frBox .frHead .gsText strong{font-size:19px!important;font-weight:700!important;letter-spacing:-.3px}
 html body .app .frBox .frHead{padding:4px 2px 2px 6px!important}
+/* Conversazioni: a title with the usual arrow to fold the list. */
+html body .app .chatBlock .convHead{margin:0 0 8px!important;padding:2px 4px!important}
+html body .app .chatBlock .convHead .gsText strong{font-size:19px;font-weight:700;letter-spacing:-.3px}
+html body .app .chatBlock .convHead .gsCount{min-width:24px;height:24px;padding:0 7px;border-radius:999px;display:grid;place-items:center;font-size:12.5px;font-weight:700;background:#2b4c9b;color:#fff;margin-right:8px}
+/* The conversations card holds its own title, like «Da fare». */
+html body .app .chatsPage .chatBlock{background:#fff;border-radius:22px;box-shadow:0 0 0 1px #e9ebf0,0 14px 30px -26px rgba(25,45,100,.45);padding:12px 10px 8px;margin-top:4px}
+html body .app .chatsPage .chatBlock .convHead{padding:4px 8px 8px!important;margin:0 0 4px!important;border-bottom:1px solid #eef0f3!important}
+html body .app .chatsPage .chatBlock.folded .convHead{border-bottom:0!important;padding-bottom:2px!important;margin:0!important}
+html body .app .chatsPage .chatPane.friends .chatBlock .chatList{box-shadow:none!important;background:transparent!important;border-radius:0!important;padding:0!important;margin:0!important}
