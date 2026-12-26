@@ -2,11 +2,6 @@
   "appId": "app.morethere.ios",
   "appName": "morethere",
   "webDir": "dist",
-  "server": {
-    "url": "https://morethere-production.up.railway.app",
-    "cleartext": false,
-    "errorPath": "offline.html"
-  },
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#ffffff",

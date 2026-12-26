@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-15
+    # Apple accepts only apps built with Xcode 26 or later (since 28 April 2026).
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
@@ -38,13 +39,22 @@ jobs:
           cache: npm
           cache-dependency-path: morethere/package-lock.json
 
-      - name: Choose the latest Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Choose the latest Xcode (never a beta, which App Review refuses)
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+          test "$(xcodebuild -version | head -1 | sed 's/[^0-9]*\([0-9]*\).*/\1/')" -ge 26
 
+      # The interface is inside the package. These two values are public: every browser that opens
+      # morethere receives them, and the database rules decide what each user can read.
       - name: Build the web app and copy it into the iOS project
+        env:
+          VITE_SUPABASE_URL: https://ptcexacciemeiykavbpb.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_40N3hqs6VI3YTu3wNVVmBA_wlBzGhq3
         run: |
           npm ci
           npm run build
+          grep -rq 'ptcexacciemeiykavbpb.supabase.co' dist/assets
           npx cap sync ios
 
       - name: App Store Connect API key

@@ -1,52 +1,66 @@
 # Scheda App Store di morethere (pronta da copiare)
 
-Tutti i campi rispettano i limiti di lunghezza di App Store Connect.
+Lunghezze verificate. Fonti: [linee guida di revisione](https://developer.apple.com/app-store/review/guidelines/),
+[ricerca sull'App Store](https://developer.apple.com/app-store/search/), [pagina prodotto](https://developer.apple.com/app-store/product-page/).
 
 ## Informazioni sull'app
 
 | Campo | Valore |
 |---|---|
-| Nome (max 30) | **morethere** |
-| Sottotitolo (max 30) | **Salva, ritrova, condividi** |
+| Nome (max 30) | **morethere: salva link e posti** (29) |
+| Sottotitolo (max 30) | **Viaggi e idee con gli amici** (27) |
 | Bundle ID | `app.morethere.ios` |
-| Lingua principale | Italiano |
+| Lingua principale | Italiano (l'app è solo in italiano) |
 | Categoria principale | Stile di vita |
 | Categoria secondaria | Social network |
-| Prezzo | Gratis |
+| Prezzo | Gratis, nessun acquisto in-app |
 | Copyright | © 2026 Matteo Peverelli |
 | URL di supporto | https://morethere-production.up.railway.app/support.html |
 | URL marketing (facoltativo) | https://morethere-production.up.railway.app |
 | URL informativa privacy | https://morethere-production.up.railway.app/privacy.html |
 
-## Testo promozionale (max 170)
+Sotto l'icona resta scritto «morethere». Il nome lungo serve alla ricerca: nome, sottotitolo, parole chiave
+e categoria principale sono ciò che l'App Store indicizza.
 
-La memoria di tutto ciò che ti ispira: salva un link, un posto o una foto in un tocco e ritrovalo quando ti serve, anche con gli amici.
+## Parole chiave (max 100, 96 usate)
+
+```
+mappa,ristoranti,regali,preferiti,segnalibri,raccolta,note,foto,consigli,itinerario,lista,gruppo
+```
+
+Senza spazi e senza ripetere parole di nome e sottotitolo: Apple le combina da sola («salva ristoranti»,
+«mappa amici», «idee regali»).
+
+## Testo promozionale (max 170, 154 usati)
+
+Un link, un posto, una foto: salvali in un tocco e ritrovali quando servono. E sulla mappa vedi in che città sono i tuoi amici, per chiedere un consiglio.
 
 ## Descrizione (max 4000)
 
-morethere è la memoria di tutto ciò che ti ispira, per non perdere più niente.
+Salva i link, i posti, le foto e le idee che ti ispirano, ritrovali in un attimo e condividili solo con chi vuoi tu.
 
 SALVA IN UN TOCCO
-Incolla un link da qualsiasi sito o social, scatta una foto o scrivi una nota. morethere la salva con titolo e immagine e la mette nella raccolta giusta.
+Incolla un link, scatta una foto o scrivi una nota. morethere aggiunge titolo e immagine, e tu scegli la raccolta.
 
 RITROVA TUTTO
-Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine, e trovi la scoperta che cercavi. «Te lo ricordi?» ti riporta ogni giorno qualcosa che avevi salvato.
+Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. «Te lo ricordi?» ti riporta qualcosa che avevi salvato e magari dimenticato.
 
-IL POSTO GIUSTO, AL MOMENTO GIUSTO
-Di' dove sei o dove vai: sulla mappa trovi i posti che hai salvato in quella città, quelli dei tuoi amici e altri scelti in base ai tuoi gusti.
+I TUOI AMICI SULLA MAPPA
+Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Solo la città, mai la posizione esatta.
 
-CON LE PERSONE CHE CONTANO
-• Manda una scoperta a un amico con un messaggio.
-• Chatta con foto e vocali, e consiglia un posto con un @.
-• Crea spazi condivisi per un viaggio, una cena o un progetto di lavoro: calendario, chi c'è, budget, cronoprogramma e decisioni.
-• Ricorda compleanni e idee regalo.
+CONSIGLI DA CHI CONOSCI
+Manda una scoperta con un messaggio, chiacchiera in chat con foto e vocali, chiedi un parere a chi c'è già stato.
 
-PRIVATO PER IMPOSTAZIONE
-Le tue scoperte le vedi solo tu, finché non decidi di condividerle. Niente pubblicità, niente tracciamento. Puoi bloccare o segnalare chiunque, scaricare i tuoi dati o cancellare l'account quando vuoi.
+ORGANIZZATE INSIEME
+Crea uno spazio condiviso per un viaggio, una cena o un progetto: date, chi c'è, spese, cronoprogramma e decisioni nello stesso posto.
 
-## Parole chiave (max 100)
+NOTIZIE SUI TUOI TEMI
+Le novità di oggi sugli argomenti che hai salvato, da fonti giornalistiche.
 
-salva link,ricordi,scoperte,raccolte,posti,ristoranti,viaggi,amici,mappa,consigli,idee regalo
+PRIVATO DAVVERO
+Le tue scoperte le vedi solo tu, finché non decidi di condividerle. Niente pubblicità, niente tracciamento. Puoi segnalare o bloccare chiunque, scaricare i tuoi dati ed eliminare l'account dall'app quando vuoi.
+
+Serve un account gratuito. Età minima: 14 anni.
 
 ## Novità di questa versione
 
@@ -54,53 +68,81 @@ Prima versione di morethere.
 
 ## Screenshot
 
-Cartella `docs/app-store/screenshots/`, nell'ordine dei nomi dei file:
-- `iphone/`: cinque immagini 1320 × 2868, da caricare nel riquadro **iPhone 6,9"**. Gli altri formati di iPhone vengono ricavati da queste.
-- `ipad/`: cinque immagini 2064 × 2752, da caricare nel riquadro **iPad 13"**. Servono perché l'app funziona anche su iPad.
+Cartella `docs/app-store/screenshots/`, da caricare nell'ordine dei nomi. Mostrano l'app vera con dati
+dimostrativi e illustrazioni originali (nessuna foto di altri).
+
+| Cartella | Dimensioni | Riquadro in App Store Connect |
+|---|---|---|
+| `iphone-6.9/` | 1320 × 2868 | iPhone grande (6,9") |
+| `iphone-6.3/` | 1206 × 2622 | iPhone medio (6,3") |
+| `ipad-13/` | 2064 × 2752 | iPad 13" |
 
 ## Privacy dell'app (questionario «Raccolta dati»)
 
-Rispondi **Sì, raccogliamo dati** e seleziona:
+Rispondi **Sì, raccogliamo dati**. Per tutti: scopo **Funzionalità dell'app**, collegato all'utente **Sì**, tracciamento **No**.
 
-| Tipo di dato | Usato per | Collegato all'utente | Tracciamento |
-|---|---|---|---|
-| Informazioni di contatto → Indirizzo email | Funzionalità dell'app | Sì | No |
-| Informazioni di contatto → Nome | Funzionalità dell'app | Sì | No |
-| Contenuti utente → Foto o video | Funzionalità dell'app | Sì | No |
-| Contenuti utente → Altri contenuti utente (link, note) | Funzionalità dell'app | Sì | No |
-| Posizione → Posizione approssimativa | Funzionalità dell'app | Sì | No |
-| Contenuti utente → Dati audio (messaggi vocali) | Funzionalità dell'app | Sì | No |
-| Contenuti utente → Email o messaggi di testo (chat) | Funzionalità dell'app | Sì | No |
-| Identificatori → ID utente | Funzionalità dell'app | Sì | No |
+- Informazioni di contatto: **Indirizzo email**, **Nome**, **Numero di telefono** (solo come impronta, se l'utente sceglie di farsi trovare)
+- Contenuti utente: **Foto o video**, **Dati audio** (vocali), **Email o messaggi di testo** (chat), **Altri contenuti utente** (link, note)
+- Posizione: **Posizione approssimativa**
+- Identificatori: **ID utente**
 
 ## Classificazione per età
 
-Rispondi «No» o «Nessuno» a tutte le domande su violenza, contenuti per adulti, gioco d'azzardo e simili.
-Alla domanda sui **contenuti generati dagli utenti** rispondi **Sì**: gli utenti si scambiano contenuti tra amici.
-App Store Connect calcola da solo la fascia d'età.
+Rispondi «No» o «Nessuno» su violenza, contenuti per adulti, gioco d'azzardo, salute e simili. Poi:
+
+| Domanda | Risposta | Perché |
+|---|---|---|
+| Messaggi e chat | **Sì** | chat tra amici e nei gruppi |
+| Contenuti generati dagli utenti | **Sì** | scoperte condivise |
+| Posizione condivisa | **Sì** | la città, visibile agli amici |
+| Social media | **No** | la definizione di Apple parla di un feed sociale in cui contenuti di altri si ridistribuiscono o amplificano: morethere non ha feed pubblico, like o condivisioni a catena |
+| Accesso web senza restrizioni | **No** | i link si aprono in Safari |
+| Pubblicità | **No** | |
+
+I Termini chiedono 14 anni: se il calcolo dà un valore più basso, scegli tu **13+**, la fascia più vicina.
+
+## Digital Services Act (obbligatorio per l'Unione europea)
+
+Attività (Business) → Conformità → Digital Services Act. Devi dichiarare se sei un **operatore commerciale**
+(trader): Apple lascia la valutazione a te. Un'app gratuita fatta per hobby di solito non lo è; se la pubblichi
+nell'ambito della tua attività professionale, con partita IVA o per farla conoscere, probabilmente sì. In quel
+caso indirizzo, telefono ed email appaiono sulla pagina dell'app. Nel dubbio chiedi a chi ti segue la contabilità.
 
 ## Note per la revisione (in inglese, per i revisori)
 
 ```
-morethere is a private app to save what inspires you (links, places, photos, notes),
-find it again and share it only with friends you choose. There is no public feed.
+morethere is a private app to save links, places, photos and notes, find them again, and share
+them only with friends you accept. There is no public feed and no way to browse strangers.
+The app is in Italian. It is free, with no purchases and no ads.
 
-Demo account (discoveries, two friends, a friend travelling on the map, a shared space):
+DEMO ACCOUNT
   Email:    <DEMO EMAIL>
   Password: <DEMO PASSWORD>
 
-Things to try:
-- Scoperte: paste a link in the search bar to save it; type words to search.
-- Chat > Mappa: tap a friend's portrait to see places for them in their city.
-- Circle: friends, shared spaces (Amici / Lavoro), occasions.
-- Profilo: export data, delete account.
+WHERE TO FIND EACH FEATURE
+- Scoperte (first tab): paste a link in the search bar and press return to save it; type words to
+  search. "Organizza" and "Nuova" manage collections. The top card shows one of the user's own saved
+  items, or today's news on topics they saved (public news feed, headline and link only).
+- Circle: friends and shared spaces (for a trip or a work project: dates, expenses, tasks, decisions).
+- Chat: conversations, groups, and "Mappa", a globe with the city friends chose to share.
+- Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).
+- "Trasferisci a AI" is optional: it lists the two services by name (Claude by Anthropic, ChatGPT by
+  OpenAI) and says that the chosen text goes to the one tapped. Nothing is sent otherwise.
+  morethere itself uses no AI.
 
-User safety: users only see content from people they accepted. In every chat and on each
-friend's page there are "Segnala" (report) and "Blocca" (block: ends the friendship, the chat
-and all sharing at once). Rules of use and reporting: https://morethere-production.up.railway.app/support.html
-Reports are answered within 24 hours.
+USER-GENERATED CONTENT (guideline 1.2)
+- Filter: hate slurs, serious threats and sexual references to minors cannot be sent (chat, group
+  names, profile names, shared spaces).
+- Report a message: long-press it. Report a person: "Segnala" on their page or in the chat menu.
+- Block: "Blocca" on the person's page; it ends friendship, chat and sharing at once.
+- Reports are reviewed within 24 hours. Contact and rules:
+  https://morethere-production.up.railway.app/support.html
+- Terms (zero tolerance) must be accepted with a checkbox before an account is created.
 
-Permissions: camera and photo library to save photos and send them in chat; microphone only
-to record a voice message; location only when the user taps "Sono qui" (we keep the city,
-never the exact position).
+PERMISSIONS (each asked only when the user taps the related button; the app works without them)
+- Camera and photos: save a photo or send it in chat. Microphone: record a voice message.
+- Location (approximate, when in use): find the city name after "Sono qui". Coordinates are rounded
+  on the device and never stored.
+- Contacts: "Cerca nella rubrica" finds friends already on morethere. Only hashes are compared and
+  they are not stored.
 ```

@@ -5453,3 +5453,8 @@ html body .app .chatsPage .chatPane.friends .chatBlock .chatList{box-shadow:none
 html body .app .authForm .consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:13.5px;line-height:1.45;color:#4a4f5a;cursor:pointer}
 html body .app .authForm .consent input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#2b4c9b}
 html body .app .authForm .consent a{color:#2b4c9b;font-weight:600;text-decoration:none}
+/* The map loads on its own: its place is kept, so nothing jumps. */
+.mapWait{min-height:420px;border-radius:28px;background:#f3f6fc}
+/* The line on top of the photo stays readable on a bright sky too. */
+html body .app .rediscover.rdCover .rdMedia::after{display:block!important;content:""!important;position:absolute;inset:0 0 auto 0;height:96px;background:linear-gradient(180deg,rgba(15,22,45,.5),rgba(15,22,45,0))!important;pointer-events:none;border-radius:inherit}
+html body .app .rediscover.rdCover .rdEyebrow{text-shadow:0 1px 3px rgba(0,0,0,.45)}

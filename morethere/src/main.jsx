@@ -1,11 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Root from './Root.jsx';
+import { isNative } from './lib/server.js';
 import './style.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><Root /></React.StrictMode>);
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// The iPhone app carries its own files: no worker and no version check there.
+if (import.meta.env.PROD && !isNative() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
@@ -13,7 +15,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 // never arrive. When morethere comes back to the screen (or every 30 minutes),
 // compare our build with the one on the server and reload when it changed,
 // unless something is being typed.
-if (import.meta.env.PROD) {
+if (import.meta.env.PROD && !isNative()) {
   const mine = [...document.scripts].map(s => s.src).find(s => /\/assets\/index-[^/]+\.js$/.test(s)) || '';
   let lastCheck = 0;
   const typing = () => { const el = document.activeElement; return el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.value; };

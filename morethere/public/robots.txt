@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://morethere-production.up.railway.app/sitemap.xml

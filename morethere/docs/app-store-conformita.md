@@ -12,7 +12,7 @@
 | Font e tracciamento | Nessun font o script di Google; tolti dalla CSP. Nessuna statistica, pubblicità o tracker. |
 | Cancellazione account | In app: Profilo › «Elimina il mio account» (richiesto da Apple, 5.1.1(v)). |
 | Esportazione dati | In app: Profilo › «Esporta i miei dati» (portabilità, art. 20). |
-| Contenuti degli utenti (Apple 1.2) | Termini con tolleranza zero; segnala messaggio/persona; blocca; esame entro 24 ore; contatto pubblicato. |
+| Contenuti degli utenti (Apple 1.2) | Filtro sui testi offensivi prima dell'invio (regole, senza AI; foto e vocali non sono filtrati, ma si possono segnalare); termini con tolleranza zero; segnala messaggio/persona; blocca; esame entro 24 ore; contatto pubblicato. |
 | Manifesto privacy iOS | Aggiunto `ios/App/App/PrivacyInfo.xcprivacy`, incluso nelle risorse del progetto: nessun tracciamento, 9 tipi di dati, motivo dell'uso di UserDefaults. |
 | Permessi iOS | Testi di Info.plist per fotocamera, foto, microfono, posizione e rubrica: ciascuno dice a cosa serve. |
 | Crittografia | `ITSAppUsesNonExemptEncryption = false` (solo HTTPS standard). |
@@ -22,6 +22,7 @@
 - **Anteprime dei link**: una sola pagina, e solo quando un utente salva quel link. Resta in memoria per un'ora. Ci sono un limite di richieste per utente, un massimo di 1,5 MB e di 3 reindirizzamenti, e nessuna esplorazione di altre pagine. Si presenta con un nome onesto (`morethere-preview/1.0`) e un link alla pagina «Per chi gestisce un sito» (`/support.html#siti`), dove chi gestisce un sito può chiedere di essere escluso.
 - **API pubbliche**: Google News RSS, Nominatim, Photon, Overpass, Wikipedia, Wikidata, Wikimedia Commons e Openverse. Tutte vengono usate con cache, timeout e User-Agent identificabile, come chiedono le loro regole d'uso.
 - **Foto**: si usano solo foto con licenza libera (Wikimedia Commons, Openverse). Non si prendono foto da Google o dai siti dei locali.
+- **Accesso a un'AI (Apple 5.1.2)**: «Trasferisci a AI» nomina i due servizi e dice che il testo arriva a quello scelto, prima di inviarlo.
 - **Overpass**: non si usa più per «Per te» né per le storie. Con il codice attuale nessuna funzione dell'app la richiama.
 
 ## 3. Documenti legali aggiornati
@@ -51,15 +52,16 @@
 1. **Privacy Policy URL**: `https://morethere-production.up.railway.app/privacy.html`
 2. **Support URL**: `https://morethere-production.up.railway.app/support.html`
 3. **App Privacy, «Data Used to Track You»**: rispondi **No**.
-4. **App Privacy, «Data Linked to You»**: per ciascun tipo indica come scopo solo «App Functionality».
-   - Contact Info: Email Address, Name, Phone Number (solo come impronta, se l'utente lo aggiunge).
-   - Identifiers: User ID.
-   - User Content: Photos or Videos, Audio Data, Emails or Text Messages (la chat), Other User Content.
-   - Location: Coarse Location.
-5. **Età**: compila il questionario. Con chat tra utenti e contenuti generati dagli utenti viene in genere 12+ o 13+. Nel nostro caso, se non ci sono contenuti per adulti, va bene.
+4. **App Privacy, età, Digital Services Act**: tutte le risposte sono in [`app-store/scheda.md`](app-store/scheda.md).
+5. **Digital Services Act**: dichiara se sei un operatore commerciale. Senza, l'app non esce nell'Unione europea.
 6. **Account demo per la revisione**: Apple deve poter entrare. Crea un account di prova già confermato con qualche amico e qualche scoperta, e metti email e password nelle «App Review Information».
-7. **Note per il revisore**, da incollare: «Gli utenti possono segnalare messaggi (pressione lunga) e persone, e bloccarle. Le segnalazioni sono esaminate entro 24 ore. L'account si elimina da Profilo › Elimina il mio account».
-8. **Rischio da conoscere, linea guida 4.2 (funzionalità minima)**: l'app iOS carica il sito pubblicato. Apple a volte rifiuta le app che sono solo un sito «impacchettato». Hai dalla tua parte rubrica, fotocamera, microfono, condivisione da altre app e uso offline. Se dovessero rifiutarla, la soluzione è includere i file dell'app nel pacchetto invece di caricarli dal server.
+7. **Note per il revisore**: sono nella scheda, complete e in inglese.
+8. **Linea guida 4.2 (funzionalità minima)**: l'interfaccia ora è inclusa nell'app. Correzione a una versione precedente
+   di questo documento: l'app iPhone **non** funziona offline (si apre, ma i dati richiedono la rete) e **non** riceve
+   ancora contenuti dal tasto «Condividi» di altre app. Non scriverlo nella scheda.
+9. **Requisiti tecnici**: Xcode 26 o successivo (obbligatorio dal 28 aprile 2026), già impostato nel workflow; iOS minimo 16.4.
+
+Nessuno può garantire l'approvazione: decide un revisore di Apple.
 
 ## 5. Consigli per dopo il lancio (non obbligatori oggi)
 

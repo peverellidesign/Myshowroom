@@ -1,7 +1,10 @@
 // Supabase-backed data layer. Every call runs as the signed-in user; the
 // database decides what that user may read or change (see supabase/migrations).
 
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from './supabase.js';
+import { siteUrl } from './server.js';
+import { withFilter } from './moderation.js';
 // Map candidates per city, kept for an hour on the phone: switching between your taste and a friend's needs no new request.
 const poolCache = new Map(); const poolInflight = new Map();
 
@@ -21,11 +24,21 @@ const ERRORS = {
   thought_not_found: 'Pensiero non trovato.',
   not_authenticated: 'Accedi per continuare.',
   geo_denied: 'Per usare la posizione, consentila a morethere nelle impostazioni del telefono o del browser.',
+  objectionable: 'Queste parole non sono ammesse su morethere. Riscrivi il testo e riprova.',
   geo_unavailable: 'Non riesco a capire dove sei. Scrivilo tu.',
   photos_unavailable: 'Le foto non sono ancora attive su questo server.',
   image_unreadable: 'Questa immagine non si può leggere. Prova con una foto JPEG o PNG.',
   'exceeded the maximum allowed size': 'La foto è troppo grande (massimo 5 MB).',
 };
+
+// iPhone app: the system's own location request, once, instead of the browser's second question.
+async function nativePosition() {
+  const Geolocation = registerPlugin('Geolocation');
+  const perm = await Geolocation.requestPermissions({ permissions: ['coarseLocation'] }).catch(() => null);
+  if (perm && perm.location === 'denied' && perm.coarseLocation !== 'granted') throw new Error('geo_denied');
+  return Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 })
+    .catch(e => { throw new Error(/denied|permission|OS-PLUG-GLOC-0003/i.test(`${e?.code} ${e?.message}`) ? 'geo_denied' : 'geo_unavailable'); });
+}
 
 export function friendlyError(error) {
   const msg = error?.message || String(error || '');
@@ -165,7 +178,8 @@ async function profilesById(ids) {
   return Object.fromEntries(rows.map(p => [p.id, p]));
 }
 
-export function createRemoteApi(user) {
+export function createRemoteApi(user) { return withFilter(remoteApi(user)); }
+function remoteApi(user) {
   const me = user.id;
 
   return {
@@ -293,13 +307,13 @@ export function createRemoteApi(user) {
     // ---- link previews (server-side fetch, signed-in users only) ------------
     // "In breve": key facts and why it matters, written by the server with Claude.
     async digestEnabled() {
-      try { const r = await fetch('/api/digest'); return r.ok && (await r.json()).enabled === true; } catch { return false; }
+      try { const r = await fetch(siteUrl('/api/digest')); return r.ok && (await r.json()).enabled === true; } catch { return false; }
     },
     async digest({ url, title, description, interests }) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) return null;
-      const res = await fetch('/api/digest', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ url, title, description, interests }) });
+      const res = await fetch(siteUrl('/api/digest'), { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ url, title, description, interests }) });
       if (!res.ok) return null;
       return res.json();
     },
@@ -308,7 +322,7 @@ export function createRemoteApi(user) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || (!topics?.length && !city)) return null;
-      const res = await fetch(`/api/foryou?t=${encodeURIComponent((topics || []).join('|'))}&city=${encodeURIComponent(city || '')}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(siteUrl(`/api/foryou?t=${encodeURIComponent((topics || []).join('|'))}&city=${encodeURIComponent(city || '')}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
     // «Aggiornamenti»: the latest news on a discovery's subject (only the subject's name is sent).
@@ -316,7 +330,7 @@ export function createRemoteApi(user) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || !topic) return null;
-      const res = await fetch(`/api/updates?t=${encodeURIComponent(topic)}${words.length ? `&q=${encodeURIComponent(words.join('|'))}` : ''}${fresh ? '&fresh=1' : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(siteUrl(`/api/updates?t=${encodeURIComponent(topic)}${words.length ? `&q=${encodeURIComponent(words.join('|'))}` : ''}${fresh ? '&fresh=1' : ''}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
     // Background on a subject: the opening of its Wikipedia article (only the name is sent).
@@ -324,14 +338,14 @@ export function createRemoteApi(user) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || !topic) return null;
-      const res = await fetch(`/api/context?topic=${encodeURIComponent(topic)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(siteUrl(`/api/context?topic=${encodeURIComponent(topic)}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
     async linkPreview(url) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) return null;
-      const res = await fetch(`/api/preview?url=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(siteUrl(`/api/preview?url=${encodeURIComponent(url)}`), { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return null;
       return res.json();
     },
@@ -340,7 +354,7 @@ export function createRemoteApi(user) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || !imageUrl) return null;
-      const res = await fetch(`/api/preview-image?url=${encodeURIComponent(imageUrl)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(siteUrl(`/api/preview-image?url=${encodeURIComponent(imageUrl)}`), { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return null;
       const blob = await res.blob();
       return blob.type.startsWith('image/') && blob.size > 0 ? blob : null;
@@ -614,7 +628,7 @@ export function createRemoteApi(user) {
       const key = 'mt_pl_' + String(place).trim().toLowerCase();
       try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) return c; } catch { /* no storage */ }
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/place?q=${encodeURIComponent(place)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      const res = await fetch(siteUrl(`/api/place?q=${encodeURIComponent(place)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) return null;
       const c = await res.json();
       try { localStorage.setItem(key, JSON.stringify(c)); } catch { /* no storage */ }
@@ -636,7 +650,7 @@ export function createRemoteApi(user) {
       if (poolInflight.has(key)) return poolInflight.get(key);
       const run = (async () => {
         const { data } = await supabase.auth.getSession();
-        const res = await fetch(`/api/suggest?city=${encodeURIComponent(city)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+        const res = await fetch(siteUrl(`/api/suggest?city=${encodeURIComponent(city)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
         if (!res.ok) throw new Error('suggest_unavailable');
         const places = (await res.json()).places || [];
         if (poolCache.size > 30) poolCache.clear();
@@ -647,22 +661,23 @@ export function createRemoteApi(user) {
     // A free photo (Wikimedia Commons) taken where a suggested place is.
     async placePhoto(name, lat, lon, city = '') {
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/placephoto?name=${encodeURIComponent(name)}&lat=${lat}&lon=${lon}&city=${encodeURIComponent(city)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      const res = await fetch(siteUrl(`/api/placephoto?name=${encodeURIComponent(name)}&lat=${lat}&lon=${lon}&city=${encodeURIComponent(city)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) return null;
       return (await res.json()).photo || null;
     },
     // @ in chat: real places for what you typed.
     async searchPlaces(q) {
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      const res = await fetch(siteUrl(`/api/places?q=${encodeURIComponent(q)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) return [];
       return (await res.json()).places || [];
     },
     async whereAmI() {
-      if (!navigator.geolocation) throw new Error('geo_unavailable');
-      const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));
+      const pos = Capacitor.isNativePlatform?.() && Capacitor.isPluginAvailable?.('Geolocation') ? await nativePosition() : !navigator.geolocation ? null : await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));
+      if (!pos) throw new Error('geo_unavailable');
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(`/api/where?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      // Two decimals (about a kilometre) are enough for a city: the exact position never leaves the phone.
+      const res = await fetch(siteUrl(`/api/where?lat=${pos.coords.latitude.toFixed(2)}&lon=${pos.coords.longitude.toFixed(2)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) throw new Error('geo_unavailable');
       return res.json();
     },

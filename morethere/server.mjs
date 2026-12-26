@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates } from './preview.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
@@ -15,13 +17,16 @@ const wss = supabase.replace(/^https:/, 'wss:');
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
+// The opening animation has a small inline script: allowed by its fingerprint, nothing else inline runs.
+let inline = [];
+try { inline = [...readFileSync(join(root, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`); } catch { /* not built yet */ }
 const headers = {
   'Content-Security-Policy': [
     "default-src 'self'",
     `connect-src 'self' ${supabase} ${wss}`.trim(),
-    "script-src 'self'",
+    `script-src 'self' ${inline.join(' ')}`.trim(),
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: ${supabase}`.trim(),
@@ -31,7 +36,7 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self)',
 };
 
 // Files are read and compressed once, then served from memory (the build is immutable).
@@ -70,6 +75,11 @@ createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+    // The iPhone app calls from its own address (capacitor://localhost). Every call still needs the user's token.
+    if (path.startsWith('/api/') && req.headers.origin === 'capacitor://localhost') {
+      res.setHeader('Access-Control-Allow-Origin', 'capacitor://localhost'); res.setHeader('Vary', 'Origin');
+      if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' }); return res.end(); }
+    }
     if (path === '/api/preview' && req.method === 'GET') return await handlePreview(req, res);
     if (path === '/api/preview-image' && req.method === 'GET') return await handlePreviewImage(req, res);
     if (path === '/api/where' && req.method === 'GET') return await handleWhere(req, res);

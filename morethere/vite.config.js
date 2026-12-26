@@ -6,7 +6,8 @@ function previewApi() {
   return {
     name: 'morethere-preview-api',
     async configureServer(server) {
-      const { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handleForYou, handleUpdates } = await import('./preview.mjs');
+      const { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handleForYou, handleUpdates, handlePlacePhoto } = await import('./preview.mjs');
+      server.middlewares.use('/api/placephoto', (req, res) => handlePlacePhoto(req, res));
       server.middlewares.use('/api/foryou', (req, res) => handleForYou(req, res));
       server.middlewares.use('/api/updates', (req, res) => handleUpdates(req, res));
       // Connect strips the mount path; the handler only reads the query string.

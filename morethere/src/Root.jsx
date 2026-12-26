@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, KeyRound, Mail, MailCheck } from 'lucide-react';
+import { publicOrigin, siteUrl } from './lib/server.js';
+import { isObjectionable } from './lib/moderation.js';
 import App from './App.jsx';
 import { supabase, isConfigured, emailLink } from './lib/supabase.js';
 import { createRemoteApi } from './lib/api.js';
@@ -29,7 +31,7 @@ function captureInvite() {
 }
 
 // Where links in emails bring people back, carrying the invite if there is one.
-const returnUrl = () => { const t = keep.get(); return window.location.origin + '/' + (t ? '?invite=' + t : ''); };
+const returnUrl = () => { const t = keep.get(); return publicOrigin() + '/' + (t ? '?invite=' + t : ''); };
 
 // Something shared to morethere: from the Android share sheet (?share=1&title&text&url[&media])
 // or from an iPhone Shortcut / any link (?add=<link or text>). Kept until signed in.
@@ -117,6 +119,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         if (password.length < 8) throw new Error('Password should be at least 8');
         if (password !== password2) throw new Error('mismatch');
         if (!agreed) throw new Error('consent');
+        if ([first, last, handle.replace(/[._]/g, ' ')].some(isObjectionable) || isObjectionable(`${first} ${last}`)) throw new Error('objectionable');
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(), password,
           options: { data: { display_name: `${first.trim()} ${last.trim()}`, first_name: first.trim(), last_name: last.trim(), handle, terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() }, emailRedirectTo: returnUrl() },
@@ -138,7 +141,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         onRecovered();
       }
     } catch (err) {
-      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : err?.message === 'mismatch' ? 'Le due password non coincidono: riscrivile uguali.' : err?.message === 'consent' ? 'Per creare l\'account conferma di aver letto i Termini e l\'Informativa sulla privacy.' : authError(err));
+      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : err?.message === 'mismatch' ? 'Le due password non coincidono: riscrivile uguali.' : err?.message === 'objectionable' ? 'Questo nome non è ammesso su morethere: scegline un altro.' : err?.message === 'consent' ? 'Per creare l\'account conferma di aver letto i Termini e l\'Informativa sulla privacy.' : authError(err));
     } finally {
       setBusy(false);
     }
@@ -197,7 +200,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           {twice && <><label htmlFor="a-pass2">Ripeti la password</label><input id="a-pass2" type="password" autoComplete="new-password" minLength={8} required value={password2} onChange={e => setPassword2(e.target.value)} />
             {password2 && <small className={'handleHint ' + (password2 === password ? 'good' : 'bad')} role="status">{password2 === password ? '✓ Coincidono' : 'Non coincidono ancora'}</small>}</>}
           {mode === 'signup' && <label className="consent"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
-            <span>Ho almeno 14 anni, accetto i <a href="/terms.html" target="_blank" rel="noopener">Termini di utilizzo</a> e ho letto l'<a href="/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a>: so quali dati raccoglie morethere e come li usa.</span></label>}
+            <span>Ho almeno 14 anni, accetto i <a href={siteUrl('/terms.html')} target="_blank" rel="noopener">Termini di utilizzo</a> e ho letto l'<a href={siteUrl('/privacy.html')} target="_blank" rel="noopener">Informativa sulla privacy</a>: so quali dati raccoglie morethere e come li usa.</span></label>}
           {error && <p className="formerror" role="alert">{error}</p>}
           {unconfirmed && <button type="button" className="textlink" disabled={busy} onClick={resend}>Invia di nuovo l'email di conferma</button>}
           {info && <p className="forminfo" role="status"><Check size={15} className="inline" /> {info}</p>}
@@ -209,14 +212,14 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           {mode === 'signin' && <><button className="textlink" onClick={() => go('reset')}>Password dimenticata?</button><div className="authOr"><span>Sei nuovo?</span></div><button className="pill outline wide" onClick={() => go('signup')}>Crea un account</button></>}
           {(mode === 'signup' || mode === 'reset') && <button className="textlink" onClick={() => go('signin')}>Hai già un account? Accedi</button>}
         </div>
-        <p className="hint">Il tuo archivio è privato per impostazione predefinita: nessuno lo vede finché non scegli tu cosa condividere e con chi. Niente pubblicità, niente tracciamento. <a href="/terms.html" target="_blank" rel="noopener">Termini</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+        <p className="hint">Il tuo archivio è privato per impostazione predefinita: nessuno lo vede finché non scegli tu cosa condividere e con chi. Niente pubblicità, niente tracciamento. <a href={siteUrl('/terms.html')} target="_blank" rel="noopener">Termini</a> · <a href={siteUrl('/privacy.html')} target="_blank" rel="noopener">Privacy</a></p>
       </main>
     </div>
   );
 }
 
 // Bump when the Terms or the Privacy notice change in substance: kept with the account as proof of what was accepted.
-const TERMS_VERSION = '2026-12-26';
+const TERMS_VERSION = '2026-12-26b';
 
 export default function Root() {
   const [invite, setInvite] = useState(() => captureInvite());

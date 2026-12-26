@@ -16,11 +16,12 @@ import { keywordOf } from './lib/keyword.js';
 import { stripPromo, isPromo, isBlockText, titleFromUrl } from './lib/text.js';
 import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './lib/contacts.js';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import Dashboard from './Dashboard.jsx';
+import { isNative, publicOrigin, siteUrl } from './lib/server.js';
+const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
 import { topicsOf, storyTopics, localDay, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
-import FriendMap from './FriendMap.jsx';
+const FriendMap = React.lazy(() => import('./FriendMap.jsx'));
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { suggestGroup, nameFor, groupOf } from './lib/groups.js';
@@ -1611,7 +1612,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       if (m.world) { if (m.kind === 'photo') await api.sendSpacePhoto(m.world, m.file); else if (m.kind === 'audio') await api.sendSpaceAudio(m.world, m.blob, m.ms); else await api.sendSpaceMessage(m.world, m.body); await Promise.all([refreshSpace(), refreshChats()]); }
       else { if (m.kind === 'photo') await api.sendChatPhoto(m.to, m.file); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms); else await api.sendDirectMessage(m.to, m.body); await refreshChats(); }
       setPending(v => v.filter(x => x.id !== m.id)); }
-    catch (e) { console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
+    catch (e) {
+      // Not allowed: it does not stay there asking to be sent again.
+      if (e?.message === 'objectionable') { setPending(v => v.filter(x => x.id !== m.id)); return toast(friendlyError(e)); }
+      console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
   };
   // Photos: taken now or chosen from the library, shown at once while they upload.
   const sendPhotos = (target, files) => {
@@ -1792,7 +1796,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     }
     const inv = await run(() => api.createInvitation());
     if (!inv) return;
-    const link = `${window.location.origin}${window.location.pathname}#invite=${inv.token}`;
+    const link = `${publicOrigin()}/#invite=${inv.token}`;
     const text = `${nameOf(profile)} ti invita su morethere.\n${link}\n\nIl link è personale, vale una sola volta e scade tra 7 giorni.`;
     try {
       if (navigator.share) await navigator.share({ title: 'morethere', text });
@@ -1938,9 +1942,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const downloadData = async () => {
     const data = await run(() => api.exportMyData());
     if (!data) return;
+    const name = `morethere-${new Date().toISOString().slice(0, 10)}.json`;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    // In the iPhone app a page cannot download files: the share sheet saves it to File or sends it.
+    if (isNative()) {
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); } catch { /* closed */ } return; }
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `morethere-${new Date().toISOString().slice(0, 10)}.json`;
+    a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const deleteAccount = async () => {
@@ -2170,9 +2180,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <FriendMap inline={inline} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
-        onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} />; };
+        onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} /></React.Suspense>; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
@@ -3225,7 +3235,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <button type="button" className={'setsToggle dashToggle' + (dashOpen ? ' on' : '')} aria-expanded={dashOpen} onClick={() => { setDashOpen(v => !v); if (!spendRows && social) api.loadMySpending?.().then(r => setSpendRows(r || [])).catch(() => setSpendRows([])); }}>
         <span className="stIco" aria-hidden="true"><BarChart3 size={19} /></span><span className="stTxt"><strong>Dashboard</strong><small>Le tue statistiche: scoperte, amici, mete, spese</small></span><ChevronDown size={19} className="stChev" aria-hidden="true" />
       </button>
-      {dashOpen && <Dashboard me={api.me} items={items} collections={collections} friends={accepted.map(c => ({ id: c.other?.id, name: c.other?.display_name || '' })).filter(f => f.id)} spaces={worlds} messages={chats.messages || []} thoughts={thoughts} going={whereabouts[api.me] || null} expenses={spendRows || []} />}
+      {dashOpen && <React.Suspense fallback={null}><Dashboard me={api.me} items={items} collections={collections} friends={accepted.map(c => ({ id: c.other?.id, name: c.other?.display_name || '' })).filter(f => f.id)} spaces={worlds} messages={chats.messages || []} thoughts={thoughts} going={whereabouts[api.me] || null} expenses={spendRows || []} /></React.Suspense>}
       <button type="button" className={'setsToggle' + (setsOpen ? ' on' : '')} aria-expanded={setsOpen} onClick={() => setSetsOpen(v => !v)}>
         <span className="stIco" aria-hidden="true"><Settings size={19} /></span><span className="stTxt"><strong>Impostazioni</strong><small>Compleanno, privacy, dati, aiuto</small></span><ChevronDown size={19} className="stChev" aria-hidden="true" />
       </button>
@@ -3241,9 +3251,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <button className="setRow" disabled={busy} onClick={downloadData}><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><Download size={17} /></i><span>Esporta i miei dati<small>Tutto in un file JSON</small></span></span><ChevronRight size={18} className="frGo" /></button>
       </div>
       <div className="setGroup"><div className="setHead">Aiuto e note legali</div>
-        <a className="setRow" href="/support.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><ShieldCheck size={17} /></i><span>Supporto e regole d'uso</span></span><ChevronRight size={18} className="frGo" /></a>
-        <a className="setRow" href="/terms.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><FileText size={17} /></i><span>Termini di utilizzo</span></span><ChevronRight size={18} className="frGo" /></a>
-        <a className="setRow" href="/privacy.html" target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><KeyRound size={17} /></i><span>Informativa sulla privacy</span></span><ChevronRight size={18} className="frGo" /></a>
+        <a className="setRow" href={siteUrl('/support.html')} target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><ShieldCheck size={17} /></i><span>Supporto e regole d'uso</span></span><ChevronRight size={18} className="frGo" /></a>
+        <a className="setRow" href={siteUrl('/terms.html')} target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><FileText size={17} /></i><span>Termini di utilizzo</span></span><ChevronRight size={18} className="frGo" /></a>
+        <a className="setRow" href={siteUrl('/privacy.html')} target="_blank" rel="noopener"><span className="setLabel withIcon"><i className="setIco hueSage" aria-hidden="true"><KeyRound size={17} /></i><span>Informativa sulla privacy</span></span><ChevronRight size={18} className="frGo" /></a>
       </div>
       <div className="setGroup">
         <button className="setRow center" onClick={() => api.signOut()}><LogOut size={18} /> Esci</button>
@@ -3508,7 +3518,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     {aiPending !== null && <div className="overlay" role="presentation" onClick={() => setAiPending(null)}><div className="modal sheet aiSheet" role="dialog" aria-modal="true" aria-label="Trasferisci a AI" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" />
       <div className="sheetHead"><h2>Trasferisci a AI</h2><button className="close" aria-label="Chiudi" onClick={() => setAiPending(null)}><X /></button></div>
-      <p className="hint">Scegli dove aprirlo: lo trovi già scritto nel messaggio, ti basta inviare.</p>
+      <p className="hint">Il testo che hai scelto arriva al servizio che tocchi qui sotto, già scritto nel messaggio. Se non vuoi, chiudi.</p>
       <div className="aiDests">{Object.entries(AI_DEST).map(([k, d]) => <button key={k} className="aiDest" onClick={() => sendToAI(aiPending, k)}><span className="aiDestText"><strong>{d.name}</strong><small>{d.site} · sito ufficiale {d.by}</small></span><ExternalLink size={18} /></button>)}</div>
       <button className="textlink" onClick={() => { const t = aiPending; setAiPending(null); try { navigator.clipboard.writeText(t).then(() => toast('Copiato: incollalo dove vuoi.'), () => { setExportText(t); setScreen('export'); }); } catch { setExportText(t); setScreen('export'); } }}><Copy size={14} className="inline" /> Copia soltanto</button>
     </div></div>}

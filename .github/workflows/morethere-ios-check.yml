@@ -1,0 +1,65 @@
+# Checks that the iOS app really builds and opens, on a Mac in the cloud. It signs nothing, uploads
+# nothing to Apple and needs no secrets. The picture of the first screen is kept with the run.
+name: morethere iOS check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/myshowroom-app]
+    paths: ['morethere/ios/**', 'morethere/capacitor.config.json', 'morethere/package-lock.json', '.github/workflows/morethere-ios-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morethere-ios-check
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: morethere
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: morethere/package-lock.json
+      - run: xcodebuild -version
+      - name: Build the web app and copy it into the iOS project
+        env:
+          VITE_SUPABASE_URL: https://ptcexacciemeiykavbpb.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_40N3hqs6VI3YTu3wNVVmBA_wlBzGhq3
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+          plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy ios/App/App.xcodeproj/project.pbxproj
+      - name: Compile for iPhone, unsigned, as for the App Store
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -40
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
+          test -f "$APP/PrivacyInfo.xcprivacy" && test -f "$APP/public/index.html"
+          plutil -p "$APP/Info.plist" | grep -E 'MinimumOSVersion|UsageDescription|DTSDKName|DevelopmentRegion'
+          du -sh "$APP"
+      - name: Open it in the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build | tail -5
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']))")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$ID" app.morethere.ios; sleep 25
+          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/first-screen.png"
+          xcrun simctl spawn "$ID" launchctl list | grep app.morethere.ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: first-screen
+          path: ${{ runner.temp }}/first-screen.png
