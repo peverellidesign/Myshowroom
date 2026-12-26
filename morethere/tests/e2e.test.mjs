@@ -75,10 +75,10 @@ const noWorld = async page => assert.doesNotMatch(await page.locator('body').inn
 async function signUp(page, p) {
   await page.goto(APP);
   await page.getByRole('button', { name: 'Crea un account' }).click();
-  // Name, surname, gender and a username of one's own.
+  // Name, surname and a username of one's own: no gender, nothing the app does not use.
   await page.getByLabel('Nome', { exact: true }).fill(p.name);
   await page.getByLabel('COGNOME').fill('Test');
-  await page.getByRole('radio', { name: 'Altro' }).click();
+  assert.equal(await page.getByRole('radio', { name: 'Altro' }).count(), 0, 'gender is not asked');
   await page.getByLabel('NOME UTENTE').fill(`${p.name.toLowerCase()}.${run}`);
   await page.getByText('✓ Disponibile').waitFor();
   await page.getByLabel('EMAIL').fill(p.email);
@@ -90,6 +90,10 @@ async function signUp(page, p) {
   await page.getByText('Le due password non coincidono').waitFor();
   await page.getByLabel('Ripeti la password').fill(p.password);
   await page.getByText('✓ Coincidono').waitFor();
+  // Consent is an explicit tick, before any data is sent.
+  await page.getByRole('button', { name: 'Crea account' }).click();
+  await page.getByText('conferma di aver letto i Termini').waitFor();
+  await page.getByRole('checkbox', { name: /accetto i Termini di utilizzo/ }).check();
   await page.getByRole('button', { name: 'Crea account' }).click();
   await page.getByLabel('Cerca o incolla un link').waitFor();
 }

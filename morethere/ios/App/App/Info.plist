@@ -37,7 +37,7 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSContactsUsageDescription</key>
-	<string>Per trovare i tuoi amici già su morethere. I contatti restano sul telefono: confrontiamo solo un’impronta cifrata di numeri ed email, e non la salviamo.</string>
+	<string>Per trovare i tuoi amici già su morethere, solo quando tocchi «Cerca nella rubrica». Al server arriva solo un’impronta (hash) di numeri ed email, usata per il confronto e non conservata.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Per scattare una foto e salvarla tra le tue scoperte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

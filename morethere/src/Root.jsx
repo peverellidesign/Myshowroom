@@ -72,7 +72,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   const [password2, setPassword2] = useState('');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
-  const [gender, setGender] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [handle, setHandle] = useState('');
   const [handleTouched, setHandleTouched] = useState(false);
   const [handleFree, setHandleFree] = useState(null); // null = not checked yet
@@ -112,14 +112,14 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         if (err) { if (/not confirmed/i.test(err.message)) setUnconfirmed(true); throw err; }
       } else if (mode === 'signup') {
         if (!first.trim() || !last.trim()) throw new Error('names');
-        if (!gender) throw new Error('gender');
         if (!HANDLE_RE.test(handle)) throw new Error('handle_format');
         if (handleFree === false) throw new Error('handle_taken');
         if (password.length < 8) throw new Error('Password should be at least 8');
         if (password !== password2) throw new Error('mismatch');
+        if (!agreed) throw new Error('consent');
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(), password,
-          options: { data: { display_name: `${first.trim()} ${last.trim()}`, first_name: first.trim(), last_name: last.trim(), gender, handle }, emailRedirectTo: returnUrl() },
+          options: { data: { display_name: `${first.trim()} ${last.trim()}`, first_name: first.trim(), last_name: last.trim(), handle, terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() }, emailRedirectTo: returnUrl() },
         });
         if (err) throw err;
         // An address that already has an account: Supabase sends nothing and
@@ -138,7 +138,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
         onRecovered();
       }
     } catch (err) {
-      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : err?.message === 'mismatch' ? 'Le due password non coincidono: riscrivile uguali.' : authError(err));
+      setError(err?.message === 'name' ? 'Scrivi il tuo nome: è così che ti vedranno i tuoi amici.' : err?.message === 'mismatch' ? 'Le due password non coincidono: riscrivile uguali.' : err?.message === 'consent' ? 'Per creare l\'account conferma di aver letto i Termini e l\'Informativa sulla privacy.' : authError(err));
     } finally {
       setBusy(false);
     }
@@ -188,8 +188,6 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           {mode === 'signup' && <>
             <div className="nameRow"><div><label htmlFor="a-first">Nome</label><input id="a-first" autoComplete="given-name" autoCapitalize="words" maxLength={40} value={first} onChange={e => setFirst(e.target.value)} /></div>
               <div><label htmlFor="a-last">Cognome</label><input id="a-last" autoComplete="family-name" autoCapitalize="words" maxLength={40} value={last} onChange={e => setLast(e.target.value)} /></div></div>
-            <label id="a-gender-l">Sesso</label>
-            <div className="seg3" role="radiogroup" aria-labelledby="a-gender-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={gender === v} className={gender === v ? 'on' : ''} onClick={() => setGender(v)}>{l}</button>)}</div>
             <label htmlFor="a-handle">Nome utente</label>
             <div className="handleField"><span aria-hidden="true">@</span><input id="a-handle" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={30} value={handle} onChange={e => { setHandleTouched(true); setHandle(e.target.value.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_.]/g, '')); }} /></div>
             <small className={'handleHint' + (handleFree === false ? ' bad' : handleFree ? ' good' : '')} role="status">{!handle ? 'Con questo nome gli amici ti trovano.' : !HANDLE_RE.test(handle) ? 'Da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso.' : handleFree === false ? 'Già preso: prova un\'altra variante.' : handleFree ? '✓ Disponibile' : 'Controllo…'}</small>
@@ -198,6 +196,8 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           {mode !== 'reset' && <><label htmlFor="a-pass">{mode === 'recover' ? 'Nuova password' : 'Password'}</label><input id="a-pass" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />{twice && <small>Almeno 8 caratteri.</small>}</>}
           {twice && <><label htmlFor="a-pass2">Ripeti la password</label><input id="a-pass2" type="password" autoComplete="new-password" minLength={8} required value={password2} onChange={e => setPassword2(e.target.value)} />
             {password2 && <small className={'handleHint ' + (password2 === password ? 'good' : 'bad')} role="status">{password2 === password ? '✓ Coincidono' : 'Non coincidono ancora'}</small>}</>}
+          {mode === 'signup' && <label className="consent"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+            <span>Ho almeno 14 anni, accetto i <a href="/terms.html" target="_blank" rel="noopener">Termini di utilizzo</a> e ho letto l'<a href="/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a>: so quali dati raccoglie morethere e come li usa.</span></label>}
           {error && <p className="formerror" role="alert">{error}</p>}
           {unconfirmed && <button type="button" className="textlink" disabled={busy} onClick={resend}>Invia di nuovo l'email di conferma</button>}
           {info && <p className="forminfo" role="status"><Check size={15} className="inline" /> {info}</p>}
@@ -209,11 +209,14 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           {mode === 'signin' && <><button className="textlink" onClick={() => go('reset')}>Password dimenticata?</button><div className="authOr"><span>Sei nuovo?</span></div><button className="pill outline wide" onClick={() => go('signup')}>Crea un account</button></>}
           {(mode === 'signup' || mode === 'reset') && <button className="textlink" onClick={() => go('signin')}>Hai già un account? Accedi</button>}
         </div>
-        <p className="hint">Il tuo archivio è privato per impostazione predefinita. Nessuno può vederlo finché non scegli tu cosa condividere e con chi. Creando un account accetti i <a href="/terms.html" target="_blank" rel="noopener">Termini di utilizzo</a> e confermi di avere almeno 14 anni. <a href="/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></p>
+        <p className="hint">Il tuo archivio è privato per impostazione predefinita: nessuno lo vede finché non scegli tu cosa condividere e con chi. Niente pubblicità, niente tracciamento. <a href="/terms.html" target="_blank" rel="noopener">Termini</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       </main>
     </div>
   );
 }
+
+// Bump when the Terms or the Privacy notice change in substance: kept with the account as proof of what was accepted.
+const TERMS_VERSION = '2026-12-26';
 
 export default function Root() {
   const [invite, setInvite] = useState(() => captureInvite());

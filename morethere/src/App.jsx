@@ -1525,7 +1525,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const mine = whereOf(api.me); if (mine) { setAskPlace(mine.place); return; }
     autoLocated.current = true;
     (async () => {
-      try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (st?.state === 'denied') return; } catch { /* no Permissions API: just try */ }
+      // Only if you already allowed it: the system question comes only when you tap «Aggiungi dove sei».
+      try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (st?.state !== 'granted') return; } catch { return; }
       locateMe({ quiet: true });
     })();
   }, [chatAsk, social]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3218,7 +3219,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       </section>
       {editOpen && <>
       <div className="panel photoPanel"><span className="setLabel"><strong>Foto profilo</strong><small>La vedono solo le persone del tuo Circle e chi condivide uno spazio con te.</small></span><div className="avatarLinks"><button type="button" className="pill small outline" disabled={busy} onClick={() => avatarInput.current?.click()}><Camera size={14} /> {profile?.avatar_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>{profile?.avatar_path && <button type="button" className="textlink danger" disabled={busy} onClick={removeAvatar}>Togli</button>}</div></div>
-      <div className="panel"><div className="nameRow"><div><label htmlFor="pn">Nome</label><input id="pn" maxLength={40} autoComplete="given-name" value={profileDraft.first_name} onChange={e => setProfileDraft({ ...profileDraft, first_name: e.target.value })} /></div><div><label htmlFor="pl">Cognome</label><input id="pl" maxLength={40} autoComplete="family-name" value={profileDraft.last_name} onChange={e => setProfileDraft({ ...profileDraft, last_name: e.target.value })} /></div></div><label id="pg-l">Sesso</label><div className="seg3" role="radiogroup" aria-labelledby="pg-l">{[['donna', 'Donna'], ['uomo', 'Uomo'], ['altro', 'Altro']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={profileDraft.gender === v} className={profileDraft.gender === v ? 'on' : ''} onClick={() => setProfileDraft({ ...profileDraft, gender: v })}>{l}</button>)}</div><label htmlFor="ph">Nome utente</label><input id="ph" maxLength={31} autoCapitalize="none" autoCorrect="off" value={profileDraft.handle} onChange={e => setProfileDraft({ ...profileDraft, handle: e.target.value })} /><label htmlFor="ps">Di cosa ti occupi</label><input id="ps" maxLength={120} placeholder="Travel · Food · Architecture" value={profileDraft.subtitle} onChange={e => setProfileDraft({ ...profileDraft, subtitle: e.target.value })} /><button className="pill dark wide" disabled={busy || !profileDirty} onClick={saveProfile}><Check size={18} /> {profileDirty ? 'Salva' : 'Salvato'}</button></div>
+      <div className="panel"><div className="nameRow"><div><label htmlFor="pn">Nome</label><input id="pn" maxLength={40} autoComplete="given-name" value={profileDraft.first_name} onChange={e => setProfileDraft({ ...profileDraft, first_name: e.target.value })} /></div><div><label htmlFor="pl">Cognome</label><input id="pl" maxLength={40} autoComplete="family-name" value={profileDraft.last_name} onChange={e => setProfileDraft({ ...profileDraft, last_name: e.target.value })} /></div></div><label htmlFor="ph">Nome utente</label><input id="ph" maxLength={31} autoCapitalize="none" autoCorrect="off" value={profileDraft.handle} onChange={e => setProfileDraft({ ...profileDraft, handle: e.target.value })} /><label htmlFor="ps">Di cosa ti occupi</label><input id="ps" maxLength={120} placeholder="Travel · Food · Architecture" value={profileDraft.subtitle} onChange={e => setProfileDraft({ ...profileDraft, subtitle: e.target.value })} /><button className="pill dark wide" disabled={busy || !profileDirty} onClick={saveProfile}><Check size={18} /> {profileDirty ? 'Salva' : 'Salvato'}</button></div>
       <p className="hint">Nome e nome utente servono agli amici per trovarti quando ti cercano. La descrizione la vedono solo le persone del tuo Circle e degli spazi condivisi.</p>
       </>}
       <button type="button" className={'setsToggle dashToggle' + (dashOpen ? ' on' : '')} aria-expanded={dashOpen} onClick={() => { setDashOpen(v => !v); if (!spendRows && social) api.loadMySpending?.().then(r => setSpendRows(r || [])).catch(() => setSpendRows([])); }}>
@@ -3461,7 +3462,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           <div className="findHead">Dalla tua rubrica</div>
           {found.matches === null ? <>
             <button className="pill primary wide" disabled={found.reading} onClick={readContacts}><UsersRound size={18} /> {found.reading ? 'Cerco…' : 'Cerca nella rubrica'}</button>
-            <small className="findNote">I contatti restano sul telefono: confrontiamo solo un’impronta cifrata di numeri ed email, e non la salviamo.</small>
+            <small className="findNote">Leggiamo i contatti solo ora, sul telefono: al server mandiamo un’impronta (hash) di numeri ed email, solo per il confronto, e non la conserviamo.</small>
             {!Capacitor.isNativePlatform?.() && !('contacts' in navigator) && <small className="findNote">Su iPhone dal browser: in Contatti tieni premuto su «Tutti i contatti» › Esporta, poi scegli qui il file.</small>}
             <input ref={vcfRef} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden aria-label="File dei contatti" onChange={e => { readVcf(e.target.files?.[0]); e.target.value = ''; }} />
           </> : <>
@@ -3474,9 +3475,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         </section>
         <section className="findBlock" aria-label="Fatti trovare">
           <div className="findHead">Fatti trovare</div>
-          {found.phoneSaved ? <p className="hint"><Check size={14} className="inline" /> Il tuo numero è salvato come impronta: chi ti ha in rubrica ti trova.</p> : <>
+          {found.phoneSaved ? <p className="hint"><Check size={14} className="inline" /> Il tuo numero è salvato come impronta: chi ti ha in rubrica ti trova. <button type="button" className="textlink" disabled={busy} onClick={async () => { if (await run(() => api.setPhoneKey(''), 'Numero tolto')) setFound(f => ({ ...f, phoneSaved: false })); }}>Togli il numero</button></p> : <>
             <div className="findPhone"><input type="tel" inputMode="tel" autoComplete="tel" aria-label="Il tuo numero di telefono" placeholder="Il tuo numero (facoltativo)" value={myPhone} onChange={e => setMyPhone(e.target.value)} /><button className="pill dark small" disabled={busy || !myPhone.trim()} onClick={savePhone}>Salva</button></div>
-            <small className="findNote">Lo salviamo solo come impronta cifrata: nessuno può leggerlo, serve solo a farti trovare da chi ti ha in rubrica.</small>
+            <small className="findNote">Lo conserviamo come impronta (hash), mai in chiaro, solo per farti trovare da chi ti ha in rubrica. Puoi toglierlo quando vuoi.</small>
           </>}
         </section>
         <button className="textlink findLater" onClick={() => setFindOpen(false)}>{accepted.length || [...(found.suggested || []), ...(found.matches || [])].some(p => p.relation === 'sent' || p.relation === 'friend') || found.phoneSaved ? 'Fatto' : 'Più tardi'}</button>

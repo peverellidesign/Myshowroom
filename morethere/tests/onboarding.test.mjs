@@ -64,7 +64,7 @@ test('an invite link opens straight on sign-up, and the invite waits after signi
   await page.getByText('Ti stanno aspettando.').waitFor();
   await page.getByLabel('Nome', { exact: true }).fill('Dario');
   await page.getByLabel('COGNOME').fill('Prova');
-  await page.getByRole('radio', { name: 'Uomo' }).click();
+  await page.getByRole('checkbox', { name: /accetto i Termini di utilizzo/ }).check();
   await page.getByLabel('EMAIL').fill(mail('dario'));
   await page.getByLabel('Password', { exact: true }).fill('Dario-pass-123');
   await page.getByLabel('Ripeti la password').fill('Dario-pass-123');
@@ -87,7 +87,7 @@ test('the confirmation email opens in a new tab or another device and the invite
   await page.goto(`${APP}/#invite=${token}`);
   await page.getByLabel('Nome', { exact: true }).fill('Franco');
   await page.getByLabel('COGNOME').fill('Prova');
-  await page.getByRole('radio', { name: 'Uomo' }).click();
+  await page.getByRole('checkbox', { name: /accetto i Termini di utilizzo/ }).check();
   await page.getByLabel('EMAIL').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('Franco-pass-123');
   await page.getByLabel('Ripeti la password').fill('Franco-pass-123');
@@ -118,7 +118,7 @@ test('signing up again with an address that already has an account says so', asy
   await page.getByRole('button', { name: 'Crea un account' }).click();
   await page.getByLabel('Nome', { exact: true }).fill('Hugo');
   await page.getByLabel('COGNOME').fill('Prova');
-  await page.getByRole('radio', { name: 'Uomo' }).click();
+  await page.getByRole('checkbox', { name: /accetto i Termini di utilizzo/ }).check();
   await page.getByLabel('EMAIL').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('Hugo-pass-1234');
   await page.getByLabel('Ripeti la password').fill('Hugo-pass-1234');

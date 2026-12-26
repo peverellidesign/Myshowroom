@@ -25,7 +25,7 @@ const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)\b/i;
 const TIMEOUT_MS = 5000;
 // Who we are, on every request to someone else's server: a name and a page that explains it.
 // Public APIs (OpenStreetMap, Wikipedia/Wikimedia, Photon) ask for exactly this.
-export const ABOUT_URL = 'https://morethere-production.up.railway.app/support.html';
+export const ABOUT_URL = 'https://morethere-production.up.railway.app/support.html#siti';
 export const BOT_UA = `morethere/1.0 (+${ABOUT_URL})`;
 
 const tokenCache = new Map(); // token -> { userId, exp }

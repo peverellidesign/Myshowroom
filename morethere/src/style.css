@@ -5449,3 +5449,7 @@ html body .app .chatsPage .chatBlock{background:#fff;border-radius:22px;box-shad
 html body .app .chatsPage .chatBlock .convHead{padding:4px 8px 8px!important;margin:0 0 4px!important;border-bottom:1px solid #eef0f3!important}
 html body .app .chatsPage .chatBlock.folded .convHead{border-bottom:0!important;padding-bottom:2px!important;margin:0!important}
 html body .app .chatsPage .chatPane.friends .chatBlock .chatList{box-shadow:none!important;background:transparent!important;border-radius:0!important;padding:0!important;margin:0!important}
+/* Sign-up consent: one clear checkbox, required, links to the full texts. */
+html body .app .authForm .consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:13.5px;line-height:1.45;color:#4a4f5a;cursor:pointer}
+html body .app .authForm .consent input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#2b4c9b}
+html body .app .authForm .consent a{color:#2b4c9b;font-weight:600;text-decoration:none}
