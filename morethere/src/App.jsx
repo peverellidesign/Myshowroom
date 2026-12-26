@@ -408,8 +408,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   const openFile = async (i, download = false) => {
     // Open the tab inside the tap (iPhone), then point it at the signed link.
-    const win = window.open('', '_blank');
-    try { const u = await api.fileUrl(i.file_path, { download: download ? i.file_name : '' }); if (win?.location) win.location.href = u; else window.open(u, '_blank'); }
+    // In the iPhone app there are no tabs: a link outside the app goes to Safari by itself.
+    const win = isNative() ? null : window.open('', '_blank');
+    try { const u = await api.fileUrl(i.file_path, { download: download ? i.file_name : '' }); if (win?.location) win.location.href = u; else if (isNative()) window.location.href = u; else window.open(u, '_blank'); }
     catch (err) { win?.close(); toast(friendlyError(err)); }
   };
   // "Le tue richieste" in Your Circle: closed unless you open it (remembered on this device).
@@ -1626,11 +1627,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   // Voice notes: tap the microphone, speak, tap send (or the bin to throw it away). Two minutes at most.
   const startRec = async target => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Questo browser non registra audio: aggiorna il telefono o usa Safari o Chrome');
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Qui non riesco a registrare: aggiorna il telefono e riprova');
     let stream;
     audioSession('play-and-record');
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch { audioSession('playback'); return toast('Il microfono è spento per morethere: consentilo nelle impostazioni del browser'); }
+    catch { audioSession('playback'); return toast('Il microfono è spento per morethere: attivalo nelle Impostazioni'); }
     const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -1954,7 +1955,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const deleteAccount = async () => {
-    const answer = window.prompt('Questa azione elimina definitivamente il tuo archivio, i tuoi mondi e le tue connessioni. Scrivi ELIMINA per confermare.');
+    const answer = window.prompt('Questa azione elimina per sempre le tue scoperte, le chat, i tuoi spazi e le amicizie. Scrivi ELIMINA per confermare.');
     if (answer !== 'ELIMINA') return;
     await run(() => api.deleteAccount());
   };
@@ -3553,7 +3554,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{geoHelp === 'denied' ? 'La posizione è spenta per morethere' : 'Non riesco a capire dove sei'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
         {geoHelp === 'denied' ? <>
           <p className="muted">Il telefono non dà la posizione a morethere. Per attivarla:</p>
-          <ol className="geoSteps">{ios ? <>
+          <ol className="geoSteps">{isNative() ? <>
+            <li><button type="button" className="linkBtn" onClick={() => { window.location.href = 'app-settings:'; }}>Apri le Impostazioni di morethere</button></li>
+            <li>Tocca <b>Posizione</b> e scegli <b>Mentre usi l'app</b>.</li>
+            <li>Torna qui e riprova.</li>
+          </> : ios ? <>
             <li>Apri <b>Impostazioni</b> › <b>Privacy e sicurezza</b> › <b>Localizzazione</b>: deve essere attiva.</li>
             <li>Nello stesso elenco tocca <b>{chromeIos ? 'Chrome' : 'Siti web di Safari'}</b> e scegli <b>Mentre usi l'app</b>.</li>
             {!chromeIos && <li>In Safari, su questa pagina: tocca <b>aA</b> nella barra › <b>Impostazioni sito web</b> › <b>Posizione</b> › <b>Consenti</b>.</li>}

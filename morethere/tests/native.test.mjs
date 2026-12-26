@@ -68,6 +68,34 @@ test('location uses the system request and sends only a rounded position', async
   await page.waitForFunction(() => window.__native.includes('Geolocation.getCurrentPosition'));
   await page.waitForTimeout(800); assert.ok(calls.includes('/api/where?lat=45.81&lon=9.09'), calls.filter(c => c.includes('where')).join());
 });
+test('a file from a space goes to Safari through the page itself, not through a lost window', async () => {
+  const src = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.match(src, /isNative\(\) \? null : window\.open\('', '_blank'\)/); assert.match(src, /else if \(isNative\(\)\) window\.location\.href = u/);
+});
+test('deleting the account removes every upload, also from a space already left', async () => {
+  const mk = async tag => { const mail = `${tag}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email: mail, password, email_confirm: true }); const id = data.user.id;
+    await admin.from('profiles').upsert({ id, handle: `${tag}${run}`, display_name: `${tag} Test`, first_name: tag, last_name: 'Test' });
+    const c = createClient(URL_, ANON, { auth: { persistSession: false } }); await c.auth.signInWithPassword({ email: mail, password }); return { id, mail, c }; };
+  const ok = r => { assert.equal(r.error, null, r.error?.message); return r.data; };
+  const a = await mk('del'); const b = await mk('stay');
+  ok(await admin.from('connections').insert({ requester_id: b.id, addressee_id: a.id, status: 'accepted', responded_at: new Date().toISOString() }));
+  const w = ok(await b.c.from('worlds').insert({ owner_id: b.id, name: 'Spazio' }).select().single());
+  ok(await b.c.rpc('invite_to_world', { p_world: w.id, p_user: a.id })); ok(await a.c.rpc('respond_world_invite', { p_world: w.id, p_accept: true }));
+  const jpg = await readFile(new URL('./fixtures/photo-noexif.jpg', import.meta.url)); const u = () => crypto.randomUUID();
+  const up = [['media', `${a.id}/${u()}.jpg`, 'image/jpeg'], ['files', `${a.id}/${u()}.pdf`, 'application/pdf'], ['chat', `${a.id}/${b.id}/${u()}.jpg`, 'image/jpeg'], ['chat', `w/${w.id}/${a.id}/${u()}.jpg`, 'image/jpeg']];
+  for (const [bucket, path, contentType] of up) ok(await a.c.storage.from(bucket).upload(path, jpg, { contentType }));
+  const keep = `${b.id}/${a.id}/${u()}.jpg`; ok(await b.c.storage.from('chat').upload(keep, jpg, { contentType: 'image/jpeg' }));
+  ok(await admin.from('world_members').delete().eq('world_id', w.id).eq('user_id', a.id)); // has left the space
+  assert.equal(ok(await a.c.rpc('my_uploads')).length, 4); assert.equal((await b.c.rpc('my_uploads')).data.length, 1, 'only your own');
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); const p = await ctx.newPage(); p.on('dialog', d => d.accept('ELIMINA'));
+  await p.goto(`http://127.0.0.1:${port}/`); await p.getByLabel('EMAIL').fill(a.mail); await p.getByLabel('PASSWORD').fill(password); await p.locator('form.authForm button[type=submit]').click();
+  await p.getByLabel('Cerca o incolla un link').waitFor(); await p.waitForTimeout(1200); const later = p.getByRole('button', { name: /^(Più tardi|Fatto)$/ }); if (await later.isVisible().catch(() => false)) await later.click();
+  await p.getByRole('button', { name: 'Il mio profilo' }).click(); const del = p.getByText('Elimina il mio account'); if (!(await del.isVisible().catch(() => false))) await p.getByText(/^Impostazioni/).first().click();
+  await del.click(); await p.getByRole('heading', { name: 'Accedi a morethere.' }).waitFor({ timeout: 20000 }); await ctx.close();
+  for (const [bucket, path] of up) assert.ok((await admin.storage.from(bucket).download(path)).error, `${bucket}/${path} is gone`);
+  assert.equal((await admin.storage.from('chat').download(keep)).error, null, "the friend's own photo stays");
+  assert.ok((await admin.auth.admin.getUserById(a.id)).error, 'the account is gone');
+});
 test('without a connection the app still opens its own screen, not a blank page', async () => {
   up = false; await page.route(`${URL_}/**`, r => r.abort()); await page.reload();
   await page.getByLabel('Cerca o incolla un link').waitFor({ timeout: 30000 });

@@ -39,6 +39,20 @@ jobs:
           cache: npm
           cache-dependency-path: morethere/package-lock.json
 
+      - name: Check that the four secrets are there
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          ok=1
+          for n in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!n}" ] || { echo "::error::Manca il secret $n (Settings > Secrets and variables > Actions)"; ok=0; }
+          done
+          [ "$ok" = 1 ]
+          case "$ASC_KEY_P8" in *"BEGIN PRIVATE KEY"*) ;; *) echo "::error::ASC_KEY_P8 deve contenere tutto il file .p8, comprese le righe BEGIN e END"; exit 1;; esac
+
       - name: Choose the latest Xcode (never a beta, which App Review refuses)
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"

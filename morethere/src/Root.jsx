@@ -172,7 +172,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
   );
 
   const heading = { signin: 'Accedi a morethere.', signup: hasInvite ? 'Ti stanno aspettando.' : 'Crea il tuo account.', reset: 'Reimposta la password.', recover: 'Scegli una nuova password.' }[mode];
-  const intro = mode === 'reset' ? 'Scrivi l\'email con cui ti sei registrato: ti mandiamo un link per scegliere una nuova password.'
+  const intro = mode === 'reset' ? 'Scrivi l\'email del tuo account: ti mandiamo un link per scegliere una nuova password.'
     : mode === 'recover' ? 'Almeno 8 caratteri. Dopo entri subito.'
     : hasInvite ? (mode === 'signup' ? 'Qualcuno ti ha invitato nel suo Circle. Crea il tuo account: ci vuole un minuto.' : 'Qualcuno ti ha invitato nel suo Circle. Accedi per accettare.')
     : 'Un luogo per raccogliere ciò che conta e condividerlo con le persone di cui ti fidi.';
@@ -183,7 +183,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
       <main>
         {(mode === 'signin' || mode === 'signup') ? <div className="authSeg" role="group" aria-label="Hai già un account?" style={{ '--i': mode === 'signup' ? 1 : 0 }}>
           <button type="button" aria-pressed={mode === 'signin'} className={mode === 'signin' ? 'on' : ''} onClick={() => go('signin')}>Accedi<small>Ho già un account</small></button>
-          <button type="button" aria-pressed={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => go('signup')}>Registrati<small>Sono nuovo</small></button>
+          <button type="button" aria-pressed={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => go('signup')}>Registrati<small>Non ho un account</small></button>
         </div> : <div className="eyebrow">Password</div>}
         <h1>{heading}</h1>
         <p className="muted">{intro}</p>
@@ -209,7 +209,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
           </button>
         </form>
         <div className="authlinks">
-          {mode === 'signin' && <><button className="textlink" onClick={() => go('reset')}>Password dimenticata?</button><div className="authOr"><span>Sei nuovo?</span></div><button className="pill outline wide" onClick={() => go('signup')}>Crea un account</button></>}
+          {mode === 'signin' && <><button className="textlink" onClick={() => go('reset')}>Password dimenticata?</button><div className="authOr"><span>Prima volta qui?</span></div><button className="pill outline wide" onClick={() => go('signup')}>Crea un account</button></>}
           {(mode === 'signup' || mode === 'reset') && <button className="textlink" onClick={() => go('signin')}>Hai già un account? Accedi</button>}
         </div>
         <p className="hint">Il tuo archivio è privato per impostazione predefinita: nessuno lo vede finché non scegli tu cosa condividere e con chi. Niente pubblicità, niente tracciamento. <a href={siteUrl('/terms.html')} target="_blank" rel="noopener">Termini</a> · <a href={siteUrl('/privacy.html')} target="_blank" rel="noopener">Privacy</a></p>

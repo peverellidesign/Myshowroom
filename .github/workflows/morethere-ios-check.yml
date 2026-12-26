@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/myshowroom-app]
-    paths: ['morethere/ios/**', 'morethere/capacitor.config.json', 'morethere/package-lock.json', '.github/workflows/morethere-ios-check.yml']
+    paths: ['morethere/ios/**', 'morethere/capacitor.config.json', 'morethere/package-lock.json', 'morethere/tests/ios/**', '.github/workflows/morethere-ios-check.yml']
 
 permissions:
   contents: read
@@ -48,18 +48,37 @@ jobs:
           test -f "$APP/PrivacyInfo.xcprivacy" && test -f "$APP/public/index.html"
           plutil -p "$APP/Info.plist" | grep -E 'MinimumOSVersion|UsageDescription|DTSDKName|DevelopmentRegion'
           du -sh "$APP"
-      - name: Open it in the simulator
+      - name: Open it on an iPhone and an iPad simulator
         run: |
           set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build | tail -5
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']))")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl launch "$ID" app.morethere.ios; sleep 25
-          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/first-screen.png"
-          xcrun simctl spawn "$ID" launchctl list | grep app.morethere.ios
+          DEST='generic/platform=iOS Simulator'
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "$DEST" \
+            -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build | tail -3
+          APP="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          cp -R "$APP" "$RUNNER_TEMP/Probe.app"
+          # A second copy, for the simulator only, that also asks iOS for the microphone, contacts, position...
+          cp tests/ios/probe.js "$RUNNER_TEMP/Probe.app/public/probe.js"
+          sed -i '' 's#</body>#<script src="/probe.js"></script></body>#' "$RUNNER_TEMP/Probe.app/public/index.html"
+          grep -q probe.js "$RUNNER_TEMP/Probe.app/public/index.html"
+          mkdir -p "$RUNNER_TEMP/shots"
+          pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('$1')))"; }
+          one() {
+            ID=$(pick "$2"); BID=app.morethere.ios
+            xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+            xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" $BID; sleep 20
+            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/shots/$1-app.png"
+            xcrun simctl terminate "$ID" $BID; xcrun simctl install "$ID" "$RUNNER_TEMP/Probe.app"
+            for s in microphone contacts location; do xcrun simctl privacy "$ID" grant $s $BID; done
+            xcrun simctl location "$ID" set 45.81,9.08
+            xcrun simctl launch "$ID" $BID; sleep 50
+            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/shots/$1-probe.png"
+            xcrun simctl spawn "$ID" launchctl list | grep $BID
+          }
+          one iphone "iPhone" & A=$!
+          one ipad "iPad" & B=$!
+          wait $A; wait $B
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: first-screen
-          path: ${{ runner.temp }}/first-screen.png
+          path: ${{ runner.temp }}/shots

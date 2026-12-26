@@ -10,7 +10,7 @@
 | Rubrica | Si legge solo quando tocchi «Cerca nella rubrica». Testi onesti: «impronta (hash)», non più «nessuno può leggerlo». C'è il nuovo pulsante «Togli il numero». |
 | Posti da internet | Nessuno: le storie mostrano solo ciò che salvano l'utente e i suoi amici. «Per te» mostra solo notizie, e al server arriva solo il nome del tema. |
 | Font e tracciamento | Nessun font o script di Google; tolti dalla CSP. Nessuna statistica, pubblicità o tracker. |
-| Cancellazione account | In app: Profilo › «Elimina il mio account» (richiesto da Apple, 5.1.1(v)). |
+| Cancellazione account | In app: Profilo › «Elimina il mio account» (richiesto da Apple, 5.1.1(v)). Cancella anche foto, vocali e file caricati, pure negli spazi già lasciati: verificato con una prova automatica. |
 | Esportazione dati | In app: Profilo › «Esporta i miei dati» (portabilità, art. 20). |
 | Contenuti degli utenti (Apple 1.2) | Filtro sui testi offensivi prima dell'invio (regole, senza AI; foto e vocali non sono filtrati, ma si possono segnalare); termini con tolleranza zero; segnala messaggio/persona; blocca; esame entro 24 ore; contatto pubblicato. |
 | Manifesto privacy iOS | Aggiunto `ios/App/App/PrivacyInfo.xcprivacy`, incluso nelle risorse del progetto: nessun tracciamento, 9 tipi di dati, motivo dell'uso di UserDefaults. |

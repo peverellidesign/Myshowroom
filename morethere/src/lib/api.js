@@ -23,7 +23,7 @@ const ERRORS = {
   invite_not_found: 'Invito non trovato.',
   thought_not_found: 'Pensiero non trovato.',
   not_authenticated: 'Accedi per continuare.',
-  geo_denied: 'Per usare la posizione, consentila a morethere nelle impostazioni del telefono o del browser.',
+  geo_denied: 'Per usare la posizione, consentila a morethere nelle Impostazioni del telefono.',
   objectionable: 'Queste parole non sono ammesse su morethere. Riscrivi il testo e riprova.',
   geo_unavailable: 'Non riesco a capire dove sei. Scrivilo tu.',
   photos_unavailable: 'Le foto non sono ancora attive su questo server.',
@@ -49,7 +49,7 @@ export function friendlyError(error) {
   if (/profiles_handle_format/.test(msg)) return 'Nome utente: 3–30 caratteri, lettere minuscole, numeri, punto o trattino basso.';
   if (msg === 'file_type') return 'Si possono allegare solo file PDF, DWG o PNG.';
   if (msg === 'file_too_big' || /exceeded the maximum allowed size|Payload too large/i.test(msg)) return 'Il file è troppo grande: al massimo 50 MB.';
-  if (/Failed to fetch|NetworkError/i.test(msg)) return 'Connessione assente. Riprova.';
+  if (/Failed to fetch|Load failed|NetworkError|network connection was lost|appears to be offline/i.test(msg)) return 'Connessione assente. Riprova.';
   return 'Qualcosa non ha funzionato. Riprova.';
 }
 
@@ -930,8 +930,17 @@ function remoteApi(user) {
     // ---- account ----------------------------------------------------------
     async exportMyData() { return must(await supabase.rpc('export_my_data')); },
     async deleteAccount() {
-      const { data: files } = await supabase.storage.from('media').list(me, { limit: 1000 });
-      if (files?.length) await supabase.storage.from('media').remove(files.map(f => `${me}/${f.name}`));
+      // Photos, voice notes and files first: once the account is gone nobody could remove them.
+      for (let last = null; ;) {
+        const mine = must(await supabase.rpc('my_uploads')) || [];
+        if (!mine.length) break;
+        if (mine[0].path === last) throw new Error('files_left'); // not removed: stop, and keep the account so they can retry
+        last = mine[0].path;
+        for (const bucket of new Set(mine.map(f => f.bucket))) {
+          const paths = mine.filter(f => f.bucket === bucket).map(f => f.path);
+          for (let k = 0; k < paths.length; k += 100) must(await supabase.storage.from(bucket).remove(paths.slice(k, k + 100)));
+        }
+      }
       must(await supabase.rpc('delete_my_account'));
       await supabase.auth.signOut({ scope: 'local' });
     },
