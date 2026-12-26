@@ -2343,14 +2343,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // The three parts of the Circle, shown in the Circle page itself and on their own pages.
   const friendsBody = () => <>
       <section className="frBox" aria-label="I tuoi amici">
-      {accepted.length > 0 && <div className="gsHead frHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['fr-list']} onClick={() => toggleFold('fr-list')}><span className="frStack" aria-hidden="true">{accepted.slice(0, 3).map(c => <span key={c.id} className="frStackFace">{face(c.other)}</span>)}{accepted.length > 3 && <span className="frStackFace more">+{accepted.length - 3}</span>}</span><span className="gsText"><strong>I tuoi amici</strong><small>{accepted.length === 1 ? 1 + " persona nel tuo Circle" : accepted.length + " persone nel tuo Circle"}</small></span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></div>}
-      <div className="frTools">
-        {accepted.length > 0 && !dashFold['fr-list'] && <div className="search friendSearch"><Search size={18} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
-        <div className="friendActs chips quick slimActs">
-          <button type="button" className="chip faChip faEye" aria-label="Cosa vedono di te" title="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={18} /></button>
-          <button type="button" className="chip newSpaceBtn faChip" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi</button>
-        </div>
+      <div className="gsHead frHead">
+        <button type="button" className="gsToggle" aria-expanded={!dashFold['fr-list']} onClick={() => toggleFold('fr-list')}>{accepted.length > 0 && <span className="frStack" aria-hidden="true">{accepted.slice(0, 3).map(c => <span key={c.id} className="frStackFace">{face(c.other)}</span>)}{accepted.length > 3 && <span className="frStackFace more">+{accepted.length - 3}</span>}</span>}<span className="gsText"><strong>I tuoi amici</strong><small>{accepted.length === 0 ? 'Il tuo Circle comincia da qui' : accepted.length === 1 ? '1 persona nel tuo Circle' : `${accepted.length} persone nel tuo Circle`}</small></span></button>
+        <button type="button" className="frIcon eye" aria-label="Cosa vedono di te" title="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={18} /></button>
+        <button type="button" className="frIcon add" aria-label="Aggiungi un amico" title="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={18} /></button>
       </div>
+      {accepted.length > 0 && !dashFold['fr-list'] && <div className="search friendSearch"><Search size={18} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
       {!dashFold['fr-list'] && <>
       {accepted.length || outgoing.length ? <div className="friendList">
           {accepted.filter(c => friendMatch(c.other)).map(c => {
