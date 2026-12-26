@@ -338,7 +338,7 @@ test('drag and drop: your own order, kept on every device', async () => {
     const before = await book.locator(':scope > .rediscover .rdTitle').textContent();
     // Freeze the turn a third of the way, for the picture.
     const freeze = await page.addStyleTag({ content: '.rdPage,.rdGloss,.rdCast,.rdBook>.rediscover{animation-play-state:paused!important;animation-delay:-.2s!important}' });
-    await book.getByRole('button', { name: /^Sfoglia: un/ }).click();
+    await book.getByRole('button', { name: /^Avanti: la prossima/ }).click();
     await page.locator('.rdBook.flipping .rdPage').waitFor();
     await book.screenshot({ path: SHOTS ? `${SHOTS}/05d-flip.png` : undefined });
     await freeze.evaluate(el => el.remove());
@@ -348,7 +348,7 @@ test('drag and drop: your own order, kept on every device', async () => {
     const sizes = new Set();
     for (let k = 0; k < 5; k++) {
       const b = await book.locator(':scope > .rediscover').boundingBox(); sizes.add(`${Math.round(b.width)}x${Math.round(b.height)}`);
-      await book.getByRole('button', { name: /^Sfoglia: un/ }).click();
+      await book.getByRole('button', { name: /^Avanti: la prossima/ }).click();
       await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
     }
     assert.equal(sizes.size, 1, `same size for every page: ${[...sizes].join(', ')}`);
@@ -1353,14 +1353,14 @@ test('share to morethere from another app, and from morethere to other apps', as
   });
   // From Instagram (Android share sheet → /share-target → ?share=1…)
   await alice.goto(`${APP}/?share=1&title=Instagram&text=${encodeURIComponent('Guarda che posto https://www.example.org/da-instagram')}`);
-  await toast(alice, 'Salvato nella tua raccolta');
+  await leaveInIdee(alice);
   await alice.getByRole('heading', { name: 'example.org' }).waitFor();
   assert.doesNotMatch(alice.url(), /share=/, 'the address is cleaned');
   await alice.getByRole('link', { name: /Apri la fonte/ }).waitFor();
   await close(alice);
   // From an iPhone Shortcut or any link (?add=…)
   await alice.goto(`${APP}/?add=${encodeURIComponent('Un appunto dalle Note')}`);
-  await toast(alice, 'Salvato nella tua raccolta');
+  await leaveInIdee(alice);
   await alice.getByRole('heading', { name: 'Un appunto dalle Note' }).waitFor();
   await close(alice);
   // Out to other apps, straight to the share sheet.
@@ -1717,7 +1717,7 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   await card.getByText('Fede, sei a Como: un posto tipico, lontano dai giri turistici').waitFor();
   // Saved: it joins your discoveries and leaves the carousel.
   await card.getByRole('button', { name: 'Salva' }).click();
-  await toast(page, 'Salvata in «Idee»');
+  await leaveInIdee(page);
   await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor();
   assert.equal(await card.getByText('Rolex, la notizia di ieri').count(), 0, 'only today\'s news');
   await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();

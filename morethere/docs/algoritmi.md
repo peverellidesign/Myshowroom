@@ -215,6 +215,8 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
 
 ---
 
+**Città per «A cena a…».** Quella di «Sono qui» o «Sto andando». Se manca e hai già permesso la posizione al telefono (non la chiediamo qui), la città in cui si trova il telefono, una volta al giorno. Esce solo il nome della città; gli amici non vedono niente.
+
 ## 5. Posti consigliati nelle storie della mappa — `src/lib/places.js` + `cityCandidates` in `preview.mjs`
 
 **Scopo:** tocchi un amico sulla mappa e vedi posti nella sua città, scelti in base ai gusti tuoi (o suoi).
@@ -240,7 +242,7 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
 
 ---
 
-**Foto dei posti.** Solo da Wikimedia Commons (licenze libere): il tag `image`/`wikimedia_commons` del posto su OpenStreetMap, oppure la foto (P18) della sua voce Wikidata, chiesta per tutta la città con una sola richiesta. La foto passa dal nostro server, che la tiene un giorno; la fonte è indicata nella pagina Termini, non sulla foto. Niente foto prese da altri siti: se un posto non ne ha, resta il fondo colorato.
+**Foto dei posti.** Solo da Wikimedia Commons (licenze libere): il tag `image`/`wikimedia_commons` del posto su OpenStreetMap, oppure la foto (P18) della sua voce Wikidata, chiesta per tutta la città con una sola richiesta. La foto passa dal nostro server, che la tiene un giorno; la fonte è indicata nella pagina Termini, non sulla foto. Se il posto non ha una foto sua, cerchiamo su Commons le foto scattate lì (`/api/placephoto`): vince quella col nome del posto nel titolo, entro 80 m; altrimenti la più vicina, solo entro 25 m. Una richiesta per posto, soltanto per la storia aperta e quella dopo, in cache 7 giorni. Se Commons non ha nulla, cerchiamo su Openverse (foto Creative Commons da Flickr e altri archivi aperti, solo licenze che permettono ogni uso) con «nome del posto + città»: vale solo una foto il cui titolo contiene il nome del posto. Niente foto protette da copyright (Google, siti dei locali): se non c'è nulla di libero, resta il fondo colorato.
 
 ## 6. Idee regalo — `src/lib/gifts.js`
 
@@ -302,6 +304,7 @@ Non facciamo scraping né scansioni automatiche. Ogni richiesta esterna parte da
 | OpenStreetMap: Nominatim | Nome di una città o posizione approssimata (~1 km) | Al massimo 1 richiesta al secondo, cache; niente ricerca mentre si scrive |
 | OpenStreetMap: Overpass | Posti di una città, per le storie | Una richiesta per città, cache 24 h |
 | Photon (komoot) | Ricerca con @ in chat | Pensato per la ricerca mentre si scrive: almeno 3 lettere, pausa di 650 ms, cache |
+| Openverse | Foto libere di un posto senza foto su Commons | API pubblica, solo licenze commerciali libere; cache 7 giorni |
 | Wikipedia, Wikidata, Wikimedia Commons | Contesto di un tema; foto dei posti | API ufficiali, cache 24 h |
 
 Tutte le richieste dicono chi siamo: `morethere/1.0 (+…/support.html)`. Per le anteprime: `Mozilla/5.0 (compatible; morethere-preview/1.0; +…/support.html)`. È la forma standard dei bot dichiarati, non un browser finto. Indirizzi privati, porte strane e credenziali negli URL sono bloccati.

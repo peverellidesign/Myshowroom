@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
-import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handleForYou, handleUpdates } from './preview.mjs';
+import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates } from './preview.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
@@ -76,6 +76,7 @@ createServer(async (req, res) => {
     if (path === '/api/place' && req.method === 'GET') return await handlePlace(req, res);
     if (path === '/api/places' && req.method === 'GET') return await handlePlaces(req, res);
     if (path === '/api/suggest' && req.method === 'GET') return await handleSuggest(req, res);
+    if (path === '/api/placephoto' && req.method === 'GET') return await handlePlacePhoto(req, res);
     if (path === '/api/foryou' && req.method === 'GET') return await handleForYou(req, res);
     if (path === '/api/updates' && req.method === 'GET') return await handleUpdates(req, res);
     if (path === '/api/context' && req.method === 'GET') return await handleContext(req, res);

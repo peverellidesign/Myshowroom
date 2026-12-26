@@ -644,6 +644,13 @@ export function createRemoteApi(user) {
       })().finally(() => poolInflight.delete(key));
       poolInflight.set(key, run); return run;
     },
+    // A free photo (Wikimedia Commons) taken where a suggested place is.
+    async placePhoto(name, lat, lon, city = '') {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/api/placephoto?name=${encodeURIComponent(name)}&lat=${lat}&lon=${lon}&city=${encodeURIComponent(city)}`, { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) return null;
+      return (await res.json()).photo || null;
+    },
     // @ in chat: real places for what you typed.
     async searchPlaces(q) {
       const { data } = await supabase.auth.getSession();

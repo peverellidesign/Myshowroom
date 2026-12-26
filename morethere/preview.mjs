@@ -571,6 +571,63 @@ async function wikidataPhotos(ids) {
   for (const [id, e] of Object.entries(ents)) { const f = e?.claims?.P18?.[0]?.mainsnak?.datavalue?.value; if (f) out[id] = commonsPhoto(f); }
   return out;
 }
+// A place without its own picture: free photos on Wikimedia Commons taken right there. One whose file
+// name carries the place's name (within 80 m) wins; otherwise the closest one, only if within 25 m.
+const placePhotoCache = new Map();
+const foldName = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const nameWords = name => foldName(name).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^(restaurante|ristorante|restaurant|cafe|caffe|bar|taberna|tasca|trattoria|osteria|pizzeria)$/.test(w));
+// Openverse: Creative Commons pictures from Flickr and many open archives, only licences that allow any use.
+// A result counts only if its title carries the place's name.
+export function chooseOpenverse(name, results) {
+  const words = nameWords(name); if (!words.length) return '';
+  const hit = (results || []).find(r => r.thumbnail && /^https:\/\//.test(r.thumbnail) && words.some(w => foldName(r.title).includes(w)));
+  return hit ? hit.thumbnail : '';
+}
+async function openversePhoto(name, city) {
+  const q = `${name} ${city}`.trim();
+  const res = await fetch(`${process.env.OPENVERSE_URL || 'https://api.openverse.org/v1/images/'}?license_type=commercial&page_size=10&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return '';
+  return chooseOpenverse(name, (await res.json())?.results);
+}
+export function choosePlacePhoto(name, hits) {
+  const words = foldName(name).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^(restaurante|ristorante|restaurant|cafe|caffe|bar|taberna|tasca|trattoria|osteria|pizzeria)$/.test(w));
+  const files = (hits || []).filter(h => /\.(jpe?g|png|webp)$/i.test(h.title || '')).sort((a, b) => a.dist - b.dist);
+  const named = files.find(h => h.dist <= 80 && words.some(w => foldName(h.title).includes(w)));
+  const near = files.find(h => h.dist <= 25);
+  const pick = named || near;
+  return pick ? commonsPhoto(pick.title) : '';
+}
+export async function placePhoto(name, lat, lon, city = '') {
+  const key = `${foldName(name)}@${lat.toFixed(4)},${lon.toFixed(4)}`;
+  const hit = placePhotoCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&list=geosearch&gsnamespace=6&gsradius=80&gslimit=30&format=json&gscoord=${lat.toFixed(5)}|${lon.toFixed(5)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  const geo = res.ok ? await res.json().catch(() => null) : null;
+  let url = choosePlacePhoto(name, geo?.query?.geosearch);
+  if (!url) url = await openversePhoto(name, city).catch(() => '');
+  if (placePhotoCache.size > 5000) placePhotoCache.clear();
+  // Found, or a clean «nothing here»: a week. A busy or failing service: try again in an hour.
+  placePhotoCache.set(key, { url, exp: Date.now() + (url || res.ok ? 7 * 86_400_000 : 3600_000) });
+  return url;
+}
+const photoHits = new Map();
+export async function handlePlacePhoto(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now();
+    const list = (photoHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); photoHits.set(userId, list);
+    if (list.length > 60) return json(res, 429, { error: 'rate_limited' });
+    const q = new URL(req.url, 'http://x').searchParams;
+    const name = (q.get('name') || '').slice(0, 80); const lat = Number(q.get('lat')); const lon = Number(q.get('lon'));
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json(res, 400, { error: 'bad_query' });
+    const city = (q.get('city') || '').slice(0, 60);
+    const url = await placePhoto(name, lat, lon, city);
+    return json(res, 200, { photo: url || null });
+  } catch {
+    return json(res, 502, { error: 'unavailable' });
+  }
+}
 const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
 export const POOL_PER_KIND = 6; // best by public data
 export const POOL_PER_CUE = 2; // plus the best few for each narrower taste, so rare tastes are covered

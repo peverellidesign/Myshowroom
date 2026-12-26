@@ -58,3 +58,21 @@ test('M06 i miei gusti e quelli di un amico: si cambia sul telefono, esce solo l
   assert.deepEqual([...u.searchParams.keys()], ['city']);
   assert.ok(!/sushi|pizza|giulia|omakase|restaurant/i.test(calls[0].url + calls[0].body));
 });
+
+// Photos for places: only free pictures from Wikimedia Commons, of that place.
+test('P-photo: Commons only, the place by name first, otherwise only right there', async () => {
+  const { photoOfTags, choosePlacePhoto, photonPlaces } = await import('../../preview.mjs');
+  assert.match(photoOfTags({ wikimedia_commons: 'File:A Brasileira.jpg' }), /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\/A_Brasileira\.jpg/);
+  assert.equal(photoOfTags({ image: 'https://example.com/foto.jpg' }), '', 'never a picture from another site');
+  const hits = [{ title: 'File:Rua Augusta 2019.jpg', dist: 12 }, { title: 'File:Taberna da Rua das Flores interior.jpg', dist: 40 }, { title: 'File:Map.svg', dist: 3 }];
+  assert.match(choosePlacePhoto('Taberna da Rua das Flores', hits), /Taberna_da_Rua_das_Flores/, 'the one named after the place');
+  assert.match(choosePlacePhoto('Cervejaria X', hits), /Rua_Augusta/, 'else the closest, within 25 m');
+  assert.equal(choosePlacePhoto('Cervejaria X', [{ title: 'File:Far.jpg', dist: 60 }]), '', 'nothing far away and unnamed');
+  assert.deepEqual(photonPlaces({ features: [{ properties: { name: 'Firuz', street: 'Via Torino', housenumber: '5', city: 'Milano', osm_key: 'amenity', osm_value: 'restaurant' } }] }), [{ name: 'Firuz', address: 'Via Torino 5, Milano', kind: 'Ristorante' }]);
+});
+test('P-photo: Openverse only when the title names the place', async () => {
+  const { chooseOpenverse } = await import('../../preview.mjs');
+  const res = [{ title: 'Lisbon street at night', thumbnail: 'https://api.openverse.org/v1/images/1/thumb/' }, { title: 'Cervejaria Ramiro, Lisboa', thumbnail: 'https://api.openverse.org/v1/images/2/thumb/' }];
+  assert.equal(chooseOpenverse('Cervejaria Ramiro', res), 'https://api.openverse.org/v1/images/2/thumb/');
+  assert.equal(chooseOpenverse('Taberna Sal Grosso', res), '', 'never a random picture of the city');
+});

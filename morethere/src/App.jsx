@@ -947,7 +947,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         await refreshArchive();
         setSelected(sel => (sel?.id === item.id ? sel : item));
         setScreen('detail');
-      }, 'Salvato nella tua raccolta');
+        if (!focusRow) setGather({ ids: [saved.id], name: groupOf(draft)?.name || '', fresh: draft.title });
+      }, focusRow ? `Salvato in «${focusRow.name}»` : undefined);
     })();
   }, [loaded, pendingShare]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2005,7 +2006,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
-  const fyWhere = whereOf(api.me);
+  // Without «Sono qui», the city the phone is in, only if you already allowed the position (never asked here),
+  // once a day; only the city name leaves the phone, nothing is shared with friends.
+  const [fyHere, setFyHere] = useState(() => { try { const v = JSON.parse(localStorage.getItem('mt.fyhere') || 'null'); return v?.day === localDay(Date.now()) ? v.place : ''; } catch { return ''; } });
+  const fyWhereSet = !!whereOf(api.me);
+  useEffect(() => {
+    if (fyWhereSet || fyHere || !social || !navigator.permissions?.query) return;
+    let alive = true;
+    navigator.permissions.query({ name: 'geolocation' }).then(st => st.state === 'granted' && api.whereAmI()).then(w => {
+      const place = String(w?.place || '').trim(); if (!alive || !place) return;
+      setFyHere(place); try { localStorage.setItem('mt.fyhere', JSON.stringify({ day: localDay(Date.now()), place })); } catch { /* private mode */ }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [fyWhereSet, fyHere, social, fyDay, api]);
+  const fyWhere = whereOf(api.me) || (fyHere ? { place: fyHere, mode: 'here' } : null);
   const fyCity = fyWhere ? String(fyWhere.place || '').split(',')[0].trim() : '';
   const fyKey = [fyTopics.map(t => t.topic).join('|'), fyCity].join('@');
   const fyCacheKey = `${fyDay}#${fyKey}`;
@@ -2095,7 +2109,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city) : Promise.resolve([])).catch(() => []).then(pool => pickPlaces(pool, taste)).then(found => setStory(st => {
       if (!st || st.city !== city || st.me !== !who) return st;
       const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
-      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, photo: pl.photo || '', url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
+      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, photo: pl.photo || '', lat: pl.lat, lon: pl.lon, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
       const rest = st.list.filter(i => !i.wait);
       const next = rest.concat(picks.length ? picks : rest.length ? [] : [{ id: 'sg-none', none: true }]);
       return next.length ? { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() } : null;
@@ -2119,16 +2133,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // left for the one before, hold to pause, swipe down to close.
   // Photos of suggested places (Wikimedia Commons, via our server), the one on screen and the next.
   const [storyPics, setStoryPics] = useState({});
+  const picKey = x => x.photo || `${x.title}@${x.lat},${x.lon}`;
   useEffect(() => {
     if (!story) return;
-    [story.list[story.i], story.list[story.i + 1]].filter(x => x?.photo && !(x.photo in storyPics)).forEach(x => {
-      setStoryPics(m => ({ ...m, [x.photo]: '' }));
-      api.previewImage(x.photo).then(b => b && setStoryPics(m => ({ ...m, [x.photo]: URL.createObjectURL(b) }))).catch(() => {});
+    [story.list[story.i], story.list[story.i + 1]].filter(x => x?.suggest && (x.photo || Number.isFinite(x.lat)) && !(picKey(x) in storyPics)).forEach(x => {
+      const k = picKey(x); setStoryPics(m => ({ ...m, [k]: '' }));
+      (x.photo ? Promise.resolve(x.photo) : api.placePhoto(x.title, x.lat, x.lon, String(story.city || '').split(',')[0])).then(u => u && api.previewImage(u))
+        .then(b => b && setStoryPics(m => ({ ...m, [k]: URL.createObjectURL(b) }))).catch(() => {});
     });
   }, [story, storyPics, api]);
   const storyGo = d => setStory(st => { if (!st) return st; const i = st.i + d; if (i < 0) return { ...st, i: 0, t: Date.now() }; if (i >= st.list.length) return null; return { ...st, i, t: Date.now() }; });
   const storyView = () => {
-    const it = story.list[story.i]; const img = photoUrls[it.image_path] || storyPics[it.photo];
+    const it = story.list[story.i]; const img = photoUrls[it.image_path] || (it.suggest ? storyPics[picKey(it)] : '');
     return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} a ${story.city}`}
       onKeyDown={e => { if (e.key === 'Escape') setStory(null); if (e.key === 'ArrowRight') storyGo(1); if (e.key === 'ArrowLeft') storyGo(-1); }}
       onPointerDown={e => { storySwipe.current = e.clientY; setStory(st => st && { ...st, paused: true }); }}
@@ -2492,7 +2508,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const cur = fyCard || rediscover;
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next memory.
         const turn = dir => { if (rdFlip) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } if (fyCard) setFyN(n => n + dir); else setRediscoverN(n => n + dir); };
-        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.kind === 'place' ? [`• ${c.text}`, `• Città: ${c.city}`].join('\n') : c.text ? `• ${c.text}` : '', category: c.kind === 'place' ? 'Luoghi' : 'Pagine', ...dest() }), `Salvata in «${focusRow?.name || 'Idee'}»`); if (r) refreshArchive(); };
+        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.kind === 'place' ? [`• ${c.text}`, `• Città: ${c.city}`].join('\n') : c.text ? `• ${c.text}` : '', category: c.kind === 'place' ? 'Luoghi' : 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
         const skipFy = c => { const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
         const fyFace = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
           <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b>{r.kind === 'place' ? <UtensilsCrossed size={34} strokeWidth={1.6} /> : r.kind === 'news' ? <Newspaper size={34} strokeWidth={1.6} /> : (r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</a>
@@ -2504,7 +2520,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <div className="rdActs">
               <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>
               <button type="button" className="textlink fySkip" onClick={() => { skipFy(r); }}>Non mi interessa</button>
-              <button type="button" className="rdNext" aria-label="Sfoglia: un altro suggerimento" onClick={() => turn(1)}><RefreshCw size={16} /></button>
+              <button type="button" className="rdNext" aria-label="Avanti: il prossimo suggerimento" onClick={() => turn(1)}><ChevronRight size={18} /></button>
             </div>
           </div>
         </section>; };
@@ -2517,7 +2533,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <small className="rdMeta">{r.memory_date ? `Un ricordo del ${fmtMemory(r.memory_date, true)}` : `Salvata ${agoLong(r.created)}`}{r.collection ? `, in ${r.collection}` : host ? `, da ${host}` : ''}</small>
             <div className="rdActs">
               <button type="button" className="pill small dark" onClick={() => share(r)}><Send size={14} /> Mandala a qualcuno</button>
-              <button type="button" className="rdNext" aria-label="Sfoglia: un'altra scoperta" onClick={() => turn(1)}><RefreshCw size={16} /></button>
+              <button type="button" className="rdNext" aria-label="Avanti: la prossima scoperta" onClick={() => turn(1)}><ChevronRight size={18} /></button>
             </div>
           </div>
         </section>; };
