@@ -1696,23 +1696,22 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   await page.route('**/api/foryou**', r => { const q = new URL(r.request().url()).searchParams; asked = q.get('t'); askedCity = q.get('city'); r.fulfill({ json: { cards: [
     { kind: 'place', title: 'Osteria del Gallo', url: 'https://osteriadelgallo.example', text: 'Osteria · cucina del territorio · Via Vitani 16', city: 'Como', source: 'OpenStreetMap' },
     { kind: 'news', topic: 'Rolex', title: 'Rolex, i nuovi modelli a Ginevra', url: 'https://news.example.com/rolex', source: 'Il Sole 24 ORE', at: Date.now() - 60000 },
+    { kind: 'news', topic: 'Rolex', title: 'Rolex, il nuovo Daytona', url: 'https://news.example.com/rolex2', source: 'Corriere', at: Date.now() - 120000 },
     { kind: 'news', topic: 'Rolex', title: 'Rolex, la notizia di ieri', url: 'https://news.example.com/ieri', source: 'Il Sole 24 ORE', at: Date.now() - 2 * 86400000 },
   ] } }); });
   await page.goto(APP);
   await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345');
   await page.locator('form.authForm button[type=submit]').click();
   const card = page.getByRole('region', { name: 'Per te' });
-  await card.getByText('Osteria del Gallo').waitFor({ timeout: 15000 });
-  assert.equal(asked, 'Rolex', 'only the subject you save most is sent');
-  assert.equal(askedCity, 'Como', 'and the city where you are');
-  await card.getByText('A cena a Como').waitFor();
-  await card.getByText('Fede, sei a Como: un posto tipico, lontano dai giri turistici').waitFor();
-  // Saved: it joins your discoveries and leaves the carousel.
+  // Only today's news that follows what you save: no places from the internet, no city sent.
+  await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor({ timeout: 15000 });
+  assert.match(asked, /Rolex/, 'the subject you follow is sent: ' + asked);
+  assert.ok(!askedCity, 'no city is sent');
+  assert.equal(await card.getByText('Osteria del Gallo').count(), 0, 'no places from the internet');
+  assert.equal(await card.getByText('Rolex, la notizia di ieri').count(), 0, 'only today\'s news');
+  // Saved: it asks where it goes, joins your discoveries and leaves the carousel.
   await card.getByRole('button', { name: 'Salva' }).click();
   await leaveInIdee(page);
-  await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor();
-  assert.equal(await card.getByText('Rolex, la notizia di ieri').count(), 0, 'only today\'s news');
-  await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();
   // Not for me: gone, and the memories come back.
   await card.getByRole('button', { name: 'Non mi interessa' }).click();
   await page.getByRole('region', { name: 'Te lo ricordi?' }).waitFor();

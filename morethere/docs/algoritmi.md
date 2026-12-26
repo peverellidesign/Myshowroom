@@ -217,6 +217,8 @@ Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa a
 
 **Città per «A cena a…».** Quella di «Sono qui» o «Sto andando». Se manca e hai già permesso la posizione al telefono (non la chiediamo qui), la città in cui si trova il telefono, una volta al giorno. Esce solo il nome della città; gli amici non vedono niente.
 
+**Aggiornamento (dicembre).** «Per te» mostra solo notizie, niente posti cercati online. Prima vengono i seguiti delle storie: per ogni articolo salvato negli ultimi 30 giorni si ricava la storia precisa (es. «Ciro Grillo»), fino a 4, dalla più recente. Poi vengono i temi salvati più spesso. Sulla scheda compare «Seguito di «titolo»». Le storie della mappa mostrano solo i posti salvati da te o dai tuoi amici. Se nessuno ha salvato niente in quella città, compare «Ancora nessun posto»: niente posti da internet.
+
 ## 5. Posti consigliati nelle storie della mappa — `src/lib/places.js` + `cityCandidates` in `preview.mjs`
 
 **Scopo:** tocchi un amico sulla mappa e vedi posti nella sua città, scelti in base ai gusti tuoi (o suoi).

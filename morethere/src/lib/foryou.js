@@ -142,13 +142,13 @@ export function composeCards(places, lists, max = 14) {
  * «News on your discoveries»: the stories of the newspaper articles you saved in the last 14 days (newest
  * first, see storyOf), as extra subjects for «Per te». Only the story's public name leaves the phone.
  */
-export function storyTopics(items, { now = Date.now(), max = 2, exclude = [] } = {}) {
+export function storyTopics(items, { now = Date.now(), max = 4, exclude = [], days = 30 } = {}) {
   const out = []; const seen = new Set(exclude.map(t => key(String(t || '')).trim()).filter(Boolean));
-  const recent = (items || []).filter(i => i?.url && Number.isFinite(i.created) && now - i.created <= 14 * 864e5).sort((a, b) => b.created - a.created);
+  const recent = (items || []).filter(i => i?.url && Number.isFinite(i.created) && now - i.created <= days * 864e5).sort((a, b) => b.created - a.created);
   for (const i of recent) {
     const t = storyOf(i).topic; const k = key(String(t || '')).trim();
     if (!t || seen.has(k) || [...seen].some(o => wordIn(o, k) || wordIn(k, o))) continue;
-    seen.add(k); out.push({ topic: t, story: true });
+    seen.add(k); out.push({ topic: t, story: true, from: i.title || '' });
     if (out.length >= max) break;
   }
   return out;

@@ -2001,38 +2001,26 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fyPool = useMemo(() => [...items, ...fyShared,
     ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
   // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
-  const fyTopics = useMemo(() => { const main = topicsOf(fyPool, { exclude: fyFriendNames.split('|') }); return [...main, ...storyTopics(fyPool, { exclude: [...fyFriendNames.split('|'), ...main.map(t => t.topic)] })].slice(0, 6); }, [fyPool, fyFriendNames]);
+  // First the follow-ups of the articles you saved lately (the precise story, newest first), then your usual subjects.
+  const fyTopics = useMemo(() => { const names = fyFriendNames.split('|'); const stories = storyTopics(fyPool, { exclude: names }); const main = topicsOf(fyPool, { exclude: [...names, ...stories.map(t => t.topic)] }); return [...stories, ...main].slice(0, 6); }, [fyPool, fyFriendNames]);
   const [fyTick, setFyTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
-  // Without «Sono qui», the city the phone is in, only if you already allowed the position (never asked here),
-  // once a day; only the city name leaves the phone, nothing is shared with friends.
-  const [fyHere, setFyHere] = useState(() => { try { const v = JSON.parse(localStorage.getItem('mt.fyhere') || 'null'); return v?.day === localDay(Date.now()) ? v.place : ''; } catch { return ''; } });
-  const fyWhereSet = !!whereOf(api.me);
-  useEffect(() => {
-    if (fyWhereSet || fyHere || !social || !navigator.permissions?.query) return;
-    let alive = true;
-    navigator.permissions.query({ name: 'geolocation' }).then(st => st.state === 'granted' && api.whereAmI()).then(w => {
-      const place = String(w?.place || '').trim(); if (!alive || !place) return;
-      setFyHere(place); try { localStorage.setItem('mt.fyhere', JSON.stringify({ day: localDay(Date.now()), place })); } catch { /* private mode */ }
-    }).catch(() => {});
-    return () => { alive = false; };
-  }, [fyWhereSet, fyHere, social, fyDay, api]);
-  const fyWhere = whereOf(api.me) || (fyHere ? { place: fyHere, mode: 'here' } : null);
-  const fyCity = fyWhere ? String(fyWhere.place || '').split(',')[0].trim() : '';
-  const fyKey = [fyTopics.map(t => t.topic).join('|'), fyCity].join('@');
+  // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
+  const fyWhere = whereOf(api.me);
+  const fyKey = fyTopics.map(t => t.topic).join('|');
   const fyCacheKey = `${fyDay}#${fyKey}`;
   useEffect(() => {
     if (fyKey === '@' || !api.forYou) return undefined;
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
     try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), '').then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
-  const fyList = visibleCards(forYou, { gone: fyGone, saved: [...savedUrls] });
+  const fyList = visibleCards(forYou.filter(c => c.kind !== 'place'), { gone: fyGone, saved: [...savedUrls] });
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
   const fyCount = c => fyTopics.find(t => t.topic === c.topic)?.n || 0;
   const rediscover = (() => {
@@ -2106,14 +2094,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const openStory = x => {
     const { list, share } = storyFor(x.id, x.place);
     const city = x.place;
-    const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city) : Promise.resolve([])).catch(() => []).then(pool => pickPlaces(pool, taste)).then(found => setStory(st => {
-      if (!st || st.city !== city || st.me !== !who) return st;
-      const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
-      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, photo: pl.photo || '', lat: pl.lat, lon: pl.lon, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
-      const rest = st.list.filter(i => !i.wait);
-      const next = rest.concat(picks.length ? picks : rest.length ? [] : [{ id: 'sg-none', none: true }]);
-      return next.length ? { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() } : null;
-    }));
     // Places people you know saved there (only what they share with you), with their face on it: first the
     // person's own, then your friends'. Places from the internet only when nobody you know saved anything there.
     const seen = new Set(list.map(i => fold(i.title)));
@@ -2123,14 +2103,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       // A friend: what they saved there, then what you saved there, then what your other friends saved.
       const fromMe = placesIn(items, city).filter(fresh).map(i => ({ ...i, id: `me-${i.id}`, by: profile ? { ...profile, id: api.me } : null, byMe: true }));
       const known = [...list, ...fromMe, ...fromFriends];
-      setStory({ p: x.p, me: false, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-wait', wait: true }], share, i: 0 });
-      if (!known.length) fetchFor(tasteOf(mapWorlds[x.id]?.items), x.first);
+      setStory({ p: x.p, me: false, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-none', none: true }], share, i: 0 });
       return;
     }
     // Yours: what you saved there, then what your friends saved there.
     const known = [...list, ...fromFriends];
-    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-wait', wait: true }], share: null, i: 0 });
-    if (!known.length) fetchFor(tasteOf(items), null);
+    setStory({ p: x.p, me: true, first: x.first, face: x.face, city, list: known.length ? known : [{ id: 'sg-none', none: true }], share: null, i: 0 });
   };
   // Their places in that city, one after the other, like a story: tap right for the next,
   // left for the one before, hold to pause, swipe down to close.
@@ -2161,7 +2139,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       <div key={it.id} className={'stSlide' + (img ? ' photo' : ' ideaArt' + tintOf(it.title || story.city)) + (it.suggest || it.wait || it.none ? ' forYou' : '')}>
         {img && <img src={img} alt="" />}
         {it.wait ? <div className="stText"><span className="stSpin" aria-hidden="true" /><h2>Cerco posti per te a {story.city}</h2><p>Come quelli che salvi tu.</p></div>
-          : it.none ? <div className="stText"><h2>Per ora niente da proporti a {story.city}</h2><p>Salva qualche posto che ami: impariamo i tuoi gusti da lì.</p></div>
+          : it.none ? <div className="stText"><h2>Ancora nessun posto a {String(story.city).split(',')[0]}</h2><p>Quando tu o i tuoi amici salvate un posto qui, lo trovate in questa storia.</p></div>
           : it.suggest ? <div className="stText"><em>{story.me ? 'Scelto per te' : `Per ${story.first}`} · {it.label}</em><h2>{it.title}</h2><p>{it.why}</p>{it.address && <small>{it.address}</small>}</div>
           : <div className="stText">
           {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>{it.byMe ? 'Salvato da te' : `Salvato da ${firstName(it.by)}`}</em> : it.collection && <em>{it.collection}</em>}
@@ -2522,7 +2500,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
             <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> {r.kind === 'place' ? `A cena a ${r.city}` : `Oggi · ${r.topic}`}</em>
             <a className="rdTitle" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={ghost ? -1 : undefined}>{r.title}</a>
             {r.text && <p className="fyText">{r.text}</p>}
-            <small className="rdMeta">{r.kind === 'place' ? `${profile?.first_name ? `${profile.first_name}, ` : ''}${fyWhere?.mode === 'going' ? `vai a ${r.city}` : `sei a ${r.city}`}: un posto tipico, lontano dai giri turistici` : <>{n > 1 ? `Hai salvato ${n} scoperte su ${r.topic}` : `Legato a ${r.topic}`} · {r.kind === 'news' ? `${r.source}${r.at ? `, ${agoLong(r.at)}` : ''}` : r.source}</>}</small>
+            <small className="rdMeta">{r.kind === 'place' ? `${profile?.first_name ? `${profile.first_name}, ` : ''}${fyWhere?.mode === 'going' ? `vai a ${r.city}` : `sei a ${r.city}`}: un posto tipico, lontano dai giri turistici` : <>{(() => { const st = fyTopics.find(t => t.story && t.topic === r.topic); return st?.from ? `Seguito di «${st.from.length > 48 ? st.from.slice(0, 46) + '…' : st.from}»` : n > 1 ? `Hai salvato ${n} scoperte su ${r.topic}` : `Legato a ${r.topic}`; })()} · {r.kind === 'news' ? `${r.source}${r.at ? `, ${agoLong(r.at)}` : ''}` : r.source}</>}</small>
             <div className="rdActs">
               <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>
               <button type="button" className="textlink fySkip" onClick={() => { skipFy(r); }}>Non mi interessa</button>
