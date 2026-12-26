@@ -5358,3 +5358,12 @@ html body .detailPage .updRow .relatedThumb{color:var(--accent,#2b4c9b);backgrou
 @keyframes dbGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){.dbVBar{animation:none}}
 html body .app .friendActs.slimActs .faChip.faEye{width:38px!important;padding:0!important;justify-content:center;color:#2b4c9b!important}
+/* Profile numbers: three small tiles in a soft blue tray, each one a door to its section. */
+.profilePage .igTop .idStats{gap:6px!important;padding:6px!important;border-radius:20px!important;background:linear-gradient(160deg,#f4f7fd,#e9eef9)!important;box-shadow:inset 0 0 0 1px #dfe5f3!important;align-self:center}
+.profilePage .igTop .idStats button{position:relative;padding:10px 2px 9px!important;border-radius:14px!important;background:#fff!important;box-shadow:0 1px 2px rgba(20,40,90,.08),0 6px 14px -10px rgba(20,40,90,.35);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.profilePage .igTop .idStats button::before{display:none!important}
+.profilePage .igTop .idStats button::after{content:"";position:absolute;left:50%;bottom:5px;width:14px;height:3px;border-radius:2px;background:#2b4c9b;opacity:.25;transform:translateX(-50%);transition:opacity .2s,width .2s}
+.profilePage .igTop .idStats button:active{transform:scale(.95);background:#fff!important}
+@media (hover:hover){.profilePage .igTop .idStats button:hover::after{opacity:.8;width:22px}}
+.profilePage .igTop .idStats b{font-size:21px!important;color:#1e3772!important;line-height:1.1}
+.profilePage .igTop .idStats small{font-size:12px!important;color:#6e6e73!important;margin-bottom:5px}
