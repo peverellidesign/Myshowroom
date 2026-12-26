@@ -20,10 +20,26 @@ test('F02 «New York» e «New Balance» restano distinti; Rolex e Rolex Daytona
   const rx = names(w).filter(t => /rolex/i.test(t));
   assert.equal(rx.length, 1, JSON.stringify(rx));
 });
-test('F03 notizia di 29 ore riaperta dalla cache 2 ore dopo → esclusa a 31 ore', () => {
-  const card = { kind: 'news', title: 'x', url: 'https://n.it/a', at: NOW - 29 * 3600e3 };
-  assert.equal(visibleCards([card], { now: NOW }).length, 1);
-  assert.equal(visibleCards([card], { now: NOW + 2 * 3600e3 }).length, 0);
+test('F03 solo notizie di oggi: quella di ieri sera non c\'è, quella di stamattina sparisce a mezzanotte', () => {
+  const morning = new Date(NOW); morning.setHours(8, 0, 0, 0);
+  const lastNight = new Date(morning); lastNight.setDate(lastNight.getDate() - 1); lastNight.setHours(23, 30, 0, 0);
+  const today = { kind: 'news', title: 'x', url: 'https://n.it/a', at: morning.getTime() };
+  const yesterday = { kind: 'news', title: 'y', url: 'https://n.it/b', at: lastNight.getTime() };
+  assert.deepEqual(visibleCards([today, yesterday], { now: NOW }).map(c => c.url), ['https://n.it/a']);
+  const tomorrow = new Date(morning); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(0, 5, 0, 0);
+  assert.equal(visibleCards([today], { now: tomorrow.getTime() }).length, 0, 'a new day starts from nothing');
+});
+test('F09 le più recenti per prime, i posti restano al loro posto; storie dagli articoli salvati di recente', async () => {
+  const { storyTopics } = await import('../../src/lib/foryou.js');
+  const place = { kind: 'place', title: 'Osteria', url: 'https://maps.example/o' };
+  const n = (u, h) => ({ kind: 'news', url: 'https://n.it/' + u, at: NOW - h * 3600e3 });
+  assert.deepEqual(visibleCards([place, n('old', 3), n('new', 1), n('mid', 2)], { now: NOW }).map(c => c.url.split('/').pop()), ['o', 'new', 'mid', 'old']);
+  assert.deepEqual(composeCards([place], [[n('a1', 5), n('a2', 1)], [n('b1', 2)]]).map(c => c.url.split('/').pop()), ['o', 'a2', 'b1', 'a1']);
+  const saved = [{ title: 'Ciro Grillo, la Cassazione conferma la condanna per violenza sessuale', url: 'https://www.corriere.it/cronache/26_dicembre_20/ciro-grillo-cassazione-conferma-condanna.html', created: NOW - 2 * 864e5 },
+    { title: 'Ricetta del tiramisù', url: 'https://www.instagram.com/p/abc', created: NOW - 864e5 }];
+  const st = storyTopics(saved, { now: NOW });
+  assert.deepEqual(st.map(t => t.topic), ['Ciro Grillo']);
+  assert.deepEqual(storyTopics(saved, { now: NOW + 20 * 864e5 }), [], 'older than two weeks: no longer news');
 });
 test('F04 scartata, poi riaperta offline → non torna', () => {
   const cards = [{ kind: 'place', title: 'Osteria', url: 'https://maps.example/osteria?utm_medium=x' }];

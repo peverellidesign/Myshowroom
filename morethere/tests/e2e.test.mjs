@@ -1285,7 +1285,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await bob.goto(APP);
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');
-  await bob.getByRole('button', { name: /I gusti di Alice/ }).click();
+  await bob.getByRole('button', { name: /Gli interessi di Alice/ }).click();
   await bob.getByRole('heading', { name: 'Idee regalo per Alice' }).waitFor();
   await shot(bob, '11z-insight-alice');
   await bob.waitForTimeout(800);
@@ -1318,7 +1318,7 @@ test('More of you: a wish, shown after consent, a birthday, and "Lo regalo io"',
   await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(bob, 'Alice');
   // Memories between you are one row on the friend's page, opening their own page.
-  await bob.getByRole('button', { name: /^Ricordi tra voi/ }).click();
+  await bob.getByRole('button', { name: /^Scoperte che vi siete mandati/ }).click();
   await shot(bob, '12a1-memories');
   const memory = bob.locator('.noteCard', { hasText: 'example.org' }).first();
   await memory.getByRole('button', { name: '✈️ Ci voglio andare' }).click();
@@ -1703,7 +1703,8 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   let asked = ''; let askedCity = '';
   await page.route('**/api/foryou**', r => { const q = new URL(r.request().url()).searchParams; asked = q.get('t'); askedCity = q.get('city'); r.fulfill({ json: { cards: [
     { kind: 'place', title: 'Osteria del Gallo', url: 'https://osteriadelgallo.example', text: 'Osteria · cucina del territorio · Via Vitani 16', city: 'Como', source: 'OpenStreetMap' },
-    { kind: 'news', topic: 'Rolex', title: 'Rolex, i nuovi modelli a Ginevra', url: 'https://news.example.com/rolex', source: 'Il Sole 24 ORE', at: Date.now() - 86400000 },
+    { kind: 'news', topic: 'Rolex', title: 'Rolex, i nuovi modelli a Ginevra', url: 'https://news.example.com/rolex', source: 'Il Sole 24 ORE', at: Date.now() - 60000 },
+    { kind: 'news', topic: 'Rolex', title: 'Rolex, la notizia di ieri', url: 'https://news.example.com/ieri', source: 'Il Sole 24 ORE', at: Date.now() - 2 * 86400000 },
   ] } }); });
   await page.goto(APP);
   await page.getByLabel('EMAIL').fill(email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345');
@@ -1718,6 +1719,7 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   await card.getByRole('button', { name: 'Salva' }).click();
   await toast(page, 'Salvata in «Idee»');
   await card.getByText('Rolex, i nuovi modelli a Ginevra').waitFor();
+  assert.equal(await card.getByText('Rolex, la notizia di ieri').count(), 0, 'only today\'s news');
   await card.getByText('Hai salvato 3 scoperte su Rolex').waitFor();
   // Not for me: gone, and the memories come back.
   await card.getByRole('button', { name: 'Non mi interessa' }).click();

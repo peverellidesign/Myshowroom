@@ -5367,3 +5367,9 @@ html body .app .friendActs.slimActs .faChip.faEye{width:38px!important;padding:0
 @media (hover:hover){.profilePage .igTop .idStats button:hover::after{opacity:.8;width:22px}}
 .profilePage .igTop .idStats b{font-size:21px!important;color:#1e3772!important;line-height:1.1}
 .profilePage .igTop .idStats small{font-size:12px!important;color:#6e6e73!important;margin-bottom:5px}
+/* Friend page: «Avete in comune» as a row you swipe, «Vedi tutti» on the right of the heading. */
+.blockHead .blockMore{margin-left:auto;border:0;background:none;font:inherit;font-size:14.5px;font-weight:600;color:#2b4c9b;padding:6px 2px;cursor:pointer}
+.blockSub{margin:-4px 0 12px;font-size:13.5px;color:#6e6e73}
+.matchGrid.matchRow{display:grid;grid-auto-flow:column;grid-auto-columns:min(46%,180px);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.matchGrid.matchRow::-webkit-scrollbar{display:none}
+.matchGrid.matchRow>*{scroll-snap-align:start}

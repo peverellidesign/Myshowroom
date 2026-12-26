@@ -770,13 +770,19 @@ async function gemsIn(city) {
   forYouCache.set(key, { value, exp: Date.now() + 24 * 3600_000 });
   return value;
 }
+// Today's news on one subject, newest first. The cache is per Rome calendar day and lasts an hour, so the
+// carousel follows the day as it goes and starts again after midnight (the phone keeps only its own day).
+const romeDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(t));
 async function newsToday(topic) {
-  const key = `news|${topic.toLowerCase()}`;
+  const key = `news|${romeDay(Date.now())}|${topic.toLowerCase()}`;
   const hit = forYouCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
   let value = [];
-  try { value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:1d`)}&hl=it&gl=IT&ceid=IT:it`), 3, { since: Date.now() - 30 * 3600_000 }).map(c => ({ ...c, topic })); } catch { value = []; }
-  forYouCache.set(key, { value, exp: Date.now() + 2 * 3600_000 });
+  try {
+    value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:1d`)}&hl=it&gl=IT&ceid=IT:it`), 40, { since: Date.now() - 26 * 3600_000 })
+      .sort((a, b) => b.at - a.at).slice(0, 3).map(c => ({ ...c, topic }));
+  } catch { value = []; }
+  forYouCache.set(key, { value, exp: Date.now() + 3600_000 });
   return value;
 }
 // «Aggiornamenti»: the latest news on one public subject (only its name arrives), newest first, for any date.
@@ -820,7 +826,8 @@ export async function handleForYou(req, res) {
     if (!userId) return json(res, 401, { error: 'unauthorized' });
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
     const sp = new URL(req.url, 'http://x').searchParams;
-    const topics = (sp.get('t') || '').split('|').map(t => t.trim().replace(/^#/, '')).filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 4);
+    const topics = (sp.get('t') || '').split('|').map(t => t.trim().replace(/^#/, ''))
+      .filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 6);
     const city = (sp.get('city') || '').trim();
     const okCity = city.length >= 2 && city.length <= 80 && /^[\p{L}\p{N} ,.'’-]+$/u.test(city);
     if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });

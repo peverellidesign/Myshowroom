@@ -143,6 +143,7 @@ Sono le altre tue scoperte sullo stesso soggetto:
 **Scopo:** suggerimenti nuovi ogni giorno, presi da internet, sui temi che l'utente salva.
 
 **Argomenti dell'utente** (`topicsOf`, sul telefono):
+- **anche dagli amici:** le scoperte che gli amici ti hanno mandato e quelle che condividono con te (fino a 15 amici, una volta al giorno) contano come le tue, ma solo con titolo e link pubblici, mai le loro note;
 - **solo materiale pubblico:** il titolo e le righe «In breve» di un link salvato. Mai le note scritte dall'utente, mai scoperte senza link;
 - i **nomi degli amici** (`exclude`) non diventano mai argomenti;
 - **soggetti** (`subjectsOf`): nomi propri (anche di più parole) e hashtag. Nessuna unione per prima parola generica: «New York» e «New Balance» restano distinti, «New» da solo non è un argomento. «Musei di New York» → «New York»;
@@ -150,14 +151,15 @@ Sono le altre tue scoperte sullo stesso soggetto:
 - **peso:** 1 / (1 + età in giorni / 30);
 - **soglia:** almeno 2 scoperte distinte;
 - «Rolex» e «Rolex Daytona» non si ripetono (confronto per parole intere);
-- **risultato:** i 4 argomenti più forti.
+- **risultato:** i 4 argomenti più forti;
+- **notizie sulle tue scoperte** (`storyTopics`): le storie degli articoli di giornale salvati negli ultimi 14 giorni (la più recente prima, vedi `storyOf`), fino a 2 in più. In tutto al massimo 6 argomenti.
 
-**Sul server** (riceve solo argomenti e città): notizie del giorno (ultime 30 ore, cache 2 h), posti tipici entro 4 km (cache 24 h, punteggio invariato). **Composizione** (`composeCards`): prima un posto, poi notizie e posti alternati, massimo 14, nessun riempitivo. I doppioni con parametri di tracciamento si contano una volta (`canonicalUrl`).
+**Sul server** (riceve solo argomenti e città): le notizie del giorno per argomento, le 3 più recenti (cache per giorno di calendario, 1 ora), posti tipici entro 4 km (cache 24 h, punteggio invariato). **Composizione** (`composeCards`): prima un posto, poi tutte le notizie dalla più recente, un posto ogni tre, massimo 14, nessun riempitivo. I doppioni con parametri di tracciamento si contano una volta (`canonicalUrl`).
 
 **Sul telefono** (`visibleCards`):
-- le notizie più vecchie di 30 ore escono anche dalla cache;
+- **solo notizie di oggi** (giorno di calendario del telefono, `localDay`): a mezzanotte il carosello riparte da zero, anche dalla cache; le notizie sono in ordine dalla più recente, i posti restano al loro posto;
 - niente Wikipedia, niente schede già salvate o scartate (scartate = per account, valgono anche offline);
-- cache di 2 ore per account;
+- cache di 1 ora per account e per giorno; ogni ora e al cambio di giorno l'app chiede le ultime;
 - solo l'ultima richiesta può aggiornare il carosello (`latestOnly`): se passi da Como a Lugano e la risposta di Como arriva dopo, resta Lugano.
 
 ---

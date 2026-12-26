@@ -108,27 +108,50 @@ export function topicsOf(items, { now = Date.now(), max = 4, exclude = [] } = {}
   return out;
 }
 
-export const NEWS_MAX_AGE_MS = 30 * 3600_000;
+export const NEWS_MAX_AGE_MS = 30 * 3600_000; // kept for older callers; «Per te» now goes by the calendar day
+/** The phone's calendar day («2026-12-26»): «Per te» starts again every day. */
+export const localDay = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /**
- * The cards to show from what the server (or the phone's cache) returned: news older than 30 hours drop out
- * even from the cache, copies of the same link (tracking parameters aside) once, no Wikipedia, nothing you
- * dismissed or already saved, at most 14.
+ * The cards to show from what the server (or the phone's cache) returned: only news published today (the
+ * phone's calendar day; yesterday's drop out at midnight, even from the cache), newest first, with places
+ * to try kept in their slots; copies of the same link (tracking parameters aside) once, no Wikipedia,
+ * nothing you dismissed or already saved, at most 14.
  */
 export function visibleCards(cards, { now = Date.now(), gone = [], saved = [] } = {}) {
-  const hide = new Set([...gone, ...saved].map(canonicalUrl)); const seen = new Set();
-  return (cards || []).filter(c => {
+  const hide = new Set([...gone, ...saved].map(canonicalUrl)); const seen = new Set(); const today = localDay(now);
+  const kept = (cards || []).filter(c => {
     if (!c?.url || c.kind === 'wiki' || /(^|\.)wikipedia\.org$/i.test((() => { try { return new URL(c.url).hostname; } catch { return ''; } })())) return false;
-    if (c.kind === 'news' && (!c.at || now - c.at > NEWS_MAX_AGE_MS)) return false;
+    if (c.kind === 'news' && (!c.at || c.at > now + 3600e3 || localDay(c.at) !== today)) return false;
     const k = canonicalUrl(c.url); if (hide.has(k) || seen.has(k)) return false; seen.add(k); return true;
-  }).slice(0, 14);
+  });
+  const news = kept.filter(c => c.kind === 'news').sort((a, b) => b.at - a.at);
+  return kept.map(c => (c.kind === 'news' ? news.shift() : c)).slice(0, 14);
 }
-/** Server side: a local place first when there is one, then one news per subject in turn, places in between; no fillers. */
+/** Server side: a local place first when there is one, then the news of every subject, newest first (at most 3 per subject), a place every few; no fillers. */
 export function composeCards(places, lists, max = 14) {
   const cards = []; const seen = new Set();
   const push = c => { if (!c?.url) return; const k = canonicalUrl(c.url); if (seen.has(k)) return; seen.add(k); cards.push(c); };
+  const news = lists.flatMap(l => (l || []).slice(0, 3)).sort((a, b) => (b.at || 0) - (a.at || 0));
   push(places[0]);
-  for (let i = 0; i < 3; i++) { for (const l of lists) push(l[i]); push(places[i + 1]); }
+  news.forEach((c, i) => { push(c); if (i % 3 === 2) push(places[(i + 1) / 3]); });
+  for (const p of places.slice(1)) push(p);
   return cards.slice(0, max);
+}
+
+/**
+ * «News on your discoveries»: the stories of the newspaper articles you saved in the last 14 days (newest
+ * first, see storyOf), as extra subjects for «Per te». Only the story's public name leaves the phone.
+ */
+export function storyTopics(items, { now = Date.now(), max = 2, exclude = [] } = {}) {
+  const out = []; const seen = new Set(exclude.map(t => key(String(t || '')).trim()).filter(Boolean));
+  const recent = (items || []).filter(i => i?.url && Number.isFinite(i.created) && now - i.created <= 14 * 864e5).sort((a, b) => b.created - a.created);
+  for (const i of recent) {
+    const t = storyOf(i).topic; const k = key(String(t || '')).trim();
+    if (!t || seen.has(k) || [...seen].some(o => wordIn(o, k) || wordIn(k, o))) continue;
+    seen.add(k); out.push({ topic: t, story: true });
+    if (out.length >= max) break;
+  }
+  return out;
 }
 /** Only the newest request may write: an older answer that arrives later is dropped. */
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }

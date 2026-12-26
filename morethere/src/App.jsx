@@ -17,7 +17,7 @@ import { stripPromo, isPromo, isBlockText, titleFromUrl } from './lib/text.js';
 import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './lib/contacts.js';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import Dashboard from './Dashboard.jsx';
-import { topicsOf, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
+import { topicsOf, storyTopics, localDay, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 import FriendMap from './FriendMap.jsx';
@@ -679,19 +679,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   }, [spaceSec, selected?.id, syncTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const asksToAnswer = asks.incoming.filter(a => !answeredBy(a.id).length);
   // Da fare: what your conversations ask of you, with rules of ours (no AI). Most important first.
+  // What a chat with one friend leaves to do (questions that still need a fitting answer, promises, plans): src/lib/todo.js.
+  const chatTodosOf = (p, now = Date.now()) => {
+    const tl = chatTimeline(p.id); const fresh = chatUnread(p.id); const after = sinceMyLast(tl, api.me);
+    const lastFresh = fresh ? [...after].reverse().find(x => x.kind === 'msg') : null;
+    const unseen = thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id && !t.read_at);
+    const w = whereOf(p.id);
+    const rows = todoRows({ analysis: chatAnalysis(p.id, tl, now), person: p, name: firstName(p), fresh, lastFresh, unseen, trip: w, now });
+    return rows.map(r => ({ ...r, go: r.kind === 'trip' ? () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } : () => openChat(p) }));
+  };
   const todos = () => {
     const out = []; const now = Date.now(); const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 68) + '…' : x; };
     const friends = accepted.map(c => c.other);
     asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, keep: true, go: () => openChat(p) }); });
-    friends.forEach(p => {
-      // The chat read into commitments (questions that still need a fitting answer, promises, plans): src/lib/todo.js.
-      const tl = chatTimeline(p.id); const fresh = chatUnread(p.id); const after = sinceMyLast(tl, api.me);
-      const lastFresh = fresh ? [...after].reverse().find(x => x.kind === 'msg') : null;
-      const unseen = thoughts.received.filter(t => t.sender_id === p.id && !t.ask_id && !t.read_at);
-      const w = whereOf(p.id);
-      const rows = todoRows({ analysis: chatAnalysis(p.id, tl, now), person: p, name: firstName(p), fresh, lastFresh, unseen, trip: w, now });
-      rows.forEach(r => out.push({ ...r, go: r.kind === 'trip' ? () => { openChat(p); setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); } : () => openChat(p) }));
-    });
+    friends.forEach(p => out.push(...chatTodosOf(p, now)));
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
       out.push({ key: 'w' + w.id, kind: isQuestion(last.body) ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: isQuestion(last.body) ? 'Rispondi' : 'Leggi', pri: isQuestion(last.body) ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
@@ -1330,14 +1331,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     api.giftJoins(friendWishes.map(w => w.id)).then(j => alive && setJoins(j)).catch(() => {});
     return () => { alive = false; };
   }, [screen, friendWishes, api, syncTick]);
-  const matchBoth = friend => { const first = firstName(friend); const m = matchesWith(friend); return (
-          <section className="block"><div className="blockHead"><h2>Volete entrambi</h2>{m.length > 0 && <span className="count">{m.length}</span>}</div>
-            {m.length ? <div className="matchGrid">{m.map(({ item, mine: own, why }) => <div key={item.id} className="matchCard">
+  const matchBoth = (friend, { title = 'Volete entrambi', max = 0 } = {}) => { const first = firstName(friend); const all = matchesWith(friend); const m = max ? all.slice(0, max) : all; return (
+          <section className="block"><div className="blockHead"><h2>{title}</h2>{all.length > 0 && <span className="count">{all.length}</span>}{max > 0 && all.length > max && <button type="button" className="linkBtn blockMore" onClick={() => openMatch(friend)}>Vedi tutti</button>}</div>
+            {max > 0 && <p className="blockSub">Quello che avete salvato tutti e due, o che all'altro è piaciuto.</p>}
+            {m.length ? <div className={'matchGrid' + (max ? ' matchRow' : '')}>{m.map(({ item, mine: own, why }) => <div key={item.id} className="matchCard">
               <button className={'wishImg' + (photoUrls[item.image_path] ? '' : ' ideaArt' + tintOf(item.title))} aria-label={`Apri ${item.title}`} onClick={() => { if (own) { setSelected(item); setEdit(null); setScreen('detail'); } else if (safeUrl(item.url || '')) window.open(item.url, '_blank', 'noopener'); }}>{photoUrls[item.image_path] ? <Photo url={photoUrls[item.image_path]} /> : <b aria-hidden="true">{(hostOf(item.url || '') || item.title || '?').replace(/^www\./, '')[0]?.toUpperCase()}</b>}</button>
               <strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>
               {own ? <button className="matchAct" onClick={() => startMoreForYou({ item, personId: friend.id })}><span className="av tiny" aria-hidden="true">{face(friend)}</span><span aria-hidden="true">Proponi</span><span className="sr">Proponi a {first}</span><Send size={14} className="maGo" aria-hidden="true" /></button>
                 : safeUrl(item.url || '') ? <a className="matchAct" href={item.url} target="_blank" rel="noopener noreferrer"><span>Apri</span><ExternalLink size={14} className="maGo" aria-hidden="true" /></a> : null}
-            </div>)}</div> : fanEmpty(['😍', '✈️', '🤤'], 'Ancora nessun match', `Reagite con gli sticker alle scoperte che vi mandate: quando volete la stessa cosa, compare qui.`)}
+            </div>)}</div> : (max ? <p className="quietEmpty">Niente in comune, per ora. Quando salvate la stessa cosa, o mettete 😍 a una scoperta dell'altro, compare qui.</p> : fanEmpty(['😍', '✈️', '🤤'], 'Ancora nessun match', `Reagite con gli sticker alle scoperte che vi mandate: quando volete la stessa cosa, compare qui.`))}
           </section>);};
   const matchOpinions = friend => { const theirOnMine = reactions.filter(r => r.user_id === friend.id && myIds.has(r.item_id)); return <>{theirOnMine.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa pensa delle tue scoperte</h2><span className="count">{theirOnMine.length}</span></div>
             <div className="opinionList">{theirOnMine.slice(0, 12).map(r => { const it = items.find(i => i.id === r.item_id); return <button key={`${r.item_id}-${r.kind}`} className="opinion" onClick={() => { if (it) { setSelected(it); setEdit(null); setScreen('detail'); } }}><span className="opEmoji" aria-hidden="true">{STICKER[r.kind]?.e}</span><span className="frText"><strong>{STICKER[r.kind]?.l}</strong><small>{it?.title}</small></span></button>; })}</div></section>}</>; };
@@ -1982,20 +1984,39 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       summarize(fixed, { quiet: true });
     })();
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fyTopics = useMemo(() => topicsOf(items, { exclude: fyFriendNames.split('|') }), [items, fyFriendNames]);
+  const [fyDay, setFyDay] = useState(localDay());
+  useEffect(() => { const t = setInterval(() => setFyDay(d => (d === localDay() ? d : localDay())), 60e3); const v = () => setFyDay(localDay()); document.addEventListener('visibilitychange', v); return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); }; }, []);
+  // What your friends chose to share with you counts too: the discoveries they sent you and those in what they share,
+  // by public title and link only (never their notes), loaded once a day.
+  const [fyShared, setFyShared] = useState([]);
+  const fyFriendIds = accepted.map(c => c.other?.id).filter(Boolean).slice(0, 15).join('|');
+  useEffect(() => {
+    if (!social || !fyFriendIds || !api.loadFriendWorld) { setFyShared([]); return undefined; }
+    let alive = true;
+    Promise.all(fyFriendIds.split('|').map(id => api.loadFriendWorld(id).then(d => d?.items || []).catch(() => [])))
+      .then(lists => { if (alive) setFyShared(lists.flat().filter(i => i?.url).map(i => ({ title: i.title, url: i.url, created: i.created }))); });
+    return () => { alive = false; };
+  }, [social, fyFriendIds, fyDay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fyPool = useMemo(() => [...items, ...fyShared,
+    ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
+  // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
+  const fyTopics = useMemo(() => { const main = topicsOf(fyPool, { exclude: fyFriendNames.split('|') }); return [...main, ...storyTopics(fyPool, { exclude: [...fyFriendNames.split('|'), ...main.map(t => t.topic)] })].slice(0, 6); }, [fyPool, fyFriendNames]);
+  const [fyTick, setFyTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
   const fyWhere = whereOf(api.me);
   const fyCity = fyWhere ? String(fyWhere.place || '').split(',')[0].trim() : '';
   const fyKey = [fyTopics.map(t => t.topic).join('|'), fyCity].join('@');
+  const fyCacheKey = `${fyDay}#${fyKey}`;
   useEffect(() => {
     if (fyKey === '@' || !api.forYou) return undefined;
-    // The phone keeps the last answer for 2 hours (old news drop out at display time anyway, see visibleCards).
-    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyKey && Date.now() - (c.at || 0) < 2 * 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
+    // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
+    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), fyCity).then(r => { if (!alive || !current() || !r?.cards) return; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
     return () => { alive = false; clearTimeout(t); };
-  }, [fyKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
   const fyList = visibleCards(forYou, { gone: fyGone, saved: [...savedUrls] });
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
@@ -2148,7 +2169,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
-  const title = { notifications: 'Notifiche', home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Ricordi tra voi', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `I gusti di ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
+  const title = { notifications: 'Notifiche', home: 'morethere', circle: 'Your Circle', friend: firstName(friend), worlds: 'Spazi condivisi', memories: 'Scoperte scambiate', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `I gusti di ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
   const signInHint = <p className="hint">Questa versione funziona solo su questo dispositivo. Configura il backend Supabase e accedi per connetterti alle persone di cui ti fidi.</p>;
 
   // A memory a friend opened to you (also used for answers to your requests).
@@ -2206,7 +2227,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return () => el.removeEventListener('scroll', on, true);
   }, [screen]);
   // The back button says where it goes, as on iPhone.
-  const NAMES = { notifications: 'Notifiche', home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Ricordi', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Occasioni', occasion: 'Occasione', match: 'Match', insight: 'Gusti', gift: 'Regali', advice: 'Chat', wishes: 'Desideri', friends: 'Amici' };
+  const NAMES = { notifications: 'Notifiche', home: 'Scoperte', circle: 'Circle', ai: 'AI', profile: 'Profilo', friend: firstName(friend) || 'Amico', worlds: 'Spazi', memories: 'Scambiate', world: 'Spazio', detail: 'Scoperta', chat: 'Chat', gifts: 'Occasioni', occasion: 'Occasione', match: 'Match', insight: 'Gusti', gift: 'Regali', advice: 'Chat', wishes: 'Desideri', friends: 'Amici' };
   const prevScreen = [...trail].reverse().find(t => !FLOWS.includes(t)) || 'home';
   const backLabel = FLOWS.includes(screen) ? 'Indietro' : NAMES[prevScreen] || 'Indietro';
   const tab = isRoot ? screen : [...trail].reverse().find(t => ROOTS.includes(t)) || 'home';
@@ -2609,20 +2630,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           // Four things you do with a friend, side by side like on a phone's contact card.
           const acts = [
             ['chat', 'Scrivi', `Chat con ${firstName(friend)}${n ? `, ${n} novità` : ''}`, <MessageCircle size={21} />, () => openChat(friend), n],
-            ['insight', 'Gusti', `I gusti di ${firstName(friend)}`, <Sparkles size={21} />, () => openInsight(friend), 0],
+            ['insight', 'Interessi', `Gli interessi di ${firstName(friend)}`, <Sparkles size={21} />, () => openInsight(friend), 0],
             ['share', mine ? 'Cosa vede' : 'Condividi', `More of me: ${mine ? 'cambia cosa vede' : 'condividi le tue raccolte con'} ${nameOf(friend)}`, <MoreOfMeIcon />, () => startMoreOfMe(friend.id), 0],
             ['space', 'Spazio', `More of us: crea un nuovo spazio condiviso con ${nameOf(friend)}`, <Plus size={21} />, () => startMoreOfUs([friend.id]), 0],
           ];
           return <div className="contactActs">{acts.map(([id, label, aria, icon, fn, badge]) => <button key={id} type="button" className={'contactAct ' + id} aria-label={aria} onClick={fn}><span className="caIcon" aria-hidden="true">{icon}{badge > 0 && <i className="caBadge">{badge > 9 ? '9+' : badge}</i>}</span><span className="caLabel">{label}</span></button>)}</div>; })()}
+        {dashBox('fr-' + friend.id, groupTodos(chatTodosOf(friend), 30), `Da fare con ${firstName(friend)}`, { icon: <MessageCircle size={17} />, title: `Da fare con ${firstName(friend)}`, rows: [{ key: 'w', kind: 'new', p: friend, title: 'Niente in sospeso nelle vostre chat', act: 'Scrivi', go: () => openChat(friend) }] })}
+        {matchBoth(friend, { title: 'Avete in comune', max: 6 })}
         {(() => {
           const got = thoughts.received.filter(t => t.sender_id === friend.id && !t.ask_id);
           const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
           if (!got.length && !sent.length) return null;
           const unread = got.filter(t => !t.read_at).length;
           const tiles = [...got, ...sent].map(t => photoUrls[t.item?.image_path || t.item_image_path]).filter(Boolean);
-          return <section className="block"><button className="friendsEntry door hueTerra" aria-label={`Ricordi tra voi: ${got.length + sent.length}`} onClick={() => { setMemTab(got.length ? 'got' : 'sent'); setScreen('memories'); }}>
+          return <section className="block"><button className="friendsEntry door hueTerra" aria-label={`Scoperte che vi siete mandati: ${got.length + sent.length}`} onClick={() => { setMemTab(got.length ? 'got' : 'sent'); setScreen('memories'); }}>
             <span className="doorArt" aria-hidden="true">{fan(tiles.length ? [...new Set(tiles)].slice(0, 3).map(u => ({ key: u, img: u })) : emojiTiles(['💌', '📍', '✨']))}</span>
-            <span className="frText"><em className="doorEyebrow">More for you</em><strong>Ricordi tra voi</strong><small>{[got.length && `${got.length} da ${firstName(friend)}`, sent.length && `${sent.length} da te`].filter(Boolean).join(' · ')}</small></span>
+            <span className="frText"><strong>Scoperte scambiate</strong><small>{[got.length && `${got.length} da ${firstName(friend)}`, sent.length && `${sent.length} da te`].filter(Boolean).join(' · ')}</small></span>
             {unread > 0 && <span className="frNew countNew" aria-hidden="true">{unread}</span>}
             <ChevronRight size={18} className="frGo" aria-hidden="true" />
           </button></section>;
