@@ -18,6 +18,11 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
+    # One device per Mac: two simulators together starve each other and never finish drawing.
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
     timeout-minutes: 45
     defaults:
       run:
@@ -61,24 +66,30 @@ jobs:
           sed -i '' 's#</body>#<script src="/probe.js"></script></body>#' "$RUNNER_TEMP/Probe.app/public/index.html"
           grep -q probe.js "$RUNNER_TEMP/Probe.app/public/index.html"
           mkdir -p "$RUNNER_TEMP/shots"
-          pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('$1')))"; }
-          one() {
-            ID=$(pick "$2"); BID=app.morethere.ios
-            xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
-            xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" $BID; sleep 20
-            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/shots/$1-app.png"
-            xcrun simctl terminate "$ID" $BID; xcrun simctl install "$ID" "$RUNNER_TEMP/Probe.app"
-            for s in microphone contacts location; do xcrun simctl privacy "$ID" grant $s $BID; done
-            xcrun simctl location "$ID" set 45.81,9.08
-            xcrun simctl launch "$ID" $BID; sleep 50
-            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/shots/$1-probe.png"
-            xcrun simctl spawn "$ID" launchctl list | grep $BID
+          BID=app.morethere.ios
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('${{ matrix.device }}')))")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+          # Waits until the page is really drawn (mostly white), up to 4 minutes; a black screen is a failure.
+          drawn() {
+            for i in $(seq 1 24); do
+              sleep 10; xcrun simctl io "$ID" screenshot "$1" 2> /dev/null
+              sips -s format bmp -z 60 40 "$1" --out "$RUNNER_TEMP/t.bmp" > /dev/null
+              if python3 -c "import sys; b=open('$RUNNER_TEMP/t.bmp','rb').read()[54:]; w=sum(x>200 for x in b)/len(b); print(round(w,2)); sys.exit(w<.6)"; then echo "$1 drawn after about $((i*10)) s"; return 0; fi
+            done
+            echo "::error::$1 is still not drawn"; return 1
           }
-          one iphone "iPhone" & A=$!
-          one ipad "iPad" & B=$!
-          wait $A; wait $B
+          D="$RUNNER_TEMP/shots/${{ matrix.device }}"; ok=0
+          xcrun simctl ui "$ID" appearance dark
+          xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" $BID; drawn "$D-app.png" || ok=1
+          xcrun simctl terminate "$ID" $BID; xcrun simctl install "$ID" "$RUNNER_TEMP/Probe.app"
+          for s in microphone contacts location; do xcrun simctl privacy "$ID" grant $s $BID; done
+          xcrun simctl location "$ID" set 45.81,9.08
+          xcrun simctl launch "$ID" $BID; drawn "$D-probe.png" || ok=1; sleep 45
+          xcrun simctl io "$ID" screenshot "$D-probe.png"
+          xcrun simctl spawn "$ID" launchctl list | grep $BID
+          exit $ok
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: first-screen
+          name: first-screen-${{ matrix.device }}
           path: ${{ runner.temp }}/shots
