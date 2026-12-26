@@ -101,3 +101,19 @@ test('points are whole sentences: no cuts, no ellipsis, no open quotes', () => {
   const long = 'Una frase lunghissima senza alcuna pausa naturale che continua a parlare di argomenti diversi uno dopo l’altro senza mai fermarsi né usare congiunzioni utili a trovare un punto di taglio sensato per chi la legge in fretta sul telefono durante la giornata lavorativa';
   assert.equal(compact(long), '', 'no clean place to shorten it: left out rather than cut');
 });
+
+test('a video page: other videos listed next to the story stay out of the summary', async () => {
+  const { makeDigest, onTopic, topicKeys } = await import('../digest.mjs');
+  const keys = topicKeys("Valanga travolge un'auto a Passo Fedaia: il video dall'elicottero dei Vigili del Fuoco");
+  assert.ok(onTopic(keys, "Le squadre dei vigili del fuoco sono intervenute per mettere in sicurezza l'auto e accompagnare gli occupanti al Rifugio Fedaia"));
+  assert.ok(!onTopic(keys, "Il salvataggio dell'escursionista bloccato sul Cervino: il video a 3.700 metri di quota con vento forte"));
+  assert.ok(!onTopic(keys, "A Borghetto di Vara, dove Fatima e Fatiha avevano denunciato 13 mesi di vessazioni: «La madre non poteva lavorare, la figlia veniva spiata sul cellulare»"));
+  const html = `<html><body><h1>Valanga travolge un'auto a Passo Fedaia</h1><article>
+    <p>Le squadre dei vigili del fuoco sono intervenute per mettere in sicurezza l'auto e accompagnare gli occupanti al Rifugio Fedaia, sopra Canazei.</p>
+    <p>La valanga si è staccata nel primo pomeriggio lungo la strada del passo, chiusa da ieri sera per il rischio di slavine.</p></article>
+    <aside><p>Il salvataggio dell'escursionista bloccato sul Cervino: il video a 3.700 metri di quota con vento forte e raffiche.</p>
+    <p>A Borghetto di Vara, dove Fatima e Fatiha avevano denunciato 13 mesi di vessazioni: la madre non poteva lavorare.</p></aside></body></html>`;
+  const d = makeDigest({ html, title: "Valanga travolge un'auto a Passo Fedaia: il video dall'elicottero dei Vigili del Fuoco", url: 'https://video.corriere.it/cronaca/valanga-fedaia' });
+  assert.ok(d.points.some(p => /Rifugio Fedaia/.test(p)));
+  assert.ok(!d.points.some(p => /Cervino|Borghetto/.test(p)), d.points.join(' | '));
+});

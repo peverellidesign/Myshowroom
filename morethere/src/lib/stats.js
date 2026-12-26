@@ -155,5 +155,5 @@ export function topSources(items, max = 6) {
   const all = [...m].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'it'));
   if (all.length <= max) return all;
   const rest = all.slice(max - 1).reduce((s, x) => s + x.count, 0);
-  return [...all.slice(0, max - 1), { label: `Altri ${all.length - max + 1} siti`, count: rest, other: true }];
+  return [...all.slice(0, max - 1), { label: `Altri ${all.length - max + 1} siti`, count: rest, other: true, rest: all.slice(max - 1) }];
 }

@@ -2297,7 +2297,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // The three parts of the Circle, shown in the Circle page itself and on their own pages.
   const friendsBody = () => <>
       <div className="friendActs chips quick slimActs">
-        <button type="button" className="chip faChip" aria-label="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={15} /> Cosa vedono di te</button>
+        <button type="button" className="chip faChip faEye" aria-label="Cosa vedono di te" title="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={18} /></button>
         <button type="button" className="chip newSpaceBtn faChip" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi</button>
       </div>
       {accepted.length > 0 && <header className="gsHead frHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['fr-list']} onClick={() => toggleFold('fr-list')}><span className="gsIcon" aria-hidden="true"><UsersRound size={18} /></span><span className="gsText"><strong>I tuoi amici</strong></span><span className="gsCount">{accepted.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>}

@@ -5333,3 +5333,28 @@ html body .detailPage .updRow .relatedThumb{color:var(--accent,#2b4c9b);backgrou
 @media (prefers-reduced-motion:reduce){.dbLine{animation:none;stroke-dashoffset:0}.dbArea{animation:none;opacity:1}.dbCurveTip,.dbHalo,.dbDot,.dbCross{transition:none}}
 .dbBars button{grid-template-columns:minmax(0,44%) 1fr auto}
 .dbBarTrack{min-width:60px}
+.dbMore{list-style:none;margin:0 0 8px;padding:8px 12px;background:#f7f8fa;border-radius:12px;display:grid;gap:6px;animation:cdIn .3s cubic-bezier(.2,.8,.2,1) both}
+.dbMore li{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:#1d1d1f}
+.dbMore b{font-weight:600;font-variant-numeric:tabular-nums;color:#6e6e73}
+/* Vertical histograms (rankings): columns grow one after the other, the chosen one in full blue, its detail below. */
+.dbV{margin-top:4px}
+.dbVPlot{height:170px;display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid #e3e5ea;padding-top:4px}
+.dbVCol{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dbVVal{font-size:12.5px;font-weight:600;color:#6e6e73;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .2s}
+.dbVBar{position:relative;display:block;width:100%;max-width:44px;border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,#9fb3df,#8fa6d8);transform-origin:bottom;animation:dbGrow .7s calc(var(--k,0) * 70ms) cubic-bezier(.2,.9,.25,1.15) both;transition:background .25s,box-shadow .25s;overflow:hidden}
+.dbVBar i.mine{position:absolute;left:0;right:0;bottom:0;background:#1e3772;border-top:2px solid #fff}
+.dbVCol.on .dbVBar{background:linear-gradient(180deg,#3558ab,#2b4c9b);box-shadow:0 8px 18px -8px rgba(43,76,155,.6)}
+.dbVCol.on .dbVVal{color:#1d1d1f}
+@media (hover:hover){.dbVCol:hover .dbVBar{background:linear-gradient(180deg,#7f99d3,#6f8bcc)}.dbVCol.on:hover .dbVBar{background:linear-gradient(180deg,#3558ab,#2b4c9b)}}
+.dbVCol:focus-visible{outline:2px solid #2b4c9b;outline-offset:3px;border-radius:10px}
+.dbVAxis{display:flex;gap:8px;margin-top:7px}
+.dbVAxis span{flex:1;min-width:0;font-size:11px;line-height:1.25;color:#8e8e93;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;transition:color .2s}
+.dbVAxis span.on{color:#1d1d1f;font-weight:600}
+.dbVAxis em{display:block;font-style:normal;font-size:9.5px;font-weight:700;color:#2b4c9b;text-transform:uppercase;letter-spacing:.3px}
+.dbVDetail{margin-top:12px;padding:11px 13px;background:#f6f7fa;border-radius:14px;display:flex;flex-direction:column;gap:2px;animation:cdIn .3s cubic-bezier(.2,.8,.2,1) both}
+.dbVDetail strong{font-size:14.5px;font-weight:600;color:#1d1d1f}
+.dbVDetail small{font-size:13px;color:#6e6e73}
+.dbVDetail .dbMore{background:none;padding:4px 0 0;margin:0}
+@keyframes dbGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.dbVBar{animation:none}}
+html body .app .friendActs.slimActs .faChip.faEye{width:38px!important;padding:0!important;justify-content:center;color:#2b4c9b!important}

@@ -1,7 +1,7 @@
 // «Dashboard» in the profile: interactive charts of what you did in morethere (src/lib/stats.js).
 // One hue (the app's blue), thin marks, a tooltip on every mark (hover, focus or tap), numbers in a table too.
 import React, { useEffect, useRef, useState } from 'react';
-import { savesByWeek, countByWeek, growth, rhythm, topCollections, topSources, closest, destinations, spending, headline, paceLabel } from './lib/stats.js';
+import { savesByWeek, countByWeek, growth, rhythm, topCollections, topSources, closest, destinations, spending, paceLabel } from './lib/stats.js';
 
 const fmtDay = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 const euro = v => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 });
@@ -71,17 +71,25 @@ function Columns({ rows, label, value = r => r.count, unit = 'scoperte', highlig
   </div>;
 }
 
-function HBars({ rows, unit = '', format = v => v, sub }) {
-  const [on, setOn] = useState(null);
+/** Vertical histogram for rankings: columns grow on opening, one after the other; tap one for its detail. */
+function VBars({ rows, unit = '', format = v => v, sub, caption }) {
+  const [on, setOn] = useState(0);
   const max = Math.max(1, ...rows.map(r => r.count));
-  return <ul className="dbBars">{rows.map((r, k) => <li key={r.label} className={k === on ? 'on' : ''}>
-    <button type="button" aria-label={`${r.label}: ${format(r.count)}${unit ? ` ${unit}` : ''}${sub ? `, ${sub(r)}` : ''}`} onMouseEnter={() => setOn(k)} onMouseLeave={() => setOn(null)} onFocus={() => setOn(k)} onBlur={() => setOn(null)} onClick={() => setOn(o => (o === k ? null : k))}>
-      <span className="dbBarLabel">{r.label}{r.now && <em>{r.now}</em>}</span>
-      <span className="dbBarTrack"><i style={{ width: `${Math.max(r.count ? 4 : 0, (r.count / max) * 100)}%` }} />{r.mine > 0 && <i className="mine" style={{ width: `${(r.mine / max) * 100}%` }} />}</span>
-      <span className="dbBarVal">{format(r.count)}</span>
-    </button>
-    {k === on && sub && <small className="dbBarSub">{sub(r)}</small>}
-  </li>)}</ul>;
+  const r = rows[Math.min(on, rows.length - 1)];
+  return <div className="dbV">
+    <div className="dbVPlot" role="radiogroup" aria-label={caption}>
+      {rows.map((x, k) => <button key={x.label} type="button" role="radio" aria-checked={k === on} className={'dbVCol' + (k === on ? ' on' : '')} style={{ '--k': k }}
+        aria-label={`${x.label}: ${format(x.count)}${unit ? ` ${unit}` : ''}`} onClick={() => setOn(k)} onMouseEnter={() => setOn(k)} onFocus={() => setOn(k)}>
+        <span className="dbVVal">{format(x.count)}</span>
+        <span className="dbVBar" style={{ height: `${Math.max(x.count ? 4 : 1, (x.count / max) * 100)}%` }}>{x.mine > 0 && <i className="mine" style={{ height: `${(x.mine / x.count) * 100}%` }} />}</span>
+      </button>)}
+    </div>
+    <div className="dbVAxis" aria-hidden="true">{rows.map((x, k) => <span key={x.label} className={k === on ? 'on' : ''}>{x.now && <em>{x.now}</em>}{x.label}</span>)}</div>
+    {r && <div className="dbVDetail" aria-live="polite" key={r.label}>
+      <strong>{r.label}</strong>
+      {r.rest ? <ul className="dbMore">{r.rest.map(x => <li key={x.label}><span>{x.label}</span><b>{x.count}</b></li>)}</ul> : sub && <small>{sub(r)}</small>}
+    </div>}
+  </div>;
 }
 
 const Table = ({ caption, rows, head = ['', 'Numero'], cell = r => r.count }) => <table className="srOnly"><caption>{caption}</caption><thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r, k) => <tr key={k}><th scope="row">{r.label}</th><td>{cell(r)}</td></tr>)}</tbody></table>;
@@ -89,7 +97,6 @@ const Table = ({ caption, rows, head = ['', 'Numero'], cell = r => r.count }) =>
 const RANGES = [['3 mesi', 13], ['6 mesi', 26], ['1 anno', 52]];
 export default function Dashboard({ me, items, collections, friends, spaces, messages, thoughts, going, expenses }) {
   const [n, setN] = useState(13);
-  const h = headline({ items, collections, friends, spaces });
   const dress = w => ({ ...w, label: `Settimana del ${fmtDay(w.start)}`, axis: fmtDay(w.start) });
   const weeks = savesByWeek(items, { n }).map(dress);
   const grown = growth(items, { n }).map(dress);
@@ -101,9 +108,7 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
   const places = destinations(items, { going });
   const money = spending(expenses, { me, spaces });
   const busiest = days.reduce((a, b) => (b.count > a.count ? b : a), days[0]);
-  const tiles = [['Scoperte', h.saved, h.month ? `+${h.month} in 30 giorni` : 'nessuna in 30 giorni'], ['Raccolte', h.collections, ''], ['Amici', h.friends, ''], ['Spazi', h.spaces, ''], ['Provate', h.tried, h.saved ? `${Math.round((h.tried / h.saved) * 100)}% delle scoperte` : '']];
   return <div className="dash">
-    <div className="dbTiles">{tiles.map(([l, v, s]) => <div key={l} className="dbTile"><b>{v.toLocaleString('it-IT')}</b><span>{l}</span>{s && <small>{s}</small>}</div>)}</div>
 
     <div className="dbRange" role="radiogroup" aria-label="Periodo dei grafici">{RANGES.map(([l, v]) => <button key={v} type="button" role="radio" aria-checked={n === v} className={n === v ? 'on' : ''} onClick={() => setN(v)}>{l}</button>)}</div>
 
@@ -120,20 +125,20 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
       <Table caption="Messaggi per settimana" rows={talk} head={['Settimana', 'Messaggi']} /></section>}
 
     {cols.length > 0 && <section className="dbCard" aria-label="Le raccolte che riempi di più"><div className="dbHead"><h3>Cosa salvi di più</h3><small>le raccolte più piene</small></div>
-      <HBars rows={cols} unit="scoperte" />
+      <VBars rows={cols} unit="scoperte" caption="Le raccolte più piene" sub={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'} · ${Math.round((r.count / items.length) * 100)}% di tutto`} />
 </section>}
 
     {sources.length > 0 && <section className="dbCard" aria-label="Le tue fonti"><div className="dbHead"><h3>Le tue fonti</h3><small>da dove prendi le tue scoperte</small></div>
-      <HBars rows={sources} unit="scoperte" sub={r => `${Math.round((r.count / items.length) * 100)}% delle tue scoperte`} /></section>}
+      <VBars rows={sources} unit="scoperte" caption="Le tue fonti" sub={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'} · ${Math.round((r.count / items.length) * 100)}% delle tue scoperte`} /></section>}
 
     {people.length > 0 && <section className="dbCard" aria-label="Con chi ti scambi di più"><div className="dbHead"><h3>Con chi ti intendi</h3><small>messaggi e scoperte scambiate</small></div>
-      <HBars rows={people} sub={r => [r.messages && `${r.messages} messaggi`, r.shared && `${r.shared} scoperte scambiate`].filter(Boolean).join(' · ')} /></section>}
+      <VBars rows={people} caption="Con chi ti intendi" sub={r => [r.messages && `${r.messages} messaggi`, r.shared && `${r.shared} scoperte scambiate`].filter(Boolean).join(' · ')} /></section>}
 
     {places.length > 0 && <section className="dbCard" aria-label="Le tue mete"><div className="dbHead"><h3>Le tue mete</h3><small>le città delle tue scoperte</small></div>
-      <HBars rows={places} sub={r => (r.count ? `${r.count} scoperte` : 'ancora nessuna scoperta qui')} /></section>}
+      <VBars rows={places} caption="Le tue mete" sub={r => (r.count ? `${r.count} scoperte` : 'ancora nessuna scoperta qui')} /></section>}
 
     {money.length > 0 && <section className="dbCard" aria-label="Spese nei tuoi spazi"><div className="dbHead"><h3>Spese nei tuoi spazi</h3><small><i className="dbKeyMine" aria-hidden="true" /> la parte pagata da te</small></div>
-      <HBars rows={money} format={euro} sub={r => `Totale ${euro(r.count)} · pagato da te ${euro(r.mine)}`} />
+      <VBars rows={money} caption="Spese nei tuoi spazi" format={euro} sub={r => `Totale ${euro(r.count)} · pagato da te ${euro(r.mine)}`} />
       <Table caption="Spese per spazio" rows={money} head={['Spazio', 'Totale (pagato da te)']} cell={r => `${euro(r.count)} (${euro(r.mine)})`} /></section>}
 
     <section className="dbCard" aria-label="Il tuo ritmo"><div className="dbHead"><h3>Il tuo ritmo</h3><small>{busiest.count ? `salvi di più il ${{ Lun: 'lunedì', Mar: 'martedì', Mer: 'mercoledì', Gio: 'giovedì', Ven: 'venerdì', Sab: 'sabato', Dom: 'domenica' }[busiest.label]}` : 'giorni della settimana'}</small></div>

@@ -340,6 +340,19 @@ const overlap = (a, b) => { const A = new Set(words(a).filter(w => !STOP.has(w))
 // A point that mostly says what the title says (most of its words are in the title).
 const repeats = (title, t) => { const A = new Set(words(title).filter(w => !STOP.has(w))); const B = [...new Set(words(t).filter(w => !STOP.has(w)))]; return B.length > 0 && B.filter(w => A.has(w)).length / B.length > 0.7; };
 
+// A sentence from the page belongs to the story only if it shares a real word with the title or
+// the editor's summary: video and news pages list other stories next to the article (related
+// videos, «leggi anche»), and those must not end up in the summary. Words common to any headline
+// (video, foto, ecco…) do not count; words match on their first five letters (vigile/vigili).
+const GENERIC = new Set(('video foto immagini ecco oggi ieri domani news notizie notizia ultime ultima ultimo nuovo nuova nuovi nuove anni anno dopo prima mentre ancora sempre tutto tutti tutte '
+  + 'cosa come quando dove perche fare fatto stato stata essere sono hanno ogni molto poco grande grandi primo prima secondo parte casa italia italiano italiana mondo giorno giorni '
+  + 'the and for with from this that what how why when where new news video photo').split(' '));
+const stemKey = w => w.slice(0, 5);
+export function topicKeys(...texts) {
+  return new Set(texts.flatMap(t => words(t || '')).filter(w => w.length >= 4 && !STOP.has(w) && !GENERIC.has(w)).map(stemKey));
+}
+export const onTopic = (keys, t) => keys.size < 2 || words(t).some(w => w.length >= 4 && !STOP.has(w) && !GENERIC.has(w) && keys.has(stemKey(w)));
+
 // ---- all together -------------------------------------------------------------------
 export function makeDigest({ html = '', title = '', description = '', interests = [], url = '' }) {
   const nodes = jsonLd(html);
@@ -354,10 +367,11 @@ export function makeDigest({ html = '', title = '', description = '', interests 
   const byline = [...s.facts, ...m.facts].filter(f => /^(Di |Pubblicato)/.test(f));
 
   const editor = summarySentences(caption, title);
+  const keys = topicKeys(title, caption);
   const candidates = [
     ...editor,
-    ...markedPoints(html, { skip: [title] }),
-    ...keySentences([caption, htmlText(html)].filter(Boolean).join('\n'), { max: 3, skip: [title] }),
+    ...[...markedPoints(html, { skip: [title] }),
+      ...keySentences([caption, htmlText(html)].filter(Boolean).join('\n'), { max: 3, skip: [title] })].filter(t => onTopic(keys, t)),
   ];
   // The editor's summary is protected for stories; for places, products and events the
   // structured facts already cover it, so a richer sentence from the page may replace it.
