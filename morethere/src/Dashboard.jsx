@@ -1,7 +1,7 @@
 // «Dashboard» in the profile: interactive charts of what you did in morethere (src/lib/stats.js).
 // One hue (the app's blue), thin marks, a tooltip on every mark (hover, focus or tap), numbers in a table too.
 import React, { useEffect, useRef, useState } from 'react';
-import { savesByWeek, countByWeek, growth, rhythm, topCollections, topSources, closest, destinations, spending, paceLabel } from './lib/stats.js';
+import { savesByWeek, countByWeek, growth, rhythm, topCollections, topSources, closest, destinations, spending, paceLabel, wishes } from './lib/stats.js';
 
 const fmtDay = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 const euro = v => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 });
@@ -104,6 +104,7 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
   const days = rhythm(items).map(d => ({ ...d, axis: d.label[0] }));
   const cols = topCollections(items);
   const sources = topSources(items);
+  const want = wishes(items);
   const people = closest({ me, friends, messages, thoughts });
   const places = destinations(items, { going });
   const money = spending(expenses, { me, spaces });
@@ -130,6 +131,12 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
 
     {sources.length > 0 && <section className="dbCard" aria-label="Le tue fonti"><div className="dbHead"><h3>Le tue fonti</h3><small>da dove prendi le tue scoperte</small></div>
       <VBars rows={sources} unit="scoperte" caption="Le tue fonti" sub={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'} · ${Math.round((r.count / items.length) * 100)}% delle tue scoperte`} /></section>}
+
+    {want.total > 0 && <section className="dbCard" aria-label="I tuoi desideri"><div className="dbHead"><h3>I tuoi desideri</h3><small>{want.total} {want.total === 1 ? 'cosa' : 'cose'}{want.wishes ? ` · ${want.wishes} in lista` : ''}</small></div>
+      {want.priced > 0 && <p className="dbWishValue"><strong>{euro(want.value)}</strong><span>il valore di {want.priced === 1 ? 'quella con il prezzo' : `${want.priced} con il prezzo`}</span></p>}
+      <VBars rows={want.cats} unit="cose" caption="Cosa vorresti, per tipo" sub={r => (r.other ? r.rest.map(x => `${x.label} ${x.count}`).join(' · ') : `${r.count} · ${r.examples.map(t => `«${t.length > 34 ? t.slice(0, 32) + '…' : t}»`).join(', ')}`)} />
+      {want.shops.length > 1 && <><div className="dbSubHead">Dove guardi</div><VBars rows={want.shops} unit="cose" caption="Dove guardi" sub={r => `${r.count} ${r.count === 1 ? 'cosa' : 'cose'} da ${r.label}`} /></>}
+    </section>}
 
     {people.length > 0 && <section className="dbCard" aria-label="Con chi ti scambi di più"><div className="dbHead"><h3>Con chi ti intendi</h3><small>messaggi e scoperte scambiate</small></div>
       <VBars rows={people} caption="Con chi ti intendi" sub={r => [r.messages && `${r.messages} messaggi`, r.shared && `${r.shared} scoperte scambiate`].filter(Boolean).join(' · ')} /></section>}

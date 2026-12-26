@@ -5412,3 +5412,7 @@ html body .app .friendActs.slimActs .faChip.faEye{width:48px!important;border-ra
 html body .app .friendActs.slimActs .newSpaceBtn{border-radius:0 999px 999px 0!important;padding:0 18px 0 14px!important;background:linear-gradient(180deg,#3558ab,#2b4c9b)!important;box-shadow:0 4px 10px -8px rgba(43,76,155,.9),inset 0 1px 0 rgba(255,255,255,.18)!important;letter-spacing:-.1px}
 html body .app .friendActs.slimActs .faChip:active{transform:scale(.97)}
 html body .app .friendActs.slimActs .faChip.faEye:active{background:#d9e2f5!important}
+.dbWishValue{display:flex;align-items:baseline;gap:8px;margin:2px 0 12px}
+.dbWishValue strong{font-size:28px;font-weight:700;letter-spacing:-.8px;color:#1d1d1f}
+.dbWishValue span{font-size:12.5px;color:#6e6e73}
+.dbSubHead{margin:18px 0 6px;font-size:13px;font-weight:600;color:#1d1d1f}

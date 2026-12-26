@@ -69,3 +69,12 @@ test('S09 le tue fonti: social, giornali col loro nome, altri siti dal dominio, 
   const t = topSources(items);
   assert.equal(t.length, 6); assert.deepEqual([t[0].label, t[0].count], ['Instagram', 5]); assert.deepEqual([t[5].label, t[5].count], ['Altri 2 siti', 2]);
 });
+
+test('S10 desideri: wishes and things to buy, by kind, shops and prices', async () => {
+  const { wishes, priceOf, shopOf } = await import('../../src/lib/stats.js');
+  assert.equal(priceOf('Giacca 129,90 €'), 129.9); assert.equal(priceOf('€ 1.299'), 1299); assert.equal(priceOf('Nel 2024'), 0);
+  assert.equal(shopOf('https://www.amazon.it/dp/x'), 'Amazon'); assert.equal(shopOf('https://www.corriere.it/x'), '');
+  const w = wishes([{ title: 'Divano in velluto', url: 'https://www.westwing.it/x', wish: true }, { title: 'Sneaker bianche 89 €', url: 'https://www.zalando.it/y' }, { title: 'Lisbona, i quartieri' }]);
+  assert.equal(w.total, 2, 'a travel article is not a thing to buy'); assert.equal(w.wishes, 1); assert.equal(w.value, 89);
+  assert.deepEqual(w.cats.map(c => c.label).sort(), ['Abbigliamento', 'Arredamento']);
+});

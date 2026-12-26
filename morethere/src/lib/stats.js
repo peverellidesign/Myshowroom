@@ -4,6 +4,7 @@
 import { fold } from './text.js';
 import { CITIES } from './worldCities.js';
 import { sourceOf } from './interests.js';
+import { groupScores } from './groups.js';
 
 const DAY = 864e5;
 const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -156,4 +157,30 @@ export function topSources(items, max = 6) {
   if (all.length <= max) return all;
   const rest = all.slice(max - 1).reduce((s, x) => s + x.count, 0);
   return [...all.slice(0, max - 1), { label: `Altri ${all.length - max + 1} siti`, count: rest, other: true, rest: all.slice(max - 1) }];
+}
+
+// «I tuoi desideri»: what you would buy. Your wishes («Lo vorrei»), plus links from shops or that look like
+// things to buy (clothes, furniture, books, a price in euro). Grouped by kind, with where you look and what it costs.
+const SHOPS = { 'amazon.': 'Amazon', 'zalando.': 'Zalando', 'ikea.': 'IKEA', 'etsy.com': 'Etsy', 'vinted.': 'Vinted', 'asos.com': 'ASOS', 'zara.com': 'Zara', 'hm.com': 'H&M',
+  'apple.com': 'Apple', 'ebay.': 'eBay', 'subito.it': 'Subito', 'yoox.com': 'YOOX', 'farfetch.com': 'Farfetch', 'mytheresa.com': 'Mytheresa', 'nike.com': 'Nike', 'adidas.': 'adidas',
+  'uniqlo.com': 'Uniqlo', 'cos.com': 'COS', 'decathlon.': 'Decathlon', 'mediaworld.it': 'MediaWorld', 'unieuro.it': 'Unieuro', 'feltrinelli': 'Feltrinelli', 'ibs.it': 'IBS',
+  'sephora.': 'Sephora', 'douglas.': 'Douglas', 'westwing.': 'Westwing', 'maisonsdumonde.com': 'Maisons du Monde', 'leroymerlin.': 'Leroy Merlin', 'aliexpress.': 'AliExpress', 'shein.': 'SHEIN' };
+const BUY_GROUPS = new Set(['Abbigliamento', 'Arredamento', 'Libri', 'Musica', 'Film e serie']);
+const hostOfUrl = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch { return ''; } };
+export const shopOf = url => { const h = hostOfUrl(url || ''); if (!h) return ''; const k = Object.keys(SHOPS).find(x => (x.endsWith('.') ? h.startsWith(x) || h.includes('.' + x) : h === x || h.endsWith('.' + x) || (!x.includes('.') && h.includes(x)))); return k ? SHOPS[k] : ''; };
+export const priceOf = text => { const m = String(text || '').match(/(?:€\s?(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:€|euro\b|eur\b))/i); if (!m) return 0;
+  const raw = (m[1] || m[2]).replace(/\s/g, ''); const n = /,\d{1,2}$/.test(raw) ? Number(raw.replace(/\./g, '').replace(',', '.')) : Number(raw.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 && n < 1e6 ? n : 0; };
+export function wishes(items, { max = 6 } = {}) {
+  const pool = (items || []).filter(i => { if (i.wish) return true; if (shopOf(i.url)) return true; const g = groupScores(i)[0]; return (g && g.score > 0 && BUY_GROUPS.has(g.g.name)) || priceOf(`${i.title} ${i.note || ''}`) > 0; });
+  const by = new Map(); const shops = new Map(); let total = 0, priced = 0;
+  for (const i of pool) {
+    const g = groupScores(i)[0]; const k = g && g.score > 0 ? g.g.name : 'Altro';
+    const e = by.get(k) || { label: k, count: 0, wish: 0, examples: [] }; e.count++; if (i.wish) e.wish++; if (e.examples.length < 3) e.examples.push(i.title); by.set(k, e);
+    const sh = shopOf(i.url); if (sh) shops.set(sh, (shops.get(sh) || 0) + 1);
+    const p = priceOf(`${i.title} ${i.note || ''}`); if (p) { total += p; priced++; }
+  }
+  const sort = (a, b) => b.count - a.count || a.label.localeCompare(b.label, 'it');
+  let cats = [...by.values()].sort((a, b) => (a.label === 'Altro') - (b.label === 'Altro') || sort(a, b));
+  if (cats.length > max) { const rest = cats.slice(max - 1); cats = [...cats.slice(0, max - 1), { label: `Altro (${rest.length})`, count: rest.reduce((s, x) => s + x.count, 0), other: true, rest, examples: [] }]; }
+  return { total: pool.length, wishes: pool.filter(i => i.wish).length, cats, shops: [...shops].map(([label, count]) => ({ label, count })).sort(sort).slice(0, 6), value: Math.round(total), priced };
 }
