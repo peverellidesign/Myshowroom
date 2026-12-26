@@ -18,7 +18,7 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { topicsOf, storyTopics, localDay, visibleCards, latestOnly, storyOf, pickUpdates, agoLabel } from './lib/foryou.js';
+import { topicsOf, storyTopics, localDay, visibleCards, latestOnly, storyWords, wordsAround, tidyUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 const FriendMap = React.lazy(() => import('./FriendMap.jsx'));
@@ -1966,22 +1966,34 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // «Per te»: what the web offers around the subjects you save most (Wikipedia, news), refreshed daily.
   // Friends' names never become a subject that leaves the phone.
   const fyFriendNames = accepted.map(c => c.other?.display_name).filter(Boolean).join('|');
-  // «Aggiornamenti» on the open discovery: the latest news on its subject (only the subject's name leaves
-  // the phone, and only for a saved link). Loaded when you open it, kept 30 minutes; the button asks again now.
+  // «Aggiornamenti» on the open discovery: what came out after that very article, about the same story (only the
+  // public words of its headline and summary leave the phone). Loaded when you open it, kept 30 minutes; the
+  // button asks again now.
   const [upd, setUpd] = useState({});
-  const updStory = selected?.url ? storyOf(selected, { exclude: fyFriendNames.split('|').filter(Boolean) }) : null;
-  const updTopic = updStory?.topic ? `${updStory.topic}|${updStory.query.join(' ')}` : '';
+  const repaired = useRef(new Set());
+  const updStory = selected?.url ? storyWords(selected, { exclude: fyFriendNames.split('|').filter(Boolean) }) : null;
+  const updTopic = updStory ? JSON.stringify(updStory) : '';
   const loadUpdates = (topic, fresh = false) => {
     if (!topic || !api.updates) return;
-    const [name, words = ''] = topic.split('|');
     setUpd(m => ({ ...m, [topic]: { ...(m[topic] || {}), loading: true } }));
-    api.updates(name, { words: words.split(' ').filter(Boolean), fresh }).then(r => setUpd(m => ({ ...m, [topic]: { cards: r?.cards || m[topic]?.cards || [], at: r ? Date.now() : m[topic]?.at || 0, loading: false, failed: !r } })))
+    api.updates(JSON.parse(topic), { fresh }).then(r => setUpd(m => ({ ...m, [topic]: { cards: r?.cards || m[topic]?.cards || [], at: r ? Date.now() : m[topic]?.at || 0, loading: false, failed: !r } })))
       .catch(() => setUpd(m => ({ ...m, [topic]: { ...(m[topic] || {}), loading: false, failed: true } })));
   };
   useEffect(() => { if (!updTopic) return; const u = upd[updTopic]; if (u && (u.loading || (!u.failed && Date.now() - (u.at || 0) < 30 * 60e3))) return; loadUpdates(updTopic); }, [updTopic]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Saved from the carousel when its links still went through Google News: on opening, the newspaper's own address
+  // takes their place (found by the headline). Once per discovery and session.
+  useEffect(() => {
+    const it = selected; if (!it?.title || !/^https:\/\/news\.google\.com\//.test(it.url || '') || repaired.current.has(it.id) || !api.updates) return;
+    repaired.current.add(it.id);
+    api.updates({ title: String(it.title).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1).slice(0, 24) }, { exact: true }).then(async r => {
+      const url = r?.card?.url; if (!url) return;
+      await api.updateItem(it.id, { url });
+      setItems(arr => arr.map(i => (i.id === it.id ? { ...i, url } : i)));
+      setSelected(sel => (sel?.id === it.id ? { ...sel, url } : sel));
+    }).catch(() => {});
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A discovery read from an anti-bot wall («Accesso limitato»): on opening, its public headline replaces the wall's
   // title and «In breve» is rebuilt from public data only. Once per discovery and session.
-  const repaired = useRef(new Set());
   useEffect(() => {
     const it = selected; if (!it?.url || repaired.current.has(it.id)) return;
     if (!isBlockText(it.title) && !String(it.note || '').split('\n').some(l => isBlockText(l))) return;
@@ -2014,7 +2026,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
   // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
   // First the follow-ups of the articles you saved lately (the precise story, newest first), then your usual subjects.
-  const fyTopics = useMemo(() => { const names = fyFriendNames.split('|'); const stories = storyTopics(fyPool, { exclude: names }); const main = topicsOf(fyPool, { exclude: [...names, ...stories.map(t => t.topic)] }); return [...stories, ...main].slice(0, 6); }, [fyPool, fyFriendNames]);
+  const fyTopics = useMemo(() => { const names = fyFriendNames.split('|'); const stories = storyTopics(fyPool, { exclude: names }); const main = topicsOf(fyPool, { exclude: [...names, ...stories.map(t => t.topic)] }).map(t => ({ ...t, words: wordsAround(fyPool, t.topic, { exclude: names }) })); return [...stories, ...main].slice(0, 6); }, [fyPool, fyFriendNames]);
   const [fyTick, setFyTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
@@ -2022,13 +2034,13 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
   const fyKey = fyTopics.map(t => t.topic).join('|');
-  const fyCacheKey = `${fyDay}#${fyKey}`;
+  const fyCacheKey = `${fyDay}#direct#${fyKey}`; // «direct»: links to the newspapers, not through a page in the middle
   useEffect(() => {
-    if (fyKey === '@' || !api.forYou) return undefined;
+    if (!fyKey || !api.forYou) return undefined;
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
     try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics.map(x => x.topic), '').then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    const t = setTimeout(() => api.forYou(fyTopics).then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
@@ -3040,10 +3052,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         const body = <><span className="ncMark" aria-hidden="true">{Ic ? <Ic size={30} strokeWidth={1.8} /> : [...(u ? linkHost(u) : lab).replace(/^www\./, '')][0]?.toUpperCase()}</span><span className="ncLabel">{lab}</span>{u && <span className="ncGo" aria-hidden="true"><ExternalLink size={14} /></span>}</>;
         return u ? <a className="noCover" href={u} target="_blank" rel="noopener noreferrer" aria-hidden="true" tabIndex={-1}>{body}</a> : <div className="noCover" aria-hidden="true">{body}</div>; })()}
       {edit ? <div className="panel"><label htmlFor="e-title">Titolo</label><input id="e-title" maxLength={300} autoFocus={!!edit.fresh} onFocus={e => edit.fresh && e.target.select()} value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} /><label htmlFor="e-url">Link</label><input id="e-url" inputMode="url" autoCapitalize="none" placeholder="https://…" value={edit.url} onChange={e => setEdit({ ...edit, url: e.target.value })} /><label htmlFor="e-note">Nota</label><textarea id="e-note" rows="5" maxLength={10000} placeholder={edit.fresh ? 'Dove eravate, con chi, cosa ricordi…' : ''} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /><label htmlFor="e-date">Data del ricordo</label><div className="dateRow"><input id="e-date" type="date" className={edit.memory_date ? '' : 'empty'} aria-describedby="e-date-hint" min="1800-01-01" max="2200-12-31" value={edit.memory_date || ''} onChange={e => setEdit({ ...edit, memory_date: e.target.value })} />{edit.memory_date ? <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: '' })}>Togli</button> : <button type="button" className="textlink" onClick={() => setEdit({ ...edit, memory_date: todayIso() })}>Oggi</button>}</div><button className="pill dark wide" disabled={busy} onClick={saveEdit}><Check size={18} /> Salva</button><button className="pill outline wide" onClick={() => setEdit(null)}>Annulla</button></div>
-        : <><h1>{isBlockText(selected.title) ? (titleFromUrl(selected.url) || selected.title) : selected.title}</h1><div className="detailCta">{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}<button type="button" className={'triedBtn' + (selected.done_at ? ' on' : '')} aria-pressed={!!selected.done_at} aria-label={selected.done_at ? `Provata · ${fmtDate(Date.parse(selected.done_at))}` : 'Segna come provata'} onClick={() => markTried(selected)}>{selected.done_at ? <><CircleCheck size={17} aria-hidden="true" /> Provata · {fmtDate(Date.parse(selected.done_at))}</> : <><CircleCheck size={17} aria-hidden="true" /> Provata?</>}</button></div>{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{selected.note && <NoteView note={selected.note} />}{reactionBar(selected, { own: true })}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}{updTopic && (() => { const u = upd[updTopic] || { loading: true }; const name = updStory.topic; const list = pickUpdates(u.cards, { ...updStory, selfUrl: selected.url });
-          return <section className="related updates" aria-label={`Aggiornamenti su ${name}`}><div className="relatedHead">Aggiornamenti<span className="updTopic">{name}</span><button type="button" className="updRefresh" aria-label={`Cerca l’ultimo aggiornamento su ${name}`} disabled={!!u.loading} onClick={() => loadUpdates(updTopic, true)}><RefreshCw size={16} className={u.loading ? 'spinning' : ''} /></button></div>
+        : <><h1>{isBlockText(selected.title) ? (titleFromUrl(selected.url) || selected.title) : selected.title}</h1><div className="detailCta">{safeUrl(selected.url || '') && <a className="outlink" href={selected.url} target="_blank" rel="noopener noreferrer">Apri la fonte <ExternalLink size={17} /></a>}<button type="button" className={'triedBtn' + (selected.done_at ? ' on' : '')} aria-pressed={!!selected.done_at} aria-label={selected.done_at ? `Provata · ${fmtDate(Date.parse(selected.done_at))}` : 'Segna come provata'} onClick={() => markTried(selected)}>{selected.done_at ? <><CircleCheck size={17} aria-hidden="true" /> Provata · {fmtDate(Date.parse(selected.done_at))}</> : <><CircleCheck size={17} aria-hidden="true" /> Provata?</>}</button></div>{digesting === selected.id && <p className="digestWait"><ListChecks size={14} className="inline" /> Sto scrivendo i punti salienti…</p>}{selected.note && <NoteView note={selected.note} />}{reactionBar(selected, { own: true })}{(() => { const rel = relatedItems(selected, items); return rel.length > 0 && <div className="related"><div className="relatedHead">Collegati</div>{rel.map(o => <button key={o.id} className="relatedRow" onClick={() => { setSelected(o); setEdit(null); document.querySelector('.app > main')?.scrollTo(0, 0); }}><span className="relatedThumb">{photoUrls[o.image_path] ? <Photo url={photoUrls[o.image_path]} /> : (o.url ? <Link2 size={16} /> : <PenLine size={16} />)}</span><span className="relatedText"><strong>{o.title}</strong><small>{fmtDate(o.created)}{o.collection ? ` · ${o.collection}` : ''}</small></span><ChevronRight size={16} /></button>)}</div>; })()}{updTopic && (() => { const u = upd[updTopic] || { loading: true }; const list = tidyUpdates(u.cards, { selfUrl: selected.url });
+          return <section className="related updates" aria-label="Aggiornamenti su questa notizia"><div className="relatedHead">Aggiornamenti<button type="button" className="updRefresh" aria-label="Cerca l’ultimo aggiornamento" disabled={!!u.loading} onClick={() => loadUpdates(updTopic, true)}><RefreshCw size={16} className={u.loading ? 'spinning' : ''} /></button></div>
             {list.length ? list.map((c, k) => <a key={c.url} className="relatedRow updRow" href={c.url} target="_blank" rel="noopener noreferrer"><span className="relatedThumb"><Newspaper size={16} /></span><span className="relatedText"><strong>{c.title}</strong><small>{k === 0 && <b className="updLatest">Ultimo</b>}{c.source} · {agoLabel(c.at)}</small></span><ExternalLink size={16} /></a>)
-              : <p className="updEmpty">{u.loading ? 'Cerco l’ultimo aggiornamento…' : u.failed ? 'Non riesco a raggiungere le notizie adesso. Riprova tra poco.' : `Ancora nessuna novità su questa storia.`}</p>}
+              : <p className="updEmpty">{u.loading ? 'Cerco l’ultimo aggiornamento…' : u.failed ? 'Non riesco a raggiungere le notizie adesso. Riprova tra poco.' : `Ancora nessuna novità su questa notizia.`}</p>}
           </section>; })()}
           </>}
       <section className={'actFold' + (actOpen ? ' open' : '')}><button type="button" className="actHead" aria-expanded={actOpen} onClick={() => setActOpen(!actOpen)}><span className="ixi" aria-hidden="true"><Share2 /></span><span><strong>Sposta e condividi</strong><small>{selected.collection ? `In «${selected.collection}»` : 'Senza raccolta'} · amici, spazi, AI</small></span><ChevronDown className="actChev" aria-hidden="true" /></button>

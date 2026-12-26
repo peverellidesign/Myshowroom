@@ -1,4 +1,4 @@
-import { isPromo } from './text.js';
+import { isPromo, isBlockText, titleFromUrl } from './text.js';
 // «Per te»: the subjects you keep saving, read from your discoveries without AI.
 // A subject is a proper name (brand, person, place) or a hashtag that comes back
 // across several saves; recent saves weigh more. Returns the strongest few.
@@ -139,16 +139,17 @@ export function composeCards(places, lists, max = 14) {
 }
 
 /**
- * «News on your discoveries»: the stories of the newspaper articles you saved in the last 14 days (newest
- * first, see storyOf), as extra subjects for «Per te». Only the story's public name leaves the phone.
+ * «News on your discoveries»: the stories of the newspaper articles you saved in the last month (newest
+ * first), as extra subjects for «Per te». Only the public words of the headline leave the phone.
  */
-export function storyTopics(items, { now = Date.now(), max = 4, exclude = [], days = 30 } = {}) {
-  const out = []; const seen = new Set(exclude.map(t => key(String(t || '')).trim()).filter(Boolean));
+export function storyTopics(items, { now = Date.now(), max = 4, exclude: friends = [], days = 30 } = {}) {
+  const out = []; const seen = new Set(friends.map(t => key(String(t || '')).trim()).filter(Boolean));
   const recent = (items || []).filter(i => i?.url && Number.isFinite(i.created) && now - i.created <= days * 864e5).sort((a, b) => b.created - a.created);
   for (const i of recent) {
-    const t = storyOf(i).topic; const k = key(String(t || '')).trim();
+    const words = storyWords(i, { exclude: friends }); if (!words) continue;
+    const t = updateTopicOf(i, { exclude: friends }); const k = key(String(t || '')).trim();
     if (!t || seen.has(k) || [...seen].some(o => wordIn(o, k) || wordIn(k, o))) continue;
-    seen.add(k); out.push({ topic: t, story: true, from: i.title || '' });
+    seen.add(k); out.push({ topic: t, story: true, words: words.title, from: i.title || '' });
     if (out.length >= max) break;
   }
   return out;
@@ -157,21 +158,9 @@ export function storyTopics(items, { now = Date.now(), max = 4, exclude = [], da
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }
 
 // ---- «Aggiornamenti» on a discovery ------------------------------------------------------------
-// An update is news about the same story, not about anything that shares a word with it. A story is
-// its protagonist (the main proper name) and what it is about: the words of the title and of the public
-// summary («In breve», read from the page; never your notes), plus the family of the subject (a trial, a
-// company's accounts, a match…), whose usual words count too: «la Cassazione conferma» continues
-// «condannati in appello».
-const FAMILIES = {
-  giustizia: 'processo processi sentenza sentenze condanna condanne condannato condannata condannati condannate assolto assolta assolti assoluzione appello cassazione udienza udienze tribunale giudice giudici procura procuratore pm accusa accusato accusata accusati imputato imputati difesa avvocato avvocati pena pene carcere ricorso indagine indagini indagato indagati inchiesta inchieste arresto arrestato arrestati violenza stupro reato reati verdetto giuria testimone testimoni prescrizione patteggiamento'.split(' '),
-  conti: 'utili utile ricavi fatturato perdite perdita trimestre trimestrale bilancio conti borsa azioni titolo quotazione ipo dividendo dividendi guidance acquisizione acquisisce fusione investimento investimenti valutazione round miliardi milioni'.split(' '),
-  sport: 'partita partite gol vittoria vince vinto sconfitta pareggio classifica campionato coppa finale semifinale allenatore mercato trasferimento squadra gara gare torneo derby champions scudetto medaglia record'.split(' '),
-  evento: 'mostra mostre concerto concerti tour festival biglietti date data apertura inaugurazione rassegna esposizione spettacolo prima'.split(' '),
-  politica: 'governo ministro ministra elezioni voto voti legge decreto parlamento senato camera partito sondaggio sondaggi premier presidente maggioranza opposizione riforma'.split(' '),
-  prodotto: 'lancio lancia nuovo nuova modello modelli prezzo prezzi uscita versione presentato presenta svelato edizione limitata collezione asta aggiornamento'.split(' '),
-  salute: 'malattia ricovero ricoverato ospedale morto morta morte lutto salute diagnosi cura terapia'.split(' '),
-};
-const FAMILY_OF = new Map(Object.entries(FAMILIES).flatMap(([f, ws]) => ws.map(w => [w, f])));
+// An update is news about the same story, not about anything that shares a word with it. The phone sends the
+// words of the article's headline and of its public summary («In breve»), never your notes; our server finds the
+// same story among two weeks of Italian news and checks that each link opens (news.mjs).
 // Headline words that open a title but are not part of a name («Processo Grillo jr», «Caso Regeni»).
 const HEADLINE_HEAD = new Set('anno anni giorno giorni settimana mese mesi oggi ieri domani puntata episodio capitolo parte numero processo caso sentenza inchiesta indagine omicidio morte intervista video foto mostra concerto nuovo nuova ecco ultime ultima esclusiva breaking guerra crisi elezioni addio festa lutto'.split(' '));
 // «Fanpage.it on Instagram: "…"», «Il Post su TikTok: …»: the account is the messenger, the quote is the content.
@@ -184,27 +173,22 @@ const contentOf = title => {
   return t.replace(/\s[—–|·-]\s.*$/, m => (m.length > 40 ? '' : m)).trim();
 };
 // Singular and plural, masculine and feminine meet: bottega/botteghe → botteg, storica/storiche → storic.
-const QUERY_SKIP = new Set('anche nuove nuovi nuova nuovo suoi sue suo loro tutti tutte tutto ecco cosa come dove quando perché perche oggi ieri anni anno dopo prima ancora sempre molto più piu nostro nostra vostro'.split(' '));
-const stemOf = w => (w.length > 4 ? w.replace(/(?:zioni|zione|mente|i|e|o|a)$/, '').replace(/([cg])h$/, '$1') : w);
-// The same thing said otherwise: «botteghe storiche» are also «negozi», «attività», «imprese storiche».
-const SAME_AS = [['bottega', 'negozio', 'attività', 'impresa', 'esercizio', 'locale'], ['ristorante', 'trattoria', 'osteria', 'locale'], ['mostra', 'esposizione', 'rassegna'], ['concerto', 'tour', 'live']]
-  .map(g => g.map(w => stemOf(key(w))));
-const sameAs = stem => new Set(SAME_AS.filter(g => g.includes(stem)).flat());
-const otherBearer = (headline, topic, own) => {
+export const stemOf = w => (w.length > 4 ? w.replace(/(?:zioni|zione|mente|i|e|o|a)$/, '').replace(/([cg])h$/, '$1') : w);
+/** The same name but someone else: «Jax» saved, «Jax Taylor» in the headline (a capital next to it that is not yours). */
+export const otherBearer = (headline, topic, own) => {
   const toks = String(headline || '').split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
   const nm = topic.split(/\s+/).map(key); const n = nm.length;
   for (let i = 0; i + n <= toks.length; i++) {
     if (!nm.every((w, k) => key(toks[i + k]) === w)) continue;
     const near = [toks[i + n], n === 1 ? toks[i - 1] : null].filter(Boolean);
-    if (near.some(t => /^\p{Lu}\p{Ll}/u.test(t) && !own.has(key(t)) && !STOP.has(key(t)) && !COMMON.has(key(t)) && !HEADLINE_HEAD.has(key(t)) && !FAMILY_OF.has(key(t)))) return true;
+    if (near.some(t => /^\p{Lu}\p{Ll}/u.test(t) && !own.has(key(t)) && !STOP.has(key(t)) && !COMMON.has(key(t)) && !HEADLINE_HEAD.has(key(t)))) return true;
   }
   return false;
 };
-const wordsOf = t => key(t).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean);
 
 // «Aggiornamenti» are for newspaper articles only: not posts, videos, podcasts, music, shops, places or encyclopedias.
 const NOT_NEWS = /(^|\.)(instagram|facebook|fb|tiktok|youtube|youtu|x|twitter|threads|pinterest|linkedin|reddit|tumblr|snapchat|vimeo|twitch|spotify|soundcloud|deezer|music\.apple|podcasts\.apple|podcasts\.google|audible|amazon|ebay|etsy|zalando|aliexpress|shein|ikea|booking|airbnb|tripadvisor|expedia|thefork|maps\.google|goo\.gl|wikipedia|wikimedia|github|gitlab|medium|substack|google|apple|netflix|primevideo|disneyplus|raiplay|mediasetinfinity|imdb|goodreads|behance|dribbble|etsy|vinted|subito|idealista|immobiliare|giallozafferano)\.[a-z.]+$/i;
-const NEWS_HOST = /(news|today|corriere|repubblica|lastampa|stampa|giornale|gazzetta|sole24ore|ilsole24ore|ansa|tgcom|fanpage|ilpost|rainews|skytg24|open\.online|ilfattoquotidiano|huffingtonpost|agi\.it|adnkronos|ilmessaggero|ilmattino|quotidiano|lanazione|ilrestodelcarlino|ilgiorno|leggo|avvenire|internazionale|espresso|panorama|wired|dagospia|money\.it|milanofinanza|tuttosport|corrieredellosport|bbc|nytimes|theguardian|reuters|cnn|washingtonpost|ft\.com|bloomberg|economist|lemonde|elpais|spiegel|apnews|politico|axios|theverge|techcrunch)/i;
+const NEWS_HOST = /(news|today|quicomo|laprovincia|ecodibergamo|bresciaoggi|prealpina|livesicilia|unionesarda|ottopagine|teleborsa|askanews|italpress|lapresse|ilfoglio|linkiesta|valigiablu|formiche|iltempo\.it|secolo|dire\.it|vanityfair|rsi\.ch|tio\.ch|cdt\.ch|euronews|corriere|repubblica|lastampa|stampa|giornale|gazzetta|sole24ore|ilsole24ore|ansa|tgcom|fanpage|ilpost|rainews|skytg24|open\.online|ilfattoquotidiano|huffingtonpost|agi\.it|adnkronos|ilmessaggero|ilmattino|quotidiano|lanazione|ilrestodelcarlino|ilgiorno|leggo|avvenire|internazionale|espresso|panorama|wired|dagospia|money\.it|milanofinanza|tuttosport|corrieredellosport|bbc|nytimes|theguardian|reuters|cnn|washingtonpost|ft\.com|bloomberg|economist|lemonde|elpais|spiegel|apnews|politico|axios|theverge|techcrunch)/i;
 const MEDIA_PATH = /\/(reel|reels|p|video|videos|watch|shorts|podcast|podcasts|episode|episodes|episodio|puntata|track|album|playlist|product|prodotto|dp|shop|store|maps|place|hotel|ristorante|recipe|ricetta|ricette)(\/|$)/i;
 export function isNewsArticle(item) {
   let u; try { u = new URL(String(item?.url || '')); } catch { return false; }
@@ -218,15 +202,14 @@ export function isNewsArticle(item) {
   return (NEWS_HOST.test(host) && (slug || dated || segs.length >= 2)) || ((slug || dated) && /\.s?html?$|\/$|[a-z0-9]$/i.test(u.pathname) && segs.length >= 2);
 }
 
-/** The story of a saved link: { topic, terms (stems of what it is about), families, query (up to 4 public words) }. */
-export function storyOf(item, { exclude = [] } = {}) {
-  const none = { topic: '', terms: [], families: [], core: '', query: [], own: [] };
-  if (!item?.url || !/^https?:\/\//i.test(String(item.url)) || !isNewsArticle(item)) return none;
+/** The protagonist of a saved newspaper article: the main proper name of its title, or «». */
+export function updateTopicOf(item, { exclude = [] } = {}) {
+  if (!item?.url || !/^https?:\/\//i.test(String(item.url)) || !isNewsArticle(item)) return '';
   const title = contentOf(item.title);
-  if (!title) return none;
+  if (!title) return '';
   const banned = new Set(exclude.map(n => key(String(n || '').trim())).filter(Boolean));
   const tk = key(title);
-  const names = [...subjectsOf(title)].map(([k, v]) => {
+  const names = [...subjectsOf(title)].map(([, v]) => {
     let ws = v.split(/\s+/);
     while (ws.length > 1 && HEADLINE_HEAD.has(key(ws[0]))) ws = ws.slice(1);
     const name = ws.join(' ');
@@ -239,64 +222,52 @@ export function storyOf(item, { exclude = [] } = {}) {
   const opener = x => x.at === 0 && x.n === 1 && !new RegExp(`^\\W*${x.v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[,:;—–-]`).test(title) && /[aeiouàèéìòù]$/i.test(x.v);
   const ranked = names.length > 1 && names.some(x => !opener(x)) ? names.filter(x => !opener(x)) : names;
   ranked.sort((a, b) => b.n - a.n || a.at - b.at);
-  const topic = ranked[0]?.v || '';
-  if (!topic) return none;
-  const nameWords = new Set(wordsOf(topic));
-  const bullets = item.summary_public === false ? '' : String(item.note || '').split('\n').filter(l => l.startsWith('• ') && !isPromo(l)).slice(0, 4).join(' ');
-  const raw = [...wordsOf(title), ...wordsOf(bullets)].filter(w => w.length >= 5 && !STOP.has(w) && !QUERY_SKIP.has(w) && !nameWords.has(w) && !/^\d+$/.test(w) && !banned.has(w));
-  const terms = [...new Set(raw.map(stemOf))].slice(0, 10);
-  const families = [...new Set([...wordsOf(title), ...wordsOf(bullets)].map(w => FAMILY_OF.get(w)).filter(Boolean))];
-  // The theme the title opens with («Le botteghe storiche di Como» → botteghe): when the title does not open
-  // with the protagonist, an update must speak of it too, not of anything else in Como.
-  const lead = wordsOf(title).filter(w => !STOP.has(w));
-  const core = lead.length && !nameWords.has(lead[0]) && lead[0].length >= 4 && !/^\d+$/.test(lead[0]) ? lead[0] : '';
-  // What the search adds to the name: the story's own words from the title first, then the family's core words.
-  const titleWords = [...new Set(wordsOf(title).filter(w => w.length >= 4 && !STOP.has(w) && !nameWords.has(w) && !QUERY_SKIP.has(w) && !/^\d+$/.test(w)))];
-  const query = [...new Set([...(core ? [core] : []), ...titleWords.filter(w => FAMILY_OF.has(w)), ...titleWords, ...families.flatMap(f => FAMILIES[f].slice(0, 3))])].slice(0, 4);
-  // Every word of the saved title: «Jax Taylor» in a headline is someone else when «Taylor» is not in yours.
-  const own = [...new Set(wordsOf(String(item.title || '')))];
-  return { topic, terms, families, core: core ? stemOf(core) : '', query, own };
+  return ranked[0]?.v || '';
 }
-/** Compatible: the protagonist only. */
-export const updateTopicOf = (item, opts) => storyOf(item, opts).topic;
 
+// The words of a text, one by one, with the capital only where it is a name («Ritrovato» after a colon is grammar).
+const plain = (text, max) => {
+  const out = []; let start = false; const ms = [...String(text || '').matchAll(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s]+/gu)].map(m => m[0]);
+  ms.forEach((w, i) => {
+    if (!/[\p{L}\p{N}]/u.test(w)) { if (/[.:!?"“«|–—-]/.test(w)) start = true; return; }
+    const next = ms[i + 1] || ''; const grammar = start && out.length && /^\p{Lu}\p{Ll}/u.test(w) && !/^\p{Lu}/u.test(next); start = false;
+    if (w.length >= 3 && w.length <= 24) out.push(grammar ? w.toLowerCase() : w);
+  });
+  return out.slice(0, max);
+};
+const shared = (a, b) => { const B = new Set(b.map(w => stemOf(key(w)))); return a.length ? a.filter(w => B.has(stemOf(key(w)))).length / a.length : 0; };
 /**
- * The updates to show: news that name the protagonist and touch the same story (a word of it, or of its
- * family), newest first, without the page you saved or copies, at most `max`. With no story words known,
- * the name alone decides. Cards: { title, url, source, at }.
+ * What identifies the story of a saved newspaper article, all public: { title: [words], lead: [words], since: 'YYYY-MM-DD' },
+ * or null. Your notes never count. A title you rewrote for yourself is not the headline: then the words of the link
+ * are used. The full name of someone you know is left out. `since`: the day the article came out (an update comes after).
  */
-export function pickUpdates(cards, { topic, terms = [], families = [], core = '', own = [], selfUrl = '', max = 3 } = {}) {
-  const names = wordsOf(topic);
-  if (!names.length) return [];
-  const stems = new Set(terms); const fam = new Set(families);
-  const self = selfUrl ? canonicalUrl(selfUrl) : ''; const seen = new Set(); const seenTitle = new Set();
-  const alike = core ? sameAs(core) : new Set();
-  const related = c => {
-    const ws = wordsOf(c.title); const st = ws.map(stemOf);
-    const storyHits = new Set(st.filter(w => w.length >= 4 && stems.has(w))).size;
-    const famHits = new Set(ws.filter(w => fam.has(FAMILY_OF.get(w)) && !stems.has(stemOf(w)))).size;
-    // The full name; or, for a person, the surname with two words of the story («Grillo jr … appello … condannati»).
-    const named = names.every(n => ws.includes(n)) || (names.length > 1 && ws.includes(names[names.length - 1]) && storyHits >= 1 && storyHits + famHits >= 2);
-    if (!named) return false;
-    // The same name but someone else: «Jax» saved, «Jax Taylor» in the headline (a capitalised word right after
-    // or before the name that your title does not have).
-    if (own.length && otherBearer(c.title, topic, new Set(own))) return false;
-    // A single name is weak («Jax», «Como»): it needs a word of the story itself, not only of its family.
-    if (names.length === 1 && !core && stems.size && !storyHits) return false;
-    if (core) {
-      if (st.includes(core)) return true;
-      // Said otherwise («attività storiche» for «botteghe storiche»): only with another word of the story.
-      return st.some(w => alike.has(w)) && new Set(st.filter(w => w !== core && stems.has(w))).size >= 1;
-    }
-    if (!stems.size && !fam.size) return true;
-    return storyHits > 0 || ws.some(w => fam.has(FAMILY_OF.get(w)));
-  };
-  return (cards || [])
-    .filter(c => c && /^https:\/\//.test(String(c.url || '')) && c.title && Number.isFinite(c.at))
-    .filter(related)
-    .sort((a, b) => b.at - a.at || (a.url < b.url ? -1 : 1))
-    .filter(c => { const u = canonicalUrl(c.url); const tk = wordsOf(c.title).join(' '); if (u === self || seen.has(u) || seenTitle.has(tk)) return false; seen.add(u); seenTitle.add(tk); return true; })
-    .slice(0, max);
+export function storyWords(item, { exclude = [] } = {}) {
+  if (!item?.url || !isNewsArticle(item)) return null;
+  const slug = plain(titleFromUrl(item.url), 24); const head = isBlockText(item.title) ? '' : contentOf(item.title);
+  let title = plain(head, 24);
+  if (slug.length >= 4 && shared(title, slug) < 0.3 && shared(slug, title) < 0.3) title = slug;
+  const bullets = item.summary_public === false ? '' : String(item.note || '').split('\n').filter(l => l.startsWith('• ') && !isPromo(l) && !isBlockText(l)).slice(0, 3).map(l => l.slice(2)).join('. ');
+  let lead = plain(bullets, 24);
+  const all = ` ${key([...title, '.', ...lead].join(' '))} `;
+  for (const n of exclude) { const ws = key(String(n || '').trim()).split(/\s+/).filter(Boolean); if (ws.length && all.includes(` ${ws.join(' ')} `)) { const out = w => !ws.includes(key(w)); title = title.filter(out); lead = lead.filter(out); } }
+  if (title.length < 3) return null;
+  const m = String(item.url).match(/\/(20\d\d)[/_-]?(0[1-9]|1[0-2])[/_-]?(0[1-9]|[12]\d|3[01])(?!\d)/); const c = String(item.url).match(/\/(\d\d)_([a-z]+)_(\d\d)\//);
+  const mon = c ? 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ').indexOf(c[2]) : -1;
+  const since = m ? `${m[1]}-${m[2]}-${m[3]}` : mon >= 0 ? `20${c[1]}-${String(mon + 1).padStart(2, '0')}-${c[3]}` : Number.isFinite(item.created) ? localDay(item.created - 2 * 864e5) : '';
+  return { title, lead, since };
+}
+/** What your saved articles say about a subject, most frequent first: it tells «Como» the city from Como the team. */
+export function wordsAround(items, topic, { exclude = [], max = 10 } = {}) {
+  const t = key(topic); const n = new Map(); const skip = new Set([...t.split(/\s+/), ...exclude.flatMap(x => key(String(x || '')).split(/\s+/))]);
+  for (const i of items || []) if (i?.url && wordIn(key(i.title).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), t)) for (const w of new Set(plain(i.title, 30).map(key))) if (w.length >= 4 && !STOP.has(w) && !skip.has(w)) n.set(w, (n.get(w) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).slice(0, max).map(([w]) => w);
+}
+/** The updates to show: https only, dated, without the page you saved or copies, newest first. */
+export function tidyUpdates(cards, { selfUrl = '', max = 3 } = {}) {
+  const seen = new Set([selfUrl ? canonicalUrl(selfUrl) : '']);
+  return (cards || []).filter(c => c && /^https:\/\//.test(String(c.url || '')) && c.title && Number.isFinite(c.at))
+    .sort((a, b) => b.at - a.at)
+    .filter(c => { const u = canonicalUrl(c.url), t = key(c.title); if (seen.has(u) || seen.has(t)) return false; seen.add(u); seen.add(t); return true; }).slice(0, max);
 }
 
 /** «adesso», «12 min fa», «3 ore fa», «ieri», «4 giorni fa», then the date. */

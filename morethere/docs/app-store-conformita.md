@@ -20,7 +20,8 @@
 ## 2. Rispetto dei siti altrui
 
 - **Anteprime dei link**: una sola pagina, e solo quando un utente salva quel link. Resta in memoria per un'ora. Ci sono un limite di richieste per utente, un massimo di 1,5 MB e di 3 reindirizzamenti, e nessuna esplorazione di altre pagine. Si presenta con un nome onesto (`morethere-preview/1.0`) e un link alla pagina «Per chi gestisce un sito» (`/support.html#siti`), dove chi gestisce un sito può chiedere di essere escluso.
-- **API pubbliche**: Google News RSS, Nominatim, Photon, Overpass, Wikipedia, Wikidata, Wikimedia Commons e Openverse. Tutte vengono usate con cache, timeout e User-Agent identificabile, come chiedono le loro regole d'uso.
+- **Notizie**: elenco aperto del GDELT Project, scaricato per intero; ogni articolo proposto viene aperto una volta, rispettando `robots.txt`, per verificare che sia leggibile da tutti.
+- **API pubbliche**: Nominatim, Photon, Overpass, Wikipedia, Wikidata, Wikimedia Commons e Openverse. Tutte vengono usate con cache, timeout e User-Agent identificabile, come chiedono le loro regole d'uso.
 - **Foto**: si usano solo foto con licenza libera (Wikimedia Commons, Openverse). Non si prendono foto da Google o dai siti dei locali.
 - **Accesso a un'AI (Apple 5.1.2)**: «Trasferisci a AI» nomina i due servizi e dice che il testo arriva a quello scelto, prima di inviarlo.
 - **Overpass**: non si usa più per «Per te» né per le storie. Con il codice attuale nessuna funzione dell'app la richiama.

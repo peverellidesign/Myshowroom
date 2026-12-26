@@ -317,20 +317,23 @@ function remoteApi(user) {
       if (!res.ok) return null;
       return res.json();
     },
-    // «Per te»: suggestions around your subjects (only the subject names are sent).
-    async forYou(topics, city = '') {
+    // «Per te»: today's news on your subjects and on the articles you saved (names and public words only).
+    async forYou(topics) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token || (!topics?.length && !city)) return null;
-      const res = await fetch(siteUrl(`/api/foryou?t=${encodeURIComponent((topics || []).join('|'))}&city=${encodeURIComponent(city || '')}`), { headers: { Authorization: `Bearer ${token}` } });
+      if (!token || !topics?.length) return null;
+      const t = topics.map(x => `${x.topic}${x.words?.length ? `~${[...(x.story ? ['s'] : []), ...x.words].join(',')}` : ''}`).join('|');
+      const res = await fetch(siteUrl(`/api/foryou?t=${encodeURIComponent(t)}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
-    // «Aggiornamenti»: the latest news on a discovery's subject (only the subject's name is sent).
-    async updates(topic, { words = [], fresh = false } = {}) {
+    // «Aggiornamenti»: what came out after a saved article about the same story (the public words of its headline
+    // and summary are sent, nothing else). `exact`: the article with this very headline.
+    async updates({ title, lead = [], since = '' }, { fresh = false, exact = false } = {}) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token || !topic) return null;
-      const res = await fetch(siteUrl(`/api/updates?t=${encodeURIComponent(topic)}${words.length ? `&q=${encodeURIComponent(words.join('|'))}` : ''}${fresh ? '&fresh=1' : ''}`), { headers: { Authorization: `Bearer ${token}` } });
+      if (!token || !title?.length) return null;
+      const q = new URLSearchParams({ q: title.join('|'), ...(lead.length ? { d: lead.join('|') } : {}), ...(since ? { since } : {}), ...(fresh ? { fresh: '1' } : {}), ...(exact ? { exact: '1' } : {}) });
+      const res = await fetch(siteUrl(`/api/updates?${q}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
     // Background on a subject: the opening of its Wikipedia article (only the name is sent).

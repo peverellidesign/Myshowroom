@@ -39,6 +39,7 @@ test('F09 le più recenti per prime, i posti restano al loro posto; storie dagli
     { title: 'Ricetta del tiramisù', url: 'https://www.instagram.com/p/abc', created: NOW - 864e5 }];
   const st = storyTopics(saved, { now: NOW });
   assert.deepEqual(st.map(t => t.topic), ['Ciro Grillo']);
+  assert.ok(st[0].words.includes('Cassazione'), 'the words of the story go with its name');
   assert.match(st[0].from, /^Ciro Grillo, la Cassazione/, 'the card says which article it follows');
   assert.equal(storyTopics(saved, { now: NOW + 20 * 864e5 }).length, 1, 'still followed after twenty days');
   assert.deepEqual(storyTopics(saved, { now: NOW + 40 * 864e5 }), [], 'older than a month: no longer followed');

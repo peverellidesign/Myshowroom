@@ -10,6 +10,7 @@
 //   * per-user rate limit; results cached for an hour.
 
 import { composeCards } from './src/lib/foryou.js';
+import { newsIndex, newsWhole, robotsAllow, readable, headlineOf, sameNews, sameTelling, dayInUrl, hostOf } from './news.mjs';
 import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
 import net from 'node:net';
@@ -84,8 +85,8 @@ function fetchOnce(url, kind = 'html') {
         return resolve({ redirect: new URL(res.headers.location, url) });
       }
       const type = String(res.headers['content-type'] || '');
-      const okType = kind === 'image' ? IMAGE_TYPES.test(type) : kind === 'json' ? /json/i.test(type) : kind === 'xml' ? /xml|rss/i.test(type) : /text\/html|application\/xhtml/i.test(type);
-      if (res.statusCode !== 200 || !okType) { res.resume(); return reject(new Error(`not_${kind}`)); }
+      const okType = kind === 'image' ? IMAGE_TYPES.test(type) : kind === 'json' ? /json/i.test(type) : kind === 'txt' ? /^text\/plain/i.test(type) : /text\/html|application\/xhtml/i.test(type);
+      if (res.statusCode !== 200 || !okType) { res.resume(); return reject(Object.assign(new Error(`not_${kind}`), { status: res.statusCode })); }
       const limit = kind === 'image' ? MAX_IMAGE_BYTES : MAX_BYTES;
       if (Number(res.headers['content-length'] || 0) > limit && kind === 'image') { res.destroy(); return reject(new Error('too_large')); }
       const chunks = []; let size = 0; let truncated = false;
@@ -257,30 +258,19 @@ export function tidyPreview(v, pageUrl) {
   return { ...v, title, description, site: network || v.site, author: author.slice(0, 80) };
 }
 
-// A page that answers with an anti-bot wall: what is public about it instead. Its headline from the news index
-// (same site, words of the link), and how other newsrooms titled the same story. Nothing of the wall is kept.
+// A page that answers with an anti-bot wall: what is public about it instead. Its headline from the open news
+// list (the same link, or the same site and the words of the link), and how other newsrooms titled the same
+// story. Nothing of the wall is kept.
 const slugWords = url => foldText(titleFromUrl(url)).split(/\s+/).filter(w => w.length >= 3);
 const shareOf = (a, b) => { const B = new Set(foldText(b).split(/[^a-z0-9]+/)); const A = a.filter(Boolean); return A.length ? A.filter(w => B.has(w)).length / A.length : 0; };
 export async function publicCoverage(raw) {
-  const key = `cov|${raw}`;
-  const hit = resultCache.get(key);
-  if (hit && hit.exp > Date.now()) return hit.value;
-  const host = new URL(raw).hostname.replace(/^(www|m|amp)\./, '');
-  const words = slugWords(raw).slice(0, 8);
-  let value = { headline: '', source: '', at: 0, others: [] };
-  if (words.length >= 2) {
-    const rss = q => getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 20), () => []);
-    const own = (await rss(`${words.join(' ')} site:${host}`)).map(c => ({ ...c, s: shareOf(words, c.title) })).filter(c => c.s >= 0.6).sort((a, b) => b.s - a.s)[0];
-    const headline = own?.title || '';
-    if (headline) {
-      const hw = foldText(headline).split(/[^a-z0-9]+/).filter(w => w.length >= 4);
-      const seen = new Set([foldText(headline)]);
-      const others = (await rss(headline)).filter(c => c.source !== own.source && shareOf(hw, c.title) >= 0.35 && !seen.has(foldText(c.title)) && seen.add(foldText(c.title))).slice(0, 3).map(c => ({ title: c.title, source: c.source }));
-      value = { headline, source: own.source, at: own.at, others };
-    }
-  }
-  resultCache.set(key, { value, exp: Date.now() + 6 * 3600_000 });
-  return value;
+  const news = newsIndex(); const none = { headline: '', source: '', at: 0, others: [] };
+  if (!news) return none;
+  const host = hostOf(raw); const words = slugWords(raw).slice(0, 10);
+  const own = news.at(raw) || (words.length >= 3 ? news.story({ title: titleFromUrl(raw) }, { max: 40 }).filter(c => hostOf(c.url) === host && shareOf(words, c.title) >= 0.6)[0] : null);
+  if (!own) return none;
+  const others = []; for (const c of news.story({ title: own.title }, { self: own.url })) { const source = hostOf(c.url); if (source !== host && !others.some(o => o.source === source || sameNews(o.title, c.title, 0.7))) others.push({ title: c.title, source }); if (others.length === 3) break; }
+  return { headline: own.title, source: host, at: own.at, others };
 }
 
 export async function fetchPreview(raw) {
@@ -786,36 +776,10 @@ export async function handleContext(req, res) {
 
 // ---- «Per te»: GET /api/foryou?t=Rolex|Nvidia&city=Como&cues=wine -> { cards } ------
 // Only what is new today: the latest Italian news about the subjects you save most
-// (Google News RSS, last 24 hours), and, in the city where you are or are going,
+// (news.mjs: the open GDELT list, searched in our own memory), and, in the city where you are or are going,
 // a few typical places to eat that are not tourist traps (OpenStreetMap, our own rules).
 // No AI, no encyclopedias. Only subject and city names leave our server.
 const forYouCache = new Map();
-async function getXml(raw) {
-  let url = new URL(raw);
-  for (let hop = 0; hop <= 3; hop++) {
-    checkUrl(url);
-    const r = await fetchOnce(url, 'xml');
-    if (r.redirect) { url = r.redirect; continue; }
-    return new TextDecoder('utf-8').decode(r.body);
-  }
-  throw new Error('too_many_redirects');
-}
-export function parseNewsRss(xml, max = 3, { since = 0 } = {}) {
-  const out = [];
-  for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-    const tag = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || '';
-    const un = v => decode(v.replace(/^<!\[CDATA\[|\]\]>$/g, '')).trim();
-    const source = un(tag('source'));
-    let title = un(tag('title'));
-    if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
-    const link = un(tag('link'));
-    const at = Date.parse(un(tag('pubDate'))) || 0;
-    if (!title || !/^https:\/\//.test(link) || (since && at < since)) continue;
-    out.push({ kind: 'news', title: title.slice(0, 200), url: link, source: source.slice(0, 60) || 'Notizie', at });
-    if (out.length >= max) break;
-  }
-  return out;
-}
 // Typical, not mainstream: names and cuisines of the place (osteria, trattoria, cucina
 // regionale), no chains, no landmarks famous enough to have their own encyclopedia page.
 const TYPICAL_NAME = /\b(osteria|hostaria|trattoria|locanda|taverna|bacaro|enoteca|cantina|crotto|agriturismo|bottega|vineria|antica|vecchia|da [A-ZÀ-Ý][a-zà-ÿ]+|meyhane|lokanta|izakaya|bistrot|bouchon|tasca|taberna|mesón|fonda|bodega)\b/i;
@@ -858,52 +822,107 @@ async function gemsIn(city) {
   forYouCache.set(key, { value, exp: Date.now() + 24 * 3600_000 });
   return value;
 }
-// Today's news on one subject, newest first. The cache is per Rome calendar day and lasts an hour, so the
-// carousel follows the day as it goes and starts again after midnight (the phone keeps only its own day).
+// ---- News: only links that open ----------------------------------------------------------------
+// Before a newspaper's link is shown we open it once, like a reader with our name on the door: robots.txt first,
+// at most one page a second per site, the answer kept for a day. What does not open for everyone is not shown.
+const robotsCache = new Map(); const opened = new Map(); const siteTurn = new Map();
+async function robotsOf(origin) {
+  const hit = robotsCache.get(origin); if (hit && hit.exp > Date.now()) return hit.txt;
+  let txt = null; // null: no answer, stay out
+  try {
+    let url = new URL('/robots.txt', origin);
+    for (let n = 0; n <= 3 && txt === null; n++) { const r = await fetchOnce(url, 'txt'); if (r.redirect) { url = r.redirect; continue; } txt = r.body.toString('utf8').slice(0, 200_000); }
+  } catch (e) { if (e.status === 200 || (e.status >= 400 && e.status < 500 && e.status !== 429)) txt = ''; } // no such file: no rules
+  if (robotsCache.size > 2000) robotsCache.clear();
+  robotsCache.set(origin, { txt, exp: Date.now() + (txt === null ? 1800_000 : DAY_MS) });
+  return txt;
+}
+const DAY_MS = 24 * 3600_000;
+async function politeTurn(host) { const at = Math.max(Date.now(), (siteTurn.get(host) || 0) + 1000); siteTurn.set(host, at); if (siteTurn.size > 2000) siteTurn.clear(); const wait = at - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
+/** The card of an article anyone can open: { title, url, source, at }, or null. */
+export async function openArticle(c) {
+  const hit = opened.get(c.url); if (hit && hit.exp > Date.now()) return hit.value;
+  let value = null, sure = true;
+  try {
+    let url = new URL(c.url); let html = '';
+    for (let n = 0; n <= 3 && !html; n++) {
+      checkUrl(url);
+      const rules = await robotsOf(url.origin); if (rules === null || !robotsAllow(rules, url.pathname + url.search)) throw new Error('robots');
+      await politeTurn(url.hostname);
+      const r = await fetchOnce(url);
+      if (r.redirect) { url = r.redirect; continue; }
+      const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
+      try { html = new TextDecoder(charset).decode(r.body); } catch { html = new TextDecoder('utf-8').decode(r.body); }
+    }
+    const page = html && url.pathname.length >= 6 && url.protocol === 'https:' ? readable(html, { title: c.title, meta }) : { ok: false };
+    if (page.ok) {
+      // The day the article came out: what the page says; else the day in its link.
+      const inUrl = dayInUrl(url.href); const at = page.at ? Math.min(page.day && page.at <= c.at && c.at - page.at < DAY_MS ? c.at : page.at, c.at) : inUrl && c.at - inUrl < 2 * DAY_MS ? c.at : inUrl;
+      const host = hostOf(url.href); const site = decode(page.site || '').trim();
+      if (at) value = { title: (headlineOf(decode(page.title), host) || c.title).slice(0, 200), url: url.href, source: site && site.length <= 32 && !/[|:]/.test(site) ? site : host, at };
+    }
+  } catch (e) { sure = e.message === 'robots' || (e.status >= 400 && e.status < 500); }
+  if (opened.size > 4000) opened.clear();
+  opened.set(c.url, { value, exp: Date.now() + (value ? DAY_MS : sure ? 6 * 3600_000 : 600_000) });
+  return value;
+}
+// The first `want` candidates that open and pass `keep`, a few pages at a time and never more than `tries`;
+// one piece of news once, whoever tells it.
+async function openFirst(list, want, keep = () => true, tries = 9) {
+  const out = []; let queue = [...list]; let left = tries;
+  while (queue.length && out.length < want && left > 0) {
+    const batch = []; const later = [];
+    for (const c of queue) (batch.length < Math.min(left, want - out.length) && !batch.some(o => sameTelling(o, c)) ? batch : later).push(c);
+    left -= batch.length;
+    (await Promise.all(batch.map(openArticle))).forEach((card, i) => { if (card && keep(card) && !out.some(o => o.card.url === card.url || sameNews(o.card.title, card.title))) out.push({ card, from: batch[i] }); });
+    queue = later.filter(c => !out.some(o => sameTelling(o.from, c)));
+  }
+  return out.slice(0, want).map(o => o.card);
+}
+
+// Today's news, newest first. The cache is per Rome calendar day and lasts an hour, so the carousel follows the
+// day as it goes and starts again after midnight (the phone keeps only its own day).
 const romeDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(t));
-async function newsToday(topic) {
-  const key = `news|${romeDay(Date.now())}|${topic.toLowerCase()}`;
+// `story`: what follows an article you saved (the same story only); else a subject you keep saving.
+async function newsToday({ topic, words, story }) {
+  const news = newsIndex(); if (!news) return [];
+  const day = romeDay(Date.now()); const key = `news|${day}|${story ? 's' : 't'}|${topic}|${words.join(' ')}`.toLowerCase();
   const hit = forYouCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
-  let value = [];
-  try {
-    value = parseNewsRss(await getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:1d`)}&hl=it&gl=IT&ceid=IT:it`), 40, { since: Date.now() - 26 * 3600_000 })
-      .sort((a, b) => b.at - a.at).slice(0, 3).map(c => ({ ...c, topic }));
-  } catch { value = []; }
+  const since = Date.now() - 26 * 3600_000;
+  const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same) : news.subject(topic, { words, since });
+  const list = found.filter(c => romeDay(c.at) === day); if (story) list.sort((a, b) => b.at - a.at);
+  const value = (await openFirst(list, story ? 2 : 3, c => romeDay(c.at) === day, 6)).map(c => ({ kind: 'news', ...c, topic }));
   forYouCache.set(key, { value, exp: Date.now() + 3600_000 });
   return value;
 }
-// «Aggiornamenti»: the latest news on one public subject (only its name arrives), newest first, for any date.
-// Kept 30 minutes; `fresh=1` (the refresh button) asks the source again at most once a minute per subject.
-async function latestNews(topic, words = [], fresh = false) {
-  const key = `upd|${topic.toLowerCase()}|${words.join(' ').toLowerCase()}`;
+// «Aggiornamenti»: what came out after an article, about the same story, newest first, only links that open.
+// Kept 30 minutes; `fresh=1` (the refresh button) looks again at most once a minute per story.
+async function latestNews({ title, lead, since, fresh }) {
+  const news = newsIndex(); const key = `upd|${title}|${lead}|${since}`.toLowerCase();
   const hit = forYouCache.get(key);
   if (hit && (fresh ? Date.now() - hit.at < 60_000 : hit.exp > Date.now())) return hit.value;
-  let value = [];
-  // The story first («"Ciro Grillo" (appello OR condannati …)»), then the name alone to fill in; the phone keeps
-  // only what belongs to the same story (src/lib/foryou.js: pickUpdates).
-  const rss = q => getXml(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`).then(x => parseNewsRss(x, 30), () => []);
-  try {
-    const lists = await Promise.all([words.length ? rss(`"${topic}" (${words.join(' OR ')})`) : Promise.resolve([]), rss(`"${topic}"`)]);
-    const seen = new Set();
-    value = lists.flat().filter(c => !seen.has(c.url) && seen.add(c.url)).sort((a, b) => b.at - a.at).slice(0, 30);
-    if (!value.length && hit?.value?.length) value = hit.value;
-  } catch { value = hit?.value || []; }
-  forYouCache.set(key, { value, at: Date.now(), exp: Date.now() + 30 * 60_000 });
+  // The closest articles of the same story, then the newest of those; the same news told by others is no update.
+  const list = news.story({ title, lead }, { since }).filter(c => !c.same).sort((a, b) => b.at - a.at);
+  const value = (await openFirst(list, 3, c => c.at >= since)).sort((a, b) => b.at - a.at);
+  forYouCache.set(key, { value, at: Date.now(), exp: Date.now() + (newsWhole() ? 30 : 1) * 60_000 });
   return value;
 }
+const plainWords = (raw, max) => String(raw || '').split('|').map(w => w.trim()).filter(w => /^[\p{L}\p{N}]{2,24}$/u.test(w)).slice(0, max);
 export async function handleUpdates(req, res) {
   try {
     const userId = await userFromRequest(req);
     if (!userId) return json(res, 401, { error: 'unauthorized' });
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
+    if (!newsIndex()) return json(res, 503, { error: 'starting' });
     const sp = new URL(req.url, 'http://x').searchParams;
-    const topic = (sp.get('t') || '').trim().replace(/^#/, '');
-    if (!/^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(topic)) return json(res, 400, { error: 'bad_query' });
-    // Up to 4 words of the story (public words of the saved page's title), each a plain word.
-    const words = (sp.get('q') || '').split('|').map(w => w.trim()).filter(w => /^[\p{L}\p{N}]{3,24}$/u.test(w)).slice(0, 4);
+    // The words of the article's headline and of its public summary, one by one: never a note, a link or who asks.
+    const title = plainWords(sp.get('q'), 24); const lead = plainWords(sp.get('d'), 24);
+    if (title.length < 2) return json(res, 400, { error: 'bad_query' });
     if (forYouCache.size > 800) forYouCache.clear();
-    return json(res, 200, { topic, cards: await latestNews(topic, words, sp.get('fresh') === '1'), at: Date.now() });
+    if (sp.get('exact') === '1') { const c = newsIndex().headline(title.join(' ')); return json(res, 200, { card: c ? await openArticle(c) : null }); }
+    const day = /^\d{4}-\d\d-\d\d$/.test(sp.get('since') || '') ? Date.parse(sp.get('since')) || 0 : 0;
+    return json(res, 200, { cards: await latestNews({ title: title.join(' '), lead: lead.join(' '), since: Math.min(day, Date.now()), fresh: sp.get('fresh') === '1' }), at: Date.now() });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }
@@ -914,8 +933,9 @@ export async function handleForYou(req, res) {
     if (!userId) return json(res, 401, { error: 'unauthorized' });
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
     const sp = new URL(req.url, 'http://x').searchParams;
-    const topics = (sp.get('t') || '').split('|').map(t => t.trim().replace(/^#/, ''))
-      .filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t)).slice(0, 6);
+    // «Rolex~orologi,acciaio» (a subject and what the saved articles say about it), «Ciro Grillo~s,Ciro,Grillo,appello» (a story).
+    const topics = (sp.get('t') || '').split('|').map(t => { const [name, more = ''] = t.split('~'); const ws = more.split(','); const story = ws[0] === 's'; return { topic: name.trim().replace(/^#/, ''), story, words: plainWords((story ? ws.slice(1) : ws).join('|'), 24) }; })
+      .filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t.topic) && (!t.story || t.words.length >= 2)).slice(0, 6);
     const city = (sp.get('city') || '').trim();
     const okCity = city.length >= 2 && city.length <= 80 && /^[\p{L}\p{N} ,.'’-]+$/u.test(city);
     if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });

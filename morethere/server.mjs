@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
-import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates } from './preview.mjs';
+import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
+import { startNews } from './news.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
@@ -102,4 +103,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500); res.end();
   }
-}).listen(port, () => console.log(`morethere listening on ${port}`));
+}).listen(port, () => { console.log(`morethere listening on ${port}`); if (process.env.NEWS_LIST !== 'off') startNews({ userAgent: BOT_UA }); });

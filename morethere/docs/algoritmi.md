@@ -172,27 +172,26 @@ Sono le altre tue scoperte sullo stesso soggetto:
 - **Scoperte già salvate:** all'apertura il titolo e «In breve» si sistemano da soli (una volta per scoperta); quello che hai scritto resta.
 - **Test:** B01–B05 e il test end-to-end «Accesso limitato».
 
-### «Aggiornamenti» nella scheda di una scoperta — `storyOf`, `pickUpdates` + `handleUpdates` in `preview.mjs`
+### «Aggiornamenti» nella scheda di una scoperta — `news.mjs` + `handleUpdates` in `preview.mjs`
 
-Un aggiornamento è una notizia sulla **stessa storia**, non su qualunque cosa abbia una parola in comune.
+Un aggiornamento è una notizia uscita **dopo** l'articolo salvato, sulla **stessa storia**, con un link che **si apre**.
 
-- **La storia** (`storyOf`, solo per i **link salvati**): il **protagonista** (il nome proprio più completo del titolo) e **di cosa parla** (le parole del titolo e del riassunto pubblico «In breve», mai le tue note).
-  - Nei post social («Fanpage.it on Instagram: "…"») conta la frase citata, non l'account che l'ha pubblicata.
-  - «Processo Grillo jr» → protagonista «Grillo»; «Le botteghe storiche di Como» → protagonista «Como», **tema** «botteghe».
-  - **Famiglia** della storia (giustizia, conti, sport, evento, politica, prodotto, salute): le sue parole tipiche valgono come parole della storia («la Cassazione conferma» continua «condannati in appello»).
-  - I nomi degli amici non diventano mai il protagonista.
-- **Server** (`/api/updates?t=protagonista&q=parole`): riceve il protagonista e fino a 4 parole pubbliche del titolo. Cerca su Google News `"protagonista" (parola1 OR parola2 …)` e poi `"protagonista"`, unisce, dalla più recente. Cache 30 minuti; il pulsante (`fresh=1`) chiede di nuovo (al massimo una volta al minuto).
-- **Scelta** (`pickUpdates`), una notizia entra solo se:
-  - nomina il protagonista (o, per una persona, il cognome con almeno una parola della storia e un'altra della storia o della famiglia: «Grillo jr … appello … condannati»);
-  - se c'è un **tema** (la parola con cui il titolo si apre, quando non è il protagonista): ne parla, anche detto in altro modo («attività/imprese storiche» per «botteghe storiche», con un'altra parola della storia); «ville storiche di Como» o «Calcio Como» restano fuori;
-  - altrimenti: tocca almeno una parola della storia o della sua famiglia.
-  - Poi: dalla più recente, senza la pagina salvata né copie, al massimo 3; la prima è «Ultimo».
-- **Solo articoli di giornale** (`isNewsArticle`): niente social, video, podcast, musica, negozi, mappe, ricette, Wikipedia, siti di locali, né scoperte in una raccolta «Podcast». Un articolo è un giornale noto con un percorso, oppure un link con titolo nel percorso (4+ parole) o una data. Parole come «Anno», «Oggi», «Puntata» non sono mai un protagonista.
-- **Stesso nome, altra persona:** se nella notizia il nome è accompagnato da un'altra parola maiuscola che il tuo titolo non ha («Jax» salvato, «Jax Taylor» nella notizia), è un'altra persona e resta fuori. Un nome di una sola parola vuole almeno una parola della storia, non solo della sua famiglia.
-- **Nome a inizio titolo:** «Jax, il pitbull…» (seguito da punteggiatura, o non a forma di parola italiana) resta un nome; «Botteghe storiche di Como» no.
-- **Richiami del sito** (`stripPromo` in `src/lib/text.js`): «Segui … su Facebook (clicca qui)», «iscriviti alla newsletter», «leggi anche», «riproduzione riservata» non sono contenuto. Vengono tolti dalla descrizione quando si legge la pagina, dalla nota quando la scheda la mostra (anche per le scoperte già salvate) e dalle parole della storia.
-- **Quando:** all'apertura della scoperta e quando tocchi il pulsante di aggiornamento.
-- **Test:** U01–U13 e il test end-to-end «Aggiornamenti». Verificato anche dal vivo su «Ciro Grillo» e «Le botteghe storiche di Como».
+- **Fonte:** la *Article List* del [GDELT Project](https://www.gdeltproject.org/) (dati aperti, ogni uso consentito citando la fonte): titolo, prime parole e link diretto del giornale. Il server scarica i file pubblici ogni 5 minuti e tiene in memoria gli articoli italiani degli ultimi 14 giorni (circa 165.000). La ricerca avviene lì: nessun tema esce verso terzi. Prima si usava il feed di Google News: i suoi link passavano da una pagina intermedia e le sue condizioni vietano l'uso dentro un'app.
+- **Dal telefono** (`storyWords` in `src/lib/foryou.js`, solo articoli di giornale): le parole pubbliche del titolo e di «In breve», e il giorno di uscita. Mai le note. Se il titolo è stato riscritto a mano si usano le parole del link; il nome completo di una persona che conosci viene tolto.
+- **Stessa storia** (`NewsIndex.story`): ogni parola pesa quanto è rara nelle notizie di due settimane («Pioltello» molto, «Milano» poco); quelle del titolo più di quelle del riassunto. Si misura la vicinanza (coseno) tra i due testi. Entra chi:
+  - ha in comune un nome completo («Ciro Grillo») e vicinanza ≥ 0,27; oppure
+  - ha in comune un nome e vicinanza ≥ 0,37, con almeno due parole nei titoli; oppure
+  - senza nomi in comune, vicinanza ≥ 0,60 e almeno tre parole rare. Una cronaca generica resta senza aggiornamenti: meglio niente che un caso simile altrove.
+  - La stessa notizia raccontata da un altro giornale (vicinanza ≥ 0,74 o titoli quasi uguali) non è un aggiornamento.
+- **Si apre** (`openArticle`): prima di mostrarlo, il server apre il link una volta rispettando `robots.txt`, al massimo una pagina al secondo per sito, e tiene l'esito un giorno. Resta fuori ciò che è in abbonamento (`isAccessibleForFree: false`, `content_tier`), dietro un controllo anti-bot, rimandato alla home o a un'altra pagina, senza data. Il giorno è quello dichiarato dalla pagina.
+- **Risultato:** al massimo 3, dalla più recente; la prima è «Ultimo». Cache 30 minuti; il pulsante chiede di nuovo.
+- **Limiti:** solo notizie italiane, ultimi 14 giorni. Un sito può comunque chiedere il consenso ai cookie quando si apre.
+- **Solo articoli di giornale** (`isNewsArticle`): niente social, video, podcast, musica, negozi, mappe, ricette, Wikipedia.
+- **Richiami del sito** (`stripPromo`): «Segui … su Facebook», «iscriviti alla newsletter» non sono contenuto e non entrano nelle parole della storia.
+- **Link salvati quando passavano da Google News:** all'apertura della scoperta vengono sostituiti con quello del giornale, se il titolo è nell'elenco.
+- **Test:** U01–U18 e il test end-to-end «Aggiornamenti».
+
+**«Per te»** usa la stessa fonte e lo stesso controllo dei link, solo per le notizie di oggi: per gli articoli salvati cerca il seguito della stessa storia; per un tema ricorrente vuole il nome esatto nel titolo e, se il nome è molto comune («Como»), anche una parola di ciò che hai salvato.
 
 ---
 
@@ -302,7 +301,8 @@ Non facciamo scraping né scansioni automatiche. Ogni richiesta esterna parte da
 |---|---|---|
 | Anteprima e riassunto di un link | Solo quando la persona salva o apre quel link (una pagina, una volta) | Massimo 3 redirect, 5 s di attesa, 2 MB; cache 1 h; limite per persona |
 | Immagine di copertina | Insieme all'anteprima | 8 MB massimo; limite per persona |
-| Google News RSS | Per «Per te» e «Aggiornamenti», solo con il nome di un tema | I feed RSS sono pubblicati per essere letti; cache 1 h per tema |
+| GDELT Article List | Per «Per te» e «Aggiornamenti»: i file pubblici interi, nessun tema inviato | Dati aperti, ogni uso consentito con citazione |
+| Siti dei giornali | Una pagina per ogni articolo proposto, per verificare che si apra | `robots.txt` rispettato, 1 pagina al secondo per sito, esito tenuto un giorno |
 | OpenStreetMap: Nominatim | Nome di una città o posizione approssimata (~1 km) | Al massimo 1 richiesta al secondo, cache; niente ricerca mentre si scrive |
 | OpenStreetMap: Overpass | Posti di una città, per le storie | Una richiesta per città, cache 24 h |
 | Photon (komoot) | Ricerca con @ in chat | Pensato per la ricerca mentre si scrive: almeno 3 lettere, pausa di 650 ms, cache |

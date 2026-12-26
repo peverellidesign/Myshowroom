@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topicsOf, subjectsOf } from '../src/lib/foryou.js';
-import { parseNewsRss, gemCards, gemScore } from '../preview.mjs';
+import { gemCards, gemScore } from '../preview.mjs';
 
 const now = Date.UTC(2026, 11, 25);
 // Saved links (only public material counts for «Per te»: a link's title and its «In breve» lines).
@@ -38,20 +38,6 @@ test('names inside a sentence and hashtags are subjects', () => {
   assert.ok(s.includes('Jensen Huang'));
   assert.ok(s.includes('San Francisco'));
   assert.ok(s.includes('watchfam'));
-});
-
-test('news RSS becomes clean cards without the source in the title', () => {
-  const xml = '<rss><channel><item><title>Rolex, nuovo Daytona - Il Sole 24 ORE</title><link>https://news.google.com/rss/articles/abc</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate><source url="https://www.ilsole24ore.com">Il Sole 24 ORE</source></item></channel></rss>';
-  const [c] = parseNewsRss(xml);
-  assert.equal(c.title, 'Rolex, nuovo Daytona');
-  assert.equal(c.source, 'Il Sole 24 ORE');
-  assert.equal(c.kind, 'news');
-});
-
-test('only news from the last day', () => {
-  const item = (t, d) => `<item><title>${t} - Fonte</title><link>https://news.google.com/rss/articles/${t}</link><pubDate>${new Date(d).toUTCString()}</pubDate><source url="https://x.it">Fonte</source></item>`;
-  const xml = `<rss><channel>${item('nuova', now - 3600_000)}${item('vecchia', now - 5 * 86400_000)}</channel></rss>`;
-  assert.deepEqual(parseNewsRss(xml, 3, { since: now - 30 * 3600_000 }).map(c => c.title), ['nuova']);
 });
 
 test('typical places, not chains or landmarks: an osteria beats a famous restaurant and a chain', () => {
