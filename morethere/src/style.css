@@ -5373,3 +5373,18 @@ html body .app .friendActs.slimActs .faChip.faEye{width:38px!important;padding:0
 .matchGrid.matchRow{display:grid;grid-auto-flow:column;grid-auto-columns:min(46%,180px);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
 .matchGrid.matchRow::-webkit-scrollbar{display:none}
 .matchGrid.matchRow>*{scroll-snap-align:start}
+/* «I tuoi amici» in one card like «Dai tuoi amici»; the eye sits right next to Aggiungi. */
+html body .app .friendActs.slimActs{justify-content:flex-end!important}
+.frBox{background:#fff;border-radius:22px;box-shadow:0 0 0 1px #e9ebf0,0 14px 30px -26px rgba(25,45,100,.45);padding:8px 12px 10px}
+.frBox:empty{display:none}
+.frBox .frHead{margin:0!important;padding:4px 0!important}
+.frBox .friendSearch{margin:8px 0 10px!important}
+.frBox .friendList{box-shadow:none!important;border:0!important;background:none!important;margin:0 -4px!important}
+/* Profile numbers: minimal and bold, no tray, no colour; hairlines between them. */
+.profilePage .igTop .idStats{gap:0!important;padding:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
+.profilePage .igTop .idStats button{background:none!important;box-shadow:none!important;padding:4px 0!important;border-radius:12px!important}
+.profilePage .igTop .idStats button::after{display:none!important}
+.profilePage .igTop .idStats button+button::before{display:block!important;content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:#e5e5ea}
+.profilePage .igTop .idStats b{font-size:27px!important;font-weight:700!important;letter-spacing:-1px!important;color:#1d1d1f!important;line-height:1.05}
+.profilePage .igTop .idStats small{font-size:10.5px!important;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:#8e8e93!important;margin:3px 0 0!important}
+.profilePage .igTop .idStats button:active{background:#f2f2f4!important}

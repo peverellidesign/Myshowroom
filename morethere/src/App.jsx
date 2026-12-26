@@ -2321,6 +2321,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         <button type="button" className="chip faChip faEye" aria-label="Cosa vedono di te" title="Cosa vedono di te" onClick={() => startMoreOfMe()}><Eye size={18} /></button>
         <button type="button" className="chip newSpaceBtn faChip" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi</button>
       </div>
+      <section className="frBox" aria-label="I tuoi amici">
       {accepted.length > 0 && <header className="gsHead frHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['fr-list']} onClick={() => toggleFold('fr-list')}><span className="gsIcon" aria-hidden="true"><UsersRound size={18} /></span><span className="gsText"><strong>I tuoi amici</strong></span><span className="gsCount">{accepted.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>}
       {!dashFold['fr-list'] && <>
       {accepted.length > 0 && <div className="search friendSearch"><Search size={19} /><input type="search" aria-label="Cerca tra i tuoi amici" placeholder="Cerca per nome o cognome" autoCapitalize="words" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} /></div>}
@@ -2348,6 +2349,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           : fanEmpty(['👋', '🫶', '🥂'], 'Ancora nessun amico', 'Tocca «Aggiungi» qui sopra: lo cerchi per nome o gli mandi un invito.')}
       {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi» qui sopra.</div>}
       </>}
+      </section>
     </>;
   const worldsBody = () => <>
       {!social && signInHint}
