@@ -1700,7 +1700,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   useEffect(() => {
     if (mentionQ.length < 3) return undefined;
     let live = true;
-    const t = setTimeout(() => { api.searchPlaces(mentionQ).then(list => { if (live) setPlaceHits({ q: mentionQ, list }); }).catch(() => { if (live) setPlaceHits({ q: mentionQ, list: [] }); }); }, 420);
+    const t = setTimeout(() => { api.searchPlaces(mentionQ).then(list => { if (live) setPlaceHits({ q: mentionQ, list }); }).catch(() => { if (live) setPlaceHits({ q: mentionQ, list: [] }); }); }, 650);
     return () => { live = false; clearTimeout(t); };
   }, [mentionQ]); // eslint-disable-line react-hooks/exhaustive-deps
   const withPlaces = text => { const used = placeRefs.filter(r => text.includes('📍' + r.name)); return used.length ? `${text}\n${used.map(mapsUrl).join('\n')}` : text; };
@@ -2095,7 +2095,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     const fetchFor = (taste, who) => (api.suggestPlaces ? api.suggestPlaces(city) : Promise.resolve([])).catch(() => []).then(pool => pickPlaces(pool, taste)).then(found => setStory(st => {
       if (!st || st.city !== city || st.me !== !who) return st;
       const saved = new Set([...items.map(i => fold(i.title)), ...st.list.map(i => fold(i.title || ''))]);
-      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
+      const picks = found.filter(pl => !saved.has(fold(pl.name))).map((pl, k) => ({ id: `sg-${k}`, suggest: true, title: pl.name, label: pl.label, address: pl.address, photo: pl.photo || '', url: mapsUrl({ name: pl.name, address: [pl.address, city].filter(Boolean).join(', ') }), why: whyOf(pl, taste, who) }));
       const rest = st.list.filter(i => !i.wait);
       const next = rest.concat(picks.length ? picks : rest.length ? [] : [{ id: 'sg-none', none: true }]);
       return next.length ? { ...st, list: next, i: Math.min(st.i, next.length - 1), t: Date.now() } : null;
@@ -2117,9 +2117,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   };
   // Their places in that city, one after the other, like a story: tap right for the next,
   // left for the one before, hold to pause, swipe down to close.
+  // Photos of suggested places (Wikimedia Commons, via our server), the one on screen and the next.
+  const [storyPics, setStoryPics] = useState({});
+  useEffect(() => {
+    if (!story) return;
+    [story.list[story.i], story.list[story.i + 1]].filter(x => x?.photo && !(x.photo in storyPics)).forEach(x => {
+      setStoryPics(m => ({ ...m, [x.photo]: '' }));
+      api.previewImage(x.photo).then(b => b && setStoryPics(m => ({ ...m, [x.photo]: URL.createObjectURL(b) }))).catch(() => {});
+    });
+  }, [story, storyPics, api]);
   const storyGo = d => setStory(st => { if (!st) return st; const i = st.i + d; if (i < 0) return { ...st, i: 0, t: Date.now() }; if (i >= st.list.length) return null; return { ...st, i, t: Date.now() }; });
   const storyView = () => {
-    const it = story.list[story.i]; const img = photoUrls[it.image_path];
+    const it = story.list[story.i]; const img = photoUrls[it.image_path] || storyPics[it.photo];
     return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} a ${story.city}`}
       onKeyDown={e => { if (e.key === 'Escape') setStory(null); if (e.key === 'ArrowRight') storyGo(1); if (e.key === 'ArrowLeft') storyGo(-1); }}
       onPointerDown={e => { storySwipe.current = e.clientY; setStory(st => st && { ...st, paused: true }); }}

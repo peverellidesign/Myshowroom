@@ -23,6 +23,10 @@ const MAX_BYTES = 1536 * 1024;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)\b/i;
 const TIMEOUT_MS = 5000;
+// Who we are, on every request to someone else's server: a name and a page that explains it.
+// Public APIs (OpenStreetMap, Wikipedia/Wikimedia, Photon) ask for exactly this.
+export const ABOUT_URL = 'https://morethere-production.up.railway.app/support.html';
+export const BOT_UA = `morethere/1.0 (+${ABOUT_URL})`;
 
 const tokenCache = new Map(); // token -> { userId, exp }
 const resultCache = new Map(); // url -> { value, exp }
@@ -70,7 +74,7 @@ function fetchOnce(url, kind = 'html') {
       // Pin the connection to the address we checked. Node may ask for the list form.
       lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: target.address, family: target.family }]) : cb(null, target.address, target.family)),
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; morethere-preview/1.0; +link preview)',
+        'User-Agent': `Mozilla/5.0 (compatible; morethere-preview/1.0; +${ABOUT_URL})`,
         Accept: kind === 'image' ? 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9' : kind === 'json' ? 'application/json' : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', // the standard browser list: some sites (Euronews) refuse a narrower one
         'Accept-Language': 'it,en;q=0.8',
       },
@@ -347,6 +351,7 @@ export async function handlePreview(req, res) {
 
 // GET /api/preview-image?url=... — the page's cover image, fetched with the same
 // safeguards, so the browser can store it as a private photo of the item.
+const commonsCache = new Map();
 export async function handlePreviewImage(req, res) {
   try {
     const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -355,7 +360,11 @@ export async function handlePreviewImage(req, res) {
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
     const target = new URL(req.url, 'http://x').searchParams.get('url') || '';
     if (!/^https?:\/\//i.test(target) || target.length > 2048) return json(res, 400, { error: 'bad_url' });
-    const img = await fetchImage(target);
+    // Commons pictures for places are the same for everyone: kept here a day, so Wikimedia sees each once.
+    const commons = /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//.test(target);
+    const kept = commons && commonsCache.get(target);
+    const img = kept && kept.exp > Date.now() ? kept.img : await fetchImage(target);
+    if (commons && !kept) { if (commonsCache.size > 300) commonsCache.delete(commonsCache.keys().next().value); commonsCache.set(target, { img, exp: Date.now() + 86_400_000 }); }
     res.writeHead(200, {
       'Content-Type': img.type.split(';')[0],
       'Content-Length': img.body.length,
@@ -392,7 +401,7 @@ export async function placeFrom(lat, lon) {
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   lastGeocode = Date.now();
   const q = `?format=jsonv2&zoom=10&accept-language=it&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
-  const res = await fetch(GEOCODER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  const res = await fetch(GEOCODER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
   const data = await res.json();
   const a = data.address || {};
@@ -432,7 +441,7 @@ export async function coordsOf(name) {
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   lastGeocode = Date.now();
   const q = `?format=jsonv2&limit=1&accept-language=it&q=${encodeURIComponent(key)}`;
-  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
   const hit = (await res.json())[0];
   const out = hit ? { lat: Math.round(Number(hit.lat) * 100) / 100, lon: Math.round(Number(hit.lon) * 100) / 100 } : null;
@@ -463,25 +472,25 @@ export async function handlePlace(req, res) {
 const KINDS = { restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', pub: 'Pub', fast_food: 'Street food', ice_cream: 'Gelateria', bakery: 'Panetteria', pastry: 'Pasticceria', hotel: 'Hotel', hostel: 'Ostello', guest_house: 'B&B', museum: 'Museo', gallery: 'Galleria', attraction: 'Da vedere', viewpoint: 'Panorama', park: 'Parco', beach: 'Spiaggia', theatre: 'Teatro', cinema: 'Cinema', nightclub: 'Locale', wine: 'Enoteca', marketplace: 'Mercato', books: 'Libreria', clothes: 'Negozio', place_of_worship: 'Chiesa', castle: 'Castello', monument: 'Monumento', city: 'Città', town: 'Città', village: 'Paese' };
 const placesCache = new Map();
 const placesHits = new Map();
+// Nominatim's rules forbid search-as-you-type, so the @ search uses Photon (komoot), an OpenStreetMap
+// search built for it. Fair use: at least 3 letters, a pause in typing on the phone, answers cached here.
+const PHOTON = process.env.PHOTON_URL || 'https://photon.komoot.io/api/';
+const PHOTON_KINDS = { amenity: 1, tourism: 1, shop: 1, leisure: 1, historic: 1, craft: 1 };
+export function photonPlaces(geo) {
+  return (geo?.features || []).map(f => {
+    const a = f.properties || {};
+    const street = [a.street, a.housenumber].filter(Boolean).join(' ');
+    const address = [street, a.city || a.town || a.village || a.district].filter(Boolean).join(', ') || [a.state, a.country].filter(Boolean).join(', ');
+    return { name: String(a.name || '').trim().slice(0, 80), address: address.slice(0, 120), kind: PHOTON_KINDS[a.osm_key] ? KINDS[a.osm_value] || '' : '' };
+  }).filter((p, i, all) => p.name && all.findIndex(o => o.name === p.name && o.address === p.address) === i);
+}
 export async function searchPlaces(text) {
   const key = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
   if (key.length < 3) return [];
   if (placesCache.has(key)) return placesCache.get(key);
-  const wait = lastGeocode + 1100 - Date.now();
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastGeocode = Date.now();
-  const q = `?format=jsonv2&limit=6&addressdetails=1&accept-language=it&q=${encodeURIComponent(key)}`;
-  const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  const res = await fetch(`${PHOTON}?limit=6&q=${encodeURIComponent(key)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
-  const list = await res.json();
-  const out = (Array.isArray(list) ? list : []).map(h => {
-    const a = h.address || {};
-    const name = String(h.name || String(h.display_name || '').split(',')[0] || '').trim();
-    const street = [a.road || a.pedestrian || a.square, a.house_number].filter(Boolean).join(' ');
-    const city = a.city || a.town || a.village || a.municipality || '';
-    const address = [street, city].filter(Boolean).join(', ') || [a.state, a.country].filter(Boolean).join(', ');
-    return { name: name.slice(0, 80), address: address.slice(0, 120), kind: KINDS[h.type] || '' };
-  }).filter((p, i, all) => p.name && all.findIndex(o => o.name === p.name && o.address === p.address) === i);
+  const out = photonPlaces(await res.json());
   if (placesCache.size > 3000) placesCache.clear();
   placesCache.set(key, out);
   return out;
@@ -543,6 +552,25 @@ const distM = (a, b) => { const R = 6371000, t = Math.PI / 180; const x = (b.lon
 export const baseRank = (tags, d, radius) => (tags.wikidata ? 1.5 : 0) + (tags.wikipedia ? 0.5 : 0) + (tags.website || tags['contact:website'] ? 1 : 0) + (tags.opening_hours ? 0.3 : 0) + (tags['name:en'] ? 0.2 : 0) + (tags.image || tags.wikimedia_commons ? 0.3 : 0) + (tags.description ? 0.2 : 0)
   + (tags.brand || tags['brand:wikidata'] ? -3 : 0) + 1.2 * Math.max(0, 1 - d / radius);
 export const cuesOf = tags => Object.keys(SUGGEST_CUES).filter(c => SUGGEST_CUES[c](tags));
+// A picture for a place, only from Wikimedia Commons (free licences): the place's own OpenStreetMap tag,
+// or its Wikidata entry (P18), looked up for a whole city in one request. Never copied from other sites.
+export const commonsPhoto = file => { const f = String(file || '').replace(/^(File|Image|File):/i, '').trim(); return f && /\.(jpe?g|png|webp)$/i.test(f) ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.replace(/ /g, '_'))}?width=720` : ''; };
+export const photoOfTags = t => {
+  if (/^File:/i.test(t.wikimedia_commons || '')) return commonsPhoto(t.wikimedia_commons);
+  const img = String(t.image || '');
+  if (/^File:/i.test(img)) return commonsPhoto(img);
+  const m = img.match(/^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/)([^/?#]+)/i);
+  return m ? commonsPhoto(decodeURIComponent(m[1])) : '';
+};
+async function wikidataPhotos(ids) {
+  const out = {}; const list = [...new Set(ids)].filter(x => /^Q\d+$/.test(x)).slice(0, 50);
+  if (!list.length) return out;
+  const res = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=${list.join('|')}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return out;
+  const ents = (await res.json()).entities || {};
+  for (const [id, e] of Object.entries(ents)) { const f = e?.claims?.P18?.[0]?.mainsnak?.datavalue?.value; if (f) out[id] = commonsPhoto(f); }
+  return out;
+}
 const addressOf = t => [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:district'] || t['addr:suburb']].filter(Boolean).join(', ');
 export const POOL_PER_KIND = 6; // best by public data
 export const POOL_PER_CUE = 2; // plus the best few for each narrower taste, so rare tastes are covered
@@ -550,13 +578,13 @@ export const POOL_MAX_PER_KIND = 10;
 export const SUGGEST_RADIUS = 6000;
 async function overpassFor(center, kinds, radius) {
   const parts = kinds.map((k, i) => `(${SUGGEST_KINDS[k].osm.map(f => `nwr${f}["name"](around:${radius},${center.lat},${center.lon});`).join('')})->.k${i};.k${i} out center tags 120;`).join('');
-  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:25];${parts}`), signal: AbortSignal.timeout(26000) });
+  const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': BOT_UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(`[out:json][timeout:25];${parts}`), signal: AbortSignal.timeout(26000) });
   if (!res.ok) throw new Error('overpass');
   const els = (await res.json()).elements || [];
   const kindOf = t => kinds.find(k => SUGGEST_KINDS[k].osm.some(f => { const m = f.match(/^\[(\w+)(=|~)"?([^"\]]+)"?\]$/); return m && t[m[1]] && (m[2] === '=' ? t[m[1]] === m[3] : new RegExp(m[3]).test(t[m[1]])); }));
   return els.map(e => { const t = e.tags || {}; const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; const kind = kindOf(t); if (!kind || !t.name || lat == null) return null;
     if (closedTag(t)) return null;
-    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, cues: cuesOf(t), base: +baseRank(t, distM(center, { lat, lon }), radius).toFixed(2) }; }).filter(Boolean);
+    return { name: String(t['name:it'] || t['name:en'] || t.name).slice(0, 80), kind, address: addressOf(t).slice(0, 120), lat, lon, photo: photoOfTags(t), wikidata: /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : '', cues: cuesOf(t), base: +baseRank(t, distM(center, { lat, lon }), radius).toFixed(2) }; }).filter(Boolean);
 }
 async function nominatimFor(city, kinds) {
   const out = [];
@@ -565,7 +593,7 @@ async function nominatimFor(city, kinds) {
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     lastGeocode = Date.now();
     const q = `?format=jsonv2&limit=8&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
-    const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': 'morethere/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+    const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) continue;
     for (const h of await res.json()) { const t = h.extratags || {}; const a = h.address || {}; const name = String(h.name || '').trim(); if (!name || closedTag(t)) continue;
       out.push({ name: name.slice(0, 80), kind: k, address: [[a.road, a.house_number].filter(Boolean).join(' '), a.suburb].filter(Boolean).join(', ').slice(0, 120), lat: Number(h.lat), lon: Number(h.lon), cues: cuesOf(t), base: (t.wikidata ? 1.5 : 0) + (t.website ? 1 : 0) }); }
@@ -599,7 +627,10 @@ export async function cityCandidates(city) {
   let found = [];
   try { found = await overpassFor(center, kinds, SUGGEST_RADIUS); } catch { found = []; }
   if (found.length < 4) { try { found = found.concat(await nominatimFor(city, ['restaurant', 'cafe', 'sights'])); } catch { /* keep what we have */ } }
-  const places = composePool(found, center).map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cues: p.cues, base: p.base }));
+  const pool = composePool(found, center);
+  const need = pool.filter(p => !p.photo && p.wikidata).map(p => p.wikidata);
+  const wd = need.length ? await wikidataPhotos(need).catch(() => ({})) : {};
+  const places = pool.map(p => ({ name: p.name, kind: p.kind, label: SUGGEST_KINDS[p.kind].label, address: p.address, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cues: p.cues, base: p.base, ...((p.photo || wd[p.wikidata]) ? { photo: p.photo || wd[p.wikidata] } : {}) }));
   if (suggestCache.size > 500) suggestCache.clear();
   suggestCache.set(key, { at: Date.now(), places });
   return places;
@@ -763,7 +794,7 @@ async function gemsIn(city) {
     const center = await coordsOf(city);
     if (center) {
       const q = `[out:json][timeout:20];nwr[amenity=restaurant]["name"](around:4000,${center.lat},${center.lon});out center tags 300;`;
-      const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': 'morethere/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(22000) });
+      const res = await fetch(OVERPASS, { method: 'POST', headers: { 'User-Agent': BOT_UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(22000) });
       if (res.ok) value = gemCards((await res.json()).elements, city.split(',')[0].trim(), center, 4);
     }
   } catch { value = []; }
