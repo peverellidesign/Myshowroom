@@ -181,6 +181,19 @@ async function profilesById(ids) {
 export function createRemoteApi(user) { return withFilter(remoteApi(user)); }
 function remoteApi(user) {
   const me = user.id;
+  // The server hands out at most 1000 rows at a time: take the newest pages, give them back oldest first.
+  const latest = async (query, pages) => {
+    const rows = [];
+    for (let k = 0; k < pages; k++) {
+      const { data, error } = await query().order('created_at', { ascending: false }).order('id').range(k * 1000, k * 1000 + 999);
+      if (error) return { data: rows.reverse(), error };
+      rows.push(...data);
+      if (data.length < 1000) break;
+    }
+    return { data: rows.reverse() };
+  };
+  const sendChat = ({ to = null, world = null }, { body = null, path = null, kind = null, ms = null, reply = null, forwarded = false }) =>
+    supabase.rpc('send_chat', { p_to: to, p_world: world, p_body: body, p_path: path, p_kind: kind, p_ms: ms, p_reply: reply, p_forwarded: forwarded });
 
   return {
     social: true,
@@ -521,7 +534,8 @@ function remoteApi(user) {
     async blockUser(otherId) { must(await supabase.rpc('block_user', { p_other: otherId })); },
     async unblockUser(otherId) { must(await supabase.rpc('unblock_user', { p_other: otherId })); },
     async listBlocked() { return must(await supabase.rpc('my_blocks')) || []; },
-    async reportContent({ user, message = null, reason, details = '', block = false }) {
+    async reportContent({ user, message = null, group = false, reason, details = '', block = false }) {
+      if (message && group) return must(await supabase.rpc('report_group_message', { p_message: message, p_reason: reason, p_details: details, p_block: block }));
       return must(await supabase.rpc('report_content', { p_user: user, p_message: message, p_reason: reason, p_details: details, p_block: block }));
     },
     async createInvitation() {
@@ -689,29 +703,47 @@ function remoteApi(user) {
     },
     // ---- Chat: one per friend ----------------------------------------------------
     async loadChats() {
-      const [msgs, reads] = await Promise.all([
-        supabase.from('direct_messages').select('*').order('created_at', { ascending: true }).limit(3000),
+      const [msgs, reads, reacts] = await Promise.all([
+        latest(() => supabase.from('direct_messages').select('*'), 3),
         supabase.from('chat_reads').select('other_id, read_at').eq('user_id', me),
+        latest(() => supabase.from('message_reactions').select('id, direct_id, user_id, emoji, created_at').not('direct_id', 'is', null), 1),
       ]);
-      if (msgs.error) return { messages: [], readAt: {} }; // before the migration
-      return { messages: msgs.data || [], readAt: Object.fromEntries((reads.data || []).map(r => [r.other_id, r.read_at])) };
+      if (msgs.error) return { messages: [], readAt: {}, reacts: [] }; // before the migration
+      return { messages: msgs.data, readAt: Object.fromEntries((reads.data || []).map(r => [r.other_id, r.read_at])), reacts: reacts.data || [] };
     },
-    async sendDirectMessage(to, body) { return must(await supabase.rpc('send_direct_message', { p_to: to, p_body: body })); },
+    // `opts`: { reply: id of the message you answer, forwarded }.
+    async sendDirectMessage(to, body, opts) { return must(await (opts?.reply || opts?.forwarded ? sendChat({ to }, { body, ...opts }) : supabase.rpc('send_direct_message', { p_to: to, p_body: body }))); },
+    // A message to one or more chats or groups, marked «Inoltrato». A photo or a voice note is copied, so who
+    // receives it gets no access to the first chat.
+    async forwardMessage(m, target) {
+      if (!m.media_path) return must(await sendChat(target, { body: m.body, forwarded: true }));
+      const path = `${target.world ? `w/${target.world}/${me}` : `${me}/${target.to}`}/${crypto.randomUUID()}.${m.media_path.split('.').pop()}`;
+      must(await supabase.storage.from('chat').copy(m.media_path, path));
+      try { return must(await sendChat(target, { path, kind: m.media_kind, ms: m.media_ms, forwarded: true })); }
+      catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    // Your own message, gone for everyone, with its photo or voice note.
+    async deleteMessage(m, group = false) {
+      const gone = must(await supabase.from(group ? 'world_messages' : 'direct_messages').delete().eq('id', m.id).select('id'));
+      if (!gone.length) throw new Error('not_allowed');
+      if (m.media_path) await supabase.storage.from('chat').remove([m.media_path]);
+    },
+    async reactToMessage(id, group, emoji) { must(await supabase.rpc('react_to_message', { p_message: id, p_group: !!group, p_emoji: emoji || null })); },
     // Photos and voice notes: uploaded to the private "chat" bucket, then sent as a message.
-    async sendChatPhoto(to, file) {
+    async sendChatPhoto(to, file, opts) {
       const blob = await resizeImage(file, 1600, 0.82);
       const path = `${me}/${to}/${crypto.randomUUID()}.jpg`;
       must(await supabase.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
-      try { return must(await supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'photo' })); }
+      try { return must(await (opts?.reply ? sendChat({ to }, { path, kind: 'photo', reply: opts.reply }) : supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'photo' }))); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
     },
-    async sendChatAudio(to, blob, ms) {
+    async sendChatAudio(to, blob, ms, opts) {
       const type = (blob.type || 'audio/webm').split(';')[0];
       const ext = type.includes('mp4') || type.includes('aac') || type.includes('m4a') ? 'm4a' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : 'webm';
       const contentType = ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm';
       const path = `${me}/${to}/${crypto.randomUUID()}.${ext}`;
       must(await supabase.storage.from('chat').upload(path, blob, { contentType, upsert: false }));
-      try { return must(await supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) })); }
+      try { return must(await (opts?.reply ? sendChat({ to }, { path, kind: 'audio', ms: Math.round(ms || 0), reply: opts.reply }) : supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) }))); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
     },
     async chatMediaUrls(paths) {
@@ -721,12 +753,13 @@ function remoteApi(user) {
     },
     // ---- Spaces: group chat and the plan (dates, budget, expenses, availability) ----
     async loadSpaceChat(worldId) {
-      const [msgs, read] = await Promise.all([
-        supabase.from('world_messages').select('*').eq('world_id', worldId).order('created_at', { ascending: true }).limit(2000),
+      const [msgs, read, reacts] = await Promise.all([
+        latest(() => supabase.from('world_messages').select('*').eq('world_id', worldId), 2),
         supabase.from('world_chat_reads').select('read_at').eq('user_id', me).eq('world_id', worldId).maybeSingle(),
+        latest(() => supabase.from('message_reactions').select('id, group_id, user_id, emoji, created_at, world_messages!inner(world_id)').eq('world_messages.world_id', worldId), 1),
       ]);
-      if (msgs.error) return { messages: [], readAt: null };
-      return { messages: msgs.data || [], readAt: read.data?.read_at || null };
+      if (msgs.error) return { messages: [], readAt: null, reacts: [] };
+      return { messages: msgs.data, readAt: read.data?.read_at || null, reacts: reacts.data || [] };
     },
     // The last message of every space you are in, and when you last read each one.
     async loadSpaceChats() {
@@ -743,21 +776,21 @@ function remoteApi(user) {
       }
       return { last, unread };
     },
-    async sendSpaceMessage(worldId, body) { return must(await supabase.rpc('send_world_message', { p_world: worldId, p_body: body })); },
-    async sendSpacePhoto(worldId, file) {
+    async sendSpaceMessage(worldId, body, opts) { return must(await (opts?.reply || opts?.forwarded ? sendChat({ world: worldId }, { body, ...opts }) : supabase.rpc('send_world_message', { p_world: worldId, p_body: body }))); },
+    async sendSpacePhoto(worldId, file, opts) {
       const blob = await resizeImage(file, 1600, 0.82);
       const path = `w/${worldId}/${me}/${crypto.randomUUID()}.jpg`;
       must(await supabase.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
-      try { return must(await supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'photo' })); }
+      try { return must(await (opts?.reply ? sendChat({ world: worldId }, { path, kind: 'photo', reply: opts.reply }) : supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'photo' }))); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
     },
-    async sendSpaceAudio(worldId, blob, ms) {
+    async sendSpaceAudio(worldId, blob, ms, opts) {
       const type = (blob.type || 'audio/webm').split(';')[0];
       const ext = type.includes('mp4') || type.includes('aac') || type.includes('m4a') ? 'm4a' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : 'webm';
       const contentType = ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : 'audio/webm';
       const path = `w/${worldId}/${me}/${crypto.randomUUID()}.${ext}`;
       must(await supabase.storage.from('chat').upload(path, blob, { contentType, upsert: false }));
-      try { return must(await supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) })); }
+      try { return must(await (opts?.reply ? sendChat({ world: worldId }, { path, kind: 'audio', ms: Math.round(ms || 0), reply: opts.reply }) : supabase.rpc('send_world_media', { p_world: worldId, p_path: path, p_kind: 'audio', p_ms: Math.round(ms || 0) }))); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
     },
     async markSpaceChatRead(worldId) { const r = await supabase.rpc('mark_world_chat_read', { p_world: worldId }); if (r.error && r.error.code !== 'PGRST202') throw r.error; },
@@ -931,7 +964,7 @@ function remoteApi(user) {
     async aiExportThoughts() { return must(await supabase.rpc('ai_export_thoughts')); },
 
     // ---- account ----------------------------------------------------------
-    async exportMyData() { return must(await supabase.rpc('export_my_data')); },
+    async exportMyData() { const [all, chats] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats')]); return { ...must(all), ...must(chats) }; },
     async deleteAccount() {
       // Photos, voice notes and files first: once the account is gone nobody could remove them.
       for (let last = null; ;) {
@@ -957,7 +990,7 @@ function remoteApi(user) {
     // what it missed; if the channel fails we rejoin with a growing pause.
     subscribe(onChange, onLive = () => {}) {
       const tables = ['items', 'collections', 'connections', 'world_shares', 'world_share_collections',
-        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims', 'world_messages', 'world_plans', 'world_proposals', 'world_votes', 'world_expenses', 'world_availability', 'world_dates', 'world_budgets'];
+        'thoughts', 'worlds', 'world_members', 'world_items', 'profiles', 'asks', 'ask_recipients', 'ask_messages', 'direct_messages', 'reactions', 'gift_claims', 'world_messages', 'message_reactions', 'world_plans', 'world_proposals', 'world_votes', 'world_expenses', 'world_availability', 'world_dates', 'world_budgets'];
       let channel = null; let retry = null; let wait = 1000; let stopped = false;
       const join = () => {
         if (stopped) return;

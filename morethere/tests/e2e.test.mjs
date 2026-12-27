@@ -985,11 +985,10 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.locator('.decis').scrollIntoViewIfNeeded();
   await shot(alice, '09c6c-work-plan');
 
-  // Shared spaces live in Your Circle, under your friends.
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).waitFor();
+  // «Spazi» has its own place in the menu below.
+  await bob.getByRole('button', { name: 'Spazi condivisi, 2 inviti' }).waitFor({ timeout: 10000 });
   await shot(bob, '09b-circle-spaces-entry');
-  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await shot(bob, '09c-spaces-page');
   await bob.locator('.person', { hasText: 'Japan 2027' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Ecco il vostro spazio');
@@ -1032,12 +1031,13 @@ test('More of us: as many shared spaces as you like, started from a person', asy
 
   // Alice's page for Bob lists both spaces.
   await alice.goto(APP);
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  // The spaces entry fans out the covers of the spaces.
-  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard img').first().waitFor({ timeout: 10000 });
-  await shot(alice, '09d-circle-with-spaces');
-  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await shot(alice, '09d-spaces');
+  // Circle keeps the same spaces as an archive: to open, not to create.
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await alice.getByRole('tab', { name: 'I tuoi spazi: 2' }).click();
+  assert.equal(await alice.getByRole('button', { name: 'Nuovo', exact: true }).count(), 0);
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
   await shot(alice, '09e-spaces-list');
   // Scrolled down, the sticky switch keeps a clean white band: nothing shows through around it.
@@ -1101,8 +1101,7 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.goto(APP);
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).click();
   await alice.getByRole('tab', { name: /^Chat del gruppo/ }).click();
   await alice.getByLabel('Scrivi al gruppo').fill('Partiamo a maggio?');
@@ -1232,16 +1231,14 @@ test('from a discovery straight into a shared space', async () => {
   await sheet.getByRole('button', { name: 'Chiudi' }).click();
   // Bob sees it in the space.
   await bob.goto(APP);
-  // Shared spaces live in Your Circle, under your friends.
-  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await bob.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  // «Spazi» has its own place in the menu below.
+  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await bob.locator('.item', { hasText: 'Idea segreta' }).first().waitFor({ timeout: 10000 });
 
   // Straight into the space from outside the collection: a TikTok and a note.
-  // Shared spaces live in Your Circle, under your friends.
-  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
-  await alice.getByRole('tab', { name: /^Spazi condivisi/ }).click();
+  // «Spazi» has its own place in the menu below.
+  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
@@ -1658,6 +1655,9 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await geo.getByRole('button', { name: 'Usa' }).click();
   await page.getByRole('button', { name: 'Sei a Como' }).waitFor();
   await page.locator('.msg.them .bubble', { hasText: 'messaggio molesto' }).click({ button: 'right' });
+  const menu = page.getByRole('dialog', { name: 'Messaggio', exact: true });
+  assert.equal(await menu.getByRole('button', { name: 'Elimina' }).count(), 0, 'only your own messages can be deleted');
+  await menu.getByRole('button', { name: 'Segnala' }).click();
   const sheet = page.getByRole('dialog', { name: 'Segnala' });
   await sheet.getByText('Questo è un messaggio molesto').waitFor();
   assert.equal(await sheet.getByRole('button', { name: 'Invia segnalazione' }).isDisabled(), true, 'a reason is needed');
@@ -1770,6 +1770,83 @@ test('Aggiornamenti: what came out after a saved article, on opening and on dema
   for (const u of asked) { const sp = new URL(u).searchParams; assert.deepEqual([...sp.keys()].filter(k => k !== 'fresh'), ['q', 'since']); for (const w of sp.get('q').split('|')) assert.match('Rolex Daytona del 1970 all’asta', new RegExp(w)); assert.doesNotMatch(sp.get('q'), /ginevra|nota|privata/i); }
   assert.ok(asked.some(u => /fresh=1/.test(u)));
   await context.close();
+});
+
+test('Chat: answer, react, forward, delete, one message to several people, a new group from the chat', async () => {
+  const mk = async (k, first) => { const email = `${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Chat-pass-12345', email_confirm: true }); const id = data.user.id;
+    await admin.from('profiles').upsert({ id, handle: `${k}${run}`, display_name: `${first} Test`, first_name: first, last_name: 'Test', gender: 'altro' }); return { id, email }; };
+  const [nora, omar, pia] = [await mk('nora', 'Nora'), await mk('omar', 'Omar'), await mk('pia', 'Pia')];
+  for (const o of [omar, pia]) await admin.from('connections').insert({ requester_id: nora.id, addressee_id: o.id, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('direct_messages').insert({ sender_id: omar.id, recipient_id: nora.id, body: 'Trattoria Ugo, provala' });
+  const browser = people.alice.page.context().browser();
+  const enter = async u => { const page = await (await browser.newContext({ viewport: { width: 393, height: 852 } })).newPage(); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Chat-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); await page.getByRole('button', { name: /^Apri le chat/ }).click(); return page; };
+  const page = await enter(nora); page.on('dialog', d => d.accept());
+  await page.locator('.chatRow', { hasText: 'Omar' }).click();
+  const hold = async text => { await page.locator('.msg .bubble', { hasText: text }).last().click({ button: 'right' }); return page.getByRole('dialog', { name: 'Messaggio', exact: true }); };
+  // Answer that very message.
+  await (await hold('Trattoria Ugo')).getByRole('button', { name: 'Rispondi' }).click();
+  await page.getByText('Rispondi a Omar').waitFor();
+  await page.getByLabel('Scrivi un messaggio').fill('Ci vado sabato'); await page.getByLabel('Scrivi un messaggio').press('Enter');
+  await page.locator('.msg.me:not(.sending)', { hasText: 'Ci vado sabato' }).locator('.msgQuote', { hasText: 'Trattoria Ugo' }).waitFor();
+  assert.equal(await page.locator('.replyBar').count(), 0);
+  // React, and take it back.
+  await (await hold('Trattoria Ugo, provala')).getByRole('button', { name: 'Cuore' }).click();
+  await page.locator('.msgReacts.mine', { hasText: '❤️' }).click();
+  await page.getByRole('dialog', { name: 'Messaggio', exact: true }).getByRole('button', { name: 'Cuore', pressed: true }).click();
+  await page.locator('.msgReacts').waitFor({ state: 'detached' });
+  // Forward to Pia: she reads the words, not who wrote them.
+  await (await hold('Trattoria Ugo, provala')).getByRole('button', { name: 'Inoltra' }).click();
+  const fw = page.getByRole('dialog', { name: 'Inoltra a' }); await fw.getByRole('checkbox', { name: 'Pia Test' }).click(); await fw.getByRole('button', { name: 'Inoltra', exact: true }).click();
+  await toast(page, 'Inoltrato');
+  const { data: copy } = await admin.from('direct_messages').select('*').eq('recipient_id', pia.id).single();
+  assert.equal(copy.body, 'Trattoria Ugo, provala'); assert.equal(copy.forwarded, true); assert.equal(copy.sender_id, nora.id);
+  // Delete your own message: gone for both.
+  await (await hold('Ci vado sabato')).getByRole('button', { name: 'Elimina' }).click();
+  await toast(page, 'Messaggio eliminato');
+  await page.locator('.msg', { hasText: 'Ci vado sabato' }).waitFor({ state: 'detached' });
+  assert.equal((await admin.from('direct_messages').select('id').eq('body', 'Ci vado sabato')).data.length, 0);
+  // The same message to several people: one each, in their own chat.
+  await page.getByRole('button', { name: /^Indietro/ }).click();
+  await page.getByRole('button', { name: 'Nuova chat' }).first().click();
+  await page.getByRole('button', { name: 'A più persone' }).click();
+  const many = page.getByRole('dialog', { name: 'A più persone' });
+  await many.getByRole('checkbox', { name: 'Omar Test' }).click(); await many.getByRole('checkbox', { name: 'Pia Test' }).click();
+  await many.getByLabel('Messaggio per più persone').fill('Buon anno!');
+  await many.getByRole('button', { name: 'Manda a 2 persone' }).click();
+  await toast(page, 'Inviato a 2 persone');
+  assert.equal((await admin.from('direct_messages').select('id').eq('sender_id', nora.id).eq('body', 'Buon anno!')).data.length, 2);
+  // A group from the chat with Omar: he is already chosen; the group opens on its chat and is one of the spaces.
+  await page.locator('.chatRow', { hasText: 'Omar' }).click();
+  await page.getByRole('button', { name: 'Allega' }).click();
+  await page.getByRole('button', { name: 'Crea un gruppo' }).click();
+  const g = page.getByRole('dialog', { name: 'Nuovo gruppo' });
+  await g.getByRole('checkbox', { name: 'Omar Test', checked: true }).waitFor();
+  await g.getByRole('checkbox', { name: 'Pia Test' }).click(); await g.getByLabel('Nome del gruppo').fill('Capodanno');
+  await g.getByRole('button', { name: 'Crea il gruppo · 3 persone' }).click();
+  await toast(page, 'Gruppo creato');
+  await page.getByLabel('Scrivi al gruppo').fill('Chi porta il panettone?'); await page.getByLabel('Scrivi al gruppo').press('Enter');
+  await page.locator('.msg.me:not(.sending)', { hasText: 'panettone' }).waitFor();
+  await page.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await page.locator('.spaceCard', { hasText: 'Capodanno' }).waitFor();
+  // Omar joins from Spazi and can report or react there too.
+  const his = await enter(omar);
+  await his.getByRole('button', { name: 'Spazi condivisi, 1 invito' }).click();
+  await his.locator('.person', { hasText: 'Capodanno' }).getByRole('button', { name: 'Entra' }).click();
+  await his.locator('.spaceCard', { hasText: 'Capodanno' }).click();
+  await his.getByRole('tab', { name: /^Chat del gruppo/ }).click();
+  await his.locator('.msg.them .bubble', { hasText: 'panettone' }).click({ button: 'right' });
+  const hm = his.getByRole('dialog', { name: 'Messaggio', exact: true });
+  await hm.getByRole('button', { name: 'Va bene' }).click();
+  await his.locator('.msgReacts.mine', { hasText: '👍' }).waitFor();
+  await his.locator('.msg.them .bubble', { hasText: 'panettone' }).click({ button: 'right' });
+  await hm.getByRole('button', { name: 'Segnala' }).click();
+  const rs = his.getByRole('dialog', { name: 'Segnala' });
+  await rs.getByRole('radio', { name: /Spam/ }).click(); await rs.getByText('Blocca anche Nora Test').click();
+  await rs.getByRole('button', { name: 'Invia segnalazione' }).click();
+  await toast(his, 'Segnalazione inviata');
+  const { data: rep } = await admin.from('reports').select('*').eq('reporter_id', omar.id).single();
+  assert.equal(rep.snapshot, 'Chi porta il panettone?'); assert.equal(rep.reported_id, nora.id);
+  await his.context().close(); await page.context().close();
 });
 
 test('A link saved when news went through Google News becomes the newspaper’s own on opening', async () => {

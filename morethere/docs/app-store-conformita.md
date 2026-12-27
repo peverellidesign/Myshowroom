@@ -1,4 +1,4 @@
-# morethere: controllo per App Store e GDPR (26 dicembre 2026)
+# morethere: controllo per App Store e GDPR (27 dicembre 2026)
 
 ## 1. Cosa è stato controllato e sistemato nell'app
 
@@ -12,7 +12,7 @@
 | Font e tracciamento | Nessun font o script di Google; tolti dalla CSP. Nessuna statistica, pubblicità o tracker. |
 | Cancellazione account | In app: Profilo › «Elimina il mio account» (richiesto da Apple, 5.1.1(v)). Cancella anche foto, vocali e file caricati, pure negli spazi già lasciati: verificato con una prova automatica. |
 | Esportazione dati | In app: Profilo › «Esporta i miei dati» (portabilità, art. 20). |
-| Contenuti degli utenti (Apple 1.2) | Filtro sui testi offensivi prima dell'invio (regole, senza AI; foto e vocali non sono filtrati, ma si possono segnalare); termini con tolleranza zero; segnala messaggio/persona; blocca; esame entro 24 ore; contatto pubblicato. |
+| Contenuti degli utenti (Apple 1.2) | Filtro sui testi offensivi prima dell'invio (regole, senza AI; foto e vocali non sono filtrati, ma si possono segnalare); termini con tolleranza zero; segnala messaggio (in chat e nei gruppi) o persona; blocca; esame entro 24 ore; contatto pubblicato. |
 | Manifesto privacy iOS | Aggiunto `ios/App/App/PrivacyInfo.xcprivacy`, incluso nelle risorse del progetto: nessun tracciamento, 9 tipi di dati, motivo dell'uso di UserDefaults. |
 | Permessi iOS | Testi di Info.plist per fotocamera, foto, microfono, posizione e rubrica: ciascuno dice a cosa serve. |
 | Crittografia | `ITSAppUsesNonExemptEncryption = false` (solo HTTPS standard). |

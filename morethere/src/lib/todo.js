@@ -257,6 +257,7 @@ function readQuestions(a) {
 }
 
 /** How well a reply fits a question: 2 strong, 1 weak, 0 not at all. */
+const LATER = /(^|[^a-z])(dopo|poi|piu tardi|ci penso|vediamo|ti (?:dico|faccio sapere|aggiorno|rispondo|scrivo)|fammi (?:pensare|vedere|controllare)|controllo|un attimo)([^a-z]|$)/;
 function fit(q, a, deliveries) {
   if (isPhatic(a) && !isYes(a)) return 0;
   const onlyQuestion = a.plain.trim().endsWith('?') && !isYes(a) && !NO_RE.test(a.plain);
@@ -327,7 +328,8 @@ export function analyzeChat(timeline, me, { now = Date.now(), tz = deviceZone(),
   const tl = normalise(timeline);
   const questions = []; const promises = []; const plans = [];
   for (const x of tl) {
-    const a = x.kind === 'msg' ? analyse(x.m?.body) : null;
+    // Forwarded: someone else's words. It can deliver what you promised, it never makes a promise, a question or a plan.
+    const a = x.kind === 'msg' && !x.m?.forwarded ? analyse(x.m?.body) : null;
     x.a = a;
     const mine = x.from === me;
     const del = mine ? deliveriesOf(x) : [];
@@ -337,7 +339,10 @@ export function analyzeChat(timeline, me, { now = Date.now(), tz = deviceZone(),
       const open = questions.filter(q => q.state === 'open' && q.at < x.t0);
       const ref = x.m?.reply_to ? open.filter(q => q.msgId === String(x.m.reply_to)) : open;
       if (ref.length) {
-        const scored = ref.map(q => ({ q, s: a ? fit(q, a, del) : (del.length && q.kind === 'request' ? 2 : 0) })).filter(z => z.s > 0);
+        let scored = ref.map(q => ({ q, s: a ? fit(q, a, del) : (del.length && q.kind === 'request' ? 2 : 0) })).filter(z => z.s > 0);
+        // «Rispondi» on that very message: it says which question it answers. Only putting it off («dopo ti dico»),
+        // another question, or words where a thing was asked for, leave it open.
+        if (!scored.length && x.m?.reply_to && a && !a.plain.trim().endsWith('?') && !readPromiseIn(a) && !UNCERTAIN.test(a.plain) && !LATER.test(a.plain)) scored = ref.filter(q => q.kind !== 'request').map(q => ({ q, s: 1 }));
         const best = Math.max(0, ...scored.map(z => z.s));
         const top = scored.filter(z => z.s === best);
         if (top.length === 1 || (x.m?.reply_to && top.length)) {

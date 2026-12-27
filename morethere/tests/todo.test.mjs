@@ -62,7 +62,7 @@ test('one row per person or space; the most urgent leads, the rest ride along', 
   assert.deepEqual(list[0].more.map(x => x.key), ['n-bob']);
 });
 
-import { whenOf, whenLabel, isCancel, isPromise, openPromise } from '../src/lib/todo.js';
+import { analyzeChat, whenOf, whenLabel, isCancel, isPromise, openPromise } from '../src/lib/todo.js';
 const local = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi);
 
 test('when: the day and the time a plan means, from the day it was written', () => {
@@ -112,4 +112,17 @@ test('promises stay until you keep them', () => {
   assert.ok(openPromise([m(ME, 'ti faccio sapere', 1), m(BOB, 'perfetto grazie', 2)], ME, now), 'thanks for a promise do not keep it');
   assert.equal(openPromise([m(ME, 'ti faccio sapere', 1), m(ME, 'allora confermo per sabato', 2)], ME, now), null, 'you let them know');
   assert.equal(openPromise([m(ME, 'ti mando il link', 1)], ME, t0 + 4 * 864e5), null, 'too old');
+});
+
+test('«Rispondi» on a question answers it; putting it off, or a forwarded message, does not', () => {
+  const now = new Date('2026-12-27T10:00:00Z').getTime(); const at = m => new Date(now - m * 60e3).toISOString();
+  const chat = (body, extra = {}) => analyzeChat([
+    { kind: 'msg', from: 'b', at: at(30), m: { id: 'q', body: 'Hai visto la mostra di Triennale? È aperta fino a gennaio' } },
+    { kind: 'msg', from: 'me', at: at(20), m: { id: 'r', body, ...extra } }], 'me', { now });
+  assert.equal(chat('Ci andiamo insieme!', { reply_to: 'q' }).questions.length, 0);
+  assert.equal(chat('Dopo ti dico', { reply_to: 'q' }).questions.length, 1);
+  assert.equal(chat('Quale mostra?', { reply_to: 'q' }).questions.length, 1);
+  // Someone else's words: no question, no promise, no plan.
+  const f = analyzeChat([{ kind: 'msg', from: 'b', at: at(9), m: { id: 'a', body: 'Mi mandi il preventivo?', forwarded: true } }, { kind: 'msg', from: 'me', at: at(8), m: { id: 'c', body: 'Domani ti mando le foto', forwarded: true } }, { kind: 'msg', from: 'b', at: at(7), m: { id: 'd', body: 'Ci vediamo domani alle 20', forwarded: true } }], 'me', { now });
+  assert.deepEqual([f.questions.length, f.promises.length, f.plans.length], [0, 0, 0]);
 });

@@ -15,6 +15,8 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 
 ## 1. «Da fare» nelle chat — `src/lib/todo.js` (+ `todos()` in `src/App.jsx`)
 
+**Risposte, reazioni, inoltri.** Rispondere con «Rispondi» proprio a una domanda la chiude, anche se le parole non si somigliano; la lasciano aperta un rinvio («dopo ti dico»), un'altra domanda, o le sole parole quando era stato chiesto di mandare qualcosa. Una reazione tua alla domanda vale come risposta. Un messaggio inoltrato sono parole di altri: non crea mai domande, promesse o appuntamenti.
+
 **Scopo:** dalle conversazioni, l'elenco delle cose che l'utente deve fare.
 
 **Come funziona ora:** la chat viene letta come una sequenza di *impegni*, ognuno con stato, regola che l'ha deciso e ID stabile (`analyzeChat(timeline, me, { now, tz })` → `{ questions, promises, plans, all }`).

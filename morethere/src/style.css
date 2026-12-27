@@ -5457,3 +5457,53 @@ html body .app .authForm .consent a{color:#2b4c9b;font-weight:600;text-decoratio
 /* The line on top of the photo stays readable on a bright sky too. */
 html body .app .rediscover.rdCover .rdMedia::after{display:block!important;content:""!important;position:absolute;inset:0 0 auto 0;height:96px;background:linear-gradient(180deg,rgba(15,22,45,.5),rgba(15,22,45,0))!important;pointer-events:none;border-radius:inherit}
 html body .app .rediscover.rdCover .rdEyebrow{text-shadow:0 1px 3px rgba(0,0,0,.45)}
+
+/* ---- Chat: hold a message for reactions, reply, forward, copy, delete ---- */
+@media (pointer:coarse){.chatPage .bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.msgSheet .msgEmojis{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:2px 0 12px}
+.msgSheet .msgEmojis button{height:50px;border:0;border-radius:16px;background:none;font-size:28px;line-height:1;cursor:pointer;transition:transform .15s ease,background .15s ease}
+.msgSheet .msgEmojis button.on{background:#ecf0f8}
+.msgSheet .msgEmojis button:active{transform:scale(1.18)}
+.fwdTag{display:inline-flex;align-items:center;gap:4px;padding:0 4px;color:#6e6e73;font-size:12px}
+.msgQuote{display:grid;gap:1px;max-width:100%;border:0;border-left:3px solid #8fa6d8;border-radius:4px 12px 12px 4px;background:#ecf0f8;padding:6px 12px 7px 9px;text-align:left;font:inherit;font-size:13px;line-height:1.3;color:#3a3a3c;cursor:pointer}
+.msgQuote b{color:#2b4c9b;font-weight:600}
+.msgQuote span{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.msgReacts{position:relative;z-index:1;margin-top:-10px;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 8px;border:2px solid #fff;border-radius:999px;background:#f2f2f4;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.msgReacts.mine{background:#dfe6f5}
+.msgReacts b{font-size:12px;font-weight:600;color:#3a3a3c}
+.msgReacts::after{content:"";position:absolute;inset:-9px}
+.chatPage .msg.me .msgReacts{margin-right:8px}.chatPage .msg.them .msgReacts{margin-left:8px}
+.chatPage .msg.flash .bubble{box-shadow:0 0 0 3px #c5cfe6!important;transition:box-shadow .2s ease}
+.replyBar{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 6px 8px 12px;border-radius:14px;background:#ecf0f8;color:#2b4c9b}
+.replyBar>svg{flex:0 0 auto}
+.replyBar span{flex:1;min-width:0;display:grid}
+.replyBar strong{font-size:13px;font-weight:600}
+.replyBar small{font-size:13px;color:#3a3a3c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.replyBar button{width:36px;height:36px;border:0;background:none;color:#6e6e73;display:grid;place-items:center;cursor:pointer}
+/* Nuova chat, nuovo gruppo, a più persone, inoltra */
+.ncDoors{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.ncDoors button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;border:0;border-radius:16px;background:#ecf0f8;color:#2b4c9b;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.ncDoors button:active{background:#dfe6f5}
+.ncName{width:100%;min-height:52px;border:1px solid #d2d2d7;border-radius:16px;background:#fff;padding:0 16px;font:inherit;font-size:17px;color:#1d1d1f;outline:0}
+.ncName:focus{border-color:#2b4c9b;box-shadow:0 0 0 3px #ecf0f8}
+.fsSeg.two{grid-template-columns:repeat(2,1fr)}
+.fsSeg.two .fsThumb{display:block;width:calc((100% - 8px)/2)}
+.newChatSheet .ncList{gap:0;max-height:44vh;border:0;box-shadow:none}
+.newChatSheet .ncList .friendRow{min-height:62px;padding:8px 6px;border-radius:14px;box-shadow:none!important;border:0}
+.newChatSheet .ncList .friendRow.on{background:#f5f7fc}
+.newChatSheet .ncList .gAv{flex:0 0 auto}
+.ncCheck{flex:0 0 auto;width:24px;height:24px;margin-left:auto;border-radius:50%;border:1.5px solid #c7c7cc;display:grid;place-items:center;color:#fff}
+.ncCheck.on{background:#2b4c9b;border-color:#2b4c9b}
+.ncMany{display:grid;gap:8px}.ncMany .hint{margin:0;text-align:center}
+/* Spazi, in the menu below */
+.spacesPage .spacesBar{top:0!important}
+.tab .tabLabel{white-space:nowrap}
+.newChatSheet .search{align-self:start;min-height:48px;height:48px;padding:0 16px!important;border-radius:14px!important}
+.newChatSheet .search input{height:46px;padding:0}
+.newChatSheet .pill.primary.wide{min-height:50px;font-size:16px;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important}
+.newChatSheet .pill.primary.wide:disabled{background:#ecf0f8!important;border-color:#ecf0f8!important;color:#8fa6d8!important;opacity:1}
+.ncText{width:100%;min-height:76px;border:1px solid #d2d2d7;border-radius:16px;background:#fff;padding:12px 16px;font:inherit;font-size:16px;line-height:1.4;color:#1d1d1f;resize:none;outline:0}
+.ncText:focus{border-color:#2b4c9b;box-shadow:0 0 0 3px #ecf0f8}
+.asRow.asRich{padding-top:9px;padding-bottom:9px}
+.circleSeg button.on .csDot{display:none}
+.circleSeg.chatSeg .csDot{right:6px;top:5px}

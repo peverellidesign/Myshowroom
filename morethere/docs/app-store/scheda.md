@@ -123,8 +123,9 @@ WHERE TO FIND EACH FEATURE
 - Scoperte (first tab): paste a link in the search bar and press return to save it; type words to
   search. "Organizza" and "Nuova" manage collections. The top card shows one of the user's own saved
   items, or today's news on topics they saved (public news feed, headline and link only).
-- Circle: friends and shared spaces (for a trip or a work project: dates, expenses, tasks, decisions).
-- Chat: conversations, groups, and "Mappa", a globe with the city friends chose to share.
+- Circle: friends, the shared spaces to find again, birthdays and gifts.
+- Spazi: create and open shared spaces (a trip or a work project: dates, expenses, tasks, decisions).
+- Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share.
 - Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).
 - "Trasferisci a AI" is optional: it lists the two services by name (Claude by Anthropic, ChatGPT by
   OpenAI) and says that the chosen text goes to the one tapped. Nothing is sent otherwise.
@@ -133,7 +134,8 @@ WHERE TO FIND EACH FEATURE
 USER-GENERATED CONTENT (guideline 1.2)
 - Filter: hate slurs, serious threats and sexual references to minors cannot be sent (chat, group
   names, profile names, shared spaces).
-- Report a message: long-press it. Report a person: "Segnala" on their page or in the chat menu.
+- Report a message, in a chat or in a group: long-press it and tap "Segnala" (the same menu has
+  reactions, reply, forward, copy and, on your own messages, delete). Report a person: "Segnala" on their page or in the chat menu.
 - Block: "Blocca" on the person's page; it ends friendship, chat and sharing at once.
 - Reports are reviewed within 24 hours. Contact and rules:
   https://morethere-production.up.railway.app/support.html

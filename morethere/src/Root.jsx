@@ -219,7 +219,7 @@ function AuthScreen({ hasInvite, recovery, linkError, onRecovered }) {
 }
 
 // Bump when the Terms or the Privacy notice change in substance: kept with the account as proof of what was accepted.
-const TERMS_VERSION = '2026-12-26b';
+const TERMS_VERSION = '2026-12-27';
 
 export default function Root() {
   const [invite, setInvite] = useState(() => captureInvite());
