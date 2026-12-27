@@ -3673,15 +3673,8 @@ header.rootHead .headMore{align-self:center}
 @media (hover:hover){.pushWho:hover{background:#f6f6f7}}
 
 /* Spazi: svago e amici, oppure lavoro */
-.purposePick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.ppTile{display:grid;justify-items:start;gap:4px;padding:14px;border:0;border-radius:18px;background:linear-gradient(180deg,#f9f9fa,#f1f1f3);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(29,29,31,.05);font:inherit;text-align:left;color:#1d1d1f;cursor:pointer;transition:transform .14s ease,box-shadow .2s ease,background .2s ease}
-.ppTile:active{transform:scale(.97)}
-.ppTile strong{font-size:15.5px}
-.ppTile small{font-size:12.5px;color:#6e6e73;line-height:1.3}
-.ppIcon{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;margin-bottom:4px;color:#fff;background:repeating-linear-gradient(90deg,var(--pp1) 0 4px,var(--pp2) 4px 8px)}
 .pp-svago{--pp1:#b5654a;--pp2:#c7795e}
 .pp-lavoro{--pp1:#3e4b66;--pp2:#4d5c79}
-.ppTile.on{background:#fff;box-shadow:inset 0 0 0 2px #4a4a4e,0 10px 22px -16px rgba(0,0,0,.5)}
 .kindSeg{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
 .kindSeg::-webkit-scrollbar{display:none}
 .kindSeg button{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:999px;background:#f2f2f4;color:#3a3a3c;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .2s ease,color .2s ease}
@@ -4200,22 +4193,6 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 @keyframes fmPop{from{opacity:0;scale:.8}to{opacity:1;scale:1}}
 
 /* Spaces: two doors to a new space, side by side */
-.nsDuo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 16px}
-.nsTile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:128px;padding:14px 14px 15px;border:0;border-radius:22px;text-align:left;font:inherit;cursor:pointer;overflow:hidden;transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .2s ease;box-shadow:inset 0 0 0 1px rgba(29,29,31,.05),0 1px 2px rgba(0,0,0,.03)}
-.nsTile.svago{background:linear-gradient(155deg,#f1f4fb 0%,#e3e9f6 100%)}
-.nsTile.lavoro{background:linear-gradient(155deg,#f6f6f8 0%,#e9eaee 100%)}
-.nsTile::after{content:"";position:absolute;right:-30px;bottom:-34px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.75),rgba(255,255,255,0) 70%);pointer-events:none}
-.nsTile:active{transform:scale(.97)}
-.nsTop{display:flex;align-items:center;justify-content:space-between}
-.nsIco{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#fff;color:var(--accent);box-shadow:0 6px 14px -8px rgba(30,55,114,.45)}
-.nsTile.lavoro .nsIco{color:#3a3a3c}
-.nsPlus{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 6px 14px -6px rgba(43,76,155,.6)}
-.nsTile.lavoro .nsPlus{background:#1d1d1f}
-.nsText{position:relative;z-index:1;display:flex;flex-direction:column;gap:2px}
-.nsText small{font-size:12px;font-weight:600;color:var(--accent);letter-spacing:.01em}
-.nsTile.lavoro .nsText small{color:#6e6e73}
-.nsText strong{font-size:17px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em}
-.nsText em{font-style:normal;font-size:13px;color:#6e6e73}
 
 /* @ in chat: suggestions above the composer, a place card in the message */
 .mentionBox{margin:0 0 8px;padding:6px;border-radius:20px;background:#fff;box-shadow:0 18px 40px -18px rgba(20,30,60,.35),0 0 0 1px rgba(29,29,31,.06);max-height:min(46vh,340px);overflow-y:auto;animation:mbIn .22s cubic-bezier(.2,.8,.2,1) both}
@@ -4266,16 +4243,12 @@ html body .chatsPage .cbArt .faceStack .av.more{color:#1d1d1f}
 .fsSearch{margin:4px 0 6px}
 .fFace{overflow:hidden;border-radius:50%!important;padding:0}
 .fFace img,.fFace .ini{width:100%;height:100%;object-fit:cover;display:grid;place-items:center}
-.newSpaceSheet .nsLead{margin:-4px 0 14px;color:#6e6e73;font-size:14.5px}
-.newSpaceSheet .nsDuo{margin-bottom:6px}
 .app>main .chips.quick.spacesBar{justify-content:flex-start!important}
 .spacesBar>.chip:first-child{margin-left:0!important}
 .stMeta .memberStack{display:flex;flex:none}
 .stMeta .memberStack .mav{width:20px!important;height:20px!important;font-size:9px!important;margin:0 0 0 -6px!important;border:1.5px solid #fff!important;box-shadow:none!important}
 .stMeta .memberStack .mav:first-child{margin-left:0!important}
 /* Nuovo spazio: just an icon and a word */
-.nsDuo .nsTile{min-height:0!important;padding:16px!important;gap:22px!important}
-.nsDuo .nsText strong{font-size:18px!important;margin:0!important}
 /* naming a space: the field is the answer, ideas come second */
 .wizBody input.nameField{font-size:20px!important;font-weight:600;padding:18px 16px!important;border:1.5px solid var(--accent-line)!important;background:#fff!important;color:#1d1d1f;caret-color:var(--accent)}
 .wizBody input.nameField::placeholder{color:#aeb4c2;font-weight:500}
@@ -5495,8 +5468,6 @@ html body .app .rediscover.rdCover .rdEyebrow{text-shadow:0 1px 3px rgba(0,0,0,.
 .ncCheck{flex:0 0 auto;width:24px;height:24px;margin-left:auto;border-radius:50%;border:1.5px solid #c7c7cc;display:grid;place-items:center;color:#fff}
 .ncCheck.on{background:#2b4c9b;border-color:#2b4c9b}
 .ncMany{display:grid;gap:8px}.ncMany .hint{margin:0;text-align:center}
-/* Spazi, in the menu below */
-.spacesPage .spacesBar{top:0!important}
 .tab .tabLabel{white-space:nowrap}
 .newChatSheet .search{align-self:start;min-height:48px;height:48px;padding:0 16px!important;border-radius:14px!important}
 .newChatSheet .search input{height:46px;padding:0}
@@ -5507,3 +5478,31 @@ html body .app .rediscover.rdCover .rdEyebrow{text-shadow:0 1px 3px rgba(0,0,0,.
 .asRow.asRich{padding-top:9px;padding-bottom:9px}
 .circleSeg button.on .csDot{display:none}
 .circleSeg.chatSeg .csDot{right:6px;top:5px}
+
+/* Spazi: one page to make a shared space. The cover is the form. */
+.spaceMaker{display:flex;flex-direction:column;gap:18px;max-width:560px;margin:4px auto 0;width:100%}
+.smCover{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:clamp(190px,32vh,280px);padding:20px 22px;border-radius:28px;cursor:text;overflow:hidden;background:repeating-linear-gradient(180deg,var(--h1,#eef1f7) 0 18px,var(--h2,#d5dced) 18px 36px);box-shadow:inset 0 0 0 1px rgba(43,76,155,.08);transition:border-radius .3s ease,box-shadow .2s ease}
+.smCover.work{background:linear-gradient(160deg,#3a3a3d,#1d1d1f);border-radius:18px}
+.smCover:focus-within{box-shadow:inset 0 0 0 1px rgba(43,76,155,.08),0 0 0 4px #c5cfe6}
+.smFaces{display:flex;min-height:44px}
+.smFaces .av{width:44px;height:44px;border:3px solid #fff;margin-left:-10px;border-radius:50%;overflow:hidden;animation:smPop .28s cubic-bezier(.3,1.5,.5,1)}
+.smFaces .av:first-child{margin-left:-3px}
+.smFaces .av.more{display:grid;place-items:center;background:#fff;color:#1d1d1f;font-size:14px;font-weight:600}
+@keyframes smPop{from{transform:scale(.4);opacity:0}}
+html body .app .smName{display:block;width:100%;field-sizing:content;border:0!important;outline:0!important;box-shadow:none!important;background:none!important;padding:0!important;margin:0;resize:none;overflow:hidden;font-family:inherit;font-size:34px!important;line-height:1.14;font-weight:700;letter-spacing:-.025em;color:#1e3772;caret-color:#2b4c9b;min-height:40px;max-height:120px}
+html body .app .smName::placeholder{color:#1e3772;opacity:.6}
+html body .app .smCover.work .smName{color:#fff;caret-color:#fff}
+html body .app .smCover.work .smName::placeholder{color:#fff;opacity:.7}
+.smPeople{display:flex;gap:6px}
+.smPick{flex:0 0 76px;display:grid;justify-items:center;gap:7px;padding:4px 0;border:0;background:none;font:inherit;font-size:13px;color:#3a3a3c;cursor:pointer}
+.smPick>span:last-child{max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.smPick .av{position:relative;width:60px;height:60px;border-radius:50%;overflow:visible;transition:box-shadow .18s ease,transform .18s ease}
+.smPick .av .faceImg,.smPick .av .ini{border-radius:50%}
+.smPick:active .av{transform:scale(.94)}
+.smPick.on .av{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #2b4c9b}
+.smPick.on{color:#1d1d1f;font-weight:600}
+.smTick{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#2b4c9b;color:#fff;border:2px solid #fff}
+.smPick.add .av{display:grid;place-items:center;background:#ecf0f8;color:#2b4c9b}
+html body .app .smGo{width:100%;min-height:54px;justify-content:center;font-size:17px;font-weight:600;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important;transition:background .2s ease,color .2s ease}
+html body .app .smGo:disabled{background:#ecf0f8!important;border-color:#ecf0f8!important;color:#6f86bd!important;opacity:1}
+@media (prefers-reduced-motion:reduce){.smFaces .av{animation:none}}

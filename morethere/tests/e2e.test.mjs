@@ -873,11 +873,12 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await openFriendPage(alice, 'Bob');
   await alice.getByRole('button', { name: /More of us/ }).click();
-  // Bob is already chosen: straight to the name.
-  await alice.getByText('Con Bob Test. Riceveranno un invito.').waitFor();
+  // Bob is already chosen: only the name is missing.
+  await alice.getByRole('button', { name: 'Bob Test', pressed: true }).waitFor();
+  assert.equal(await alice.getByRole('button', { name: 'Crea e invita Bob' }).isDisabled(), true);
   await noWorld(alice);
-  await alice.getByLabel('COME LO CHIAMIAMO?').fill('Japan 2027');
-  await alice.getByRole('button', { name: 'Crea lo spazio' }).click();
+  await alice.getByLabel('Nome dello spazio').fill('Japan 2027');
+  await alice.getByRole('button', { name: 'Crea e invita Bob' }).click();
   await toast(alice, 'Lo spazio è pronto');
   await alice.getByRole('heading', { name: 'Japan 2027' }).waitFor();
   await alice.getByText('Lo spazio è ancora vuoto').waitFor();
@@ -920,8 +921,8 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   // A space for work: chosen when it's created, then the list splits by kind.
   await alice.getByRole('radio', { name: /^Lavoro/ }).click();
   await alice.getByRole('radio', { name: /^Lavoro/, checked: true }).waitFor();
-  await alice.getByLabel('COME LO CHIAMIAMO?').fill('Ristoranti a Milano');
-  await alice.getByRole('button', { name: 'Crea lo spazio' }).click();
+  await alice.getByLabel('Nome dello spazio').fill('Ristoranti a Milano');
+  await alice.getByRole('button', { name: 'Crea e invita Bob' }).click();
   await toast(alice, 'Lo spazio è pronto');
   await alice.getByRole('heading', { name: 'Ristoranti a Milano' }).waitFor();
   await alice.locator('.heroKind', { hasText: 'Lavoro' }).waitFor();
@@ -985,10 +986,9 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await alice.locator('.decis').scrollIntoViewIfNeeded();
   await shot(alice, '09c6c-work-plan');
 
-  // «Spazi» has its own place in the menu below.
-  await bob.getByRole('button', { name: 'Spazi condivisi, 2 inviti' }).waitFor({ timeout: 10000 });
-  await shot(bob, '09b-circle-spaces-entry');
-  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  // The invitations and all the spaces are in Circle.
+  await bob.getByRole('button', { name: 'Apri Your Circle, 2 inviti' }).click({ timeout: 10000 });
+  await bob.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await shot(bob, '09c-spaces-page');
   await bob.locator('.person', { hasText: 'Japan 2027' }).getByRole('button', { name: 'Entra' }).click();
   await toast(bob, 'Ecco il vostro spazio');
@@ -1008,19 +1008,21 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await shot(bob, '09c2-spaces-work');
   await bob.getByRole('button', { name: 'Togli il filtro Lavoro' }).click();
   await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
-  // «Nuovo» opens the two doors: with friends or for work.
-  await bob.getByRole('button', { name: 'Nuovo', exact: true }).click();
-  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'More of us: nuovo spazio di lavoro' }).waitFor();
-  // The door already says what it's for: the wizard doesn't ask again.
-  await bob.getByRole('dialog', { name: 'Nuovo spazio' }).getByRole('button', { name: 'More of us: nuovo spazio di lavoro' }).click();
-  await bob.getByRole('heading', { name: 'Con chi lavori?' }).waitFor();
-  await shot(bob, '09c3-new-space-who');
-  await bob.getByRole('button', { name: /^Avanti/ }).click();
-  await bob.getByRole('heading', { name: 'Come lo chiamate?' }).waitFor();
-  assert.equal(await bob.getByRole('radiogroup', { name: 'Per cosa è lo spazio' }).count(), 0);
-  await shot(bob, '09c4-new-space-name');
-  await bob.getByRole('button', { name: 'Indietro', exact: true }).first().click();
-  await bob.getByRole('button', { name: 'Annulla', exact: true }).first().click();
+  // «Spazi», in the menu, only makes a new one: a single page, no list and no steps.
+  await bob.getByRole('button', { name: 'Crea uno spazio condiviso' }).click();
+  await bob.getByRole('heading', { name: 'Nuovo spazio' }).waitFor();
+  assert.equal(await bob.locator('.spaceCard').count(), 0);
+  assert.equal(await bob.getByRole('button', { name: 'Crea lo spazio' }).isDisabled(), true);
+  await bob.getByRole('radio', { name: 'Lavoro' }).click();
+  await bob.getByLabel('Nome dello spazio').fill('Prova da solo');
+  await shot(bob, '09c3-new-space');
+  await bob.getByRole('button', { name: 'Crea lo spazio' }).click();
+  await bob.getByRole('heading', { name: 'Prova da solo' }).waitFor();
+  await bob.locator('.heroKind', { hasText: 'Lavoro' }).waitFor();
+  // Back leads to all the spaces, in Circle.
+  await bob.getByRole('button', { name: 'Indietro · Circle' }).click();
+  await bob.locator('.spaceCard', { hasText: 'Prova da solo' }).waitFor();
+  await admin.from('worlds').delete().eq('name', 'Prova da solo');
   await bob.locator('.stGrid').first().waitFor();
   await bob.getByRole('button', { name: /Japan 2027/ }).click();
   await bob.locator('.item', { hasText: 'Aggiunto da Alice' }).waitFor();
@@ -1031,13 +1033,9 @@ test('More of us: as many shared spaces as you like, started from a person', asy
 
   // Alice's page for Bob lists both spaces.
   await alice.goto(APP);
-  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
-  await alice.locator('.spaceCard img').first().waitFor({ timeout: 10000 });
-  await shot(alice, '09d-spaces');
-  // Circle keeps the same spaces as an archive: to open, not to create.
   await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
   await alice.getByRole('tab', { name: 'I tuoi spazi: 2' }).click();
-  assert.equal(await alice.getByRole('button', { name: 'Nuovo', exact: true }).count(), 0);
+  await alice.locator('.spaceCard img').first().waitFor({ timeout: 10000 });
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).waitFor();
   await shot(alice, '09e-spaces-list');
   // Scrolled down, the sticky switch keeps a clean white band: nothing shows through around it.
@@ -1101,7 +1099,8 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   const alice = people.alice.page;
   const bob = people.bob.page;
   await alice.goto(APP);
-  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await alice.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).click();
   await alice.getByRole('tab', { name: /^Chat del gruppo/ }).click();
   await alice.getByLabel('Scrivi al gruppo').fill('Partiamo a maggio?');
@@ -1231,14 +1230,14 @@ test('from a discovery straight into a shared space', async () => {
   await sheet.getByRole('button', { name: 'Chiudi' }).click();
   // Bob sees it in the space.
   await bob.goto(APP);
-  // «Spazi» has its own place in the menu below.
-  await bob.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await bob.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await bob.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await bob.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await bob.locator('.item', { hasText: 'Idea segreta' }).first().waitFor({ timeout: 10000 });
 
   // Straight into the space from outside the collection: a TikTok and a note.
-  // «Spazi» has its own place in the menu below.
-  await alice.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await alice.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await alice.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await alice.locator('.spaceCard', { hasText: 'Japan 2027' }).first().click();
   await alice.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   const add = alice.getByRole('dialog', { name: 'Aggiungi allo spazio' });
@@ -1826,11 +1825,13 @@ test('Chat: answer, react, forward, delete, one message to several people, a new
   await toast(page, 'Gruppo creato');
   await page.getByLabel('Scrivi al gruppo').fill('Chi porta il panettone?'); await page.getByLabel('Scrivi al gruppo').press('Enter');
   await page.locator('.msg.me:not(.sending)', { hasText: 'panettone' }).waitFor();
-  await page.getByRole('button', { name: /^Spazi condivisi/ }).click();
+  await page.getByRole('button', { name: /Apri Your Circle/ }).click();
+  await page.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await page.locator('.spaceCard', { hasText: 'Capodanno' }).waitFor();
-  // Omar joins from Spazi and can report or react there too.
+  // Omar joins from Circle and can report or react there too.
   const his = await enter(omar);
-  await his.getByRole('button', { name: 'Spazi condivisi, 1 invito' }).click();
+  await his.getByRole('button', { name: 'Apri Your Circle, 1 invito' }).click();
+  await his.getByRole('tab', { name: /^I tuoi spazi/ }).click();
   await his.locator('.person', { hasText: 'Capodanno' }).getByRole('button', { name: 'Entra' }).click();
   await his.locator('.spaceCard', { hasText: 'Capodanno' }).click();
   await his.getByRole('tab', { name: /^Chat del gruppo/ }).click();
