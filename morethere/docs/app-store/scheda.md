@@ -43,7 +43,7 @@ SALVA IN UN TOCCO
 Incolla un link, scatta una foto o scrivi una nota. morethere aggiunge titolo e immagine, e tu scegli la raccolta.
 
 RITROVA TUTTO
-Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. «Te lo ricordi?» ti riporta qualcosa che avevi salvato e magari dimenticato.
+Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. In alto trovi le notizie di oggi sugli argomenti che salvi.
 
 I TUOI AMICI SULLA MAPPA
 Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Solo la città, mai la posizione esatta.
@@ -121,8 +121,8 @@ DEMO ACCOUNT
 
 WHERE TO FIND EACH FEATURE
 - Scoperte (first tab): paste a link in the search bar and press return to save it; type words to
-  search. "Organizza" and "Nuova" manage collections. The top card shows one of the user's own saved
-  items, or today's news on topics they saved (public news feed, headline and link only).
+  search. "Organizza" and "Nuova" manage collections. The top card shows only
+  today's news on topics they saved (public news feed, headline and link only); no news, no card.
 - Spazi: create a shared space on one page: name, friends or work, who to invite. Inside a space: finds,
   group chat, dates, expenses, tasks, decisions.
 - Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share.

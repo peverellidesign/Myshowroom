@@ -93,7 +93,7 @@ test('F11 i temi trovano solo notizie vicine a ciò che salvi', async () => {
   const { NewsIndex } = await import('../../news.mjs');
   const ix = new NewsIndex({ now: () => NOW }); const add = (title, k) => ix.add({ title, url: `https://www.giornale.it/2020/x/${k}-articolo.html`.replace('2020/', ''), at: NOW - 36e5 });
   for (let i = 0; i < 1500; i++) add(`Cronaca numero${i}a del comune${i}b, lavori${i}c in corso${i}d`, `r${i}`);
-  ['Nuovo ristorante a Milano, apre in Brera', 'Chef stellato apre un ristorante sul mare', 'Ristorante chiuso dopo il controllo', 'Milano, traffico in tilt', 'Ricetta della gelatina di maiale'].forEach((t, i) => add(t, `n${i}`));
+  ['Nuovo ristorante a Milano, apre in Brera', 'Chef stellato apre un ristorante sul mare', 'Ristorante chiuso dopo il controllo', 'Milano, traffico in tilt', 'La ricetta dei ristoranti di Milano'].forEach((t, i) => add(t, `n${i}`));
   const got = ix.theme('Cibo', { words: ['ristoranti', 'ristoranti', 'milano', 'giardino', 'lisbona'] }).map(c => c.title);
   assert.deepEqual(got.sort(), ['Chef stellato apre un ristorante sul mare', 'Nuovo ristorante a Milano, apre in Brera']);
   assert.deepEqual(ix.theme('Sconosciuto', { words: ['ristoranti', 'milano'] }), []);

@@ -336,27 +336,6 @@ test('drag and drop: your own order, kept on every device', async () => {
   await shot(page, '05c-filters');
   await page.getByRole('button', { name: 'Azzera', exact: true }).click();
   await page.locator('.cards .item', { hasText: 'Trattoria da Mario' }).first().waitFor();
-  // «Te lo ricordi?» turns like the page of a book.
-  const book = page.locator('.rdBook');
-  if (await book.count()) {
-    const before = await book.locator(':scope > .rediscover .rdTitle').textContent();
-    // Freeze the turn a third of the way, for the picture.
-    const freeze = await page.addStyleTag({ content: '.rdPage,.rdGloss,.rdCast,.rdBook>.rediscover{animation-play-state:paused!important;animation-delay:-.2s!important}' });
-    await book.getByRole('button', { name: /^Avanti: la prossima/ }).click();
-    await page.locator('.rdBook.flipping .rdPage').waitFor();
-    await book.screenshot({ path: SHOTS ? `${SHOTS}/05d-flip.png` : undefined });
-    await freeze.evaluate(el => el.remove());
-    await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
-    assert.notEqual(await book.locator(':scope > .rediscover .rdTitle').textContent(), before, 'another memory after the flip');
-    // Every page has the same size, with a photo or without.
-    const sizes = new Set();
-    for (let k = 0; k < 5; k++) {
-      const b = await book.locator(':scope > .rediscover').boundingBox(); sizes.add(`${Math.round(b.width)}x${Math.round(b.height)}`);
-      await book.getByRole('button', { name: /^Avanti: la prossima/ }).click();
-      await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
-    }
-    assert.equal(sizes.size, 1, `same size for every page: ${[...sizes].join(', ')}`);
-  }
   // Your own order: in Raccolte, inside each collection's row.
   await page.getByRole('button', { name: 'Filtri' }).click();
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();
@@ -1712,12 +1691,24 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   assert.ok(!askedCity, 'no city is sent');
   assert.equal(await card.getByText('Osteria del Gallo').count(), 0, 'no places from the internet');
   assert.equal(await card.getByText('Rolex, la notizia di ieri').count(), 0, 'only today\'s news');
+  // The next one turns like the page of a book, and every page has the same size.
+  const book = page.locator('.rdBook'); const top = book.locator(':scope > .rediscover');
+  const one = await top.boundingBox();
+  await book.getByRole('button', { name: 'Avanti: la prossima notizia' }).click();
+  await page.locator('.rdBook.flipping .rdPage').waitFor();
+  await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 3000 });
+  await top.getByText('Rolex, il nuovo Daytona').waitFor();
+  const two = await top.boundingBox();
+  assert.equal(`${Math.round(one.width)}x${Math.round(one.height)}`, `${Math.round(two.width)}x${Math.round(two.height)}`);
+  await shot(page, '29-per-te');
   // Saved: it asks where it goes, joins your discoveries and leaves the carousel.
   await card.getByRole('button', { name: 'Salva' }).click();
   await leaveInIdee(page);
-  // Not for me: gone, and the memories come back.
+  // One left: nothing to turn to. Not for me: gone, and nothing takes its place: the carousel is news only.
+  assert.equal(await page.getByRole('button', { name: 'Avanti: la prossima notizia' }).count(), 0);
   await card.getByRole('button', { name: 'Non mi interessa' }).click();
-  await page.getByRole('region', { name: 'Te lo ricordi?' }).waitFor();
+  await page.locator('.rdBook').waitFor({ state: 'detached' });
+  assert.equal(await page.getByText('Te lo ricordi?').count(), 0);
   // Combina con: from «Idee», add «Alberghi» in one tap.
   await page.locator('.shelf', { hasText: 'Idee' }).getByText('Vedi tutto').click();
   await page.getByRole('button', { name: "Combina con un'altra raccolta" }).click();

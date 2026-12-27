@@ -67,6 +67,8 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 const alike = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
 const titleSet = t => new Set(wordsIn(t).map(x => x.w));
 
+// Published today, but nothing happened: recipes, horoscopes, offers, how-to pages.
+const NOT_NEWS = /\b(ricett[ae]|oroscopo|offert[ae]|scont[oi]|coupon|quiz|come (fare|preparare|cucinare)|cosa (cucinare|mangiare))\b/i;
 export class NewsIndex {
   constructor({ days = 14, now = Date.now } = {}) {
     this.days = days; this.now = now; this.size = 0;
@@ -184,7 +186,7 @@ export class NewsIndex {
         if (!found) continue;
         // To the letter («Ferrari» is not «Ferrara»), and what the headline is about, not a mention at its end.
         const at = ` ${fold(s.title[a]).replace(/[^a-z0-9]+/g, ' ').trim()} `.indexOf(exact); if (at < 0) continue; named++;
-        if (otherBearer(s.title[a], name, own)) continue;
+        if (otherBearer(s.title[a], name, own) || NOT_NEWS.test(s.title[a])) continue;
         let score = 0; const t = ++this.turn;
         for (let k = start; k < end; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] !== t) { this.mark[i] = t; if (near.has(i)) score += this.weight(i) * (k < mid ? 1 : LEAD); } }
         if (score > 0 || at < 45) out.push({ title: s.title[a], url: s.url[a], at: s.at[a], score });
@@ -205,7 +207,7 @@ export class NewsIndex {
     if (mine.size < 2) return [];
     const out = [];
     for (const s of this.shelves(since)) for (let a = 0; a < s.end.length; a++) {
-      if (s.at[a] < since || s.title[a].includes('|') || s.title[a].split(/\s[–—-]\s/).length > 3) continue; // a shop page, or a headline with the newspaper's slogan
+      if (s.at[a] < since || s.title[a].includes('|') || s.title[a].split(/\s[–—-]\s/).length > 3 || NOT_NEWS.test(s.title[a])) continue; // a shop page, a headline with the newspaper's slogan, a recipe
       const t = ++this.turn; let n = 0, score = 0, again = false;
       for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) { n++; score += this.weight(i); if (mine.get(i) > 1) again = true; } }
       if (!n) continue;

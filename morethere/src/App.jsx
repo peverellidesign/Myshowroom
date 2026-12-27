@@ -462,7 +462,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(readAcct('mt.fygone', '[]')) || []; } catch { return []; } });
   // Account switch on the same phone: reload what belongs to the new account; the old shared «Per te» cache is dropped.
   useEffect(() => { try { localStorage.removeItem('mt.foryou'); } catch { /* private mode */ } setReactSeen(Number(readAcct('mt-react-seen', '0')) || 0); try { setFyGone(JSON.parse(readAcct('mt.fygone', '[]')) || []); } catch { setFyGone([]); } setForYou([]); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rdFlip, setRdFlip] = useState(null); const rdTouch = useRef(null); const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [newChatOpen, setNewChatOpen] = useState(false); const [newChatQ, setNewChatQ] = useState(''); const [rediscoverN, setRediscoverN] = useState(0); const [ansMore, setAnsMore] = useState(false);
+  const [rdFlip, setRdFlip] = useState(null); const rdTouch = useRef(null); const [askWhat, setAskWhat] = useState(''); const [askPicked, setAskPicked] = useState(false); const [askMore, setAskMore] = useState(false); const [askWhoOpen, setAskWhoOpen] = useState(false); const [occKey, setOccKey] = useState(null); const [chatAsk, setChatAsk] = useState(false); const [sendItem, setSendItem] = useState(null); const [sendTo, setSendTo] = useState([]); const [sendOpts, setSendOpts] = useState(false); const [newChatOpen, setNewChatOpen] = useState(false); const [newChatQ, setNewChatQ] = useState(''); const [ansMore, setAnsMore] = useState(false);
   const askInput = useRef(null);
   const [showSent, setShowSent] = useState(false);
   const [bigFace, setBigFace] = useState(null); // a profile photo, enlarged
@@ -2011,7 +2011,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     await run(() => api.deleteAccount());
   };
 
-  // «Te lo ricordi?»: one of your discoveries resurfaces each day (another with a tap).
   // Older ones first — the joy is finding again what you had forgotten.
   const agoLong = ts => { const d = Math.max(0, Math.floor((Date.now() - ts) / 86400000)); return d < 1 ? 'oggi' : d === 1 ? 'ieri' : d < 14 ? `${d} giorni fa` : d < 60 ? `${Math.round(d / 7)} settimane fa` : d < 365 ? `${Math.round(d / 30)} mesi fa` : `${Math.round(d / 365) === 1 ? 'un anno' : `${Math.round(d / 365)} anni`} fa`; };
   // «Per te»: what the web offers around the subjects you save most (Wikipedia, news), refreshed daily.
@@ -2095,16 +2094,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     return () => { alive = false; clearTimeout(t); };
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
-  const fyList = visibleCards(forYou.filter(c => c.kind !== 'place'), { gone: fyGone, saved: [...savedUrls] });
+  // Only news: never your own discoveries, places or anything else. No news today, no carousel.
+  const fyList = visibleCards(forYou.filter(c => c.kind === 'news'), { gone: fyGone, saved: [...savedUrls] });
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
   const fyCount = c => fyTopics.find(t => t.topic === c.topic)?.n || 0;
-  const rediscover = (() => {
-    if (items.length < 3) return null;
-    const old = items.filter(i => Date.now() - i.created > 7 * 86400000);
-    const pool = (old.length >= 2 ? old : items).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    const day = Math.floor(Date.now() / 86400000);
-    return pool[(((day + rediscoverN) % pool.length) + pool.length) % pool.length];
-  })();
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
   const hueFor = t => HUES[[...(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % HUES.length];
   // How new a discovery is, for the last week only: oggi, ieri, 3 giorni fa.
@@ -2569,41 +2562,28 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       {entryUrl && <p className="hint omniHint">Tocca + per salvare il link nella tua raccolta.</p>}
       <div className="chips quick"><button className="chip filtersBtn" aria-haspopup="dialog" onClick={() => setShowFilters(true)}><SlidersHorizontal size={15} /> Filtri{activeChips.length > 0 && <span className="filterCount" aria-label={activeChips.length === 1 ? '1 filtro attivo' : `${activeChips.length} filtri attivi`}>{activeChips.length}</span>}</button>{activeChips.map(c => <button key={c.key} className="chip active activePill" aria-label={`Togli il filtro ${c.label}`} onClick={() => toggleFilter(c.key)}>{c.label} <X size={14} /></button>)}{activeChips.length > 1 && <button className="chip clearFilters" onClick={() => setFilters([])}>Azzera</button>}{(picking || filtered.length > 1) && <button className={'chip gatherBtn' + (picking ? ' on' : '')} aria-label={picking ? 'Annulla la scelta' : 'Organizza: scegli le scoperte da raccogliere'} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? <><X size={15} /> Annulla</> : <><Layers size={15} /> Organizza</>}</button>}{!picking && !activeChips.length && <button className="chip gatherBtn newColBtn" aria-haspopup="dialog" aria-label="Nuova raccolta" onClick={() => setShowAddCollection(true)}><FolderPlus size={15} /> Nuova</button>}</div>
       {focusRow && !picking && <div className="focusBar"><button type="button" className="fbMain" onClick={() => setFilter(focusRow.name)} aria-label={`Stai raccogliendo per ${focusRow.name}. Apri la raccolta`}><span className={'fbCover ' + hueFor(focusRow.name)} aria-hidden="true">{[...focusRow.name.trim()][0]?.toUpperCase()}</span><span className="fbText"><small>{dueLabel(focusRow.due_on) ? `Ogni scoperta va qui · ${dueLabel(focusRow.due_on).toLowerCase()}` : 'Ogni scoperta va qui'}</small><strong>{focusRow.name}</strong></span></button><button type="button" className="fbStop" onClick={() => { setFocus(''); toast('Le nuove scoperte tornano in Idee'); }}>Fine</button></div>}
-{(fyCard || rediscover) && filter === 'Tutti' && !entry.trim() && !activeCollection && (() => {
-        const cur = fyCard || rediscover;
-        // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next memory.
-        const turn = dir => { if (rdFlip) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } if (fyCard) setFyN(n => n + dir); else setRediscoverN(n => n + dir); };
-        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.kind === 'place' ? [`• ${c.text}`, `• Città: ${c.city}`].join('\n') : c.text ? `• ${c.text}` : '', category: c.kind === 'place' ? 'Luoghi' : 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
+{fyCard && filter === 'Tutti' && !entry.trim() && !activeCollection && (() => {
+        const cur = fyCard;
+        // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next piece of news.
+        const turn = dir => { if (rdFlip || fyList.length < 2) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } setFyN(n => n + dir); };
+        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
         const skipFy = c => { const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
-        const fyFace = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
-          <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b>{r.kind === 'place' ? <UtensilsCrossed size={34} strokeWidth={1.6} /> : r.kind === 'news' ? <Newspaper size={34} strokeWidth={1.6} /> : (r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</a>
+        const card = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
+          <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b><Newspaper size={34} strokeWidth={1.6} /></b></span>}</a>
           <div className="rdBody">
-            <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> {r.kind === 'place' ? `A cena a ${r.city}` : `Oggi · ${r.topic}`}</em>
+            <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> Oggi · {r.topic}</em>
             <a className="rdTitle" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={ghost ? -1 : undefined}>{r.title}</a>
             {r.text && <p className="fyText">{r.text}</p>}
-            <small className="rdMeta">{r.kind === 'place' ? `${profile?.first_name ? `${profile.first_name}, ` : ''}${fyWhere?.mode === 'going' ? `vai a ${r.city}` : `sei a ${r.city}`}: un posto tipico, lontano dai giri turistici` : <>{(() => { const st = fyTopics.find(t => t.story && t.topic === r.topic); return st?.from ? `Seguito di «${st.from.length > 48 ? st.from.slice(0, 46) + '…' : st.from}»` : n > 1 ? `Hai salvato ${n} scoperte su ${r.topic}` : `Legato a ${r.topic}`; })()} · {r.kind === 'news' ? `${r.source}${r.at ? `, ${agoLong(r.at)}` : ''}` : r.source}</>}</small>
+            <small className="rdMeta">{(() => { const st = fyTopics.find(t => t.story && t.topic === r.topic); return st?.from ? `Seguito di «${st.from.length > 48 ? st.from.slice(0, 46) + '…' : st.from}»` : n > 1 ? `Hai salvato ${n} scoperte su ${r.topic}` : `Legato a ${r.topic}`; })()} · {r.source}{r.at ? `, ${agoLong(r.at)}` : ''}</small>
             <div className="rdActs">
               <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>
               <button type="button" className="textlink fySkip" onClick={() => { skipFy(r); }}>Non mi interessa</button>
-              <button type="button" className="rdNext" aria-label="Avanti: il prossimo suggerimento" onClick={() => turn(1)}><ChevronRight size={18} /></button>
-            </div>
-          </div>
-        </section>; };
-        const card = (r, ghost) => { if (r.kind) return fyFace(r, ghost); const img = photoUrls[r.image_path]; const host = r.url ? hostOf(r.url).replace(/^www\./, '') : ''; const open = () => { setSelected(r); setEdit(null); setScreen('detail'); };
-          return <section className={'rediscover ' + hueFor(r.title) + (img ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Te lo ricordi?'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
-          <button type="button" className="rdMedia" aria-label={`Apri ${r.title}`} onClick={open}>{img ? (ghost ? <img src={img} alt="" decoding="sync" /> : <Photo url={img} />) : <span className="rdArt" aria-hidden="true"><b>{(r.title || '?').trim().charAt(0).toUpperCase()}</b></span>}</button>
-          <div className="rdBody">
-            <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> Te lo ricordi?</em>
-            <button type="button" className="rdTitle" onClick={open}>{r.title}</button>
-            <small className="rdMeta">{r.memory_date ? `Un ricordo del ${fmtMemory(r.memory_date, true)}` : `Salvata ${agoLong(r.created)}`}{r.collection ? `, in ${r.collection}` : host ? `, da ${host}` : ''}</small>
-            <div className="rdActs">
-              <button type="button" className="pill small dark" onClick={() => share(r)}><Send size={14} /> Mandala a qualcuno</button>
-              <button type="button" className="rdNext" aria-label="Avanti: la prossima scoperta" onClick={() => turn(1)}><ChevronRight size={18} /></button>
+              {fyList.length > 1 && <button type="button" className="rdNext" aria-label="Avanti: la prossima notizia" onClick={() => turn(1)}><ChevronRight size={18} /></button>}
             </div>
           </div>
         </section>; };
         const f = rdFlip;
-        // A page of a book: forward, the current memory turns on its left edge and uncovers the next;
+        // A page of a book: forward, the current one turns on its left edge and uncovers the next;
         // back, the previous one comes back from the left and lands on top.
         return <div className={'rdBook' + (f ? ' flipping ' + (f.dir > 0 ? 'fwd' : 'bwd') : '')}
           onTouchStart={e => { rdTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
