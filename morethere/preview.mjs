@@ -884,17 +884,25 @@ async function openFirst(list, want, keep = () => true, tries = 9) {
 // day as it goes and starts again after midnight (the phone keeps only its own day).
 const romeDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(t));
 // `story`: what follows an article you saved (the same story only); else a subject you keep saving.
-async function newsToday({ topic, words, story }) {
+// `once`: a name saved a single time, whose news must share another word with that save.
+export async function newsToday({ topic, words, story, once, theme }) {
   const news = newsIndex(); if (!news) return [];
-  const day = romeDay(Date.now()); const key = `news|${day}|${story ? 's' : 't'}|${topic}|${words.join(' ')}`.toLowerCase();
+  const day = romeDay(Date.now()); const key = `news|${day}|${story ? 's' : once ? 'x' : theme ? 'th' : 't'}|${topic}|${words.join(' ')}`.toLowerCase();
   const hit = forYouCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
   const since = Date.now() - 26 * 3600_000;
-  const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same) : news.subject(topic, { words, since });
+  const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same) : theme ? news.theme(topic, { words, since }) : news.subject(topic, { words, since, strict: once });
   const list = found.filter(c => romeDay(c.at) === day); if (story) list.sort((a, b) => b.at - a.at);
-  const value = (await openFirst(list, story ? 2 : 3, c => romeDay(c.at) === day, 6)).map(c => ({ kind: 'news', ...c, topic }));
+  const value = (await openFirst(list, story || once ? 2 : 3, c => romeDay(c.at) === day, once ? 4 : 6)).map(c => ({ kind: 'news', ...c, topic }));
   forYouCache.set(key, { value, exp: Date.now() + 3600_000 });
   return value;
+}
+// What follows your discoveries first; your themes only fill a short carousel. The same piece of news once.
+const ENOUGH = 8;
+export async function carouselNews(topics) {
+  const lists = await Promise.all(topics.filter(t => !t.theme).map(newsToday));
+  if (lists.flat().length < ENOUGH) lists.push(...await Promise.all(topics.filter(t => t.theme).map(newsToday)));
+  const kept = []; return lists.map(l => l.filter(c => !kept.some(k => sameNews(k.title, c.title)) && kept.push(c)));
 }
 // «Aggiornamenti»: what came out after an article, about the same story, newest first, only links that open.
 // Kept 30 minutes; `fresh=1` (the refresh button) looks again at most once a minute per story.
@@ -933,14 +941,14 @@ export async function handleForYou(req, res) {
     if (!userId) return json(res, 401, { error: 'unauthorized' });
     if (rateLimited(userId)) return json(res, 429, { error: 'rate_limited' });
     const sp = new URL(req.url, 'http://x').searchParams;
-    // «Rolex~orologi,acciaio» (a subject and what the saved articles say about it), «Ciro Grillo~s,Ciro,Grillo,appello» (a story).
-    const topics = (sp.get('t') || '').split('|').map(t => { const [name, more = ''] = t.split('~'); const ws = more.split(','); const story = ws[0] === 's'; return { topic: name.trim().replace(/^#/, ''), story, words: plainWords((story ? ws.slice(1) : ws).join('|'), 24) }; })
-      .filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t.topic) && (!t.story || t.words.length >= 2)).slice(0, 6);
+    // «Rolex~orologi,acciaio» (a subject and what the saved articles say about it), «Ciro Grillo~s,Ciro,Grillo,appello» (a story), «Lisbona~x,ristoranti» (one save only), «Design~t,lampade,interni» (a theme).
+    const topics = (sp.get('t') || '').split('|').map(t => { const [name, more = ''] = t.split('~'); const ws = more.split(','); const story = ws[0] === 's', once = ws[0] === 'x', theme = ws[0] === 't'; return { topic: name.trim().replace(/^#/, ''), story, once, theme, words: plainWords((story || once || theme ? ws.slice(1) : ws).join('|'), 24) }; })
+      .filter(t => /^[\p{L}\p{N}][\p{L}\p{N} .'’&-]{1,40}$/u.test(t.topic) && (!t.story || t.words.length >= 2) && (!t.once || t.words.length)).slice(0, 16);
     const city = (sp.get('city') || '').trim();
     const okCity = city.length >= 2 && city.length <= 80 && /^[\p{L}\p{N} ,.'’-]+$/u.test(city);
     if (!topics.length && !okCity) return json(res, 400, { error: 'bad_query' });
     if (forYouCache.size > 800) forYouCache.clear();
-    const [places, ...lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), ...topics.map(newsToday)]);
+    const [places, lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), carouselNews(topics)]);
     // A place first when you are somewhere, then news, one subject after another (src/lib/foryou.js).
     return json(res, 200, { cards: composeCards(places, lists) });
   } catch {

@@ -18,7 +18,7 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { topicsOf, storyTopics, localDay, visibleCards, latestOnly, storyWords, wordsAround, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { carouselTopics, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 const FriendMap = React.lazy(() => import('./FriendMap.jsx'));
@@ -2077,7 +2077,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
     ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
   // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
   // First the follow-ups of the articles you saved lately (the precise story, newest first), then your usual subjects.
-  const fyTopics = useMemo(() => { const names = fyFriendNames.split('|'); const stories = storyTopics(fyPool, { exclude: names }); const main = topicsOf(fyPool, { exclude: [...names, ...stories.map(t => t.topic)] }).map(t => ({ ...t, words: wordsAround(fyPool, t.topic, { exclude: names }) })); return [...stories, ...main].slice(0, 6); }, [fyPool, fyFriendNames]);
+  const fyTopics = useMemo(() => carouselTopics(fyPool, { exclude: fyFriendNames.split('|') }), [fyPool, fyFriendNames]);
   const [fyTick, setFyTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
@@ -2085,7 +2085,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
   const fyKey = fyTopics.map(t => t.topic).join('|');
-  const fyCacheKey = `${fyDay}#direct#${fyKey}`; // «direct»: links to the newspapers, not through a page in the middle
+  const fyCacheKey = `${fyDay}#themes#${fyKey}`;
   useEffect(() => {
     if (!fyKey || !api.forYou) return undefined;
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).

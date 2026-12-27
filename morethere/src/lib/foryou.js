@@ -1,3 +1,4 @@
+import { THEMES, themesTouched } from './interests.js';
 import { isPromo, isBlockText, titleFromUrl } from './text.js';
 // «Per te»: the subjects you keep saving, read from your discoveries without AI.
 // A subject is a proper name (brand, person, place) or a hashtag that comes back
@@ -153,6 +154,47 @@ export function storyTopics(items, { now = Date.now(), max = 4, exclude: friends
     if (out.length >= max) break;
   }
   return out;
+}
+/**
+ * Everything «Per te» looks up today, most telling first (at most `max`):
+ *   1. the stories of the articles saved lately (`story`: only what follows that very piece of news);
+ *   2. the names that come back in several saves;
+ *   3. the names of single saves (`once`): one save alone proves little, so the server shows a piece of news
+ *      only when it also shares another word with that save («Lisbona» + «ristoranti», not any news on Lisbona);
+ *   4. your themes (`theme`: Design, Cibo…), touched by at least three saves, with the words those saves use most:
+ *      the server turns to them only when the first three leave the carousel short.
+ */
+export function carouselTopics(items, { now = Date.now(), exclude = [], max = 12, days = 120 } = {}) {
+  const stories = storyTopics(items, { now, exclude, max: 6, days: 60 });
+  const main = topicsOf(items, { now, max: 6, exclude: [...exclude, ...stories.map(t => t.topic)] }).map(t => ({ ...t, words: wordsAround(items, t.topic, { exclude }) }));
+  const out = [...stories, ...main]; const seen = out.map(t => key(t.topic));
+  const banned = new Set(exclude.flatMap(n => { const k = key(String(n || '').trim()); return k ? [k, ...k.split(/\s+/).filter(w => w.length >= 3)] : []; }));
+  const recent = (items || []).filter(i => i?.url && !(Number.isFinite(i.created) && now - i.created > days * 864e5)).sort((a, b) => (b.created || 0) - (a.created || 0));
+  for (const i of recent) {
+    if (out.length >= max) break;
+    const title = contentOf(i.title); const tk = key(title);
+    if (stories.some(t => tk.includes(key(t.topic)))) continue; // already followed as a story
+    // The names of its title, the longest first; a capital that only opens the sentence is not a name.
+    const names = [...subjectsOf(title)].filter(([k]) => k.length >= 4 && tk.indexOf(k) >= 0 && !(tk.indexOf(k) === 0 && !k.includes(' ')) && !STOP.has(k) && !COMMON.has(k) && !HEADLINE_HEAD.has(k)
+      && !k.split(/\s+/).some(w => banned.has(w)) && !seen.some(o => wordIn(o, k) || wordIn(k, o))).sort((a, b) => b[0].split(' ').length - a[0].split(' ').length || b[0].length - a[0].length);
+    if (!names.length) continue;
+    const [k, topic] = names[0]; const own = new Set([...k.split(/\s+/), ...banned]);
+    const words = [...new Set(plain(title, 30).map(key))].filter(w => w.length >= 4 && !STOP.has(w) && !own.has(w)).slice(0, 10);
+    if (words.length) { seen.push(k); out.push({ topic, n: 1, once: true, words }); }
+  }
+  return [...out.slice(0, max), ...themeTopics(items, { exclude })];
+}
+/** The themes of at least three of your saves, the most frequent first, each with the words its titles use most
+ *  (a word that comes back in more than one save is there twice: it counts more). */
+export function themeTopics(items, { exclude = [], max = 4, min = 3 } = {}) {
+  const banned = new Set(exclude.flatMap(n => key(String(n || '')).split(/\s+/))); const by = new Map(); const seen = new Set();
+  for (const i of items || []) {
+    if (!i?.url) continue; const title = contentOf(i.title); const id = key(title); if (!id || seen.has(id)) continue; seen.add(id);
+    const words = [...new Set(plain(title, 30).map(key))].filter(w => w.length >= 4 && !STOP.has(w) && !banned.has(w));
+    for (const t of themesTouched(title)) { const x = by.get(t) || { n: 0, words: new Map() }; x.n++; words.forEach(w => x.words.set(w, (x.words.get(w) || 0) + 1)); by.set(t, x); }
+  }
+  return [...by].filter(([, x]) => x.n >= min).sort((a, b) => b[1].n - a[1].n).slice(0, max)
+    .map(([id, x]) => ({ topic: THEMES.find(t => t.id === id).label, n: x.n, theme: true, words: [...x.words].sort((a, b) => b[1] - a[1]).flatMap(([w, n]) => (n > 1 ? [w, w] : [w])).slice(0, 24) }));
 }
 /** Only the newest request may write: an older answer that arrives later is dropped. */
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }

@@ -15,6 +15,7 @@ import { gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { otherBearer, stemOf } from './src/lib/foryou.js';
 import { isBlockText, fold } from './src/lib/text.js';
+import { THEMES } from './src/lib/interests.js';
 
 const unzip = promisify(gunzip);
 const DAY = 864e5;
@@ -167,9 +168,9 @@ export class NewsIndex {
   /**
    * News on a subject the user keeps saving («Rolex», «Gae Aulenti»): it is named in the headline, as a name,
    * and it is not someone else's («Jax Taylor» for «Jax»). `words` (what the saved articles talk about) put the
-   * closest first, and are required when the name alone says little («Como», «Lazio»).
+   * closest first, and are required when the name alone says little («Como», «Lazio») or when it was saved only once (`strict`).
    */
-  subject(name, { words = [], since = 0, max = 12 } = {}) {
+  subject(name, { words = [], since = 0, max = 12, strict = false } = {}) {
     const ids = wordsIn(name).map(x => this.vocab.get(x.w)); if (!ids.length || ids.some(i => i === undefined)) return [];
     const near = new Set(words.flatMap(w => wordsIn(w).map(x => this.vocab.get(x.w))).filter(i => i !== undefined && !ids.includes(i) && this.weight(i) > 4));
     const own = new Set(words.map(fold)); const exact = ` ${fold(name).replace(/[^a-z0-9]+/g, ' ').trim()} `; const out = []; let named = 0;
@@ -190,7 +191,29 @@ export class NewsIndex {
       }
     }
     const broad = named > 25 || Math.max(...ids.map(i => this.weight(i))) < 4.6;
-    return out.filter(c => !broad || c.score > 0).sort((a, b) => (b.score > 0) - (a.score > 0) || b.at - a.at).slice(0, max);
+    return out.filter(c => (!broad && !strict) || c.score > 0).sort((a, b) => (b.score > 0) - (a.score > 0) || b.at - a.at).slice(0, max);
+  }
+  /**
+   * News on a theme of yours (Design, Cibo…): the headline is about that theme and shares two telling words with
+   * what you save on it («ristorante» + «Milano»), or one that comes back in your
+   * saves when it speaks of nothing else («chef», «ristorante»).
+   * The closest first.
+   */
+  theme(label, { words = [], since = 0, max = 12 } = {}) {
+    const th = THEMES.find(t => t.label === label); if (!th) return [];
+    const mine = new Map(); for (const w of words) for (const x of wordsIn(w)) { const i = this.vocab.get(x.w); if (i !== undefined && this.weight(i) > 3.5) mine.set(i, (mine.get(i) || 0) + 1); }
+    if (mine.size < 2) return [];
+    const out = [];
+    for (const s of this.shelves(since)) for (let a = 0; a < s.end.length; a++) {
+      if (s.at[a] < since || s.title[a].includes('|') || s.title[a].split(/\s[–—-]\s/).length > 3) continue; // a shop page, or a headline with the newspaper's slogan
+      const t = ++this.turn; let n = 0, score = 0, again = false;
+      for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) { n++; score += this.weight(i); if (mine.get(i) > 1) again = true; } }
+      if (!n) continue;
+      const head = ` ${fold(s.title[a]).replace(/['’]/g, ' ')} `; const hits = th.words.filter(w => head.includes(w)).length;
+      if (!hits || !(n >= 2 && score >= 10) && !(again && hits >= 2)) continue;
+      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], score });
+    }
+    return out.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, max);
   }
   /** The article with this very headline (to give an old saved link its real address), or null. */
   headline(title) {

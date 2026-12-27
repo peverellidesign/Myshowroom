@@ -335,7 +335,7 @@ function remoteApi(user) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || !topics?.length) return null;
-      const t = topics.map(x => `${x.topic}${x.words?.length ? `~${[...(x.story ? ['s'] : []), ...x.words].join(',')}` : ''}`).join('|');
+      const t = topics.map(x => `${x.topic}${x.words?.length ? `~${[...(x.story ? ['s'] : x.once ? ['x'] : x.theme ? ['t'] : []), ...x.words].join(',')}` : ''}`).join('|');
       const res = await fetch(siteUrl(`/api/foryou?t=${encodeURIComponent(t)}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },

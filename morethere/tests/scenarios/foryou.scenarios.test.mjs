@@ -75,3 +75,28 @@ test('F08 Como → Lugano veloce, la risposta di Como arriva per ultima → rest
   await Promise.all([ask('Como', 30), ask('Lugano', 5)]);
   assert.equal(shown, 'Lugano');
 });
+
+test('F10 più argomenti: storie, nomi ricorrenti, nomi singoli con una prova, temi da tre scoperte', async () => {
+  const { carouselTopics } = await import('../../src/lib/foryou.js');
+  const s = (title, d, url = `https://www.instagram.com/p/${encodeURIComponent(title)}`) => ({ title, url, created: NOW - d * 864e5, note: 'nota privata su Marta' });
+  const saved = [s('Ciro Grillo, la Cassazione conferma la condanna per violenza sessuale', 4, 'https://www.corriere.it/cronache/26_dicembre_20/ciro-grillo-cassazione-conferma-condanna.html'),
+    s('Dove mangiare a Lisbona: ristoranti tipici', 5), s('Ristoranti a Milano con giardino', 6), s('La trattoria di Marta Neri a Bergamo', 7), s('Lisbona', 8)];
+  const t = carouselTopics(saved, { now: NOW, exclude: ['Marta Neri'] }); const by = n => t.find(x => x.topic === n);
+  assert.equal(by('Ciro Grillo').story, true);
+  assert.equal(by('Cassazione'), undefined, 'a second name of a story already followed is not a subject');
+  assert.ok(by('Milano').once && by('Milano').words.includes('ristoranti'), 'a single save goes with its other words');
+  assert.ok(by('Cibo').theme && by('Cibo').words.filter(w => w === 'ristoranti').length === 2);
+  assert.doesNotMatch(JSON.stringify(t), /marta|neri|nota privata/i, 'no friends, no notes');
+  assert.deepEqual(carouselTopics([s('Lisbona', 1)], { now: NOW }), [], 'a bare name proves nothing');
+});
+test('F11 i temi trovano solo notizie vicine a ciò che salvi', async () => {
+  const { NewsIndex } = await import('../../news.mjs');
+  const ix = new NewsIndex({ now: () => NOW }); const add = (title, k) => ix.add({ title, url: `https://www.giornale.it/2020/x/${k}-articolo.html`.replace('2020/', ''), at: NOW - 36e5 });
+  for (let i = 0; i < 1500; i++) add(`Cronaca numero${i}a del comune${i}b, lavori${i}c in corso${i}d`, `r${i}`);
+  ['Nuovo ristorante a Milano, apre in Brera', 'Chef stellato apre un ristorante sul mare', 'Ristorante chiuso dopo il controllo', 'Milano, traffico in tilt', 'Ricetta della gelatina di maiale'].forEach((t, i) => add(t, `n${i}`));
+  const got = ix.theme('Cibo', { words: ['ristoranti', 'ristoranti', 'milano', 'giardino', 'lisbona'] }).map(c => c.title);
+  assert.deepEqual(got.sort(), ['Chef stellato apre un ristorante sul mare', 'Nuovo ristorante a Milano, apre in Brera']);
+  assert.deepEqual(ix.theme('Sconosciuto', { words: ['ristoranti', 'milano'] }), []);
+  // One save only: the name alone is not enough.
+  assert.deepEqual(ix.subject('Milano', { words: ['ristoranti'], strict: true }).map(c => c.title), ['Nuovo ristorante a Milano, apre in Brera']);
+});
