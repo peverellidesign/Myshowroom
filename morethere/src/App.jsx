@@ -2394,9 +2394,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const openNotifs = () => { setScreen('notifications'); const now = Math.max(Date.now(), latestSeenable(notifs)); setNotifSeen(now); seeReacts(); };
   const tabs = [
     { id: 'home', label: 'Scoperte', aria: 'Le mie scoperte', icon: <Library size={23} strokeWidth={1.6} /> },
-    { id: 'circle', label: 'Circle', aria: worldInvites.length ? `Apri Your Circle, ${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'}` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: worldInvites.length },
     ...(social ? [{ id: 'spaces', label: 'Spazi', aria: 'Crea uno spazio condiviso', icon: <Grid2x2Plus size={23} strokeWidth={1.6} /> }] : []),
     ...(social ? [{ id: 'advice', label: 'Chat', aria: chatNews ? `Apri le chat, ${chatNews} novità` : 'Apri le chat', icon: <MessageCircle size={23} strokeWidth={1.6} />, badge: chatNews }] : []),
+    { id: 'circle', label: 'Circle', aria: worldInvites.length ? `Apri Your Circle, ${worldInvites.length} ${worldInvites.length === 1 ? 'invito' : 'inviti'}` : 'Apri Your Circle', icon: <UsersRound size={23} strokeWidth={1.6} />, badge: worldInvites.length },
     ...(social && profile ? [{ id: 'profile', label: 'Profilo', aria: 'Il mio profilo', icon: <span className="tabFace">{face(profile)}</span> }] : []),
   ];
 
@@ -2492,18 +2492,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
           </div></div>}
         </>;
       })()}</>}</>;
-  // «Spazi», in the menu: one page that makes a shared space. The cover takes shape while you choose: name, kind, friends.
-  const spaceMaker = () => { const work = worldPurpose === 'lavoro'; const name = worldName.trim(); const n = spaceMembers.length;
+  // «Spazi», in the menu: one page that makes a shared space: name, kind, friends, one button.
+  const spaceMaker = () => { const name = worldName.trim(); const n = spaceMembers.length;
     const shared = id => activeSpaces.filter(w => w.others.some(m => m.user_id === id && m.status === 'active')).length;
     const people = accepted.map(c => c.other).sort((a, b) => shared(b.id) - shared(a.id) || nameOf(a).localeCompare(nameOf(b)));
     const chosen = spaceMembers.map(id => people.find(p => p.id === id)).filter(Boolean);
     return <form className="spaceMaker" onSubmit={e => { e.preventDefault(); if (name && !busy) createWorld(); }}>
-      <label className={'smCover ' + (work ? 'work' : hueFor(name || 'spazio'))}>
-        <span className="smFaces" aria-hidden="true">{chosen.slice(0, 5).map(p => <span key={p.id} className="av">{face(p)}</span>)}{chosen.length > 5 && <span className="av more">+{chosen.length - 5}</span>}</span>
-        <textarea className="smName" rows={1} maxLength={60} enterKeyHint="done" aria-label="Nome dello spazio" placeholder="Dagli un nome" value={worldName}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={e => setWorldName(e.target.value.replace(/\n/g, ' '))} />
-      </label>
-      <div className="fsSeg two" role="radiogroup" aria-label="Per cosa" style={{ '--i': work ? 1 : 0 }}><span className="fsThumb" aria-hidden="true" />{[['svago', 'Amici', PartyPopper], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={16} aria-hidden="true" />{t}</button>)}</div>
+      <textarea className="smName" rows={1} maxLength={60} enterKeyHint="done" aria-label="Nome dello spazio" placeholder="Dagli un nome" value={worldName}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={e => setWorldName(e.target.value.replace(/\n/g, ' '))} />
+      <div className="smKind" role="radiogroup" aria-label="Per cosa">{[['svago', 'Amici', PartyPopper], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={18} strokeWidth={1.8} aria-hidden="true" />{t}</button>)}</div>
       <Rail className="smPeople" label="Con chi">
         {people.map(p => { const on = spaceMembers.includes(p.id); return <button key={p.id} type="button" className={'smPick' + (on ? ' on' : '')} aria-pressed={on} aria-label={nameOf(p)} onClick={() => setSpaceMembers(v => (v.includes(p.id) ? v.filter(x => x !== p.id) : [...v, p.id]))}><span className="av" aria-hidden="true">{face(p)}{on && <i className="smTick"><Check size={13} strokeWidth={3} /></i>}</span><span>{firstName(p)}</span></button>; })}
         <button type="button" className="smPick add" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="av" aria-hidden="true"><Plus size={22} strokeWidth={1.8} /></span><span>Aggiungi</span></button>

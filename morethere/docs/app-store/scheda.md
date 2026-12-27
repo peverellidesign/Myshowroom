@@ -123,10 +123,10 @@ WHERE TO FIND EACH FEATURE
 - Scoperte (first tab): paste a link in the search bar and press return to save it; type words to
   search. "Organizza" and "Nuova" manage collections. The top card shows one of the user's own saved
   items, or today's news on topics they saved (public news feed, headline and link only).
-- Circle: friends, all the shared spaces and their invitations, birthdays and gifts.
 - Spazi: create a shared space on one page: name, friends or work, who to invite. Inside a space: finds,
   group chat, dates, expenses, tasks, decisions.
 - Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share.
+- Circle: friends, all the shared spaces and their invitations, birthdays and gifts.
 - Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).
 - "Trasferisci a AI" is optional: it lists the two services by name (Claude by Anthropic, ChatGPT by
   OpenAI) and says that the chosen text goes to the one tapped. Nothing is sent otherwise.
