@@ -17,7 +17,7 @@ const pagProgetto = p => `progetto-${p.id}.html`
 const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
 const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3></a>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
-const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c.nota ? `<small>${E(c.nota)}</small>` : ''}</div></article>`
+const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c['nota' + k] || c.nota ? `<small>${E(c['nota' + k] || c.nota)}</small>` : ''}</div></article>`
 
 // disegni dei riquadri "Cosa facciamo"
 const LINEE = `<svg class="traccia" viewBox="60 0 88 220" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${squadre.map((_, i) => { const y = 22 + i * 44, d = Math.abs(y - 110), v = `M-300 ${y}H${104 - d}L104 110`; return `<g data-linea="${i}"><path pathLength="1" d="${v}"/><path class="corre" pathLength="1" d="${v}H148"/></g>` }).join('')}<path class="forte" pathLength="1" d="M104 110H148"/><path class="nodo" d="M72 84H134V136H72Z"/><g transform="translate(103 110) scale(.125) translate(-391.500 -591)"><path class="segno" d="${MARCHIO}"/></g></svg>`

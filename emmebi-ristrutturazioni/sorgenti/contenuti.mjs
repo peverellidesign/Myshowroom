@@ -49,6 +49,15 @@ export const progetti = [
     foto: [['amaranto-soggiorno', 'Soggiorno con soffitto a stucchi, boiserie amaranto e parquet a intarsio'], ['amaranto-parquet', 'Parquet a rombi intarsiati, chiuso da un bordo scuro'], ['amaranto-pareti', 'Bagno con pareti amaranto fino al soffitto e pavimento chiaro continuo'], ['amaranto-passaggio', 'Passaggio verso il soggiorno, con il motivo del parquet che fa da guida']]
   },
   {
+    id: 'villa-sul-bosco', nome: 'Villa sul Bosco', tipo: 'Scala e finiture interne', colore: '#e8e8e8',
+    titolo: 'Villa sul Bosco: scala a sbalzo e vetro fumé',
+    breve: 'Una scala che sembra sospesa, un vetro fumé che la accompagna e il bosco a tutta altezza.',
+    testo: ['La scala è il disegno della casa. I gradini, rivestiti sopra, sotto e di lato con lo stesso materiale, sembrano pieghe di un unico blocco.', 'La balaustra è una lastra di vetro fumé che segue i gradini uno per uno. In cima si arriva davanti alla vetrata, con il bosco di fronte.'],
+    scheda: [['Scala', 'Gradini a sbalzo rivestiti'], ['Balaustra', 'Vetro fumé'], ['Luce', 'Vetrata sul bosco'], ['Dettaglio', 'Vetro sagomato sui gradini']],
+    copertina: 'bosco-rampa',
+    foto: [['bosco-vetro', 'Dettaglio del vetro fumé sagomato lungo i gradini'], ['bosco-scala', 'Scala rivestita in grigio con balaustra in vetro fumé e vetrata sul bosco'], ['bosco-rampa', 'Gradini a sbalzo visti da sotto, con la balaustra in vetro fumé']]
+  },
+  {
     id: 'casa-della-scala', nome: 'Casa della Scala', tipo: 'Ristrutturazione su due piani', colore: '#e8e8e8',
     titolo: 'Casa della Scala: marmo, boiserie e spina di pesce',
     breve: 'Una scala in marmo scuro accesa gradino per gradino, boiserie chiare e parquet a spina di pesce.',
@@ -58,7 +67,7 @@ export const progetti = [
     foto: [['scala-salone', 'Salone con boiserie chiare, porte a filo e parquet a spina di pesce'], ['scala-marmo', 'Scala in marmo scuro con luci segnapasso'], ['scala-boiserie', 'Boiserie e parquet a spina di pesce, con la scala sullo sfondo'], ['scala-luci', 'Gradini in marmo illuminati da segnapasso incassati'], ['scala-soggiorno', 'Angolo del soggiorno con cornici a parete e parquet']]
   },
   {
-    id: 'via-goldoni-milano', nome: 'Via Goldoni, Milano', tipo: 'Ristrutturazione completa', colore: '#000', chiaro: true,
+    id: 'via-goldoni-milano', nascosto: true, nome: 'Via Goldoni, Milano', tipo: 'Ristrutturazione completa', colore: '#000', chiaro: true,
     titolo: 'Ristrutturazione completa in via Goldoni a Milano',
     breve: 'Docce rivestite di piastrelle decorate, un ingresso a motivi e la luce che corre nel controsoffitto.',
     testo: ['Un appartamento affacciato sul verde, ripensato da cima a fondo. Nelle docce ogni piastrella ha un decoro diverso, e le pareti grigie intorno le lasciano parlare.', 'All’ingresso, un pavimento a motivi richiama le case milanesi di una volta. Nelle stanze le porte spariscono nella parete e la luce corre nascosta nel controsoffitto.'],
@@ -77,14 +86,17 @@ export const progetti = [
   }
 ]
 // Ordine delle case nella pagina iniziale
-export const inVetrina = ['villa-del-lucernario', 'casa-pietra-e-rovere', 'casa-della-scala', 'via-goldoni-milano']
+export const inVetrina = ['villa-del-lucernario', 'casa-pietra-e-rovere', 'villa-sul-bosco', 'casa-della-scala']
 // Foto di cantiere nella pagina Progetti
 export const cantieri = [['cantiere-tetto', 'Un tetto nuovo: capriate in acciaio e legno a vista'], ['cantiere-travi', 'Il montaggio delle travi'], ['cantiere-corte', 'La corte interna, prima di togliere i ponteggi']]
 // Prima e dopo: il cambio segue lo scorrimento, con il taglio del marchio. Con due foto dallo stesso punto usare stessoPunto
 // (foto accanto al testo, come nei progetti); altrimenti le foto vanno a tutto schermo.
 export const primaDopo = [
-  // immagini 3D: la nota sotto il testo deve restare finché non ci sono foto vere
-  { nome: 'Un bagno, visualizzazione 3D', nota: 'Visualizzazione 3D',
+  // immagini 3D: la nota sotto il testo deve restare finché la foto non è vera
+  { nome: 'La scala di Villa sul Bosco', notaPrima: 'Ricostruzione 3D', notaDopo: 'Foto del lavoro finito',
+    prima: 'bosco-prima', altPrima: 'Ricostruzione 3D della scala al grezzo: cemento, parapetto provvisorio in legno e vano aperto sul bosco', testoPrima: 'Cemento grezzo e un vano aperto sul bosco.',
+    dopo: 'bosco-scala', altDopo: 'La stessa scala finita, con gradini rivestiti, balaustra in vetro fumé e vetrata', testoDopo: 'Gradini rivestiti, vetro fumé, una vetrata a tutta altezza.' },
+  { nascosto: true, nome: 'Un bagno, visualizzazione 3D', nota: 'Visualizzazione 3D',
     prima: 'bagno-3d-prima', altPrima: 'Visualizzazione 3D di un bagno da rifare, con intonaco scrostato, vecchie piastrelle e macerie', testoPrima: 'Muri aperti, impianti da rifare.',
     dopo: 'bagno-3d-dopo', altDopo: 'Visualizzazione 3D dello stesso bagno finito, con parete in marmo venato, luce nascosta e pavimento in pietra', testoDopo: 'Marmo a tutta parete, luce nascosta, un unico pavimento in pietra.' },
   { nascosto: true, stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', parole: ['Prima', 'Dopo'],

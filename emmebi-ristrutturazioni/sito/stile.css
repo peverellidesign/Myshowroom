@@ -142,7 +142,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .scena p{font-size:clamp(18px,1.5vw,24px);line-height:1.4;max-width:32ch}.scena small{font-size:14px;color:var(--grigio)}
 .percorso{padding:0 var(--bordo)}
 .coppia{margin-inline:var(--bordo)}.coppia .scura{background:#fff;color:#000}.viva .coppia{display:grid;overflow:hidden}.viva .coppia .scena{grid-area:1/1}.coppia .scena{height:calc(var(--sch)*.94)}
-.mezza>img{left:0;translate:none;width:60%}
+.mezza>img{left:0;translate:none;width:60%;object-position:50% 20%}
 .mezza>div{inset:0 0 0 60%;padding:0 clamp(20px,3vw,56px);align-content:center;background:none}.mezza h2{font-size:clamp(60px,8.6vw,160px)}
 
 .testa{padding:clamp(72px,10vw,176px) var(--lato) var(--dentro);display:grid;gap:22px;justify-items:center;text-align:center}
