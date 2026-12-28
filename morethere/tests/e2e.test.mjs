@@ -306,7 +306,13 @@ test('edit an item, rename and delete a collection', async () => {
   await page.locator('.sectionLabel', { hasText: 'Design e casa' }).waitFor({ state: 'detached' });
 });
 
-test('drag and drop: your own order, kept on every device', async () => {
+const myOrder = async p => {
+  await p.getByRole('button', { name: 'Filtri' }).click();
+  const f = p.getByRole('dialog', { name: 'Filtri' });
+  await f.getByRole('radio', { name: 'Il mio ordine' }).click();
+  await f.getByRole('button', { name: 'Chiudi' }).click();
+};
+test('newest first by default; drag and drop: your own order, kept on every device', async () => {
   const { page } = people.alice;
   // Dynamic filters: themes and sources worked out from the discoveries themselves.
   await page.getByRole('button', { name: 'Filtri' }).click();
@@ -341,6 +347,14 @@ test('drag and drop: your own order, kept on every device', async () => {
   await page.getByRole('dialog', { name: 'Filtri' }).getByRole('group', { name: 'Mostra per' }).getByRole('button', { name: 'Raccolte' }).click();
   const row = page.locator('.shelf').first();
   const titles = () => row.locator('.item .itemtitle').allInnerTexts();
+  // By default the last one saved comes first, and nothing moves by mistake: dragging belongs to «Il mio ordine».
+  const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const { data: mineRows } = await admin.from('items').select('title, created_at, collections(name)').eq('owner_id', users.find(u => u.email === people.alice.email).id).order('created_at', { ascending: false });
+  const rowName = await row.locator('.shelfTitle h3').innerText();
+  const newest = mineRows.filter(i => (i.collections?.name || 'Senza raccolta') === rowName).map(i => i.title);
+  assert.deepEqual(await titles(), newest, 'newest first by default');
+  assert.equal(await page.getByText(/trascinala per cambiarne/).count(), 0);
+  await myOrder(page);
   const start = await titles();
   assert.ok(start.length >= 3, 'enough discoveries to reorder');
   await page.getByText(/trascinala per cambiarne/).waitFor();
@@ -380,6 +394,7 @@ test('drag and drop: your own order, kept on every device', async () => {
   // A new device opens on Raccolte, with the same order.
   const row2 = p2.locator('.shelf').first();
   await row2.locator('.item').first().waitFor();
+  await myOrder(p2);
   await row2.locator('.item').first().scrollIntoViewIfNeeded();
   assert.deepEqual(await row2.locator('.item .itemtitle').allInnerTexts(), moved, 'the order is saved');
   const a = await row2.locator('.item').nth(0).locator('.itembody').boundingBox();
@@ -997,6 +1012,10 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   // The friends stay out of the page: one line opens the list, and what you tick comes back to it.
   await bob.getByRole('button', { name: 'Chi inviti?' }).click();
   const who = bob.getByRole('dialog', { name: 'Chi inviti?' });
+  // The search is there with few friends too.
+  await who.getByLabel('Cerca un amico').fill('zzz');
+  await who.getByText('Nessun amico con questo nome.').waitFor();
+  await who.getByLabel('Cerca un amico').fill('ali');
   await who.getByRole('checkbox', { name: /^Alice/ }).click();
   await who.getByRole('button', { name: 'Fatto · 1' }).click();
   await bob.getByRole('button', { name: 'Crea e invita Alice' }).waitFor();

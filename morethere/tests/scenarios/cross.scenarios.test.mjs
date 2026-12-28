@@ -43,8 +43,9 @@ test('X01 invarianza a spazi, apostrofi, accenti e punteggiatura', () => {
   }
   assert.equal(checked, SEEDS);
   // A negation may change the decision: that is not noise.
-  const neg = T.analyzeChat(conv([[ME, 'Ti mando il file']]).tl, ME, { tz: TZ }).promises.length;
-  const negd = T.analyzeChat(conv([[ME, 'Non ti mando il file']]).tl, ME, { tz: TZ }).promises.length;
+  const promised = text => { const { tl, now } = conv([[ME, text]]); return T.analyzeChat(tl, ME, { now, tz: TZ }).promises.length; };
+  const neg = promised('Ti mando il file'); const negd = promised('Non ti mando il file');
+  assert.equal(neg, 1);
   assert.notEqual(neg, negd);
 });
 

@@ -5412,6 +5412,9 @@ html body .app .frBox .frHead .gsToggle{flex:1;min-width:0}
 html body .app .frBox .friendSearch{margin:10px 0 10px!important;height:42px!important;min-height:42px!important}
 html body .app .frBox .frHead .gsText strong{font-size:19px!important;font-weight:700!important;letter-spacing:-.3px}
 html body .app .frBox .frHead{padding:4px 2px 2px 6px!important}
+html body .app .frBox .frHead .gsText{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:6px}
+.frBox .frChev{flex:none;color:#2b4c9b;transform:rotate(180deg);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.frBox .gsToggle[aria-expanded="false"] .frChev{transform:none}
 /* Conversazioni: a title with the usual arrow to fold the list. */
 html body .app .chatBlock .convHead{margin:0 0 8px!important;padding:2px 4px!important}
 html body .app .chatBlock .convHead .gsText strong{font-size:19px;font-weight:700;letter-spacing:-.3px}
