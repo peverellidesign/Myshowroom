@@ -7,9 +7,9 @@ if (!calmo) {
   document.documentElement.classList.add('viva')
   if (dice) dice.innerHTML = dice.textContent.split(' ').map(p => `<span>${p}</span>`).join(' ')
   const parole = dice ? [...dice.children] : []
-  const vetrine = [...document.querySelectorAll('.vetrina')].map(v => [v, [...v.querySelectorAll('.casa')]])
+  const vetrine = [...document.querySelectorAll('.vetrina')].map(v => [v, [...v.querySelectorAll('.casa')], v.classList.contains('fermo')])
   vetrine.forEach(([v, c]) => v.style.setProperty('--n', c.length))
-  const dopo = document.querySelectorAll('.dopo span')
+  const cambi = document.querySelectorAll('.cambio')
   let attesa = false
   const muovi = () => {
     attesa = false
@@ -19,23 +19,27 @@ if (!calmo) {
       const b = dice.getBoundingClientRect(), p = tra01((H * .82 - b.top) / (H * .34 + b.height))
       parole.forEach((s, i) => s.style.opacity = .2 + .8 * tra01(p * (parole.length + 5) - i) )
     }
-    vetrine.forEach(([vetrina, case_]) => {
+    vetrine.forEach(([vetrina, case_, fermo]) => {
       if (!vetrina.offsetParent) return
       // ogni casa entra con il taglio a 45 gradi del marchio
       const palco = vetrina.firstElementChild, h = palco.clientHeight, w = palco.clientWidth
       const corsa = (vetrina.offsetHeight - h) / (case_.length - 1), s = palco.offsetTop - vetrina.offsetTop
-      palco.style.setProperty('--o', 0)
       case_.forEach((c, i) => {
         if (!i) return
         const q = dolce(tra01((s - (i - 1) * corsa) / corsa * 1.35 - .2)), t = (w + h) * (1 - q)
         c.style.clipPath = `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)`
-        if (q > 0 && q < 1) { palco.style.setProperty('--o', 1); palco.style.setProperty('--t', t + 'px') }
         c.style.visibility = q ? 'visible' : 'hidden'
-        c.firstElementChild.style.transform = `scale(${1.18 - .18 * q})`
+        if (!fermo) c.firstElementChild.style.transform = `scale(${1.18 - .18 * q})`
       })
     })
-    // la foto del dopo si accende quando entra nello schermo
-    dopo.forEach(d => { const b = d.getBoundingClientRect(); if (b.height) d.style.setProperty('--buio', .94 * (1 - dolce(tra01((H * .78 - b.top) / (H * .5))))) })
+    // dal cantiere alla casa finita: il taglio segue lo scorrimento
+    cambi.forEach(z => {
+      if (!z.offsetParent) return
+      const c = z.firstElementChild, w = c.clientWidth, h = c.clientHeight
+      const q = dolce(tra01((c.offsetTop / (z.offsetHeight - h) - .12) / .7))
+      c.style.setProperty('--a', h + 'px'); c.style.setProperty('--t', (1 - q) * (w + h + 4) - 2 + 'px')
+      c.style.setProperty('--z', 1.1 - .1 * q)
+    })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((H * .95 - b.top) / (H * .6))
       segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)
