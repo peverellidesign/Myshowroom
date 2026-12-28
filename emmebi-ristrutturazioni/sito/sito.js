@@ -56,7 +56,10 @@ if (uno) uno.addEventListener('click', e => {
 const porta = $('#porta')
 if (porta) {
   const stato = si => { porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', si ? 'Chiudi la porta' : 'Apri la porta'); $('#porta-testo').textContent = si ? 'E trovare la tua casa, finita.' : 'Per vederti aprire la porta.' }
-  stato(false); porta.onclick = () => stato(porta.getAttribute('aria-expanded') !== 'true')
+  stato(false)
+  // si apre da sola poco dopo l'arrivo; dal primo tocco decide chi guarda
+  const daSola = document.documentElement.classList.contains('viva') && setTimeout(() => stato(true), 1500)
+  porta.onclick = () => { clearTimeout(daSola); stato(porta.getAttribute('aria-expanded') !== 'true') }
 }
 // i disegni si tracciano quando arrivano sullo schermo
 const vede = new IntersectionObserver(v => v.forEach(x => { if (x.isIntersecting) { x.target.classList.add('visto'); vede.unobserve(x.target) } }), { threshold: .35 })
