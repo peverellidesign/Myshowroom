@@ -1,0 +1,16 @@
+# Sito di Emmebi Ristrutturazioni
+
+Sito statico, indipendente dal resto del repository. La cartella `sito/` è pronta da pubblicare su qualsiasi hosting.
+
+- Testi, contatti e progetti: `sorgenti/contenuti.mjs`, poi `node genera.mjs`
+- Nuova foto: `python3 prepara-foto.py originale.jpg nome-foto` (serve Pillow)
+- Prima e dopo: aggiungere `primaDopo` a un progetto (due foto con la stessa inquadratura)
+- Grafica: `sorgenti/stile.css`; comportamento: `sorgenti/sito.js`
+
+## Prima di andare online
+
+1. `partitaIva` in `contenuti.mjs`.
+2. `invioModulo`: indirizzo del servizio che inoltra le richieste per email. Finché è vuoto, il modulo apre la posta del cliente. Quando si attiva, serve anche l'informativa privacy.
+3. `dominio`: l'indirizzo definitivo (canonical, sitemap, dati strutturati).
+4. Se sostituisce il sito attuale, reindirizzare (301) le vecchie pagine: `/lavori/` e `/servizi/` a `competenze.html`, `/portfolio-progetti/` e `/project/*` a `progetti.html`, `/emmebi-ristrutturazioni/` a `team.html`, `/contatti/` a `contatti.html`.
+5. Registrare la sitemap in Google Search Console e aggiornare la scheda Google dell'azienda.
