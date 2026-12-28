@@ -2,8 +2,8 @@
 :root{color-scheme:light;--grigio:#666;--linea:#d6d6d6;--h:68px;--lato:clamp(22px,5vw,96px);--f:"Mona Sans",Arial,sans-serif;--passo:cubic-bezier(.7,0,.15,1);--sch:calc(100svh - var(--h));
 /* spazi: tra i blocchi, tra titolo e contenuto, tra elementi vicini */
 --blocco:clamp(112px,12vw,184px);--dentro:clamp(40px,4.4vw,72px);--fuga:clamp(16px,2vw,32px);--bordo:max(var(--lato),50% - 620px);
-/* il gesso: una modanatura vista di fronte, con la luce dall'alto */
---gesso:linear-gradient(#cdcdcd 0 1px,#fff 1px 5px,#dadada 5px 6px,#fbfbfb 6px,#dedede 16px,#c6c6c6 16px 17px,#fafafa 17px 20px,#e2e2e2 20px,#f8f8f8 26px,#cfcfcf 26px 27px)}
+/* la cornice: due linee sottili, la seconda rientra come una modanatura */
+--filo:#c4c4c4;--cornice:linear-gradient(var(--filo),var(--filo)) 0 0/100% 1px no-repeat,linear-gradient(var(--filo),var(--filo)) 50% 100%/calc(100% - 16px) 1px no-repeat}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:var(--h);-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:#000;font:400 17px/1.6 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -53,9 +53,9 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 /* ogni blocco dista dal precedente sempre lo stesso spazio */
 .fare,.percorso,.caso,.coppia,.tre,.domande,.preventivo,.manifesto{margin-top:var(--blocco)}.testa+*{margin-top:0}.preventivo:first-child{margin-top:clamp(72px,10vw,152px)}
 
-/* la cornice di gesso apre i capitoli, a metà esatta dello spazio */
+/* la cornice apre i capitoli, a metà esatta dello spazio */
 .fare,.preventivo{position:relative}
-.fare::before,.preventivo:not(:first-child)::before{content:"";position:absolute;top:calc(var(--blocco)/-2);translate:0 -50%;left:var(--bordo);right:var(--bordo);height:27px;background:var(--gesso);clip-path:polygon(0 0,100% 0,100% 6px,calc(100% - 4px) 6px,calc(100% - 6px) 10px,calc(100% - 12px) 13px,calc(100% - 14px) 17px,calc(100% - 14px) 20px,calc(100% - 18px) 22px,calc(100% - 20px) 27px,20px 27px,18px 22px,14px 20px,14px 17px,12px 13px,6px 10px,4px 6px,0 6px)}
+.fare::before,.preventivo:not(:first-child)::before{content:"";position:absolute;top:calc(var(--blocco)/-2);translate:0 -50%;left:var(--bordo);right:var(--bordo);height:8px;background:var(--cornice)}
 
 /* cosa facciamo: riquadri distanziati, un disegno e una frase ciascuno */
 .fare{padding:0 var(--bordo)}/* i tre capitoli: perché, come, che cosa */
@@ -119,7 +119,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 /* perché: una porta da aprire */
 .perche{padding:clamp(28px,5vh,56px) var(--lato) 0;display:grid;justify-items:center;gap:clamp(30px,5vh,52px);text-align:center;overflow:hidden}
 .porta{position:relative;width:min(74vw,860px,var(--sch) - 350px);aspect-ratio:1;padding:0;border:0;background:#fff;cursor:pointer;perspective:1500px;outline-offset:14px}
-.porta::before{content:"";position:absolute;inset:-41px -34px 0;background:var(--gesso) 0 0/100% 27px no-repeat,linear-gradient(#fafafa,#e4e4e4 80%,#cfcfcf) 50% 27px/calc(100% - 42px) 14px no-repeat,linear-gradient(90deg,#cfcfcf 1px,#fff 1px 5px,#dcdcdc 5px 6px,#f6f6f6 6px,#e4e4e4 13px,#cfcfcf 13px) 20px 100%/14px calc(100% - 27px) no-repeat,linear-gradient(270deg,#cfcfcf 1px,#fff 1px 5px,#dcdcdc 5px 6px,#f6f6f6 6px,#e4e4e4 13px,#cfcfcf 13px) calc(100% - 20px) 100%/14px calc(100% - 27px) no-repeat}
+.porta::before{content:"";position:absolute;inset:-24px -24px 0;border:solid var(--filo);border-width:1px 1px 0}.porta::after{content:"";position:absolute;inset:-16px -16px 0;border:solid var(--filo);border-width:1px 1px 0;pointer-events:none}
 .perche h1{margin-bottom:41px}
 .porta img{position:relative;height:100%;object-fit:cover;object-position:50% 50%;scale:.94;opacity:.5;transition:scale 1.4s var(--passo),opacity 1.2s}.porta[aria-expanded=true] img{scale:1;opacity:1}
 .porta i{position:absolute;top:0;bottom:0;left:0;width:50%;background:linear-gradient(#fff,#fff) 50%/calc(100% - 44px) calc(100% - 44px) no-repeat,var(--linea);background-size:calc(100% - 46px) calc(100% - 46px),auto;transform-origin:0 50%;transition:transform 1.4s var(--passo)}
@@ -178,7 +178,7 @@ input:hover,textarea:hover{border-color:#000}input:focus,textarea:focus,[aria-in
 form .tasto{margin-top:10px;min-height:58px}#esito:empty{display:none}
 address{font-style:normal;margin-top:var(--dentro);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 36px;font-size:18px}address a{padding:9px 0;text-decoration:none}address a:hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
 /* in fondo, il battiscopa */
-footer::after{content:"";justify-self:stretch;margin:calc(var(--dentro) - 18px) calc(var(--lato)*-1) 0;height:84px;background:linear-gradient(#cdcdcd 0 1px,#fff 1px 4px,#dcdcdc 4px 5px,#fbfbfb 5px,#dfdfdf 14px,#c8c8c8 14px 15px,#fafafa 15px,#f3f3f3 83px,#bdbdbd 83px)}
+footer::after{content:"";justify-self:stretch;margin:14px 0 max(36px,env(safe-area-inset-bottom));height:8px;background:var(--cornice)}
 footer{color:var(--grigio);margin-top:var(--blocco);padding:0 var(--lato);display:grid;gap:18px;justify-items:center;text-align:center;font-size:15px}footer img{width:150px}
 .visore{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#fff}.visore[open]{animation:taglio .7s var(--passo)}
 .visore img{height:100%;object-fit:contain}.visore button{position:absolute;top:16px;right:16px;min-height:44px;padding:0 20px;border:0;background:#000;color:#fff;font:450 15px/1 var(--f);cursor:pointer}
