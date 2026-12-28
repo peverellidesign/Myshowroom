@@ -12,8 +12,6 @@ export const azienda = {
   invioModulo: ''
 }
 
-// Prima e dopo: aggiungere a un progetto  primaDopo: ['foto-prima', 'foto-dopo', 'Descrizione']
-// (due foto con la stessa inquadratura). Il cursore da trascinare compare da solo.
 export const progetti = [
   {
     id: 'casa-amaranto', nome: 'Casa Amaranto', tipo: 'Ristrutturazione completa', colore: '#482e38', chiaro: true,
@@ -30,7 +28,7 @@ export const progetti = [
     breve: 'Una scala in marmo scuro accesa gradino per gradino, boiserie chiare e parquet a spina di pesce.',
     testo: ['Due piani collegati da una scala in marmo scuro, con le luci incassate nel muro che la accompagnano fino in cima.', 'Nel salone le porte scompaiono nel disegno della boiserie: stesso colore, stesse cornici, nessuno stacco. Il parquet a spina di pesce corre in tutto il piano.'],
     scheda: [['Scala', 'Marmo scuro'], ['Luci', 'Segnapasso a parete'], ['Pareti', 'Boiserie e porte a filo'], ['Pavimenti', 'Parquet a spina di pesce']],
-    copertina: 'scala-marmo',
+    copertina: 'scala-luci',
     foto: [['scala-salone', 'Salone con boiserie chiare, porte a filo e parquet a spina di pesce'], ['scala-marmo', 'Scala in marmo scuro con luci segnapasso'], ['scala-boiserie', 'Boiserie e parquet a spina di pesce, con la scala sullo sfondo'], ['scala-luci', 'Gradini in marmo illuminati da segnapasso incassati'], ['scala-soggiorno', 'Angolo del soggiorno con cornici a parete e parquet']]
   },
   {
@@ -42,6 +40,11 @@ export const progetti = [
     copertina: 'goldoni-vasca',
     foto: [['goldoni-vasca', 'Bagno con vasca freestanding e pavimento a motivi geometrici'], ['goldoni-doccia', 'Bagno con doccia rivestita in piastrelle decorate, tutte diverse'], ['goldoni-ingresso', 'Ingresso con pavimento a motivi e porte vetrate'], ['goldoni-libreria', 'Libreria a tutta parete in legno e laccato bianco'], ['goldoni-cucina', 'Cucina bianca con tavolo in legno e finestra sul verde']]
   }
+]
+// Prima e dopo: ogni voce diventa un confronto a tutto schermo nella pagina iniziale e nella pagina del progetto.
+// L'effetto è massimo con due foto scattate dallo stesso punto.
+export const primaDopo = [
+  { progetto: 'casa-della-scala', prima: 'scala-cantiere', dopo: 'scala-salone', parole: ['In cantiere', 'Finita'], altPrima: 'Casa della Scala durante i lavori, con la boiserie appena montata e il pavimento protetto', altDopo: 'Casa della Scala finita, con boiserie, porte a filo e parquet a spina di pesce' }
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
 

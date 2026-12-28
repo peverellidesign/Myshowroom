@@ -1,23 +1,7 @@
 {
 const $ = s => document.querySelector(s), calmo = matchMedia('(prefers-reduced-motion:reduce)').matches
-const MARCHIO = 'M168 712 376.1 502.1A96 96 0 0 1 540 565A95.5 95.5 0 0 1 615 712H525L555.2 681.2A30 30 0 0 0 512.8 638.8L440 712H347L465.2 591.2A30 30 0 0 0 422.8 548.8L262 712Z'
-
-// apertura: la foto appare dentro il marchio (una volta per visita, solo sulla pagina iniziale)
-let visto = true
-try { visto = sessionStorage.apertura; sessionStorage.apertura = 1 } catch {}
-if (!calmo && !visto && !location.hash && document.body.classList.contains('su-foto')) {
-  document.body.insertAdjacentHTML('beforeend', `<svg class="sipario" viewBox="-1 293 800 600" aria-hidden="true"><path fill-rule="evenodd" d="M-9000-9000H9000V9000H-9000Z${MARCHIO}"/></svg>`)
-  const s = $('.sipario'), forma = s.firstChild, t0 = performance.now() + 250
-  const passo = t => {
-    const p = Math.max(0, Math.min(1, (t - t0) / 1200))
-    forma.setAttribute('transform', `translate(489 525) scale(${Math.exp(p * p * p * 4.6)}) translate(-489 -525)`)
-    p < 1 ? requestAnimationFrame(passo) : s.remove()
-  }
-  requestAnimationFrame(passo)
-}
-
 // effetti legati allo scorrimento
-const eroe = $('.eroe > img'), dice = $('.dice p'), vetrina = $('.vetrina'), segno = $('.disegna path')
+const eroe = $('.scala'), dice = $('.dice p'), vetrina = $('.vetrina'), segno = $('.disegna path')
 const tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
 if (!calmo) {
   document.documentElement.classList.add('viva')
@@ -28,7 +12,7 @@ if (!calmo) {
   const muovi = () => {
     attesa = false
     const H = innerHeight
-    if (eroe?.offsetParent) { const p = tra01(scrollY / H); eroe.style.transform = `translateY(${p * 16}%) scale(${1 + p * .08})` }
+    if (eroe?.offsetParent) { const p = tra01(scrollY / H); eroe.style.translate = `0 ${p * H * .22}px` }
     if (dice?.offsetParent) {
       const b = dice.getBoundingClientRect(), p = tra01((H * .82 - b.top) / (H * .34 + b.height))
       parole.forEach((s, i) => s.style.opacity = .2 + .8 * tra01(p * (parole.length + 5) - i) )
@@ -54,11 +38,44 @@ if (!calmo) {
   addEventListener('scroll', chiedi, { passive: true }); addEventListener('resize', chiedi); addEventListener('hashchange', () => setTimeout(chiedi, 60)); addEventListener('load', chiedi); muovi()
 }
 
-const menu = $('#menu')
-$('#apri').onclick = () => menu.showModal()
-menu.addEventListener('click', e => { if (e.target === menu || e.target.closest('a,#chiudi')) menu.close() })
+// da computer: il puntatore illumina il marmo
+const torcia = $('.torcia')
+if (torcia && !calmo && matchMedia('(hover:hover) and (pointer:fine)').matches) $('.eroe').addEventListener('pointermove', e => {
+  const b = eroe.getBoundingClientRect()
+  torcia.style.setProperty('--x', (e.clientX - b.left) / b.width * 100 + '%'); torcia.style.setProperty('--y', (e.clientY - b.top) / b.height * 100 + '%'); torcia.style.opacity = 1
+})
 
-document.querySelectorAll('.confronto input').forEach(i => i.addEventListener('input', () => i.parentNode.style.setProperty('--x', i.value + '%')))
+const menu = $('#menu')
+const chiudi = () => {
+  if (calmo) return menu.close()
+  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 480)
+}
+$('#apri').onclick = () => menu.showModal()
+menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
+menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
+
+// prima e dopo: il taglio segue il dito, il puntatore o le frecce della tastiera
+document.querySelectorAll('.confronto').forEach(c => {
+  const campo = c.querySelector('input'); let v = .5, giro
+  const taglia = n => {
+    v = Math.max(0, Math.min(1, n)); const w = c.clientWidth, h = c.clientHeight
+    c.style.setProperty('--h', h + 'px'); c.style.setProperty('--t', v * (w + h) + 'px'); campo.value = v * 100
+  }
+  const segui = e => { cancelAnimationFrame(giro); const b = c.getBoundingClientRect(); taglia((e.clientX - b.left + e.clientY - b.top) / (b.width + b.height)) }
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); segui(e) })
+  c.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) segui(e) })
+  campo.addEventListener('input', () => { cancelAnimationFrame(giro); taglia(campo.value / 100) })
+  new ResizeObserver(() => taglia(v)).observe(c)
+  if (calmo) return
+  taglia(1)
+  // al primo sguardo il taglio si apre da solo
+  const occhio = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return
+    occhio.disconnect(); const t0 = performance.now()
+    const passo = t => { const p = tra01((t - t0) / 1900); taglia(1 - .52 * (1 - (1 - p) ** 4)); if (p < 1) giro = requestAnimationFrame(passo) }
+    giro = requestAnimationFrame(passo)
+  }, { threshold: .55 }); occhio.observe(c)
+})
 
 // foto ingrandita
 const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', 'Foto ingrandita')
