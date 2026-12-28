@@ -41,10 +41,12 @@ export const progetti = [
     foto: [['goldoni-ingresso', 'Ingresso con pavimento a motivi e porte vetrate'], ['goldoni-mosaico', 'Doccia rivestita di piastrelle decorate, una diversa dall’altra'], ['goldoni-parete', 'Porte a filo, una nascosta nel motivo della parete'], ['goldoni-luce', 'Soggiorno con luce nascosta nel controsoffitto e pavimento continuo']]
   }
 ]
-// Prima e dopo: ogni voce diventa un confronto a tutto schermo nella pagina iniziale e nella pagina del progetto.
-// Con due foto scattate dallo stesso punto aggiungere stessoPunto: true, e compare il cursore da trascinare.
+// Prima e dopo: il cambio segue lo scorrimento, con il taglio del marchio. Con due foto dallo stesso punto usare stessoPunto
+// (foto accanto al testo, come nei progetti); altrimenti le foto vanno a tutto schermo.
 export const primaDopo = [
-  { stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', testo: 'Stessa finestra, un altro bagno. Via il gradino e la vecchia piastrella: ora una doccia in vetro, grandi lastre scure e un pavimento effetto legno.', prima: 'este-prima', dopo: 'este-dopo', parole: ['Prima', 'Dopo'], altPrima: 'Il bagno prima dei lavori, con piastrelle beige decorate e un gradino a metà stanza', altDopo: 'Lo stesso bagno ristrutturato, con doccia in vetro, rivestimento scuro e pavimento effetto legno' },
+  { stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', parole: ['Prima', 'Dopo'],
+    prima: 'este-prima', altPrima: 'Il bagno prima dei lavori, con piastrelle beige decorate e un gradino a metà stanza', testoPrima: 'Piastrelle beige e un gradino a metà stanza.', colorePrima: '#cbb897',
+    dopo: 'este-dopo', altDopo: 'Lo stesso bagno ristrutturato, con doccia in vetro, rivestimento scuro e pavimento effetto legno', testoDopo: 'Doccia in vetro, grandi lastre scure e un pavimento unico, senza gradino.', coloreDopo: '#463e39' },
   { progetto: 'casa-della-scala', prima: 'scala-cantiere', dopo: 'scala-salone', parole: ['In cantiere', 'Finita'], altPrima: 'Boiserie appena montata e pavimento protetto, durante i lavori', altDopo: 'Casa della Scala finita, con boiserie, porte a filo e parquet a spina di pesce' }
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']

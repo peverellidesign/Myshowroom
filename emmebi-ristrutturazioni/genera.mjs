@@ -18,8 +18,9 @@ const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
 const tel = (c = '') => `<a class="${c}" href="tel:${A.telefonoLink}">${A.telefono}</a>`
 
 const scheda = p => `<a class="progetto" href="${pagProgetto(p)}">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 45vw')}<h3>${E(p.nome)}</h3><p>${E(p.breve)}</p></a>`
-// due foto dallo stesso punto (stessoPunto: true): cursore da trascinare. Altrimenti il cambio segue lo scorrimento.
-const confronto = c => (c.stessoPunto ? x => `<div class="duo"><div><h3>${E(c.nome)}</h3><p>${E(c.testo)}</p></div>${x}</div>` : x => `<div class="cambio">${x}</div>`)(`<div class="confronto">${foto(c.dopo, c.altDopo, c.stessoPunto ? '(max-width:860px) 100vw, 46vw' : '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[1])}</b><div class="prima">${foto(c.prima, c.altPrima, c.stessoPunto ? '(max-width:860px) 100vw, 46vw' : '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[0])}</b></div><i></i>${c.stessoPunto ? '<input type="range" min="0" max="100" value="50" aria-label="Sposta il taglio per confrontare prima e dopo">' : ''}</div>`)
+const mezzo = (c, k, chiaro) => `<article class="casa${chiaro ? ' chiaro' : ''}" style="--c:${c['colore' + k]}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 56vw')}<div><h3>${E(c.parole[k === 'Dopo' ? 1 : 0])}</h3><p><b>${E(c.nome)}</b> ${E(c['testo' + k])}</p></div></article>`
+const confronto = c => c.stessoPunto ? `<div class="vetrina fermo"><div class="palco">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</div></div>`
+  : `<div class="cambio"><div class="confronto">${foto(c.dopo, c.altDopo, '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[1])}</b><div class="prima">${foto(c.prima, c.altPrima, '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[0])}</b></div><i></i></div></div>`
 const briciole = (...v) => `<nav class="briciole" aria-label="Percorso">${v.map(([n, h]) => h ? `<a href="${h}">${E(n)}</a>` : `<span aria-current="page">${E(n)}</span>`).join('')}</nav>`
 
 const pagine = [
