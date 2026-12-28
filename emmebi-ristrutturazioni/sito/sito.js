@@ -35,7 +35,7 @@ menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 // la casa da toccare
 const casa = $('.r-casa')
 if (casa) casa.addEventListener('click', e => {
-  const b = e.target.closest('[data-mostra]') || casa.querySelector(`[data-mostra="${e.target.closest('[data-parte]')?.dataset.parte}"]`); if (!b) return
+  const b = e.target.closest('[data-mostra]') || casa.querySelector(`[data-mostra="${(x => x?.dataset.apri || x?.dataset.parte)(e.target.closest('[data-parte],[data-apri]'))}"]`); if (!b) return
   casa.querySelectorAll('[data-mostra]').forEach(x => x.setAttribute('aria-pressed', x === b))
   casa.querySelectorAll('[data-parte]').forEach(x => x.classList.toggle('spenta', b.dataset.mostra !== 'tutto' && x.dataset.parte !== b.dataset.mostra))
   $('#parte-nome').textContent = b.textContent; $('#parte-testo').textContent = b.dataset.testo

@@ -107,6 +107,14 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 /* giorno e sera */
 .stanza .spina{stroke:#bdbdbd;stroke-width:.7}#stanza-chiavi .pav{fill:#e2e2e2}.stanza .sole{fill:#fff;stroke:none;opacity:.95}.stanza .luce path{fill:#fff;stroke:none;opacity:0}.stanza .led{stroke:#fff;stroke-width:4;opacity:0}.stanza .lampada{fill:#fff;stroke-width:2}
 [data-fase=chiavi][data-stato="1"]{& .pav{fill:#3a3a3a}& .pb{fill:#1c1c1c}& .pa{fill:#2b2b2b}& .rilievo{stroke:#686868}& .spina{stroke:#5c5c5c}& .vetro{fill:#000}& .spalla{fill:#111}& .anta{fill:#4a4a4a}& .sole{opacity:0}& .luce path{opacity:.26}& .led{opacity:1}}
+/* arredi */
+.stanza{overflow:visible}.stanza .m-z,.stanza .tappeto{fill:#fff}.stanza .m-y{fill:#f0f0f0}.stanza .m-x{fill:#d6d6d6}.stanza .m-z.scuro{fill:#3a3a3a}.stanza .m-y.scuro{fill:#111}.stanza .m-x.scuro{fill:#000}.stanza .scuro{stroke:#777}.stanza .chioma{fill:#000}
+.fase.visto .arredi>*{opacity:1;translate:0 0;transition:opacity .3s calc(var(--i)*1ms),translate .5s calc(var(--i)*1ms) cubic-bezier(.2,.8,.2,1)}
+[data-fase=chiavi][data-stato="1"]{& .m-z{fill:#e4e4e4}& .m-y{fill:#8a8a8a}& .m-x{fill:#5a5a5a}& .tappeto{fill:#d0d0d0}& .m-z.scuro{fill:#4a4a4a}& .m-y.scuro{fill:#1c1c1c}& .m-x.scuro{fill:#000}}
+/* la casa finita: tetto e muri si tolgono quando si sceglie una parte */
+.stanza .est-l{fill:#fff}.stanza .est-d{fill:#e6e6e6}.stanza :is(.est-v,.est-p,.falda){fill:#000}.stanza .est-t{stroke:#fff;stroke-width:1.4}.stanza .est-m{stroke:#fff;stroke-width:2.6}.stanza .aggraffa{stroke:#6e6e6e;stroke-width:1}
+#stanza-casa .fuori{transition:opacity .35s .2s,translate .7s cubic-bezier(.3,0,.1,1)}#stanza-casa:has(.spenta) .fuori,.viva .r-casa:not(.visto) .fuori{opacity:0;pointer-events:none;transition:opacity .35s,translate .5s}
+#stanza-casa:has(.spenta) .copertura,.viva .r-casa:not(.visto) .copertura{translate:0 -70px}
 
 /* perché: una porta da aprire */
 .perche{padding:clamp(28px,5vh,56px) var(--lato) 0;display:grid;justify-items:center;gap:clamp(30px,5vh,52px);text-align:center;overflow:hidden}

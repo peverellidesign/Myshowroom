@@ -49,13 +49,34 @@ const finiture = svg('finiture', tondo.replace('CLIP', 'taglio-3') + pavimento +
 
 // 4. la casa finita, di giorno e di sera
 const cerchio = (r, z, x = 2.4, y = 2) => Array.from({ length: 40 }, (_, k) => [x + r * Math.cos(k * Math.PI / 20), y + r * Math.sin(k * Math.PI / 20), z])
+// arredi: volumi semplici, ordinati dal fondo verso chi guarda
+const box = (x0, x1, y0, y1, z0, z1, c = '') => p([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], 'm-y' + c) + p([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], 'm-x' + c) + p([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 'm-z' + c)
+const palla = ([x, y, z], q) => { const [a, b] = pr([x, y, z]).split(' '); return `<circle class="chioma" cx="${a}" cy="${b}" r="${q * S}"/>` }
+const cilindro = (x, y, q, z0, z1) => { const giro = z => cerchio(q, z, x, y), f = giro(z0), a = giro(z1); return p([...f.slice(35), ...f.slice(0, 16), ...a.slice(0, 16).reverse(), ...a.slice(35).reverse()], 'm-x') + p(a, 'm-z') }
+const pezzo = (n, x) => `<g${i(n * 130)}>${x}</g>`
+const tappeto = [[.95, 1.15, 0], [3.95, 1.15, 0], [3.95, 3.35, 0], [.95, 3.35, 0]], bordoT = [[1.07, 1.27, 0], [3.83, 1.27, 0], [3.83, 3.23, 0], [1.07, 3.23, 0]]
+const arredi = `<g class="posa arredi">${[
+  p(tappeto, 'tappeto') + p(bordoT, 'tappeto'),
+  box(0, .42, 1.2, 3.1, .12, .56) + p([[[.42, 1.83, .12], [.42, 1.83, .56]], [[.42, 2.47, .12], [.42, 2.47, .56]]], 'filo-n', 0),
+  box(.2, .5, 3.4, 3.7, 0, .35) + p([[.35, 3.55, .35], [.35, 3.55, .85]], 'filo-n', 0) + palla([.35, 3.55, 1.1], .3),
+  box(1, 3, .08, .3, .1, .86) + box(1, 1.2, .3, .98, .1, .62) + box(1.2, 2, .3, .98, .1, .44) + box(2, 2.8, .3, .98, .1, .44) + box(2.8, 3, .3, .98, .1, .62),
+  cilindro(2.4, 2.1, .46, 0, .32),
+  box(3.55, 4.4, 1.85, 2, .08, .58, ' scuro') + box(3.55, 4.2, 2, 2.6, .08, .42, ' scuro') + box(3.55, 4.4, 2.6, 2.75, .08, .58, ' scuro') + box(4.22, 4.4, 1.85, 2.75, .08, .82, ' scuro')
+].map((x, n) => pezzo(n, x)).join('')}</g>`
 const chiavi = svg('chiavi', tondo.replace('CLIP', 'taglio-4') + pavimento + `<g clip-path="url(#taglio-4)">${p(spina.map(([q]) => F(...q)), 'spina')}${p([[[.35, 1.5, 0], [2.6, 2.1, 0], [2.6, 2.82, 0], [.35, 2.22, 0]], [[.35, 2.32, 0], [2.6, 2.92, 0], [2.6, 3.64, 0], [.35, 3.04, 0]]], 'sole')}<g class="luce">${[1.75, 1.35, .95].map(r => p(cerchio(r, 0))).join('')}</g></g>` + p(F(0, L, 0, W), 'filo-n') + pareti
-  + p([[0, W, 2.42], [0, 0, 2.42], [L, 0, 2.42]], 'led', 0) + boiserie + fori + anta + tagli + p([[2.4, 2, H + .55], [2.4, 2, 1.75]], 'filo-n', 0) + p(cerchio(.42, 1.75), 'lampada'))
+  + p([[0, W, 2.42], [0, 0, 2.42], [L, 0, 2.42]], 'led', 0) + boiserie + fori + anta + arredi + tagli + p([[2.4, 2, H + .55], [2.4, 2, 1.75]], 'filo-n', 0) + p(cerchio(.42, 1.75), 'lampada'))
 
 // la casa da toccare: stessa scala e stesso taglio, divisa nelle parti che si accendono
 const g = (n, x) => `<g data-parte="${n}">${x}</g>`, BY = 2.5, BX = 2
 const falda = x => [[x, -T, H], [x, 1.9, H + 1.2], [x, W, H]], piastra = []
 for (let c = 0; c < 4; c++) for (let q = 0; q < 3; q++) if ((c + q) % 2 === 0) piastra.push(F(c * .5, c * .5 + .5, BY + q * .5, BY + q * .5 + .5))
+// la casa finita, chiusa: si apre quando si sceglie una parte
+const FL = (a, b, z0, z1) => A(a, b, z0, z1, W), FI = (a, b, z0, z1) => B(a, b, z0, z1, L), Zt = y => H + .05 + (y < 1.9 ? 1.2 * (y + T) / (1.9 + T) : 1.2 * (W - y) / (W - 1.9))
+const tt = (x, y) => [x, y, Zt(y)], XA = -.42, XB = 5.22, YA = -.42, YB = 4.22
+const fronte = p(FL(-T, L, -.18, H), 'est-l') + p([FL(.3, 1.5, .9, 2.2), FL(3.5, 4.7, .9, 2.2)], 'est-v') + p([[[.9, W, .9], [.9, W, 2.2]], [[4.1, W, .9], [4.1, W, 2.2]]], 'est-t', 0) + p(FL(2, 3, 0, 2.3), 'est-p') + p([[2.82, W, 1], [2.82, W, 1.3]], 'est-m', 0) + p(FL(1.85, 3.15, -.18, 0), 'est-l')
+const fianco = p([[L, -T, -.18], [L, W, -.18], [L, W, H], [L, 1.9, H + 1.2], [L, -T, H]], 'est-d') + p([FI(.5, 1.7, .9, 2.2), FI(2.3, 3.5, .9, 2.2)], 'est-v') + p([[[L, 1.1, .9], [L, 1.1, 2.2]], [[L, 2.9, .9], [L, 2.9, 2.2]]], 'est-t', 0) + p(cerchio(.26, 0).map(([a, b]) => [L, 1.9 + a - 2.4, H + .45 + b - 2]), 'est-v')
+const copertura = p([tt(XA, YA), tt(XB, YA), tt(XB, 1.9), tt(XA, 1.9)], 'falda') + p([tt(XA, 1.9), tt(XB, 1.9), tt(XB, YB), tt(XA, YB)], 'falda') + p([tt(XA, 1.9), tt(XB, 1.9)], 'aggraffa', 0)
+  + p(Array.from({ length: 11 }, (_, k) => { const x = XA + (k + 1) * (XB - XA) / 12; return [tt(x, 1.9), tt(x, YB)] }), 'aggraffa', 0) + p([tt(1.46, 2.45), tt(2.4, 2.45), tt(2.4, 3.4), tt(1.46, 3.4)], 'est-l')
 const casa = svg('casa', tondo.replace('CLIP', 'taglio-5')
   + g('muri', pavimento + pareti + p(B(.6, 1.8, ...FZ), 'vetro') + p([[0, .6, .9], [-T, .6, .9], [-T, .6, 2.2], [0, .6, 2.2]], 'spalla') + p([[0, .6, .9], [0, 1.8, .9], [-T, 1.8, .9], [-T, .6, .9]], 'spalla') + p(A(...PX, 0, 2.1), 'vano') + p([[PX[0], 0, 0], [PX[0], -T, 0], [PX[0], -T, 2.1], [PX[0], 0, 2.1]], 'spalla'))
   + g('finiture', `<g clip-path="url(#taglio-5)">${p(spina.map(([q]) => F(...q)), 'spina')}</g>` + p([...riq(A, .3, 1.55, 1, 2.3), ...riq(A, 1.8, 3.1, 1, 2.3), ...riq(A, .3, 1.55, .25, .82), ...riq(A, 1.8, 3.1, .25, .82)], 'rilievo') + p([[0, 0, .13], [PX[0], 0, .13]], 'rilievo', 0))
@@ -63,5 +84,6 @@ const casa = svg('casa', tondo.replace('CLIP', 'taglio-5')
     + p([[.25, 2.75, .6], [1.75, 2.75, .6], [1.75, 3.55, .6], [.25, 3.55, .6]], 'vasca') + p([[1.75, 2.75, 0], [1.75, 3.55, 0], [1.75, 3.55, .6], [1.75, 2.75, .6]], 'vasca') + p([[.25, 3.55, 0], [1.75, 3.55, 0], [1.75, 3.55, .6], [.25, 3.55, .6]], 'vasca') + p([[.37, 2.87, .6], [1.63, 2.87, .6], [1.63, 3.43, .6], [.37, 3.43, .6]], 'nera'))
   + g('impianti', p([[[2.45, 0, H], [2.45, 0, .5]], [[.9, 0, H], [.9, 0, 1.2]], [[2.45, 0, .5], [2.45, .5, 0], [2.45, 3.2, 0], [1.8, 3.2, 0]]], 'tubo', 0) + p([A(.8, 1, 1.1, 1.3), A(2.35, 2.55, .4, .6)], 'scatola'))
   + g('muri', p(F(0, L, 0, W), 'filo-n') + tagli)
-  + g('tetto', p([0, 1.25, 2.5, 3.75, L].map(falda), 'trave', 0) + p([[[-T, 1.9, H + 1.2], [L, 1.9, H + 1.2]], [[-T, W, H], [L, W, H]]], 'trave', 0)))
+  + g('tetto', p([0, 1.25, 2.5, 3.75, L].map(falda), 'trave', 0) + p([[[-T, 1.9, H + 1.2], [L, 1.9, H + 1.2]], [[-T, W, H], [L, W, H]]], 'trave', 0))
+  + `<g class="fuori mura" data-apri="muri">${fronte + fianco}</g><g class="fuori copertura" data-apri="tetto">${copertura}</g>`)
 export const stanze = { casa, progetto, cantiere, finiture, chiavi }
