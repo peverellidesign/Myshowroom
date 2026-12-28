@@ -853,7 +853,7 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   await openFriendPage(alice, 'Bob');
   await alice.getByRole('button', { name: /More of us/ }).click();
   // Bob is already chosen: only the name is missing.
-  await alice.getByRole('button', { name: 'Bob Test', pressed: true }).waitFor();
+  await alice.getByRole('button', { name: 'Chi inviti: Bob Test. Modifica' }).waitFor();
   assert.equal(await alice.getByRole('button', { name: 'Crea e invita Bob' }).isDisabled(), true);
   await noWorld(alice);
   await alice.getByLabel('Nome dello spazio').fill('Japan 2027');
@@ -994,6 +994,15 @@ test('More of us: as many shared spaces as you like, started from a person', asy
   assert.equal(await bob.getByRole('button', { name: 'Crea lo spazio' }).isDisabled(), true);
   await bob.getByRole('radio', { name: 'Lavoro' }).click();
   await bob.getByLabel('Nome dello spazio').fill('Prova da solo');
+  // The friends stay out of the page: one line opens the list, and what you tick comes back to it.
+  await bob.getByRole('button', { name: 'Chi inviti?' }).click();
+  const who = bob.getByRole('dialog', { name: 'Chi inviti?' });
+  await who.getByRole('checkbox', { name: /^Alice/ }).click();
+  await who.getByRole('button', { name: 'Fatto · 1' }).click();
+  await bob.getByRole('button', { name: 'Crea e invita Alice' }).waitFor();
+  await bob.getByRole('button', { name: /^Chi inviti: Alice/ }).click();
+  await who.getByRole('checkbox', { name: /^Alice/, checked: true }).click();
+  await who.getByRole('button', { name: 'Fatto', exact: true }).click();
   await shot(bob, '09c3-new-space');
   await bob.getByRole('button', { name: 'Crea lo spazio' }).click();
   await bob.getByRole('heading', { name: 'Prova da solo' }).waitFor();

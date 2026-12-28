@@ -381,6 +381,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
   const [extFile, setExtFile] = useState(null);
   const [worldName, setWorldName] = useState('');
   const [spaceMembers, setSpaceMembers] = useState([]); // people for a new shared space
+  const [spacePickOpen, setSpacePickOpen] = useState(false); const [spacePickQ, setSpacePickQ] = useState('');
   const [showAddPerson, setShowAddPerson] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
   const [worldInvitee, setWorldInvitee] = useState(''); // eslint-disable-line no-unused-vars
@@ -2487,17 +2488,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
       })()}</>}</>;
   // «Spazi», in the menu: one page that makes a shared space: name, kind, friends, one button.
   const spaceMaker = () => { const name = worldName.trim(); const n = spaceMembers.length;
-    const shared = id => activeSpaces.filter(w => w.others.some(m => m.user_id === id && m.status === 'active')).length;
-    const people = accepted.map(c => c.other).sort((a, b) => shared(b.id) - shared(a.id) || nameOf(a).localeCompare(nameOf(b)));
-    const chosen = spaceMembers.map(id => people.find(p => p.id === id)).filter(Boolean);
+    const chosen = spaceMembers.map(id => accepted.find(c => c.other.id === id)?.other).filter(Boolean);
+    const names = chosen.length < 3 ? chosen.map(firstName).join(' e ') : `${chosen.slice(0, 2).map(firstName).join(', ')} e ${chosen.length === 3 ? firstName(chosen[2]) : `altri ${chosen.length - 2}`}`;
     return <form className="spaceMaker" onSubmit={e => { e.preventDefault(); if (name && !busy) createWorld(); }}>
       <textarea className="smName" rows={1} maxLength={60} enterKeyHint="done" aria-label="Nome dello spazio" placeholder="Dagli un nome" value={worldName}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={e => setWorldName(e.target.value.replace(/\n/g, ' '))} />
       <div className="smKind" role="radiogroup" aria-label="Per cosa">{[['svago', 'Amici', PartyPopper], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={18} strokeWidth={1.8} aria-hidden="true" />{t}</button>)}</div>
-      <Rail className="smPeople" label="Con chi">
-        {people.map(p => { const on = spaceMembers.includes(p.id); return <button key={p.id} type="button" className={'smPick' + (on ? ' on' : '')} aria-pressed={on} aria-label={nameOf(p)} onClick={() => setSpaceMembers(v => (v.includes(p.id) ? v.filter(x => x !== p.id) : [...v, p.id]))}><span className="av" aria-hidden="true">{face(p)}{on && <i className="smTick"><Check size={13} strokeWidth={3} /></i>}</span><span>{firstName(p)}</span></button>; })}
-        <button type="button" className="smPick add" aria-label="Aggiungi un amico" onClick={() => setShowAddPerson(true)}><span className="av" aria-hidden="true"><Plus size={22} strokeWidth={1.8} /></span><span>Aggiungi</span></button>
-      </Rail>
+      <button type="button" className={'smWho' + (n ? ' on' : '')} aria-haspopup="dialog" aria-label={n ? `Chi inviti: ${chosen.map(nameOf).join(', ')}. Modifica` : 'Chi inviti?'} onClick={() => { if (!accepted.length) return setShowAddPerson(true); setSpacePickQ(''); setSpacePickOpen(true); }}>
+        {n > 0 && memberStack(chosen, 3)}<span className="smWhoText">{n ? names : 'Chi inviti?'}</span>{n ? <ChevronRight size={20} aria-hidden="true" /> : <Plus size={22} strokeWidth={1.8} aria-hidden="true" />}</button>
       <button type="submit" className="pill primary smGo" disabled={!name || busy}>{n ? `Crea e invita ${n === 1 ? firstName(chosen[0]) || '1 amico' : `${n} amici`}` : 'Crea lo spazio'}</button>
     </form>; };
   // What waits for you in the shared spaces, on top of their list.
@@ -3688,6 +3686,19 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingShare,
         {mode === 'one' || !all.length ? <button type="button" className="pill outline wide" onClick={() => { setNewChatOpen(false); setShowAddPerson(true); }}><UserRoundPlus size={16} /> Aggiungi un amico</button>
           : mode === 'group' ? <button type="button" className="pill primary wide" disabled={busy || !groupName.trim() || !n} onClick={createGroup}>Crea il gruppo{n ? ` · ${n + 1} persone` : ''}</button>
           : <div className="ncMany"><p className="hint">Ognuno lo riceve nella sua chat, senza vedere gli altri.</p><textarea className="ncText" rows={2} aria-label="Messaggio per più persone" maxLength={2000} placeholder="Scrivi il messaggio" value={manyText} onChange={e => setManyText(e.target.value)} /><button type="button" className="pill primary wide" disabled={busy || !n || !manyText.trim()} onClick={sendMany}>Manda{n ? ` a ${n} ${n === 1 ? 'persona' : 'persone'}` : ''}</button></div>}
+      </div></div>; })()}
+    {spacePickOpen && (() => { const q = fold(spacePickQ.trim()); const all = accepted.map(c => c.other); const n = spaceMembers.length;
+      // The people you already share spaces with come first, then by name.
+      const shared = id => activeSpaces.filter(w => w.others.some(m => m.user_id === id && m.status === 'active')).length;
+      const list = all.filter(p => !q || fold(nameOf(p)).includes(q) || fold(p.handle || '').includes(q)).sort((a, b) => shared(b.id) - shared(a.id) || nameOf(a).localeCompare(nameOf(b)));
+      const close = () => setSpacePickOpen(false);
+      return <div className="overlay" role="presentation" onClick={close}><div className={'modal sheet tall newChatSheet' + (all.length > 6 ? ' smSheet' : '')} role="dialog" aria-modal="true" aria-label="Chi inviti?" onClick={e => e.stopPropagation()}>
+        <div className="sheetHead"><h2>Chi inviti?</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+        {all.length > 6 && <div className="search"><Search size={19} /><input type="search" aria-label="Cerca un amico" placeholder="Cerca un amico" autoComplete="off" enterKeyHint="done" value={spacePickQ} onChange={e => setSpacePickQ(e.target.value)} /></div>}
+        <div className="friendList ncList" role="group" aria-label="Amici">{list.map(p => { const on = spaceMembers.includes(p.id); return <button key={p.id} type="button" role="checkbox" aria-checked={on} className={'friendRow' + (on ? ' on' : '')} aria-label={nameOf(p)} onClick={() => { setSpaceMembers(v => (v.includes(p.id) ? v.filter(x => x !== p.id) : [...v, p.id])); if (q) setSpacePickQ(''); }}><span className="av" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong></span><span className={'ncCheck' + (on ? ' on' : '')} aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}
+          {!list.length && <div className="empty compact">Nessun amico con questo nome.</div>}
+          {!q && <button type="button" className="friendRow smAdd" onClick={() => { close(); setShowAddPerson(true); }}><span className="av" aria-hidden="true"><Plus size={20} strokeWidth={1.8} /></span><span className="frText"><strong>Aggiungi un amico</strong></span></button>}</div>
+        <button type="button" className="pill primary wide" onClick={close}>{n ? `Fatto · ${n}` : 'Fatto'}</button>
       </div></div>; })()}
     {msgMenu && (() => { const { m, group, who } = msgMenu; const me = m.sender_id === api.me; const mine = reactsOf(m, group).find(r => r.user_id === api.me)?.emoji;
       return <div className="overlay" role="presentation" onClick={() => !justHeld() && setMsgMenu(null)}><div className="modal sheet actionSheet msgSheet" role="dialog" aria-modal="true" aria-label="Messaggio" onClick={e => e.stopPropagation()}>

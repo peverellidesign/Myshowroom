@@ -5487,15 +5487,15 @@ html body .app .smName::placeholder{color:#8e8e93;opacity:1}
 .smKind{display:flex;gap:26px;margin:14px 0 22px}
 .smKind button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font:inherit;font-size:17px;font-weight:500;color:#76767b;cursor:pointer;transition:color .18s ease}
 .smKind button.on{color:#2b4c9b;font-weight:600}
-.smPeople{display:flex;gap:6px}
-.smPick{flex:0 0 76px;display:grid;justify-items:center;gap:7px;padding:4px 0;border:0;background:none;font:inherit;font-size:13px;color:#3a3a3c;cursor:pointer}
-.smPick>span:last-child{max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.smPick .av{position:relative;width:60px;height:60px;border-radius:50%;overflow:visible;transition:box-shadow .18s ease,transform .18s ease}
-.smPick .av .faceImg,.smPick .av .ini{border-radius:50%}
-.smPick:active .av{transform:scale(.94)}
-.smPick.on .av{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #2b4c9b}
-.smPick.on{color:#1d1d1f;font-weight:600}
-.smTick{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#2b4c9b;color:#fff;border:2px solid #fff}
-.smPick.add .av{display:grid;place-items:center;background:#ecf0f8;color:#2b4c9b}
+.smWho{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 0;border:0;border-bottom:1.5px solid #d2d2d7;background:none;font:inherit;font-size:19px;color:#76767b;text-align:left;cursor:pointer}
+.smWho.on{color:#1d1d1f;font-weight:600}
+.smWho>svg{flex:0 0 auto;color:#2b4c9b}
+.smWho .memberStack{flex:0 0 auto}
+.smWhoText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A long list keeps its height while you search: the field stays put, above the keyboard. */
+.newChatSheet.smSheet .ncList{height:44vh;align-content:start}
+html body .app .smWho .mav.more{background:#ecf0f8!important;color:#2b4c9b!important}
+.smAdd .av{display:grid;place-items:center;background:#ecf0f8;color:#2b4c9b}
+.smAdd strong{color:#2b4c9b}
 html body .app .smGo{width:100%;margin-top:30px;min-height:54px;justify-content:center;font-size:17px;font-weight:600;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important;transition:background .2s ease,color .2s ease}
 html body .app .smGo:disabled{background:#ecf0f8!important;border-color:#ecf0f8!important;color:#6f86bd!important;opacity:1}
