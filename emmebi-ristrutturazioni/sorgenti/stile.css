@@ -133,7 +133,7 @@ footer{color:var(--grigio);padding:56px var(--lato) 48px;display:grid;gap:18px;j
 @media(max-width:1020px){.voci{display:none}.apri{display:flex;justify-self:start}}
 @media(max-width:860px){
   :root{--h:60px}
-  .scena>img{width:100%}.mezza>img{height:66%}.mezza>div{inset:66% 0 0;padding:0}
+  .scena>img{width:100%}.mezza>img{height:60%}.mezza>div{inset:60% 0 0;padding:0;gap:6px}.mezza h2{font-size:clamp(52px,15vw,120px)}
   .riquadri,.riquadri .r-casa,.caso>div{grid-template-columns:minmax(0,1fr)}.casa{grid-area:auto}
   .servizi section,.tre{grid-template-columns:minmax(0,1fr)}.servizi section:nth-child(even) .cornice{order:0}.servizi section>div{padding:28px 0 72px;gap:12px;justify-items:center;text-align:center}.servizi{gap:0}
 }
