@@ -70,8 +70,9 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .riquadri p,.caso p{margin-top:10px;max-width:32ch;font-size:clamp(17px,1.35vw,21px);line-height:1.45;color:var(--grigio)}
 .riquadri svg{display:block;width:100%;height:auto}
 .due{grid-template-columns:1fr 1fr}
-.riquadri .r-casa{padding:0;box-shadow:none;clip-path:none;display:grid;grid-template-columns:5fr 7fr;grid-template-rows:1fr auto;align-items:end;gap:28px clamp(28px,4vw,72px)}.r-casa .testo{align-self:start;min-height:6.4em}.r-casa h3{font-size:clamp(29px,4vw,68px)}.casa{grid-column:2;grid-row:1/3}
-.casa g{cursor:pointer;transition:opacity .35s}.casa .spenta{opacity:.13}.casa .tratto{fill:none;stroke:#000;stroke-width:3}.casa [data-parte=bagno] .tratto{stroke-width:1.2}
+.riquadri .r-casa{padding:0;box-shadow:none;clip-path:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(22px,2.2vw,34px) var(--fuga)}.r-casa .testo{align-self:end;min-height:6.4em}.r-casa .tasti{align-self:start}.r-casa h3{font-size:clamp(36px,4vw,68px)}
+.r-casa .stanza{grid-column:2;grid-row:1/3;padding:0 clamp(28px,3.2vw,56px)}
+#stanza-casa:has(.spenta) g:not(.spenta) :is(.spina,.rilievo){stroke:#000}#stanza-casa:has(.spenta) g:not(.spenta) .trave{stroke-width:5}#stanza-casa g{cursor:pointer;transition:opacity .35s}#stanza-casa .spenta{opacity:.12}#stanza-casa .tubo{stroke-dasharray:none;stroke-dashoffset:0}#stanza-casa .scatola{opacity:1}.stanza .trave{stroke-width:3;stroke-linejoin:miter}.stanza .vasca{fill:#fff}
 .tasti{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:0 clamp(18px,1.8vw,30px)}.tasti button,.squadre button{min-height:46px;padding:0;border:0;color:var(--grigio);font:400 16px/1 var(--f);cursor:pointer;background:linear-gradient(#000,#000) 0 calc(50% + 14px)/0 1px no-repeat,linear-gradient(var(--linea),var(--linea)) 0 calc(50% + 14px)/100% 1px no-repeat;transition:background-size .4s var(--passo),color .2s}:is(.tasti,.squadre) button:hover,:is(.tasti,.squadre) [aria-pressed=true]{color:#000}:is(.tasti,.squadre) [aria-pressed=true]{background-size:100% 1px,100% 1px}
 .squadre{display:flex;align-items:center;height:220px;gap:12px}.squadre>div{display:grid;flex:none;justify-items:start}.squadre button{min-height:44px}.r-uno .testo{min-height:7.6em}
 .riquadri .traccia{flex:1;height:220px;width:0}.traccia path{fill:none;stroke:#000;stroke-width:1.2}.traccia .nodo{fill:#fff;stroke:none}.traccia .segno{fill:#000;stroke:none}
@@ -178,7 +179,7 @@ footer{color:var(--grigio);margin-top:var(--blocco);padding:0 var(--lato);displa
 @media(max-width:860px){
   :root{--h:60px}
   .scena>img{width:100%}.coppia .scena{height:auto}.mezza>img{position:relative;height:calc(var(--sch)*.58)}.mezza>div{position:relative;inset:auto;padding:28px 0 0;gap:6px;align-content:start}.mezza h2{font-size:clamp(52px,15vw,120px)}
-  .riquadri,.riquadri .r-casa,.caso>div{grid-template-columns:minmax(0,1fr)}.casa{grid-area:auto}
+  .riquadri,.riquadri .r-casa,.caso>div{grid-template-columns:minmax(0,1fr)}.riquadri .r-casa{grid-template-rows:none}.r-casa .stanza{grid-area:auto}
   .servizi section,.tre{grid-template-columns:minmax(0,1fr)}.servizi section:nth-child(even) .cornice{order:0}.servizi section>div{padding:24px 0 0;gap:12px;justify-items:center;text-align:center}
 }
 @media(max-width:760px){.galleria{grid-template-columns:minmax(0,1fr)}.griglia{display:block}.griglia>*{margin-bottom:var(--dentro)}.griglia>:last-child{margin-bottom:0}.galleria img,.galleria figure:first-child:nth-last-child(odd) img{aspect-ratio:4/5}}

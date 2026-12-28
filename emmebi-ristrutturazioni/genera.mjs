@@ -20,12 +20,6 @@ const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</di
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c.nota ? `<small>${E(c.nota)}</small>` : ''}</div></article>`
 
 // disegni dei riquadri "Cosa facciamo"
-const CASA = `<svg class="casa" viewBox="60 20 520 476" aria-hidden="true">
-<g data-parte="tetto"><path d="M320 30 76 274H112L320 66 528 274H564Z"/></g>
-<g data-parte="muri"><path d="M120 274H136V470H120ZM504 274H520V470H504ZM136 274H504V286H136ZM330 286H342V470H330Z"/></g>
-<g data-parte="impianti"><path class="tratto" d="M136 304H226V336M504 312H472V344M320 274V220M342 452H362"/><path d="M212 350a14 14 0 0 1 28 0ZM456 344H488V350H456ZM306 206a14 14 0 1 0 28 0 14 14 0 1 0-28 0Z"/></g>
-<g data-parte="bagno"><path class="tratto" d="M342 368H504M342 394H504M342 420H362M342 446H362M466 420H504M466 446H504M368.500 368V406M395.500 368V406M422.500 368V406M449.500 368V406M476.500 368V470"/><path d="M362 408H466V424A28 28 0 0 1 438 452H390A28 28 0 0 1 362 424Z"/></g>
-<g data-parte="finiture"><path d="M120 470H520V484H120Z"/><path d="M182 470V446H206V422H230V398H254V374H278V350H302V326H330V350H326V374H302V398H278V422H254V446H230V470Z"/></g></svg>`
 const LINEE = `<svg class="traccia" viewBox="60 0 88 220" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${squadre.map((_, i) => { const y = 22 + i * 44, d = Math.abs(y - 110), v = `M-300 ${y}H${104 - d}L104 110`; return `<g data-linea="${i}"><path pathLength="1" d="${v}"/><path class="corre" pathLength="1" d="${v}H148"/></g>` }).join('')}<path class="forte" pathLength="1" d="M104 110H148"/><path class="nodo" d="M72 84H134V136H72Z"/><g transform="translate(103 110) scale(.125) translate(-391.500 -591)"><path class="segno" d="${MARCHIO}"/></g></svg>`
 const caso = progetti.find(p => p.id === casoStudio)
 
@@ -38,14 +32,14 @@ const pagine = [
 <article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
 </div></section>
 <section class="fare cosa"><h2>Che cosa facciamo</h2><p class="sotto">${E(frase)}</p><div class="riquadri">
-<article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${CASA}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
+<article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${stanze.casa}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
 </div></section>
 <section class="percorso" aria-label="Le quattro fasi"><div class="riquadri due">${percorso.map(f => `<article class="fase" data-fase="${f.id}" data-stato="${f.parte}" data-parte="${f.parte}"><div class="testo"><h3>${E(f.nome)}</h3><p>${E(f.testo)}</p></div>${stanze[f.id]}<div class="tasti" role="group" aria-label="${E(f.nome)}">${f.tasti.map((t, k) => `<button data-stato="${k}" aria-pressed="${k === f.parte}">${E(t)}</button>`).join('')}</div><a class="filo" href="${f.vai[0]}">${E(f.vai[1])}</a></article>`).join('')}</div></section>
-<section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>
-${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</section>`).join('')}` },
+<section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: interni d’epoca, scale in marmo, pareti in pietra, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'casa-larga',
-    corpo: `<section class="testa"><h1>Progetti</h1></section><section class="blocco su">${griglia}</section>` },
+    corpo: `<section class="testa"><h1>Progetti</h1></section><section class="blocco su">${griglia}</section>
+${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</section>`).join('')}` },
 
   ...progetti.map((p, i) => {
     const s = progetti[(i + 1) % progetti.length]
@@ -80,7 +74,7 @@ const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="
 <button class="tasto">Chiedi un preventivo</button><p id="esito" role="status"></p></form>
 <address><a href="tel:${A.telefonoLink}">${A.telefono}</a><a href="mailto:${A.email}">${A.email}</a></address></section>`
 
-const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'index.html#prima-e-dopo', voce: 'Prima e dopo' }), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
+const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'progetti.html#prima-e-dopo', voce: 'Prima e dopo' }), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
 const testata = p => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni"><a class="filo" href="#preventivo">Preventivo</a></div></header>

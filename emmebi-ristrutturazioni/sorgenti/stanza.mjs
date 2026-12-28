@@ -51,4 +51,17 @@ const finiture = svg('finiture', tondo.replace('CLIP', 'taglio-3') + pavimento +
 const cerchio = (r, z, x = 2.4, y = 2) => Array.from({ length: 40 }, (_, k) => [x + r * Math.cos(k * Math.PI / 20), y + r * Math.sin(k * Math.PI / 20), z])
 const chiavi = svg('chiavi', tondo.replace('CLIP', 'taglio-4') + pavimento + `<g clip-path="url(#taglio-4)">${p(spina.map(([q]) => F(...q)), 'spina')}${p([[[.35, 1.5, 0], [2.6, 2.1, 0], [2.6, 2.82, 0], [.35, 2.22, 0]], [[.35, 2.32, 0], [2.6, 2.92, 0], [2.6, 3.64, 0], [.35, 3.04, 0]]], 'sole')}<g class="luce">${[1.75, 1.35, .95].map(r => p(cerchio(r, 0))).join('')}</g></g>` + p(F(0, L, 0, W), 'filo-n') + pareti
   + p([[0, W, 2.42], [0, 0, 2.42], [L, 0, 2.42]], 'led', 0) + boiserie + fori + anta + tagli + p([[2.4, 2, H + .55], [2.4, 2, 1.75]], 'filo-n', 0) + p(cerchio(.42, 1.75), 'lampada'))
-export const stanze = { progetto, cantiere, finiture, chiavi }
+
+// la casa da toccare: stessa scala e stesso taglio, divisa nelle parti che si accendono
+const g = (n, x) => `<g data-parte="${n}">${x}</g>`, BY = 2.5, BX = 2
+const falda = x => [[x, -T, H], [x, 1.9, H + 1.2], [x, W, H]], piastra = []
+for (let c = 0; c < 4; c++) for (let q = 0; q < 3; q++) if ((c + q) % 2 === 0) piastra.push(F(c * .5, c * .5 + .5, BY + q * .5, BY + q * .5 + .5))
+const casa = svg('casa', tondo.replace('CLIP', 'taglio-5')
+  + g('muri', pavimento + pareti + p(B(.6, 1.8, ...FZ), 'vetro') + p([[0, .6, .9], [-T, .6, .9], [-T, .6, 2.2], [0, .6, 2.2]], 'spalla') + p([[0, .6, .9], [0, 1.8, .9], [-T, 1.8, .9], [-T, .6, .9]], 'spalla') + p(A(...PX, 0, 2.1), 'vano') + p([[PX[0], 0, 0], [PX[0], -T, 0], [PX[0], -T, 2.1], [PX[0], 0, 2.1]], 'spalla'))
+  + g('finiture', `<g clip-path="url(#taglio-5)">${p(spina.map(([q]) => F(...q)), 'spina')}</g>` + p([...riq(A, .3, 1.55, 1, 2.3), ...riq(A, 1.8, 3.1, 1, 2.3), ...riq(A, .3, 1.55, .25, .82), ...riq(A, 1.8, 3.1, .25, .82)], 'rilievo') + p([[0, 0, .13], [PX[0], 0, .13]], 'rilievo', 0))
+  + g('bagno', p(F(0, BX, BY, W), 'lastra') + p(piastra, 'nera') + p(B(BY, W, 0, 1.5), 'lastra') + p([...[.5, 1].map(z => [[0, BY, z], [0, W, z]]), ...[3, 3.5].map(y => [[0, y, 0], [0, y, 1.5]])], 'filo-s', 0)
+    + p([[.25, 2.75, .6], [1.75, 2.75, .6], [1.75, 3.55, .6], [.25, 3.55, .6]], 'vasca') + p([[1.75, 2.75, 0], [1.75, 3.55, 0], [1.75, 3.55, .6], [1.75, 2.75, .6]], 'vasca') + p([[.25, 3.55, 0], [1.75, 3.55, 0], [1.75, 3.55, .6], [.25, 3.55, .6]], 'vasca') + p([[.37, 2.87, .6], [1.63, 2.87, .6], [1.63, 3.43, .6], [.37, 3.43, .6]], 'nera'))
+  + g('impianti', p([[[2.45, 0, H], [2.45, 0, .5]], [[.9, 0, H], [.9, 0, 1.2]], [[2.45, 0, .5], [2.45, .5, 0], [2.45, 3.2, 0], [1.8, 3.2, 0]]], 'tubo', 0) + p([A(.8, 1, 1.1, 1.3), A(2.35, 2.55, .4, .6)], 'scatola'))
+  + g('muri', p(F(0, L, 0, W), 'filo-n') + tagli)
+  + g('tetto', p([0, 1.25, 2.5, 3.75, L].map(falda), 'trave', 0) + p([[[-T, 1.9, H + 1.2], [L, 1.9, H + 1.2]], [[-T, W, H], [L, W, H]]], 'trave', 0)))
+export const stanze = { casa, progetto, cantiere, finiture, chiavi }
