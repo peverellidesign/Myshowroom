@@ -94,3 +94,8 @@ f.addEventListener('submit', async e => {
   esito.textContent = `Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a ${mail}.`
 })
 }
+
+// dalle competenze: il modulo si apre con il lavoro già scelto
+document.querySelectorAll('[data-lavoro]').forEach(a => a.addEventListener('click', () => {
+  const c = [...document.querySelectorAll('[name=Lavoro]')].find(x => x.value === a.dataset.lavoro); if (c) c.checked = true
+}))
