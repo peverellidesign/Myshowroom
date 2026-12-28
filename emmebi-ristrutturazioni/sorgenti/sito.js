@@ -1,47 +1,29 @@
 {
 const $ = s => document.querySelector(s), calmo = matchMedia('(prefers-reduced-motion:reduce)').matches
 // effetti legati allo scorrimento
-const eroe = $('.scala'), dice = $('.dice p'), segno = $('.disegna path')
-const tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
+const segno = $('.disegna path'), tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
 if (!calmo) {
   document.documentElement.classList.add('viva')
-  if (dice) dice.innerHTML = dice.textContent.split(' ').map(p => `<span>${p}</span>`).join(' ')
-  const parole = dice ? [...dice.children] : []
-  const vetrine = [...document.querySelectorAll('.vetrina')].map(v => [v, [...v.querySelectorAll('.casa')], v.classList.contains('fermo')])
-  vetrine.forEach(([v, c]) => v.style.setProperty('--n', c.length))
-  const cambi = document.querySelectorAll('.cambio')
+  const corse = [...document.querySelectorAll('.corsa')].map(v => [v, [...v.querySelectorAll('.scena')]])
+  corse.forEach(([v, c]) => v.style.setProperty('--n', c.length))
   let attesa = false
   const muovi = () => {
     attesa = false
-    const H = innerHeight
-    if (eroe?.offsetParent) { const p = tra01(scrollY / H); eroe.style.translate = `0 ${p * H * .22}px` }
-    if (dice?.offsetParent) {
-      const b = dice.getBoundingClientRect(), p = tra01((H * .82 - b.top) / (H * .34 + b.height))
-      parole.forEach((s, i) => s.style.opacity = .2 + .8 * tra01(p * (parole.length + 5) - i) )
-    }
-    vetrine.forEach(([vetrina, case_, fermo]) => {
-      if (!vetrina.offsetParent) return
-      // ogni casa entra con il taglio a 45 gradi del marchio
-      const palco = vetrina.firstElementChild, h = palco.clientHeight, w = palco.clientWidth
-      const corsa = (vetrina.offsetHeight - h) / (case_.length - 1), s = palco.offsetTop - vetrina.offsetTop
-      case_.forEach((c, i) => {
+    corse.forEach(([corsa, scene]) => {
+      if (!corsa.offsetParent) return
+      // ogni scena entra con il taglio a 45 gradi del marchio
+      const palco = corsa.firstElementChild, h = palco.clientHeight, w = palco.clientWidth
+      const tratto = (corsa.offsetHeight - h) / (scene.length - 1), s = palco.offsetTop - corsa.offsetTop
+      palco.style.setProperty('--p', (s / tratto + 1) / scene.length)
+      scene.forEach((c, i) => {
         if (!i) return
-        const q = dolce(tra01((s - (i - 1) * corsa) / corsa * 1.35 - .2)), t = (w + h) * (1 - q)
+        const q = dolce(tra01((s - (i - 1) * tratto) / tratto * 1.4 - .25)), t = (w + h) * (1 - q)
         c.style.clipPath = `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)`
         c.style.visibility = q ? 'visible' : 'hidden'
-        if (!fermo) c.firstElementChild.style.transform = `scale(${1.18 - .18 * q})`
       })
     })
-    // dal cantiere alla casa finita: il taglio segue lo scorrimento
-    cambi.forEach(z => {
-      if (!z.offsetParent) return
-      const c = z.firstElementChild, w = c.clientWidth, h = c.clientHeight
-      const q = dolce(tra01((c.offsetTop / (z.offsetHeight - h) - .12) / .7))
-      c.style.setProperty('--a', h + 'px'); c.style.setProperty('--t', (1 - q) * (w + h + 4) - 2 + 'px')
-      c.style.setProperty('--z', 1.1 - .1 * q)
-    })
     if (segno?.ownerSVGElement.getClientRects().length) {
-      const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((H * .95 - b.top) / (H * .6))
+      const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((innerHeight * .95 - b.top) / (innerHeight * .6))
       segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)
     }
   }
@@ -49,17 +31,10 @@ if (!calmo) {
   addEventListener('scroll', chiedi, { passive: true }); addEventListener('resize', chiedi); addEventListener('hashchange', () => setTimeout(chiedi, 60)); addEventListener('load', chiedi); muovi()
 }
 
-// da computer: il puntatore illumina il marmo
-const torcia = $('.torcia')
-if (torcia && !calmo && matchMedia('(hover:hover) and (pointer:fine)').matches) $('.eroe').addEventListener('pointermove', e => {
-  const b = eroe.getBoundingClientRect()
-  torcia.style.setProperty('--x', (e.clientX - b.left) / b.width * 100 + '%'); torcia.style.setProperty('--y', (e.clientY - b.top) / b.height * 100 + '%'); torcia.style.opacity = 1
-})
-
 const menu = $('#menu')
 const chiudi = () => {
   if (calmo) return menu.close()
-  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 260)
+  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 380)
 }
 $('#apri').onclick = () => menu.showModal()
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
@@ -90,20 +65,7 @@ f.addEventListener('submit', async e => {
     tasto.disabled = false; return
   }
   const testo = [...d].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')
-  location.href = `mailto:${mail}?subject=${encodeURIComponent('Richiesta di preventivo: ' + d.get('Lavoro'))}&body=${encodeURIComponent(testo)}`
+  location.href = `mailto:${mail}?subject=${encodeURIComponent('Richiesta di preventivo da ' + d.get('Nome'))}&body=${encodeURIComponent(testo)}`
   esito.textContent = `Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a ${mail}.`
 })
-}
-
-// dalle competenze: il modulo si apre con il lavoro già scelto
-document.querySelectorAll('[data-lavoro]').forEach(a => a.addEventListener('click', () => {
-  const c = [...document.querySelectorAll('[name=Lavoro]')].find(x => x.value === a.dataset.lavoro); if (c) c.checked = true
-}))
-
-// percorso: le frecce spostano di un passo
-const passi = document.querySelector('.passi'), frecce = document.querySelectorAll('[data-verso]')
-if (passi) {
-  const stato = () => { frecce[0].disabled = passi.scrollLeft < 8; frecce[1].disabled = passi.scrollLeft > passi.scrollWidth - passi.clientWidth - 8 }
-  frecce.forEach(b => b.addEventListener('click', () => passi.scrollBy({ left: b.dataset.verso * (passi.children[1].offsetLeft - passi.children[0].offsetLeft), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })))
-  passi.addEventListener('scroll', stato, { passive: true }); frecce[0].disabled = true
 }

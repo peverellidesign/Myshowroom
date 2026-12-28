@@ -93,37 +93,30 @@ export const primaDopo = [
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
 
-// La frase grande della pagina iniziale
-export const frase = 'Partiamo dalla ristrutturazione e arriviamo alle chiavi. Progetto, pratiche, cantiere e finiture li gestiamo noi. Tu parli con una persona sola.'
+// La frase della pagina iniziale
+export const frase = 'Dal 1994 ristrutturiamo case a Milano. Pensiamo a tutto noi, tu parli con una persona sola.'
 
-// Perché scegliere Emmebi: i primi quattro anche nella pagina iniziale (dalla presentazione aziendale)
+// Il percorso a tutto schermo: parola, frase, foto, descrizione della foto
+export const percorso = [
+  ['Progetto', 'Disegniamo la casa con te e seguiamo tutte le pratiche.', 'disegno', 'Disegno in 3D di un soggiorno con pareti in legno'],
+  ['Cantiere', 'Demolizioni, strutture, impianti. Coordiniamo noi ogni squadra.', 'cantiere-tetto', 'Tetto nuovo con capriate in acciaio e legno a vista'],
+  ['Finiture', 'Legno, pietra, marmo e stucco, controllati uno a uno.', 'scala-marmo', 'Scala in marmo scuro con luci segnapasso'],
+  ['Chiavi', 'Apri la porta. È casa tua, finita.', 'villa-infilata', 'Porte aperte su un’infilata di stanze con parquet a spina di pesce']
+]
+
+export const servizi = [
+  { id: 'casa-completa', nome: 'Casa completa', testo: 'Ci affidi la casa e la ritrovi finita. Demolizioni, murature, impianti, pavimenti e finiture, con un calendario e un preventivo diviso voce per voce.', foto: 'pietra-soggiorno', alt: 'Soggiorno con parete in pietra e rivestimenti in legno' },
+  { id: 'bagni-e-cucine', nome: 'Bagni e cucine', testo: 'Anche come intervento singolo. Piastrelle, marmo e grandi lastre, dalla vasca alla doccia, con impianti e rivestimenti pensati insieme.', foto: 'goldoni-mosaico', alt: 'Parete di piastrelle decorate' },
+  { id: 'finiture-di-pregio', nome: 'Finiture di pregio', testo: 'Parquet a spina di pesce, boiserie, stucchi, marmi e pareti in pietra. Nelle case d’epoca recuperiamo quello che c’è.', foto: 'villa-lucernario', alt: 'Lucernario ovale incorniciato dagli stucchi' },
+  { id: 'strutture-e-tetti', nome: 'Strutture e tetti', testo: 'Tetti in legno e acciaio, travi, facciate e spazi esterni. Poi restiamo noi anche per gli interni.', foto: 'cantiere-travi', alt: 'Montaggio delle travi in acciaio' },
+  { id: 'progetto-e-pratiche', nome: 'Progetto e pratiche', testo: 'Progettazione d’interni, catasto, conformità, certificazione energetica e detrazioni fiscali. Ti aiutiamo anche prima di comprare o vendere.', foto: 'disegno', alt: 'Disegno in 3D di un soggiorno con pareti in legno' }
+]
+
+// Dalla presentazione aziendale
 export const motivi = [
-  ['Sai quanto spendi', 'Il preventivo è diviso voce per voce. Se qualcosa cambia, ne parliamo prima, non a lavori finiti.'],
-  ['Parli con una persona sola', 'Coordiniamo noi artigiani, fornitori e calendario, dall’idea alla consegna.'],
-  ['Materiali scelti, posa controllata', 'Selezioniamo materiali che durano e verifichiamo ogni lavorazione prima di passare alla successiva.'],
-  ['Lavorazioni su misura', 'Pietra, marmo, legno, stucco: le nostre squadre sanno trattare materiali difficili e disegni fatti per una casa sola.'],
-  ['In regola, in sicurezza', 'Seguiamo norme, pratiche e certificazioni, così la casa vale anche sulla carta.'],
-  ['Ti ascoltiamo', 'Ogni casa parte da chi la abita. Ti teniamo aggiornato e decidiamo insieme.']
-]
-
-export const competenze = [
-  { id: 'ristrutturazioni-complete', lavoro: 'Chiavi in mano', nome: 'Ristrutturazione chiavi in mano', breve: 'Tutta la casa, un solo referente.', testo: 'Ci affidi la casa e la ritrovi finita. Progetto, pratiche, demolizioni, impianti, pavimenti e finiture: coordiniamo tutto noi, con un calendario e un preventivo chiari. Lavoriamo anche in uffici e studi professionali.', cose: ['Case e appartamenti', 'Uffici e studi professionali', 'Costruzioni e opere murarie'], progetto: 'casa-pietra-e-rovere' },
-  { id: 'finiture-di-pregio', lavoro: 'Finiture', nome: 'Finiture di pregio', breve: 'Boiserie, stucchi, parquet e marmi.', testo: 'È la parte che si vede ogni giorno, e che deve durare. Posiamo parquet a spina di pesce e a intarsio, montiamo boiserie con porte a filo, realizziamo stucchi, cornici, pareti in pietra e scale in marmo. Nelle case d’epoca, restauriamo quello che c’è.', cose: ['Boiserie e porte a filo', 'Stucchi e cornici', 'Parquet a spina e intarsiato', 'Marmo e pietra', 'Restauro di interni d’epoca'], progetto: 'villa-del-lucernario' },
-  { id: 'bagni-e-cucine', lavoro: 'Bagno o cucina', nome: 'Bagni e cucine', breve: 'Gli ambienti più complessi, risolti nei dettagli.', testo: 'Rifacciamo bagni e cucine anche come intervento singolo. Piastrelle, marmo, grandi lastre: dalla vasca alla doccia, dal vecchio pavimento a uno senza gradini, con impianti e rivestimenti pensati insieme.', cose: ['Rifacimento del bagno', 'Da vasca a doccia', 'Rivestimenti e grandi lastre'], progetto: 'via-goldoni-milano' },
-  { id: 'strutture-e-coperture', lavoro: 'Chiavi in mano', nome: 'Strutture e coperture', breve: 'Tetti, travi e facciate, prima ancora delle finiture.', testo: 'Quando serve, partiamo dalla struttura: rifacciamo tetti in legno e acciaio, montiamo travi, sistemiamo facciate, corti e spazi esterni. Poi restiamo noi anche per gli interni.', cose: ['Tetti in legno e acciaio', 'Travi e rinforzi', 'Facciate e corti'] },
-  { id: 'progettazione-interni', lavoro: 'Chiavi in mano', nome: 'Progettazione d’interni', breve: 'Spazi, materiali e luce decisi prima di iniziare.', testo: 'Partiamo da come vivi la casa. Definiamo insieme spazi, materiali, colori e luci, e descriviamo le lavorazioni prima di aprire il cantiere.', cose: ['Distribuzione degli spazi', 'Scelta dei materiali', 'Arredi su misura e luce'] },
-  { id: 'pratiche-e-detrazioni', lavoro: 'Pratiche o consulenza', nome: 'Pratiche e detrazioni', breve: 'Catasto, conformità e certificazioni: ce ne occupiamo noi.', testo: 'Seguiamo la burocrazia al posto tuo: documenti di progetto, pratiche catastali, verifiche di conformità e certificazione energetica. Ti indichiamo la strada più adatta per le detrazioni fiscali disponibili.', cose: ['Pratiche catastali', 'Verifiche di conformità', 'Certificazione energetica', 'Detrazioni fiscali'] },
-  { id: 'consulenza-e-compravendita', lavoro: 'Pratiche o consulenza', nome: 'Consulenza e compravendita', breve: 'Un occhio esperto prima di comprare o vendere.', testo: 'Prima di comprare, vendere o iniziare i lavori conviene sapere com’è messa la casa. Diamo consulenze tecniche e ti aiutiamo nella compravendita e nelle pratiche notarili.', cose: ['Consulenze tecniche', 'Assistenza alla compravendita', 'Pratiche notarili'] }
-]
-
-// Il percorso chiavi in mano: titolo, testo, foto, descrizione della foto
-export const passi = [
-  ['Sopralluogo', 'Vediamo la casa insieme e ascoltiamo come vuoi viverla.', 'villa-camino', 'Sala vuota con camino in pietra e parquet'],
-  ['Progetto e preventivo', 'Definiamo spazi e materiali. Ricevi un preventivo diviso voce per voce.', 'goldoni-mosaico', 'Parete di piastrelle decorate'],
-  ['Pratiche', 'Catasto, conformità e certificazioni: ci pensiamo noi.', 'cantiere-corte', 'Corte interna di un edificio in ristrutturazione'],
-  ['Cantiere', 'Coordiniamo le squadre e ti aggiorniamo su lavori e costi.', 'cantiere-travi', 'Montaggio delle travi in acciaio'],
-  ['Finiture', 'Parquet, marmi, stucchi e boiserie, controllati uno a uno.', 'pietra-rovere', 'Parete in legno a tutta altezza'],
-  ['Chiavi', 'Ti consegniamo la casa finita. Entri e la vivi.', 'villa-infilata', 'Porte aperte su un’infilata di stanze con parquet a spina di pesce']
+  ['Un solo referente', 'Artigiani, fornitori e calendario li coordiniamo noi.'],
+  ['Costi chiari', 'Il preventivo è diviso voce per voce. Se qualcosa cambia, lo decidi prima tu.'],
+  ['Qualità controllata', 'Verifichiamo ogni lavorazione prima di passare alla successiva.']
 ]
 
 export const team = {
@@ -131,12 +124,8 @@ export const team = {
 }
 
 export const domande = [
-  ['Cosa vuol dire chiavi in mano?', 'Che ci occupiamo noi di tutto il percorso: sopralluogo, progetto, pratiche, cantiere, finiture e consegna. Tu hai una persona sola con cui parlare e ricevi la casa finita.'],
-  ['Come chiedo un preventivo?', 'Compila il modulo o chiamaci. Indica un numero di telefono: ti richiamiamo per capire il lavoro e fissare un sopralluogo.'],
-  ['Quanto costa ristrutturare una casa?', 'Dipende dalla metratura, dallo stato degli impianti e dai materiali che scegli. Per questo partiamo da un sopralluogo e prepariamo un preventivo diviso voce per voce, così sai dove vanno i soldi.'],
-  ['Lavorate solo a Milano?', 'Siamo a Milano e lavoriamo soprattutto in città, ma abbiamo seguito case anche in Liguria, a Parigi e in Svizzera. Abbiamo un ufficio anche a Dubai.'],
-  ['E se durante i lavori cambia qualcosa?', 'Può succedere, soprattutto nelle case d’epoca. Te lo diciamo subito, con il costo e le alternative, e si va avanti solo quando hai deciso.'],
-  ['Dove posso incontrarvi?', 'In ufficio in via Ravizza 40 o nello showroom di via Morimondo 26, a Milano. Chiamaci e troviamo un orario.'],
-  ['Vi occupate anche delle pratiche?', 'Sì: pratiche catastali, verifiche di conformità, certificazione energetica e indicazioni sulle detrazioni fiscali.'],
-  ['Fate anche lavori singoli, come un bagno?', 'Sì, rifacciamo anche un solo bagno o una sola cucina, con la stessa cura di una casa intera.']
+  ['Vi occupate di tutto?', 'Sì: sopralluogo, progetto, pratiche, cantiere, finiture e consegna. Tu parli con una persona sola e ricevi la casa finita.'],
+  ['Quanto costa ristrutturare una casa?', 'Dipende dalla metratura, dagli impianti e dai materiali. Dopo il sopralluogo prepariamo un preventivo diviso voce per voce.'],
+  ['Fate anche un solo bagno?', 'Sì, con la stessa cura di una casa intera.'],
+  ['Lavorate solo a Milano?', 'Soprattutto a Milano, ma abbiamo seguito case anche in Liguria, a Parigi e in Svizzera.']
 ]
