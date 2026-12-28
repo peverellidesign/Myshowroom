@@ -14,7 +14,7 @@ const foto = (n, alt, sizes, subito) => {
 const serie = n => misure[n].l.map(l => `img/${n}-${l}.webp ${l}w`).join(', ')
 const pagProgetto = p => `progetto-${p.id}.html`
 const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
-const paginaScheda = p => `<a href="${pagProgetto(p)}">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 50vw')}<h3>${E(p.nome)}</h3></a>`
+const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3></a>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p></div></article>`
 
@@ -24,9 +24,9 @@ const pagine = [
 <section class="eroe"><picture><source media="(max-aspect-ratio:1/1)" srcset="${serie('casa-alta')}" sizes="100vw">${foto('casa-larga', 'Casa ristrutturata da Emmebi, con parete in pietra e rivestimenti in legno', '100vw', true)}</picture>
 <div><h1>La tua casa, dall’inizio alla&nbsp;fine.</h1><a class="tasto" href="#preventivo">Chiedi un preventivo</a></div></section>
 <section class="frase"><p>${E(frase)}</p></section>
-<section class="corsa" aria-label="Come lavoriamo"><div class="palco">${percorso.map(([a, b, n, alt]) => `<article class="scena scura">${foto(n, alt, '(max-width:860px) 100vw, 60vw')}<div><h2>${E(a)}</h2><p>${E(b)}</p></div></article>`).join('')}<i class="filo-corsa"></i></div></section>
+<section class="percorso" aria-label="Come lavoriamo">${percorso.map(([a, b, n, alt]) => `<article class="scena scura">${foto(n, alt, '(max-width:860px) 100vw, 60vw')}<div><h2>${E(a)}</h2><p>${E(b)}</p></div></article>`).join('')}</section>
 <section class="blocco"><h2>Progetti</h2>${griglia}</section>
-${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="corsa" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}"><div class="palco">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</div></section>`).join('')}` },
+${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</section>`).join('')}` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: interni d’epoca, scale in marmo, pareti in pietra, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'casa-larga',
     corpo: `<section class="testa"><h1>Progetti</h1></section><section class="blocco su">${griglia}</section>` },
@@ -39,12 +39,12 @@ ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="corsa" id="pr
 <p class="oltre"><a class="filo" href="progetti.html">Tutti i progetti</a><a class="filo" href="${pagProgetto(s)}">${E(s.nome)}</a></p></article>` }
   }),
 
-  { file: 'competenze.html', voce: 'Servizi', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
-    corpo: `<section class="testa"><h1>Servizi</h1><p>Tutta la casa, oppure solo la parte che ti serve.</p></section>
-<div class="servizi">${servizi.map(c => `<section id="${c.id}">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}<div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p></div></section>`).join('')}</div>` },
+  { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
+    corpo: `<section class="testa"><h1>Competenze</h1><p>Tutta la casa, oppure solo la parte che ti serve.</p></section>
+<div class="servizi">${servizi.map(c => `<section id="${c.id}"><span class="cornice">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}</span><div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p></div></section>`).join('')}</div>` },
 
-  { file: 'team.html', voce: 'Chi siamo', titolo: `Chi siamo: ristrutturazioni a Milano dal ${A.dal} | Emmebi`, desc: `Emmebi Ristrutturazioni, a Milano dal ${A.dal}: artigiani di fiducia, un solo referente e un preventivo chiaro, dal progetto alla consegna.`, immagine: 'scala-marmo',
-    corpo: `<section class="testa"><h1>Dal ${A.dal}</h1><p>Trasformiamo progetti complessi in case da vivere, insieme ad artigiani che ci affiancano da anni.</p></section>
+  { file: 'team.html', voce: 'Team', titolo: `Il team: ristrutturazioni a Milano dal ${A.dal} | Emmebi`, desc: `Emmebi Ristrutturazioni, a Milano dal ${A.dal}: artigiani di fiducia, un solo referente e un preventivo chiaro, dal progetto alla consegna.`, immagine: 'scala-marmo',
+    corpo: `<section class="testa"><h1>Il team</h1><p>Dal ${A.dal} trasformiamo progetti complessi in case da vivere, insieme ad artigiani che ci affiancano da anni.</p></section>
 ${team.persone.length ? `<section class="blocco su"><div class="griglia">${team.persone.map(p => `<figure>${foto(p.foto, `${p.nome}, ${p.ruolo}`, '(max-width:760px) 100vw, 50vw')}<figcaption><b>${E(p.nome)}</b> ${E(p.ruolo)}</figcaption></figure>`).join('')}</div></section>` : ''}
 <section class="manifesto"><svg class="disegna" viewBox="164 470 471 246" aria-hidden="true"><path pathLength="1" d="${MARCHIO}"/></svg><p>La nostra soddisfazione è l’emozione del cliente a lavori conclusi.</p></section>
 <section class="tre">${motivi.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>` },
@@ -64,19 +64,19 @@ const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="
 <button class="tasto">Chiedi un preventivo</button><p id="esito" role="status"></p></form>
 <address><a href="tel:${A.telefonoLink}">${A.telefono}</a><a href="mailto:${A.email}">${A.email}</a></address></section>`
 
-const voci = pagine.filter(p => p.voce), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
+const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'index.html#prima-e-dopo', voce: 'Prima e dopo' }), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
 const testata = p => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni"><a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu">
-<div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo-bianco.svg" width="1037" height="238" alt=""></a></div>
-<nav>${voci.map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><span>${v.voce}</span></a>`).join('')}</nav>
+<div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a></div>
+<nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><span>${v.voce}</span></a>`).join('')}</nav>
 <div class="coda"><a class="tasto" href="#preventivo">Chiedi un preventivo</a></div></dialog>`
 const piede = `<footer><img src="img/logo-bianco.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><p>${[`${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
 
 const url = f => A.dominio + '/' + (f === 'index.html' ? '' : f)
 const dati = p => {
-  const g = [{ '@type': 'GeneralContractor', '@id': url('index.html') + '#azienda', name: A.nome, url: url('index.html'), telephone: A.telefonoLink, email: A.email, foundingDate: String(A.dal), image: `${A.dominio}/img/casa-larga.jpg`, logo: `${A.dominio}/img/logo.svg`, address: { '@type': 'PostalAddress', streetAddress: A.via, postalCode: A.cap, addressLocality: A.citta, addressRegion: 'MI', addressCountry: 'IT' }, areaServed: { '@type': 'City', name: 'Milano' }, location: A.sedi.map(x => ({ '@type': 'Place', name: x.nome, telephone: x.link, address: { '@type': 'PostalAddress', streetAddress: x.via, addressLocality: x.paese === 'AE' ? 'Dubai' : 'Milano', ...(x.paese === 'IT' ? { postalCode: x.dove.slice(0, 5) } : {}), addressCountry: x.paese } })), sameAs: [A.facebook], hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Servizi', itemListElement: servizi.map(c => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: c.nome, description: c.testo } })) } }]
+  const g = [{ '@type': 'GeneralContractor', '@id': url('index.html') + '#azienda', name: A.nome, url: url('index.html'), telephone: A.telefonoLink, email: A.email, foundingDate: String(A.dal), image: `${A.dominio}/img/casa-larga.jpg`, logo: `${A.dominio}/img/logo.svg`, address: { '@type': 'PostalAddress', streetAddress: A.via, postalCode: A.cap, addressLocality: A.citta, addressRegion: 'MI', addressCountry: 'IT' }, areaServed: { '@type': 'City', name: 'Milano' }, location: A.sedi.map(x => ({ '@type': 'Place', name: x.nome, telephone: x.link, address: { '@type': 'PostalAddress', streetAddress: x.via, addressLocality: x.paese === 'AE' ? 'Dubai' : 'Milano', ...(x.paese === 'IT' ? { postalCode: x.dove.slice(0, 5) } : {}), addressCountry: x.paese } })), sameAs: [A.facebook], hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Competenze', itemListElement: servizi.map(c => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: c.nome, description: c.testo } })) } }]
   if (p.file !== 'index.html') g.push({ '@type': 'BreadcrumbList', itemListElement: [['Inizio', 'index.html'], ...(p.sotto ? [['Progetti', p.sotto], [p.briciola, p.file]] : [[p.voce, p.file]])].map(([name, f], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url(f) })) })
   if (p.file === 'contatti.html') g.push({ '@type': 'FAQPage', mainEntity: domande.map(([a, b]) => ({ '@type': 'Question', name: a, acceptedAnswer: { '@type': 'Answer', text: b } })) })
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': g }).replace(/</g, '\\u003c')

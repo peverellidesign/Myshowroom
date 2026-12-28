@@ -4,24 +4,17 @@ const $ = s => document.querySelector(s), calmo = matchMedia('(prefers-reduced-m
 const segno = $('.disegna path'), tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
 if (!calmo) {
   document.documentElement.classList.add('viva')
-  const corse = [...document.querySelectorAll('.corsa')].map(v => [v, [...v.querySelectorAll('.scena')]])
-  corse.forEach(([v, c]) => v.style.setProperty('--n', c.length))
+  const tappe = [...document.querySelectorAll('.percorso .scena')].map(c => [c, c.firstElementChild]), coppie = document.querySelectorAll('.coppia'), cornici = [...document.querySelectorAll('.cornice')]
+  // il taglio a 45 gradi del marchio: dipende solo da dove si trova la foto, la pagina non si ferma mai
+  const taglia = (el, q, w, h) => { const t = (w + h) * (1 - q); el.style.clipPath = q >= 1 ? 'none' : `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)` }
   let attesa = false
   const muovi = () => {
     attesa = false
-    corse.forEach(([corsa, scene]) => {
-      if (!corsa.offsetParent) return
-      // ogni scena entra con il taglio a 45 gradi del marchio
-      const palco = corsa.firstElementChild, h = palco.clientHeight, w = palco.clientWidth
-      const tratto = (corsa.offsetHeight - h) / (scene.length - 1), s = palco.offsetTop - corsa.offsetTop
-      palco.style.setProperty('--p', (s / tratto + 1) / scene.length)
-      scene.forEach((c, i) => {
-        if (!i) return
-        const q = dolce(tra01((s - (i - 1) * tratto) / tratto * 1.4 - .25)), t = (w + h) * (1 - q)
-        c.style.clipPath = `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)`
-        c.style.visibility = q ? 'visible' : 'hidden'
-      })
-    })
+    const H = innerHeight
+    tappe.forEach(([c, img]) => { if (c.offsetParent) taglia(img, dolce(tra01((H * .95 - c.getBoundingClientRect().top) / (H * .6))), img.clientWidth, img.clientHeight) })
+    // profondità: la foto scorre un poco più lenta della sua cornice
+    cornici.forEach(c => { if (!c.offsetParent) return; const b = c.getBoundingClientRect(); if (b.bottom > -80 && b.top < H + 80) c.firstElementChild.style.transform = `translateY(${-12.2 * tra01((H - b.top) / (H + b.height))}%)` })
+    coppie.forEach(c => { if (c.offsetParent) taglia(c.lastElementChild, dolce(tra01((H * .42 - c.getBoundingClientRect().top) / (H * .5))), c.clientWidth, c.clientHeight) })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((innerHeight * .95 - b.top) / (innerHeight * .6))
       segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)
@@ -34,7 +27,7 @@ if (!calmo) {
 const menu = $('#menu')
 const chiudi = () => {
   if (calmo) return menu.close()
-  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 380)
+  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 210)
 }
 $('#apri').onclick = () => menu.showModal()
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
