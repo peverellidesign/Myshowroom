@@ -18,9 +18,8 @@ const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
 const tel = (c = '') => `<a class="${c}" href="tel:${A.telefonoLink}">${A.telefono}</a>`
 
 const scheda = p => `<a class="progetto" href="${pagProgetto(p)}">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 45vw')}<h3>${E(p.nome)}</h3><p>${E(p.breve)}</p></a>`
-const mezzo = (c, k, chiaro) => `<article class="casa${chiaro ? ' chiaro' : ''}" style="--c:${c['colore' + k]}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 56vw')}<div><h3>${E(c.parole[k === 'Dopo' ? 1 : 0])}</h3><p><b>${E(c.nome)}</b> ${E(c['testo' + k])}</p></div></article>`
-const confronto = c => c.stessoPunto ? `<div class="vetrina fermo"><div class="palco">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</div></div>`
-  : `<div class="cambio"><div class="confronto">${foto(c.dopo, c.altDopo, '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[1])}</b><div class="prima">${foto(c.prima, c.altPrima, '(max-width:860px) 200vw, 100vw')}<b>${E(c.parole[0])}</b></div><i></i></div></div>`
+// due foto intere: il prima piccolo in bianco e nero, il dopo grande che si accende a colori
+const confronto = c => `<div class="coppia"><figure class="prima">${foto(c.prima, c.altPrima, '(max-width:860px) 60vw, 36vw')}<figcaption><b>${E(c.parole[0])}</b>${E(c.testoPrima)}</figcaption></figure><figure class="dopo"><span>${foto(c.dopo, c.altDopo, '(max-width:860px) 100vw, 58vw')}</span><figcaption><b>${E(c.parole[1])}</b>${E(c.testoDopo)}</figcaption></figure></div>`
 const briciole = (...v) => `<nav class="briciole" aria-label="Percorso">${v.map(([n, h]) => h ? `<a href="${h}">${E(n)}</a>` : `<span aria-current="page">${E(n)}</span>`).join('')}</nav>`
 
 const pagine = [
@@ -29,7 +28,7 @@ const pagine = [
 <section class="eroe"><div class="scala"><img src="img/scala-marmo-1200.webp" width="1200" height="1600" alt="Scala in marmo scuro con luci segnapasso, realizzata da Emmebi" fetchpriority="high"><i class="giorno"></i>${LUCI.map(([x, y, r], i) => `<i class="luce" style="--x:${x}%;--y:${y}%;--r:${r}%;--i:${i}"></i>`).join('')}<i class="torcia"></i></div>
   <div class="detta"><h1>Ristrutturazioni di&nbsp;pregio a&nbsp;Milano</h1><p><a class="filo" href="#preventivo">Chiedi un preventivo</a></p></div></section>
 <section class="dice"><p>${E(azienda_frase)}</p><a class="filo" href="team.html">Il team</a></section>
-${primaDopo.length ? `<section class="pd" id="prima-e-dopo"><header><h2>Prima e dopo</h2><p>Dal cantiere alla casa finita.</p></header>${primaDopo.map(confronto).join('')}</section>` : ''}
+${primaDopo.length ? `<section class="pd" id="prima-e-dopo"><header><h2>Prima e dopo</h2></header>${primaDopo.map(confronto).join('')}</section>` : ''}
 <section class="vetrina" aria-label="Progetti"><div class="palco">${progetti.map(p => `<article class="casa${p.chiaro ? ' chiaro' : ''}" style="--c:${p.colore}">${foto(p.copertina, altCopertina(p), '(max-width:860px) 100vw, 56vw')}<div><h2>${E(p.nome)}</h2><p>${E(p.breve)}</p><a class="filo" href="${pagProgetto(p)}">Entra nella casa</a></div></article>`).join('')}</div></section>
 <section class="fascia"><h2>Cosa facciamo</h2><ul class="lista">${competenze.map(c => `<li><a href="competenze.html#${c.id}"><b>${E(c.nome)}</b><span>${E(c.breve)}</span></a></li>`).join('')}</ul></section>
 <section class="fascia"><h2>Come lavoriamo</h2><ol class="passi">${passi.map(([a, b]) => `<li><h3>${E(a)}</h3><p>${E(b)}</p></li>`).join('')}</ol></section>` },
@@ -87,10 +86,10 @@ const testata = p => `<header class="testata" id="testata"><button class="apri" 
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni"><a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu"><svg class="segno" viewBox="164 470 471 246" aria-hidden="true"><path pathLength="1" d="${MARCHIO}"/></svg>
-<div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo-bianco.svg" width="1037" height="238" alt=""></a></div>
+<div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a></div>
 <nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><span>${v.voce}</span></a>`).join('')}</nav>
 <div class="coda"><a class="filo" href="#preventivo">Chiedi un preventivo</a><span>${A.via}, ${A.citta}</span></div></dialog>`
-const piede = `<footer><img src="img/logo-bianco.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><nav aria-label="Piè di pagina">${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}<a href="${A.facebook}">Facebook</a></nav><p>${[A.nome, `${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
+const piede = `<footer><img src="img/logo.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><nav aria-label="Piè di pagina">${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}<a href="${A.facebook}">Facebook</a></nav><p>${[A.nome, `${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
 
 const url = f => A.dominio + '/' + (f === 'index.html' ? '' : f)
 const dati = p => {
