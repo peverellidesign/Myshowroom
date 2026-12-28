@@ -83,7 +83,11 @@ export const cantieri = [['cantiere-tetto', 'Un tetto nuovo: capriate in acciaio
 // Prima e dopo: il cambio segue lo scorrimento, con il taglio del marchio. Con due foto dallo stesso punto usare stessoPunto
 // (foto accanto al testo, come nei progetti); altrimenti le foto vanno a tutto schermo.
 export const primaDopo = [
-  { stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', parole: ['Prima', 'Dopo'],
+  // immagini 3D: la nota sotto il testo deve restare finché non ci sono foto vere
+  { nome: 'Un bagno, visualizzazione 3D', nota: 'Visualizzazione 3D',
+    prima: 'bagno-3d-prima', altPrima: 'Visualizzazione 3D di un bagno da rifare, con intonaco scrostato, vecchie piastrelle e macerie', testoPrima: 'Muri aperti, impianti da rifare.',
+    dopo: 'bagno-3d-dopo', altDopo: 'Visualizzazione 3D dello stesso bagno finito, con parete in marmo venato, luce nascosta e pavimento in pietra', testoDopo: 'Marmo a tutta parete, luce nascosta, un unico pavimento in pietra.' },
+  { nascosto: true, stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', parole: ['Prima', 'Dopo'],
     prima: 'este-prima', altPrima: 'Il bagno prima dei lavori, con piastrelle beige decorate e un gradino a metà stanza', testoPrima: 'Piastrelle beige e un gradino a metà stanza.', colorePrima: '#e8e8e8',
     dopo: 'este-dopo', altDopo: 'Lo stesso bagno ristrutturato, con doccia in vetro, rivestimento scuro e pavimento effetto legno', testoDopo: 'Doccia in vetro, grandi lastre scure e un pavimento unico, senza gradino.', coloreDopo: '#000' },
   { nascosto: true, stessoPunto: true, nome: 'Sala da pranzo, Casa Petrolio', parole: ['Finita', 'Abitata'],

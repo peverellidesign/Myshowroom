@@ -16,7 +16,7 @@ const pagProgetto = p => `progetto-${p.id}.html`
 const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
 const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3></a>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
-const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p></div></article>`
+const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c.nota ? `<small>${E(c.nota)}</small>` : ''}</div></article>`
 
 // disegni dei riquadri "Cosa facciamo"
 const CASA = `<svg class="casa" viewBox="60 20 520 476" aria-hidden="true">

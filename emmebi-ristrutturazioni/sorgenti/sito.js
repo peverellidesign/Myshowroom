@@ -14,7 +14,7 @@ if (!calmo) {
     tappe.forEach(c => { if (c.offsetParent) taglia(c, dolce(tra01((H * .95 - c.getBoundingClientRect().top) / (H * .6))), c.clientWidth, c.clientHeight) })
     // profondità: la foto scorre un poco più lenta della sua cornice
     cornici.forEach(c => { if (!c.offsetParent) return; const b = c.getBoundingClientRect(); if (b.bottom > -80 && b.top < H + 80) c.firstElementChild.style.transform = `translateY(${-12.2 * tra01((H - b.top) / (H + b.height))}%)` })
-    coppie.forEach(c => { if (c.offsetParent) taglia(c.lastElementChild, dolce(tra01((H * .42 - c.getBoundingClientRect().top) / (H * .5))), c.clientWidth, c.clientHeight) })
+    coppie.forEach(c => { if (c.offsetParent) taglia(c.lastElementChild, dolce(tra01((H * .52 - c.getBoundingClientRect().top) / (H * .4))), c.clientWidth, c.clientHeight) })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((innerHeight * .95 - b.top) / (innerHeight * .6))
       segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)

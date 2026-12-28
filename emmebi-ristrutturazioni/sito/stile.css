@@ -88,7 +88,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .scena>img{position:absolute;top:0;left:50%;translate:-50%;width:min(100%,calc(var(--sch)*1.36));height:100%;object-fit:cover}
 .scena>div{position:absolute;z-index:1;inset:auto 0 0;padding:clamp(90px,18vh,190px) var(--lato) clamp(38px,7vh,80px);display:grid;justify-items:center;gap:clamp(6px,1.4vh,16px);text-align:center;background:linear-gradient(0deg,rgba(0,0,0,.84),rgba(0,0,0,.55) 46%,rgba(0,0,0,0))}
 .scena h2{font-size:clamp(68px,17vw,320px);font-weight:250;letter-spacing:-.05em;line-height:.94;padding-bottom:.1em}
-.scena p{font-size:clamp(18px,1.5vw,24px);line-height:1.4;max-width:32ch}
+.scena p{font-size:clamp(18px,1.5vw,24px);line-height:1.4;max-width:32ch}.scena small{font-size:14px;color:var(--grigio)}
 .percorso .scena{height:calc(var(--sch)*.88);width:min(100% - 2*var(--lato),1240px);margin:0 auto clamp(16px,2vw,32px);background:#fff}.percorso .scena>img{width:100%}
 .coppia{margin:0 max(var(--lato),50% - 620px) var(--aria)}.coppia .scura{background:#fff;color:#000}.viva .coppia{position:relative;height:calc(var(--sch)*.94);overflow:hidden}.viva .coppia .scena{position:absolute;inset:0}
 .mezza>img{left:0;translate:none;width:60%}
