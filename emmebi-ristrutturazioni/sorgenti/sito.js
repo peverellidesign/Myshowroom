@@ -8,12 +8,19 @@ if (!calmo) {
   const coppie = document.querySelectorAll('.coppia'), cornici = [...document.querySelectorAll('.cornice')]
   // il taglio a 45 gradi del marchio: dipende solo da dove si trova la foto, la pagina non si ferma mai
   const taglia = (el, q, w, h) => { const t = (w + h) * (1 - q); el.style.clipPath = q >= 1 ? 'none' : `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)` }
-  let attesa = false
+  const capitoli = [...document.querySelectorAll('.fare')]
+  let attesa = false, ultima = ''
   const muovi = () => {
     attesa = false
     const H = innerHeight
     // profondità: la foto scorre un poco più lenta della sua cornice
     cornici.forEach(c => { if (!c.offsetParent) return; const b = c.getBoundingClientRect(); if (b.bottom > -80 && b.top < H + 80) c.firstElementChild.style.transform = `translateY(${-12.2 * tra01((H - b.top) / (H + b.height))}%)` })
+    // passaggio tra due capitoli: la pagina, sempre bianca, si vela di grigio solo mentre lo spazio che li separa attraversa lo schermo
+    if (capitoli.length) {
+      const velo = Math.max(0, ...capitoli.map(c => { if (!c.offsetParent) return 0; const m = (c.getBoundingClientRect().top + c.previousElementSibling.getBoundingClientRect().bottom) / 2; return 1 - Math.abs(m - H * .54) / (H * .34) }))
+      const g = Math.round(255 - 35 * dolce(velo)), tinta = velo ? `rgb(${g},${g},${g})` : ''
+      if (tinta !== ultima) document.body.style.backgroundColor = $('#testata').style.backgroundColor = ultima = tinta
+    }
     coppie.forEach(c => { if (c.offsetParent) taglia(c.lastElementChild, dolce(tra01((H * .52 - c.getBoundingClientRect().top) / (H * .4))), c.clientWidth, c.clientHeight) })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((innerHeight * .95 - b.top) / (innerHeight * .6))
@@ -36,33 +43,63 @@ menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 // la scelta della lingua si chiude toccando altrove
 document.addEventListener('click', e => document.querySelectorAll('.lingua[open]').forEach(d => d.contains(e.target) || (d.open = false)))
 
+// i disegni interattivi vanno avanti da soli mentre si guardano; al primo tocco decide chi guarda, finché il blocco non esce dallo schermo
+const daSolo = (area, avanti, ogni) => {
+  if (calmo || !area) return
+  let orologio = 0, visto = false, tocco = false, sopra = false
+  const voce = area.querySelector('[role=status]')
+  const regola = () => {
+    clearInterval(orologio); const va = visto && !tocco && !sopra && !document.hidden
+    voce?.setAttribute('aria-live', va ? 'off' : 'polite'); if (va) orologio = setInterval(avanti, ogni)
+  }
+  const ferma = () => { tocco = true; regola() }
+  area.addEventListener('click', ferma); area.addEventListener('focusin', e => e.target.matches(':focus-visible') && ferma())
+  area.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { sopra = true; regola() } })
+  area.addEventListener('pointerleave', () => { if (sopra) { sopra = false; regola() } })
+  document.addEventListener('visibilitychange', regola)
+  new IntersectionObserver(v => { visto = v.at(-1).intersectionRatio >= .5; if (!v.at(-1).isIntersecting) tocco = false; regola() }, { threshold: [0, .5] }).observe(area)
+}
+const seguente = (area, s) => { const b = [...area.querySelectorAll(s)]; return b[(b.findIndex(x => x.getAttribute('aria-pressed') === 'true') + 1) % b.length] }
+
 // la casa da toccare
 const casa = $('.r-casa')
-if (casa) casa.addEventListener('click', e => {
-  const b = e.target.closest('[data-mostra]') || casa.querySelector(`[data-mostra="${(x => x?.dataset.apri || x?.dataset.parte)(e.target.closest('[data-parte],[data-apri]'))}"]`); if (!b) return
+const mostraParte = b => {
   casa.querySelectorAll('[data-mostra]').forEach(x => x.setAttribute('aria-pressed', x === b))
   casa.querySelectorAll('[data-parte]').forEach(x => x.classList.toggle('spenta', b.dataset.mostra !== 'tutto' && x.dataset.parte !== b.dataset.mostra))
   $('#parte-nome').textContent = b.textContent; $('#parte-testo').textContent = b.dataset.testo
+}
+if (casa) casa.addEventListener('click', e => {
+  const b = e.target.closest('[data-mostra]') || casa.querySelector(`[data-mostra="${(x => x?.dataset.apri || x?.dataset.parte)(e.target.closest('[data-parte],[data-apri]'))}"]`)
+  if (b) mostraParte(b)
 })
+daSolo(casa, () => mostraParte(seguente(casa, '[data-mostra]')), 2800)
+
 // le squadre: la linea scelta corre fino a te
 const uno = $('.squadre')
-if (uno) uno.addEventListener('click', e => {
-  const b = e.target.closest('[data-squadra]'); if (!b) return
+const mostraSquadra = b => {
   uno.querySelectorAll('[data-squadra]').forEach(x => x.setAttribute('aria-pressed', x === b))
   uno.querySelectorAll('[data-linea]').forEach(x => {
     const tutte = b.dataset.squadra === 'tu', sua = x.dataset.linea === b.dataset.squadra
     x.classList.toggle('spenta', !tutte && !sua); x.classList.remove('va'); if (tutte || sua) { x.getBoundingClientRect(); x.classList.add('va') }
   })
   $('#squadra-testo').textContent = b.dataset.testo
-})
+}
+if (uno) uno.addEventListener('click', e => { const b = e.target.closest('[data-squadra]'); if (b) mostraSquadra(b) })
+daSolo($('.r-uno'), () => mostraSquadra(seguente(uno, '[data-squadra]')), 2600)
+
 // la porta: si apre sulla casa finita
 const porta = $('#porta')
 if (porta) {
   const stato = si => { porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', t(si ? 'Chiudi la porta' : 'Apri la porta')); $('#porta-testo').textContent = t(si ? 'E trovare la tua casa, finita.' : 'Per vederti aprire la porta.') }
   stato(false)
-  // si apre da sola poco dopo l'arrivo; dal primo tocco decide chi guarda
-  const daSola = document.documentElement.classList.contains('viva') && setTimeout(() => stato(true), 1500)
-  porta.onclick = () => { clearTimeout(daSola); stato(porta.getAttribute('aria-expanded') !== 'true') }
+  // si apre da sola ogni volta che torna sullo schermo; dal primo tocco decide chi guarda
+  let daSola = 0
+  const guarda = new IntersectionObserver(v => {
+    clearTimeout(daSola)
+    if (v.at(-1).intersectionRatio >= .5) daSola = setTimeout(() => stato(true), 1300); else if (!v.at(-1).isIntersecting) stato(false)
+  }, { threshold: [0, .5] })
+  if (!calmo) guarda.observe(porta)
+  porta.onclick = () => { clearTimeout(daSola); guarda.disconnect(); stato(porta.getAttribute('aria-expanded') !== 'true') }
 }
 // le quattro fasi: la stessa stanza, dal disegno alle chiavi
 const muoviStanza = t => {
@@ -88,6 +125,7 @@ fasi.forEach(f => f.addEventListener('click', e => {
   const b = e.target.closest('button'), n = f.querySelectorAll('button').length
   if (b || e.target.closest('svg')) { f.dataset.toccata = 1; mostraFase(f, b ? b.dataset.stato : (Math.max(0, +f.dataset.stato) + 1) % n) }
 }))
+fasi.forEach(f => daSolo(f, () => { const n = f.querySelectorAll('button').length; mostraFase(f, (Math.max(-1, +f.dataset.stato) + 1) % n) }, { progetto: 3600, cantiere: 3000, finiture: 3300, chiavi: 3900 }[f.dataset.fase]))
 if (!calmo) {
   fasi.forEach(f => { f.dataset.stato = ({ progetto: 0, chiavi: 0 })[f.dataset.fase] ?? -1 }); if (fasi.length) muoviStanza(volume = 0)
   const arriva = new IntersectionObserver(v => v.forEach(({ isIntersecting, target: f }) => {
@@ -107,10 +145,6 @@ if (!calmo && porta) {
   const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
   document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
-
-// home: a metà schermo il capitolo "come" porta la pagina dal bianco al grigio chiaro, poi si torna al bianco
-const come = $('.come')
-if (come) new IntersectionObserver(v => document.body.classList.toggle('tono', v.at(-1).isIntersecting), { rootMargin: '-55% 0px -45% 0px' }).observe(come)
 
 // foto ingrandita
 const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', t('Foto ingrandita'))

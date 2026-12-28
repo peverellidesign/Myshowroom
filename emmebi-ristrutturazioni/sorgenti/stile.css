@@ -68,7 +68,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .riquadri p,.caso p{margin-top:10px;max-width:32ch;font-size:clamp(17px,1.35vw,21px);line-height:1.45;color:var(--grigio)}
 .riquadri svg{display:block;width:100%;height:auto}
 .due{grid-template-columns:1fr 1fr}
-.riquadri .r-casa{padding:0;box-shadow:none;clip-path:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(22px,2.2vw,34px) var(--fuga)}.r-casa .testo{align-self:end;min-height:6.4em}.r-casa .tasti{align-self:start}.r-casa h3{font-size:clamp(36px,4vw,68px)}
+.riquadri .r-casa{padding:0;background:none;box-shadow:none;clip-path:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(22px,2.2vw,34px) var(--fuga)}.r-casa .testo{align-self:end;min-height:6.4em}.r-casa .tasti{align-self:start}.r-casa h3{font-size:clamp(36px,4vw,68px)}
 .r-casa .stanza{grid-column:2;grid-row:1/3;padding:0 clamp(28px,3.2vw,56px)}
 #stanza-casa:has(.spenta) g:not(.spenta) :is(.spina,.rilievo){stroke:#000}#stanza-casa:has(.spenta) g:not(.spenta) .trave{stroke-width:5}#stanza-casa g{cursor:pointer;transition:opacity .35s}#stanza-casa .spenta{opacity:.12}#stanza-casa .tubo{stroke-dasharray:none;stroke-dashoffset:0}#stanza-casa .scatola{opacity:1}.stanza .trave{stroke-width:3;stroke-linejoin:miter}.stanza .vasca{fill:#fff}
 .tasti{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:0 clamp(18px,1.8vw,30px)}.tasti button,.squadre button{min-height:46px;padding:0;border:0;color:var(--grigio);font:400 16px/1 var(--f);cursor:pointer;background:linear-gradient(#000,#000) 0 calc(50% + 14px)/0 1px no-repeat,linear-gradient(var(--linea),var(--linea)) 0 calc(50% + 14px)/100% 1px no-repeat;transition:background-size .4s var(--passo),color .2s}:is(.tasti,.squadre) button:hover,:is(.tasti,.squadre) [aria-pressed=true]{color:#000}:is(.tasti,.squadre) [aria-pressed=true]{background-size:100% 1px,100% 1px}
@@ -113,8 +113,6 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .stanza .est-l{fill:#fff}.stanza .est-d{fill:#e6e6e6}.stanza :is(.est-v,.est-p,.falda){fill:#000}.stanza .est-t{stroke:#fff;stroke-width:1.4}.stanza .est-m{stroke:#fff;stroke-width:2.6}.stanza .aggraffa{stroke:#6e6e6e;stroke-width:1}
 #stanza-casa .fuori{transition:opacity .35s .2s,translate .7s cubic-bezier(.3,0,.1,1)}#stanza-casa:has(.spenta) .fuori,.viva .r-casa:not(.visto) .fuori{opacity:0;pointer-events:none;transition:opacity .35s,translate .5s}
 #stanza-casa:has(.spenta) .copertura,.viva .r-casa:not(.visto) .copertura{translate:0 -70px}
-/* tra un capitolo e l'altro la pagina cambia tono in dissolvenza */
-body,.testata{transition:background-color .9s ease}.tono,.tono .testata{background-color:#ececec}
 /* dissolvenza breve tra un blocco e l'altro */
 .sfuma{transition:opacity .55s ease}.sfuma.via{opacity:0}
 

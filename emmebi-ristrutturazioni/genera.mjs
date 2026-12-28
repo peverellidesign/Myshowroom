@@ -29,7 +29,7 @@ const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
 <section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><picture><source media="(max-width:860px)" srcset="${serie('casa-alta')}" sizes="80vw">${foto('casa-larga', 'Casa ristrutturata da Emmebi, con parete in pietra e rivestimenti in legno', '900px', true)}</picture><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
-<section class="fare come"><h2>Come lo facciamo</h2><div class="riquadri due">
+<section class="fare"><h2>Come lo facciamo</h2><div class="riquadri due">
 <article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p id="squadra-testo" role="status">Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div><div class="squadre"><div role="group" aria-label="Scegli una squadra">${squadre.map(([n, t], i) => `<button data-squadra="${i}" data-testo="${E(t)} Li coordiniamo noi." aria-pressed="false">${E(n)}</button>`).join('')}</div>${LINEE}<button class="tu" data-squadra="tu" data-testo="Parli solo con noi. Alle squadre pensiamo noi." aria-pressed="false">Tu</button></div></article>
 <article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
 </div></section>
