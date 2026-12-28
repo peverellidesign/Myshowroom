@@ -5502,3 +5502,29 @@ html body .app .smWho .mav.more{background:#ecf0f8!important;color:#2b4c9b!impor
 .smAdd strong{color:#2b4c9b}
 html body .app .smGo{width:100%;margin-top:30px;min-height:54px;justify-content:center;font-size:17px;font-weight:600;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important;transition:background .2s ease,color .2s ease}
 html body .app .smGo:disabled{background:#ecf0f8!important;border-color:#ecf0f8!important;color:#6f86bd!important;opacity:1}
+
+/* A shared space seen from its link. */
+.slSheet p{margin:0 0 10px;font-size:16px;line-height:1.45;color:#3a3a3c}
+html body .app .slSheet .pill.primary.wide{margin-top:12px;min-height:52px;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important}
+.slSheet .slOff{display:block;margin:6px auto 0;min-height:44px;color:#6e6e73}
+.slOpen{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-top:6px;color:#2b4c9b}
+.sgHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 20px 10px;max-width:920px;width:100%;margin:0 auto;box-sizing:border-box}
+.sgHead .textlink{min-height:44px;color:#2b4c9b}
+html body .app.sgPage>main{max-width:920px;width:100%;margin:0 auto;padding:6px 20px calc(120px + env(safe-area-inset-bottom));box-sizing:border-box}
+.sgCover{display:block;width:100%;aspect-ratio:16/9;max-height:360px;object-fit:cover;border-radius:22px;margin-bottom:20px}
+html body .app .sgTitle{margin:6px 0 4px;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.sgBy{margin:0 0 24px;color:#6e6e73;font-size:16px}
+.sgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:24px 14px;align-items:start}
+.sgCard{display:grid;gap:4px;min-width:0;color:#1d1d1f;text-decoration:none}
+.sgImg{display:grid;place-items:center;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#ecf0f8;color:#2b4c9b;margin-bottom:5px}
+.sgImg img{width:100%;height:100%;object-fit:cover}
+.sgCard strong{font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+.sgCard p{margin:0;font-size:14px;line-height:1.4;color:#515154;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+.sgCard small{display:inline-flex;align-items:center;gap:3px;font-size:13px;color:#6e6e73}
+.sgNote{align-self:stretch;justify-self:stretch;padding:14px;font-size:14px;line-height:1.4;color:#1e3772;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+@media(min-width:700px){.sgGrid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+.sgEmpty{padding:60px 0;text-align:center;color:#6e6e73}.sgMore{margin:26px 0 0;text-align:center;color:#6e6e73}
+.sgLegal{margin:44px 0 0;text-align:center;font-size:13px;color:#6e6e73}.sgLegal a{color:inherit}
+.sgBar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;justify-items:center;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,255,255,0),#fff 32%)}
+html body .app .sgBar .pill{width:100%;max-width:420px;min-height:54px;justify-content:center;font-size:17px;font-weight:600;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important}
+.spaceHero .heroEyebrow+.heroKind{margin-left:8px}

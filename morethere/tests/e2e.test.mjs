@@ -1912,3 +1912,60 @@ test('Accesso limitato: a discovery read from an anti-bot wall gets its public h
   for (let k = 0; k < 20; k++) { const { data: row } = await admin.from('items').select('title, note').eq('id', it.id).single(); if (/Riesame/.test(row.note)) { assert.match(row.title, /^Caso Garlasco/); assert.doesNotMatch(row.note, /indirizzo IP/); break; } if (k === 19) assert.fail('not saved'); await page.waitForTimeout(500); }
   await context.close();
 });
+
+test('A space shared with a link: seen without an account, joined by signing up, then turned off', async () => {
+  const email = `studio.${run}@e2e.morethere.local`;
+  const { data } = await admin.auth.admin.createUser({ email, password: 'Studio-pass-123', email_confirm: true }); const id = data.user.id;
+  await admin.from('profiles').upsert({ id, handle: `studio${run}`, display_name: 'Sara Studio', first_name: 'Sara', last_name: 'Studio', gender: 'altro' });
+  const world = (await admin.from('worlds').insert({ owner_id: id, name: 'Casa sul lago', purpose: 'lavoro' }).select().single()).data;
+  const path = `${id}/${crypto.randomUUID()}.jpg`; const up = await admin.storage.from('media').upload(path, readFileSync(PHOTO), { contentType: 'image/jpeg' }); assert.ok(!up.error, up.error?.message);
+  const add = await admin.from('world_items').insert([{ world_id: world.id, added_by: id, title: 'Lampada in vetro', url: 'https://example.com/lampada', note: 'Per l’ingresso', image_path: path },
+    { world_id: world.id, added_by: id, title: 'Rovere chiaro per il pavimento', note: 'Doghe larghe, finitura opaca' }]); assert.ok(!add.error, add.error?.message);
+  await admin.from('world_messages').insert({ world_id: world.id, sender_id: id, body: 'Margine interno: riservato' });
+  const newPage = async () => { const c = await browser.newContext({ viewport: { width: 393, height: 852 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); p.setDefaultTimeout(15000); return [c, p]; };
+  const [c1, studio] = await newPage(); await studio.addInitScript(() => { navigator.share = undefined; });
+  await studio.goto(APP); await studio.getByLabel('EMAIL').fill(email); await studio.getByLabel('PASSWORD').fill('Studio-pass-123');
+  await studio.locator('form.authForm button[type=submit]').click();
+  await studio.getByRole('button', { name: /Apri Your Circle/ }).click(); await studio.locator('[role=tab]', { hasText: 'Spazi' }).click();
+  await studio.locator('.spaceCard', { hasText: 'Casa sul lago' }).click();
+  await studio.getByRole('button', { name: 'Condividi con un link' }).click();
+  const sheet = studio.getByRole('dialog', { name: 'Condividi con un link' });
+  await sheet.getByRole('button', { name: 'Crea il link' }).click();
+  await sheet.getByRole('button', { name: 'Manda il link' }).click(); await toast(studio, 'Link copiato');
+  await shot(studio, '40-link-sheet');
+  const link = await studio.evaluate(() => navigator.clipboard.readText()); assert.match(link, /#space=[A-Za-z0-9_-]{40,}$/);
+
+  // The client, on another phone, without an account.
+  const [c2, client] = await newPage(); await client.goto(link);
+  await client.getByRole('heading', { name: 'Casa sul lago' }).waitFor(); await client.getByText('Condiviso da Sara Studio').waitFor();
+  await client.getByText('Rovere chiaro per il pavimento').waitFor();
+  await client.waitForFunction(() => { const i = document.querySelector('.sgImg img'); return i?.complete && i.naturalWidth > 0; });
+  await client.waitForTimeout(1200); assert.equal(await client.getByText('Margine interno').count(), 0); assert.doesNotMatch(client.url(), /space=/);
+  await shot(client, '41-link-guest');
+  for (const [w, h] of [[320, 568], [820, 1180]]) { await client.setViewportSize({ width: w, height: h }); assert.ok(await client.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no overflow at ${w}`); await shot(client, `41-link-guest-${w}`); }
+  await client.setViewportSize({ width: 393, height: 852 });
+  await client.getByRole('button', { name: 'Entra e partecipa' }).click();
+  await client.getByRole('heading', { name: 'Entra in «Casa sul lago».' }).waitFor(); await shot(client, '42-link-signup');
+  await client.getByRole('button', { name: 'Torna allo spazio' }).click(); await client.getByRole('button', { name: 'Entra e partecipa' }).click();
+  await client.getByLabel('Nome', { exact: true }).fill('Carlo'); await client.getByLabel('COGNOME').fill('Cliente'); await client.getByLabel('NOME UTENTE').fill(`cliente.${run}`);
+  await client.getByText('✓ Disponibile').waitFor(); await client.getByLabel('EMAIL').fill(`cliente.${run}@e2e.morethere.local`);
+  await client.getByLabel('Password', { exact: true }).fill('Cliente-pass-123'); await client.getByLabel('Ripeti la password').fill('Cliente-pass-123');
+  await client.getByRole('checkbox', { name: /accetto i Termini/ }).check(); await client.getByRole('button', { name: 'Crea account' }).click();
+  // Straight into the space, able to add.
+  await client.locator('.spaceHero').getByRole('heading', { name: 'Casa sul lago' }).waitFor(); await client.waitForTimeout(1500);
+  assert.equal(await client.locator('.overlay').count(), 0, 'nothing opens on top of the space'); await shot(client, '43-link-joined');
+  assert.equal(await client.getByRole('button', { name: 'Condividi con un link' }).count(), 0, 'only its owner shares it');
+  const added = await admin.from('world_members').select('status, role').eq('world_id', world.id).neq('user_id', id).single(); assert.deepEqual(added.data, { status: 'active', role: 'editor' });
+  await client.reload(); await client.getByLabel('Cerca o incolla un link').waitFor(); // the link is done: the app opens as usual
+
+  // With an account already: «Accedi» keeps the way to the space.
+  const [c4, known] = await newPage(); await known.goto(link); await known.getByRole('heading', { name: 'Casa sul lago' }).waitFor(); await known.getByRole('button', { name: 'Accedi', exact: true }).click();
+  await known.getByRole('heading', { name: 'Accedi a morethere.' }).waitFor(); await known.getByLabel('EMAIL').fill(`cliente.${run}@e2e.morethere.local`); await known.getByLabel('PASSWORD').fill('Cliente-pass-123');
+  await known.locator('form.authForm button[type=submit]').click(); await known.locator('.spaceHero').getByRole('heading', { name: 'Casa sul lago' }).waitFor(); await c4.close();
+
+  // Turned off: the same link shows nothing.
+  studio.once('dialog', d => d.accept()); await sheet.getByRole('button', { name: 'Disattiva il link' }).click(); await sheet.getByRole('button', { name: 'Crea il link' }).waitFor();
+  const [c3, late] = await newPage(); await late.goto(link); await late.getByRole('heading', { name: 'Link non più attivo' }).waitFor();
+  assert.equal(await late.getByText('Casa sul lago').count(), 0);
+  for (const c of [c1, c2, c3]) await c.close();
+});

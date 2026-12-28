@@ -913,6 +913,10 @@ function remoteApi(user) {
       must(await supabase.rpc('set_world_cover', { p_world: worldId, p_path: null }));
       if (oldPath?.startsWith(me + '/')) await this.releasePhoto(oldPath);
     },
+    // The link that shows a space to someone outside (supabase/migrations/20261229000000_space_links.sql).
+    async worldLink(id) { return must(await supabase.rpc('world_link', { p_world: id })); },
+    async createWorldLink(id) { return must(await supabase.rpc('create_world_link', { p_world: id })); },
+    async revokeWorldLink(id) { must(await supabase.rpc('revoke_world_link', { p_world: id })); return true; },
     async renameWorld(id, name) { must(await supabase.from('worlds').update({ name }).eq('id', id)); },
     async deleteWorld(id) { must(await supabase.from('worlds').delete().eq('id', id)); },
     async inviteToWorld(worldId, userId) {
