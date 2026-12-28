@@ -45,6 +45,9 @@ export const progetti = [
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
 
+// La frase grande della pagina iniziale
+export const frase = 'Dal 1994 ristrutturiamo case a Milano insieme ad artigiani che ci affiancano da anni. Curiamo ogni particolare, dal progetto alla consegna.'
+
 export const competenze = [
   { id: 'ristrutturazioni-complete', nome: 'Ristrutturazioni complete', breve: 'Case e appartamenti, dalla demolizione alla consegna.', testo: 'Ripensiamo la casa da cima a fondo: demolizioni, murature, impianti, pavimenti e finiture. Coordiniamo gli artigiani e il calendario, così tu parli con un solo interlocutore. Lavoriamo anche in uffici e studi professionali.', cose: ['Case e appartamenti', 'Uffici e studi professionali', 'Costruzioni e opere murarie'], progetto: 'casa-amaranto' },
   { id: 'finiture-di-pregio', nome: 'Finiture di pregio', breve: 'Boiserie, stucchi, parquet e marmi.', testo: 'È la parte che si vede ogni giorno, e che deve durare. Posiamo parquet a spina di pesce e a intarsio, montiamo boiserie con porte a filo, realizziamo stucchi, cornici e scale in marmo.', cose: ['Boiserie e porte a filo', 'Stucchi e cornici', 'Parquet a spina e intarsiato', 'Scale e rivestimenti in marmo'], progetto: 'casa-della-scala' },

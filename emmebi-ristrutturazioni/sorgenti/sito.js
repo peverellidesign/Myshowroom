@@ -16,9 +16,43 @@ if (!calmo && !visto && !location.hash && document.body.classList.contains('su-f
   requestAnimationFrame(passo)
 }
 
-// barra in basso (telefono): si nasconde quando il modulo è già sullo schermo
-const barra = $('#barra')
-new IntersectionObserver(([e]) => barra.classList.toggle('via', e.isIntersecting)).observe($('#preventivo'))
+// effetti legati allo scorrimento
+const eroe = $('.eroe > img'), dice = $('.dice p'), vetrina = $('.vetrina'), segno = $('.disegna path')
+const tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
+if (!calmo) {
+  document.documentElement.classList.add('viva')
+  if (dice) dice.innerHTML = dice.textContent.split(' ').map(p => `<span>${p}</span>`).join(' ')
+  const parole = dice ? [...dice.children] : [], case_ = vetrina ? [...vetrina.querySelectorAll('.casa')] : []
+  if (vetrina) vetrina.style.setProperty('--n', case_.length)
+  let attesa = false
+  const muovi = () => {
+    attesa = false
+    const H = innerHeight
+    if (eroe?.offsetParent) { const p = tra01(scrollY / H); eroe.style.transform = `translateY(${p * 16}%) scale(${1 + p * .08})` }
+    if (dice?.offsetParent) {
+      const b = dice.getBoundingClientRect(), p = tra01((H * .82 - b.top) / (H * .34 + b.height))
+      parole.forEach((s, i) => s.style.opacity = .2 + .8 * tra01(p * (parole.length + 5) - i) )
+    }
+    if (vetrina?.offsetParent) {
+      // ogni casa entra con il taglio a 45 gradi del marchio
+      const palco = vetrina.firstElementChild, h = palco.clientHeight, w = palco.clientWidth
+      const corsa = (vetrina.offsetHeight - h) / (case_.length - 1), s = palco.offsetTop - vetrina.offsetTop
+      case_.forEach((c, i) => {
+        if (!i) return
+        const q = dolce(tra01((s - (i - 1) * corsa) / corsa * 1.35 - .2)), t = (w + h) * (1 - q)
+        c.style.clipPath = `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)`
+        c.style.visibility = q ? 'visible' : 'hidden'
+        c.firstElementChild.style.transform = `scale(${1.18 - .18 * q})`
+      })
+    }
+    if (segno?.ownerSVGElement.getClientRects().length) {
+      const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((H * .95 - b.top) / (H * .6))
+      segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)
+    }
+  }
+  const chiedi = () => { if (!attesa) { attesa = true; requestAnimationFrame(muovi) } }
+  addEventListener('scroll', chiedi, { passive: true }); addEventListener('resize', chiedi); addEventListener('hashchange', () => setTimeout(chiedi, 60)); addEventListener('load', chiedi); muovi()
+}
 
 const menu = $('#menu')
 $('#apri').onclick = () => menu.showModal()

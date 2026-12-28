@@ -1,7 +1,7 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, progetti, altriCantieri, competenze, passi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, progetti, altriCantieri, frase as azienda_frase, competenze, passi, team, domande } from './sorgenti/contenuti.mjs'
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
 const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const MARCHIO = 'M168 712 376.1 502.1A96 96 0 0 1 540 565A95.5 95.5 0 0 1 615 712H525L555.2 681.2A30 30 0 0 0 512.8 638.8L440 712H347L465.2 591.2A30 30 0 0 0 422.8 548.8L262 712Z'
@@ -17,20 +17,19 @@ const tel = (c = '') => `<a class="${c}" href="tel:${A.telefonoLink}">${A.telefo
 const scheda = p => `<a class="progetto" href="${pagProgetto(p)}">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 45vw')}<h3>${E(p.nome)}</h3><p>${E(p.breve)}</p></a>`
 const confronto = ([a, b, t]) => `<div class="confronto" style="aspect-ratio:${misure[b].w}/${misure[b].h}">${foto(b, t + ', dopo i lavori', '(max-width:760px) 100vw, 50vw')}<div class="prima">${foto(a, t + ', prima dei lavori', '(max-width:760px) 100vw, 50vw')}</div><b>Prima</b><b>Dopo</b><i></i><input type="range" min="0" max="100" value="50" aria-label="Trascina per confrontare prima e dopo"></div>`
 const daConfronto = progetti.find(p => p.primaDopo)
-const blocchetto = !daConfronto ? '' : `<section class="pd"><div>${confronto(daConfronto.primaDopo)}</div><div><h2>Prima e dopo</h2><p>${E(daConfronto.breve)} Trascina la linea per vedere la differenza.</p><a class="tasto" href="${pagProgetto(daConfronto)}">Guarda il progetto</a></div></section>`
+const blocchetto = !daConfronto ? '' : `<section class="pd"><div>${confronto(daConfronto.primaDopo)}</div><div><h2>Prima e dopo</h2><p>${E(daConfronto.breve)} Trascina la linea per vedere la differenza.</p><a class="filo" href="${pagProgetto(daConfronto)}">Guarda il progetto</a></div></section>`
 const briciole = (...v) => `<nav class="briciole" aria-label="Percorso">${v.map(([n, h]) => h ? `<a href="${h}">${E(n)}</a>` : `<span aria-current="page">${E(n)}</span>`).join('')}</nav>`
 
 const pagine = [
   { file: 'index.html', titolo: `Ristrutturazioni di pregio a Milano dal ${A.dal} | Emmebi`, desc: `Emmebi ristruttura case e appartamenti di pregio a Milano dal ${A.dal}: boiserie, stucchi, parquet, marmi, bagni e pratiche. Chiedi un sopralluogo.`, immagine: 'amaranto-cucina', scuro: true,
     corpo: `
 <section class="eroe">${foto('amaranto-cucina', 'Cucina con isola in pietra e colonne scure in una casa ristrutturata da Emmebi', '100vw', true)}
-  <div><h1>Ristrutturazioni di&nbsp;pregio a Milano</h1><div><p>Dal ${A.dal} ristrutturiamo case e appartamenti, dal progetto alla consegna.</p><p class="tasti"><a class="tasto pieno" href="#preventivo">Chiedi un preventivo</a><a class="tasto" href="progetti.html">Guarda i progetti</a></p></div></div></section>
+  <div><h1>Ristrutturazioni di&nbsp;pregio a&nbsp;Milano</h1><p><a class="filo" href="#preventivo">Chiedi un preventivo</a></p></div></section>
+<section class="dice"><p>${E(azienda_frase)}</p><a class="filo" href="team.html">Il team</a></section>
+<section class="vetrina" aria-label="Progetti"><div class="palco">${progetti.map(p => `<article class="casa${p.chiaro ? ' chiaro' : ''}" style="--c:${p.colore}">${foto(p.copertina, altCopertina(p), '(max-width:860px) 100vw, 56vw')}<div><h2>${E(p.nome)}</h2><p>${E(p.breve)}</p><a class="filo" href="${pagProgetto(p)}">Entra nella casa</a></div></article>`).join('')}</div></section>
 <section class="fascia"><h2>Cosa facciamo</h2><ul class="lista">${competenze.map(c => `<li><a href="competenze.html#${c.id}"><b>${E(c.nome)}</b><span>${E(c.breve)}</span></a></li>`).join('')}</ul></section>
-<section class="casa chiaro" style="--c:${progetti[0].colore}">${foto(progetti[0].copertina, altCopertina(progetti[0]), '(max-width:860px) 100vw, 54vw')}<div><h2>${E(progetti[0].nome)}</h2><p>${E(progetti[0].breve)}</p><a class="tasto" href="${pagProgetto(progetti[0])}">Guarda il progetto</a></div></section>
-<section class="fascia"><div class="griglia">${progetti.slice(1, 3).map(scheda).join('')}</div><p class="oltre"><a class="tasto" href="progetti.html">Tutti i progetti</a></p></section>
 ${blocchetto}
-<section class="fascia"><h2>Come lavoriamo</h2><ol class="passi">${passi.map(([a, b]) => `<li><h3>${E(a)}</h3><p>${E(b)}</p></li>`).join('')}</ol></section>
-<section class="blu"><h2>Al lavoro dal ${A.dal}</h2><div><p>Un gruppo di artigiani che collabora da anni e una cura del dettaglio che si vede anche dopo molto tempo.</p><a class="tasto" href="team.html">Conosci il team</a></div></section>` },
+<section class="fascia"><h2>Come lavoriamo</h2><ol class="passi">${passi.map(([a, b]) => `<li><h3>${E(a)}</h3><p>${E(b)}</p></li>`).join('')}</ol></section>` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: appartamenti d’epoca, boiserie, scale in marmo, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'amaranto-soggiorno',
     corpo: `
@@ -49,7 +48,7 @@ ${blocchetto}
   <div class="detto">${p.testo.map(t => `<p>${E(t)}</p>`).join('')}<dl>${p.scheda.map(([a, b]) => `<div><dt>${E(a)}</dt><dd>${E(b)}</dd></div>`).join('')}</dl></div>
 </div>
 <div class="fascia"><div class="galleria n${p.foto.length - (prima ? 1 : 0)}">${p.foto.slice(prima ? 1 : 0).map(([n, a]) => `<figure><button data-grande="img/${n}-${misure[n].l.at(-1)}.webp" aria-label="Ingrandisci la foto">${foto(n, a, '(max-width:760px) 100vw, 45vw')}</button><figcaption>${E(a)}</figcaption></figure>`).join('')}</div>
-<p class="oltre"><a class="tasto" href="${pagProgetto(s)}">Prossimo progetto: ${E(s.nome)}</a></p></div></article>` }
+<p class="oltre"><a class="filo" href="${pagProgetto(s)}">Prossimo progetto: ${E(s.nome)}</a></p></div></article>` }
   }),
 
   { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, finiture, bagni e pratiche a Milano | Emmebi', desc: 'Ristrutturazioni complete, boiserie, stucchi, parquet, marmi, bagni e cucine, progettazione d’interni, pratiche catastali e detrazioni. A Milano.', immagine: 'scala-salone',
@@ -61,8 +60,8 @@ ${blocchetto}
     corpo: `
 <section class="testa"><h1>Il team</h1><p>Dal ${A.dal} realizziamo progetti su misura per la ristrutturazione delle case, insieme ad artigiani che ci affiancano da anni.</p></section>
 ${team.persone.length ? `<section class="fascia stretta"><div class="persone">${team.persone.map(p => `<figure>${foto(p.foto, `${p.nome}, ${p.ruolo}`, '(max-width:760px) 100vw, 45vw')}<figcaption><b>${E(p.nome)}</b>${E(p.ruolo)}</figcaption></figure>`).join('')}</div></section>` : ''}
-<section class="blu manifesto"><svg viewBox="168 474 463 238" aria-hidden="true"><path d="${MARCHIO}"/></svg><p>La nostra soddisfazione è l’emozione del cliente a lavori conclusi.</p></section>
-<section class="fascia"><h2>Come siamo fatti</h2><div class="valori">${team.valori.map(([a, b]) => `<div><h3>${E(a)}</h3><p>${E(b)}</p></div>`).join('')}</div></section>` },
+<section class="manifesto"><svg class="disegna" viewBox="164 470 471 246" aria-hidden="true"><path pathLength="1" d="${MARCHIO}"/></svg><p>La nostra soddisfazione è l’emozione del cliente a lavori conclusi.</p></section>
+<section class="fascia"><h2>Il nostro modo di lavorare</h2><div class="valori">${team.valori.map(([a, b]) => `<div><h3>${E(a)}</h3><p>${E(b)}</p></div>`).join('')}</div></section>` },
 
   { file: 'contatti.html', voce: 'Contatti', titolo: 'Preventivo e sopralluogo a Milano | Emmebi Ristrutturazioni', desc: `Chiedi un preventivo per la tua ristrutturazione. Emmebi, ${A.via}, Milano. Telefono ${A.telefono}, ${A.email}.`, immagine: 'amaranto-cucina', moduloSu: true,
     corpo: `
@@ -74,19 +73,18 @@ const modulo = h => `<section class="preventivo" id="preventivo"><div><${h}>Chie
 <form id="modulo" data-email="${A.email}" data-invio="${E(A.invioModulo)}" novalidate>
 <label for="f-nome">Nome<input id="f-nome" name="Nome" autocomplete="name" required></label>
 <label for="f-telefono">Telefono<input id="f-telefono" name="Telefono" type="tel" autocomplete="tel" required></label>
-<label for="f-lavoro">Che lavoro ti serve?<select id="f-lavoro" name="Lavoro">${['Ristrutturazione completa', 'Bagno o cucina', 'Finiture: boiserie, parquet, marmi', 'Pratiche o consulenza', 'Altro'].map(o => `<option>${o}</option>`).join('')}</select></label>
-<label for="f-zona">Dove si trova la casa?<input id="f-zona" name="Zona"></label>
-<label for="f-note" class="tutto">Vuoi aggiungere qualcosa? (facoltativo)<textarea id="f-note" name="Note" rows="3"></textarea></label>
-<button class="tasto blu">Chiedi un preventivo</button><p id="esito" role="status"></p>
+<fieldset class="tutto"><legend>Che lavoro ti serve?</legend>${['Casa completa', 'Bagno o cucina', 'Finiture', 'Pratiche o consulenza'].map((o, i) => `<label class="scelta" for="f-lavoro-${i}"><input type="radio" id="f-lavoro-${i}" name="Lavoro" value="${o}"${i ? '' : ' checked'}><span>${o}</span></label>`).join('')}</fieldset>
+<label for="f-zona" class="tutto">Dove si trova la casa?<input id="f-zona" name="Zona"></label>
+<label for="f-note" class="tutto">Vuoi aggiungere qualcosa? (facoltativo)<textarea id="f-note" name="Note" rows="2"></textarea></label>
+<button class="tasto">Chiedi un preventivo</button><p id="esito" role="status"></p>
 <p class="nota tutto">Usiamo i tuoi dati solo per risponderti.</p></form></section>`
 
 const voci = pagine.filter(p => p.voce), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
 const testata = p => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
-<div class="azioni">${tel('numero')}<a class="tasto" href="#preventivo">Preventivo</a></div></header>
+<div class="azioni">${tel('numero')}<a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu"><button id="chiudi">Chiudi</button><nav><a href="index.html">Inizio</a>${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}</nav><p>${tel()}</p></dialog>`
-const piede = `<footer><img src="img/logo-bianco.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><nav aria-label="Piè di pagina">${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}<a href="${A.facebook}">Facebook</a></nav><p>${[A.nome, `${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>
-<div class="barra" id="barra"><a href="tel:${A.telefonoLink}">Chiama</a><a href="#preventivo">Chiedi un preventivo</a></div>`
+const piede = `<footer><img src="img/logo-bianco.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><nav aria-label="Piè di pagina">${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}<a href="${A.facebook}">Facebook</a></nav><p>${[A.nome, `${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
 
 const url = f => A.dominio + '/' + (f === 'index.html' ? '' : f)
 const dati = p => {
@@ -100,7 +98,7 @@ const testa = p => `<meta charset="utf-8">
 <title>${E(p.titolo)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${E(p.desc)}">
-<meta name="theme-color" content="#191c3b">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="img/icona.svg" type="image/svg+xml">
 <link rel="preload" href="font/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="stile.css">`
@@ -144,7 +142,7 @@ ${modulo('h2')}</main>
 ${lega(piede)}
 <script>{
 const viste = [...document.querySelectorAll('[data-vista]')]
-const vai = () => {
+const cambia = () => {
   const h = location.hash.slice(1) || 'inizio'; if (h === 'preventivo') return
   const el = document.getElementById(h), v = viste.find(x => x.dataset.vista === h) || el?.closest('[data-vista]'); if (!v) return
   viste.forEach(x => x.hidden = x !== v); document.body.classList.toggle('su-foto', v === viste[0])
@@ -152,7 +150,11 @@ const vai = () => {
   const main = document.getElementById('contenuto'), m = document.getElementById('preventivo'); v.dataset.vista === 'contatti' ? main.prepend(m) : main.append(m)
   el && !el.dataset.vista ? el.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' })
 }
-addEventListener('hashchange', vai); vai()
+const vai = () => {
+  const h = location.hash.slice(1), qui = viste.find(x => !x.hidden), el = document.getElementById(h)
+  document.startViewTransition && h !== 'preventivo' && !qui.contains(el) && !matchMedia('(prefers-reduced-motion:reduce)').matches ? document.startViewTransition(cambia) : cambia()
+}
+addEventListener('hashchange', vai); cambia()
 }</script>
 <script src="sito.js"></script>
 </body></html>
