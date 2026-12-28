@@ -98,6 +98,12 @@ if (!calmo) {
 const vede = new IntersectionObserver(v => v.forEach(x => { if (x.isIntersecting) { x.target.classList.add('visto'); vede.unobserve(x.target) } }), { threshold: .35 })
 document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
 
+// home: ogni blocco entra ed esce in dissolvenza, senza fermare lo scorrimento
+if (!calmo && porta) {
+  const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
+  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+}
+
 // foto ingrandita
 const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', 'Foto ingrandita')
 visore.innerHTML = '<img alt=""><button aria-label="Chiudi la foto">Chiudi</button>'

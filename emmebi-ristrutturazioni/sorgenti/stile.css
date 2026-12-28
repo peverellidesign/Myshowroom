@@ -113,6 +113,8 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .stanza .est-l{fill:#fff}.stanza .est-d{fill:#e6e6e6}.stanza :is(.est-v,.est-p,.falda){fill:#000}.stanza .est-t{stroke:#fff;stroke-width:1.4}.stanza .est-m{stroke:#fff;stroke-width:2.6}.stanza .aggraffa{stroke:#6e6e6e;stroke-width:1}
 #stanza-casa .fuori{transition:opacity .35s .2s,translate .7s cubic-bezier(.3,0,.1,1)}#stanza-casa:has(.spenta) .fuori,.viva .r-casa:not(.visto) .fuori{opacity:0;pointer-events:none;transition:opacity .35s,translate .5s}
 #stanza-casa:has(.spenta) .copertura,.viva .r-casa:not(.visto) .copertura{translate:0 -70px}
+/* dissolvenza breve tra un blocco e l'altro */
+.sfuma{transition:opacity .55s ease}.sfuma.via{opacity:0}
 
 /* perché: una porta da aprire */
 .perche{padding:clamp(28px,5vh,56px) var(--lato) 0;display:grid;justify-items:center;gap:clamp(30px,5vh,52px);text-align:center;overflow:hidden}
