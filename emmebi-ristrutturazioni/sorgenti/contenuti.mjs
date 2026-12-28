@@ -93,8 +93,8 @@ export const primaDopo = [
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
 
-// La frase della pagina iniziale
-export const frase = 'Dal 1994 ristrutturiamo case a Milano. Pensiamo a tutto noi, tu parli con una persona sola.'
+// La frase sotto "Che cosa facciamo"
+export const frase = 'La tua casa, dall’inizio alla fine. Dal 1994, a Milano.'
 
 // La casa da toccare nella pagina iniziale: parte del disegno, nome, spiegazione
 export const parti = [
