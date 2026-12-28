@@ -17,10 +17,10 @@ export const progetti = [
     id: 'casa-amaranto', nome: 'Casa Amaranto', tipo: 'Ristrutturazione completa', colore: '#482e38', chiaro: true,
     titolo: 'Casa Amaranto: stucchi, boiserie e parquet a intarsio',
     breve: 'Soffitti a stucco, boiserie amaranto e un parquet a intarsio che disegna il soggiorno come un tappeto.',
-    testo: ['Un appartamento d’epoca riportato al suo carattere e reso comodo per viverci oggi. Il soffitto a stucchi è tornato protagonista, mentre climatizzazione e faretti restano discreti nelle cornici.', 'Una boiserie amaranto unisce soggiorno, cucina e passaggi. A terra, rombi di legno in toni diversi con un bordo scuro. La cucina gira intorno a un’isola in pietra, e lo stesso colore delle pareti torna, pieno, nel bagno con la vasca ovale.'],
-    scheda: [['Soffitti', 'Stucchi e cornici'], ['Pareti', 'Boiserie amaranto'], ['Pavimenti', 'Parquet a intarsio'], ['Cucina', 'Isola in pietra']],
+    testo: ['Un appartamento d’epoca riportato al suo carattere e reso comodo per viverci oggi. Il soffitto a stucchi è tornato protagonista, mentre climatizzazione e faretti restano discreti nelle cornici.', 'Una boiserie amaranto unisce soggiorno, cucina e passaggi. A terra, rombi di legno in toni diversi con un bordo scuro. Nel bagno lo stesso colore sale fino al soffitto, su un pavimento chiaro e continuo.'],
+    scheda: [['Soffitti', 'Stucchi e cornici'], ['Pareti', 'Boiserie amaranto'], ['Pavimenti', 'Parquet a intarsio'], ['Bagno', 'Pareti a tutto colore']],
     copertina: 'amaranto-soggiorno',
-    foto: [['amaranto-soggiorno', 'Soggiorno con soffitto a stucchi, boiserie amaranto e parquet a intarsio'], ['amaranto-cucina', 'Cucina con isola in pietra e colonne scure a tutta altezza'], ['amaranto-bagno', 'Bagno amaranto con vasca ovale e rubinetteria color ottone'], ['amaranto-passaggio', 'Passaggio verso il soggiorno con parquet a rombi intarsiati']]
+    foto: [['amaranto-soggiorno', 'Soggiorno con soffitto a stucchi, boiserie amaranto e parquet a intarsio'], ['amaranto-parquet', 'Parquet a rombi intarsiati, chiuso da un bordo scuro'], ['amaranto-pareti', 'Bagno con pareti amaranto fino al soffitto e pavimento chiaro continuo'], ['amaranto-passaggio', 'Passaggio verso il soggiorno, con il motivo del parquet che fa da guida']]
   },
   {
     id: 'casa-della-scala', nome: 'Casa della Scala', tipo: 'Ristrutturazione su due piani', colore: '#dad8d5',
@@ -34,11 +34,11 @@ export const progetti = [
   {
     id: 'via-goldoni-milano', nome: 'Via Goldoni, Milano', tipo: 'Ristrutturazione completa', colore: '#6a4a3a', chiaro: true,
     titolo: 'Ristrutturazione completa in via Goldoni a Milano',
-    breve: 'Bagni in piastrelle decorate, vasca freestanding e una libreria che occupa tutta la parete.',
-    testo: ['Un appartamento affacciato sul verde, ripensato attorno a un grande soggiorno. La cucina si apre o si nasconde con due pannelli scorrevoli in listelli di legno.', 'La libreria occupa un’intera parete, la luce corre nel controsoffitto e ogni bagno ha il suo decoro. All’ingresso, un pavimento a motivi che richiama le case milanesi di una volta.'],
-    scheda: [['Bagni', 'Piastrelle decorate'], ['Vasca', 'Freestanding'], ['Arredi', 'Libreria a tutta parete'], ['Ingresso', 'Pavimento a motivi']],
-    copertina: 'goldoni-vasca',
-    foto: [['goldoni-vasca', 'Bagno con vasca freestanding e pavimento a motivi geometrici'], ['goldoni-doccia', 'Bagno con doccia rivestita in piastrelle decorate, tutte diverse'], ['goldoni-ingresso', 'Ingresso con pavimento a motivi e porte vetrate'], ['goldoni-libreria', 'Libreria a tutta parete in legno e laccato bianco'], ['goldoni-cucina', 'Cucina bianca con tavolo in legno e finestra sul verde']]
+    breve: 'Docce rivestite di piastrelle decorate, un ingresso a motivi e la luce che corre nel controsoffitto.',
+    testo: ['Un appartamento affacciato sul verde, ripensato da cima a fondo. Nelle docce ogni piastrella ha un decoro diverso, e le pareti grigie intorno le lasciano parlare.', 'All’ingresso, un pavimento a motivi richiama le case milanesi di una volta. Nelle stanze le porte spariscono nella parete e la luce corre nascosta nel controsoffitto.'],
+    scheda: [['Docce', 'Piastrelle decorate'], ['Ingresso', 'Pavimento a motivi'], ['Porte', 'A filo parete'], ['Luce', 'Nascosta nel controsoffitto']],
+    copertina: 'goldoni-mosaico',
+    foto: [['goldoni-ingresso', 'Ingresso con pavimento a motivi e porte vetrate'], ['goldoni-mosaico', 'Doccia rivestita di piastrelle decorate, una diversa dall’altra'], ['goldoni-parete', 'Porte a filo, una nascosta nel motivo della parete'], ['goldoni-luce', 'Soggiorno con luce nascosta nel controsoffitto e pavimento continuo']]
   }
 ]
 // Prima e dopo: ogni voce diventa un confronto a tutto schermo nella pagina iniziale e nella pagina del progetto.

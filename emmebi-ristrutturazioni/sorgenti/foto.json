@@ -1,19 +1,18 @@
 {
- "amaranto-bagno": {
-  "h": 1600,
+ "amaranto-pareti": {
+  "h": 1000,
   "l": [
-   640,
-   1200
+   692
   ],
-  "w": 1200
+  "w": 692
  },
- "amaranto-cucina": {
-  "h": 1600,
+ "amaranto-parquet": {
+  "h": 740,
   "l": [
    640,
-   1200
+   752
   ],
-  "w": 1200
+  "w": 752
  },
  "amaranto-passaggio": {
   "h": 1600,
@@ -31,22 +30,6 @@
   ],
   "w": 1200
  },
- "goldoni-cucina": {
-  "h": 960,
-  "l": [
-   640,
-   720
-  ],
-  "w": 720
- },
- "goldoni-doccia": {
-  "h": 720,
-  "l": [
-   640,
-   960
-  ],
-  "w": 960
- },
  "goldoni-ingresso": {
   "h": 960,
   "l": [
@@ -55,7 +38,7 @@
   ],
   "w": 720
  },
- "goldoni-libreria": {
+ "goldoni-luce": {
   "h": 720,
   "l": [
    640,
@@ -63,7 +46,14 @@
   ],
   "w": 960
  },
- "goldoni-vasca": {
+ "goldoni-mosaico": {
+  "h": 555,
+  "l": [
+   360
+  ],
+  "w": 360
+ },
+ "goldoni-parete": {
   "h": 960,
   "l": [
    640,
