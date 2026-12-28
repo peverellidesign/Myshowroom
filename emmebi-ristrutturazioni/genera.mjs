@@ -2,6 +2,7 @@
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
 import { azienda as A, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { stanze } from './sorgenti/stanza.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
 const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -39,7 +40,7 @@ const pagine = [
 <section class="fare cosa"><h2>Che cosa facciamo</h2><p class="sotto">${E(frase)}</p><div class="riquadri">
 <article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${CASA}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
 </div></section>
-<section class="percorso" aria-label="Come lavoriamo">${percorso.map(([a, b, n, alt]) => `<article class="scena scura">${foto(n, alt, '(max-width:860px) 100vw, 60vw')}<div><h2>${E(a)}</h2><p>${E(b)}</p></div></article>`).join('')}</section>
+<section class="percorso" aria-label="Le quattro fasi"><div class="riquadri due">${percorso.map(f => `<article class="fase" data-fase="${f.id}" data-stato="${f.parte}" data-parte="${f.parte}"><div class="testo"><h3>${E(f.nome)}</h3><p>${E(f.testo)}</p></div>${stanze[f.id]}<div class="tasti" role="group" aria-label="${E(f.nome)}">${f.tasti.map((t, k) => `<button data-stato="${k}" aria-pressed="${k === f.parte}">${E(t)}</button>`).join('')}</div><a class="filo" href="${f.vai[0]}">${E(f.vai[1])}</a></article>`).join('')}</div></section>
 <section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>
 ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</section>`).join('')}` },
 
@@ -85,7 +86,7 @@ const testata = p => `<header class="testata" id="testata"><button class="apri" 
 <div class="azioni"><a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu">
 <div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a></div>
-<nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><span>${v.voce}</span></a>`).join('')}</nav>
+<nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><i></i><span>${v.voce}</span></a>`).join('')}</nav>
 <div class="coda"><a class="tasto" href="#preventivo">Chiedi un preventivo</a></div></dialog>`
 const piede = `<footer><img src="img/logo.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><p>${[`${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
 

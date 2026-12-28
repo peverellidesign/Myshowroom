@@ -120,12 +120,12 @@ export const squadre = [
 // Il progetto mostrato nella pagina iniziale
 export const casoStudio = 'villa-del-lucernario'
 
-// Il percorso a tutto schermo: parola, frase, foto, descrizione della foto
+// Le quattro fasi: la stessa stanza (disegni in stanza.mjs), con i tasti e la pagina a cui portano. "parte" = tasto acceso all'arrivo
 export const percorso = [
-  ['Progetto', 'Disegniamo la casa con te e seguiamo tutte le pratiche.', 'disegno', 'Disegno in 3D di un soggiorno con pareti in legno'],
-  ['Cantiere', 'Demolizioni, strutture, impianti. Coordiniamo noi ogni squadra.', 'cantiere-tetto', 'Tetto nuovo con capriate in acciaio e legno a vista'],
-  ['Finiture', 'Legno, pietra, marmo e stucco, controllati uno a uno.', 'scala-marmo', 'Scala in marmo scuro con luci segnapasso'],
-  ['Chiavi', 'Apri la porta. È casa tua, finita.', 'villa-infilata', 'Porte aperte su un’infilata di stanze con parquet a spina di pesce']
+  { id: 'progetto', nome: 'Progetto', testo: 'Disegniamo la casa con te e seguiamo tutte le pratiche.', tasti: ['Pianta', 'Volume'], parte: 1, vai: ['competenze.html#progetto-e-pratiche', 'Progetto e pratiche'] },
+  { id: 'cantiere', nome: 'Cantiere', testo: 'Quello che non vedrai più, fatto a regola d’arte.', tasti: ['Struttura', 'Impianti', 'Intonaco'], parte: 1, vai: ['competenze.html', 'Tutte le competenze'] },
+  { id: 'finiture', nome: 'Finiture', testo: 'Legno, marmo, cementine e gesso, posati pezzo per pezzo.', tasti: ['Rovere', 'Marmo', 'Cementine'], parte: 0, vai: ['progetti.html', 'Guarda i progetti'] },
+  { id: 'chiavi', nome: 'Chiavi', testo: 'Accendi la luce. È casa tua, finita.', tasti: ['Di giorno', 'Di sera'], parte: 1, vai: ['#preventivo', 'Inizia dalla tua'] }
 ]
 
 export const servizi = [
