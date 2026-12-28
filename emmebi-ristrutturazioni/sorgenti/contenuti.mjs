@@ -9,9 +9,9 @@ export const azienda = {
   fisso: '02 8342 8435', fissoLink: '+390283428435',
   // dalla presentazione aziendale
   sedi: [
-    { nome: 'Ufficio di Milano', via: 'Via Carlo Ravizza, 40', dove: '20149 Milano', paese: 'IT', tel: '02 8342 8435', link: '+390283428435' },
+    { nome: 'Sede di Milano', via: 'Via Carlo Ravizza, 40', dove: '20149 Milano', paese: 'IT', tel: '02 8342 8435', link: '+390283428435' },
     { nome: 'Showroom di Milano', via: 'Via Morimondo, 26', dove: '20143 Milano', paese: 'IT', tel: '02 8342 8435', link: '+390283428435' },
-    { nome: 'Ufficio di Dubai', via: 'Lake Central Tower, 9/2 Marasi Drive, ufficio 1201', dove: 'Business Bay, Dubai', paese: 'AE', tel: '+971 56 842 4955', link: '+971568424955', societa: 'Emmebi Technical Services L.L.C.' }
+    { nome: 'Sede di Dubai', via: 'Lake Central Tower, 9/2 Marasi Drive, ufficio 1201', dove: 'Business Bay, Dubai', paese: 'AE', tel: '+971 56 842 4955', link: '+971568424955', societa: 'Emmebi Technical Services L.L.C.' }
   ],
   facebook: 'https://www.facebook.com/EmmeBi-Ristrutturazioni-1966972076878092/',
   partitaIva: '', // obbligatoria per legge sul sito: da inserire prima della pubblicazione

@@ -5,6 +5,7 @@ Sito statico, indipendente dal resto del repository. La cartella `sito/` è pron
 - Testi, contatti e progetti: `sorgenti/contenuti.mjs`, poi `node genera.mjs`
 - Nuova foto: `python3 prepara-foto.py originale.jpg nome-foto` (serve Pillow)
 - Prima e dopo: aggiungere una voce a `primaDopo` in `sorgenti/contenuti.mjs` (due foto; se sono scattate dallo stesso punto usare `stessoPunto: true` con testi e colori)
+- Lingue: `sorgenti/lingue/xx.json` (italiano: traduzione). Se si cambia un testo italiano, `node genera.mjs` elenca le traduzioni mancanti; finché mancano resta l'italiano
 - Grafica: `sorgenti/stile.css`; comportamento: `sorgenti/sito.js`
 
 ## Prima di andare online

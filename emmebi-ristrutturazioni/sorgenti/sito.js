@@ -1,4 +1,5 @@
 {
+const t = s => window.TESTI?.[s] ?? s
 const $ = s => document.querySelector(s), calmo = matchMedia('(prefers-reduced-motion:reduce)').matches
 // effetti legati allo scorrimento
 const segno = $('.disegna path'), tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
@@ -32,6 +33,9 @@ $('#apri').onclick = () => { menu.showModal(); menu.focus() }
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
 menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 
+// la scelta della lingua si chiude toccando altrove
+document.addEventListener('click', e => document.querySelectorAll('.lingua[open]').forEach(d => d.contains(e.target) || (d.open = false)))
+
 // la casa da toccare
 const casa = $('.r-casa')
 if (casa) casa.addEventListener('click', e => {
@@ -54,7 +58,7 @@ if (uno) uno.addEventListener('click', e => {
 // la porta: si apre sulla casa finita
 const porta = $('#porta')
 if (porta) {
-  const stato = si => { porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', si ? 'Chiudi la porta' : 'Apri la porta'); $('#porta-testo').textContent = si ? 'E trovare la tua casa, finita.' : 'Per vederti aprire la porta.' }
+  const stato = si => { porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', t(si ? 'Chiudi la porta' : 'Apri la porta')); $('#porta-testo').textContent = t(si ? 'E trovare la tua casa, finita.' : 'Per vederti aprire la porta.') }
   stato(false)
   // si apre da sola poco dopo l'arrivo; dal primo tocco decide chi guarda
   const daSola = document.documentElement.classList.contains('viva') && setTimeout(() => stato(true), 1500)
@@ -105,8 +109,8 @@ if (!calmo && porta) {
 }
 
 // foto ingrandita
-const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', 'Foto ingrandita')
-visore.innerHTML = '<img alt=""><button aria-label="Chiudi la foto">Chiudi</button>'
+const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', t('Foto ingrandita'))
+visore.innerHTML = `<img alt=""><button aria-label="${t('Chiudi la foto')}">${t('Chiudi')}</button>`
 document.body.append(visore); visore.onclick = () => visore.close()
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-grande]'); if (!b) return
@@ -118,18 +122,18 @@ const f = $('#modulo'), esito = $('#esito')
 f.addEventListener('submit', async e => {
   e.preventDefault()
   const manca = [...f.querySelectorAll('[required]')].filter(c => { const no = !c.value.trim(); c.setAttribute('aria-invalid', no); return no })
-  if (manca.length) { esito.textContent = 'Scrivi il tuo nome e un numero di telefono, così possiamo richiamarti.'; manca[0].focus(); return }
-  const d = new FormData(f), mail = f.dataset.email
+  if (manca.length) { esito.textContent = t('Scrivi il tuo nome e un numero di telefono, così possiamo richiamarti.'); manca[0].focus(); return }
+  const d = new FormData(f), mail = f.dataset.email; d.set('Lingua', document.documentElement.lang)
   if (f.dataset.invio) {
-    const tasto = f.querySelector('button'); tasto.disabled = true; esito.textContent = 'Invio in corso…'
+    const tasto = f.querySelector('button'); tasto.disabled = true; esito.textContent = t('Invio in corso…')
     try {
       const r = await fetch(f.dataset.invio, { method: 'POST', body: d, headers: { Accept: 'application/json' } }); if (!r.ok) throw r
-      f.reset(); esito.textContent = 'Richiesta inviata. Ti richiamiamo al numero che ci hai lasciato.'
-    } catch { esito.textContent = `La richiesta non è partita. Riprova, oppure scrivi a ${mail}.` }
+      f.reset(); esito.textContent = t('Richiesta inviata. Ti richiamiamo al numero che ci hai lasciato.')
+    } catch { esito.textContent = t('La richiesta non è partita. Riprova, oppure scrivi a {mail}.').replace('{mail}', mail) }
     tasto.disabled = false; return
   }
   const testo = [...d].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')
   location.href = `mailto:${mail}?subject=${encodeURIComponent('Richiesta di preventivo da ' + d.get('Nome'))}&body=${encodeURIComponent(testo)}`
-  esito.textContent = `Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a ${mail}.`
+  esito.textContent = t('Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a {mail}.').replace('{mail}', mail)
 })
 }
