@@ -33,6 +33,18 @@ $('#apri').onclick = () => menu.showModal()
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
 menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 
+// la casa da toccare
+const casa = $('.r-casa')
+if (casa) casa.addEventListener('click', e => {
+  const b = e.target.closest('[data-mostra]') || casa.querySelector(`[data-mostra="${e.target.closest('[data-parte]')?.dataset.parte}"]`); if (!b) return
+  casa.querySelectorAll('[data-mostra]').forEach(x => x.setAttribute('aria-pressed', x === b))
+  casa.querySelectorAll('[data-parte]').forEach(x => x.classList.toggle('spenta', b.dataset.mostra !== 'tutto' && x.dataset.parte !== b.dataset.mostra))
+  $('#parte-nome').textContent = b.textContent; $('#parte-testo').textContent = b.dataset.testo
+})
+// i disegni si tracciano quando arrivano sullo schermo
+const vede = new IntersectionObserver(v => v.forEach(x => { if (x.isIntersecting) { x.target.classList.add('visto'); vede.unobserve(x.target) } }), { threshold: .35 })
+document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
+
 // foto ingrandita
 const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', 'Foto ingrandita')
 visore.innerHTML = '<img alt=""><button aria-label="Chiudi la foto">Chiudi</button>'

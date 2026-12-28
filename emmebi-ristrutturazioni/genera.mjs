@@ -1,7 +1,7 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, progetti as tuttiProgetti, frase, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, progetti as tuttiProgetti, frase, parti, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
 const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -18,14 +18,32 @@ const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${f
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p></div></article>`
 
+// disegni dei riquadri "Cosa facciamo"
+const CASA = `<svg class="casa" viewBox="60 20 520 476" aria-hidden="true">
+<g data-parte="tetto"><path d="M320 30 76 274H112L320 66 528 274H564Z"/></g>
+<g data-parte="muri"><path d="M120 274H136V470H120ZM504 274H520V470H504ZM136 274H504V286H136ZM330 286H342V470H330Z"/></g>
+<g data-parte="impianti"><path class="tratto" d="M136 304H226V336M504 312H472V344M320 274V220M342 452H362"/><path d="M212 350a14 14 0 0 1 28 0ZM456 344H488V350H456ZM306 206a14 14 0 1 0 28 0 14 14 0 1 0-28 0Z"/></g>
+<g data-parte="bagno"><path class="tratto" d="M342 368H504M342 394H504M342 420H362M342 446H362M466 420H504M466 446H504M368.500 368V406M395.500 368V406M422.500 368V406M449.500 368V406M476.500 368V470"/><path d="M362 408H466V424A28 28 0 0 1 438 452H390A28 28 0 0 1 362 424Z"/></g>
+<g data-parte="finiture"><path d="M120 470H520V484H120Z"/><path d="M182 470V446H206V422H230V398H254V374H278V350H302V326H330V350H326V374H302V398H278V422H254V446H230V470Z"/></g></svg>`
+const mestieri = ['Muratori', 'Idraulici', 'Elettricisti', 'Falegnami', 'Marmisti']
+const SQUADRE = `<svg class="traccia" viewBox="0 0 420 220" aria-hidden="true">${mestieri.map((m, i) => { const y = 20 + i * 45, d = Math.abs(y - 110); return `<text x="0" y="${y + 6}">${m}</text><path pathLength="1" d="M112 ${y}H${270 - d}L270 110"/>` }).join('')}<path class="forte" pathLength="1" d="M270 110H350"/><circle cx="270" cy="110" r="8"/><text class="tu" x="364" y="123">Tu</text></svg>`
+const PORTA = `<svg class="porta" viewBox="0 0 420 300" aria-hidden="true"><path class="luce-porta" d="M170 190H250L360 300H60Z"/><path d="M170 20H250V190H170Z"/><path class="anta" d="M250 20 296 44V214L250 190Z"/></svg>`
+const caso = progetti.find(p => p.id === casoStudio)
+
 const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
 <section class="eroe"><picture><source media="(max-aspect-ratio:1/1)" srcset="${serie('casa-alta')}" sizes="100vw">${foto('casa-larga', 'Casa ristrutturata da Emmebi, con parete in pietra e rivestimenti in legno', '100vw', true)}</picture>
 <div><h1>La tua casa, dall’inizio alla&nbsp;fine.</h1><a class="tasto" href="#preventivo">Chiedi un preventivo</a></div></section>
 <section class="frase"><p>${E(frase)}</p></section>
+<section class="fare"><h2>Cosa facciamo</h2><div class="riquadri">
+<article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${CASA}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
+<article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p>Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div>${SQUADRE}</article>
+<article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
+<article class="r-perche"><div class="testo"><h3>Perché lo facciamo</h3><p>Per l’emozione di chi apre la porta e trova la sua casa, finita.</p></div>${PORTA}</article>
+</div></section>
 <section class="percorso" aria-label="Come lavoriamo">${percorso.map(([a, b, n, alt]) => `<article class="scena scura">${foto(n, alt, '(max-width:860px) 100vw, 60vw')}<div><h2>${E(a)}</h2><p>${E(b)}</p></div></article>`).join('')}</section>
-<section class="blocco"><h2>Progetti</h2>${griglia}</section>
+<section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a></div></section>
 ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="prima-e-dopo" aria-label="Prima e dopo: ${E(c.nome)}">${mezzo(c, 'Prima')}${mezzo(c, 'Dopo', true)}</section>`).join('')}` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: interni d’epoca, scale in marmo, pareti in pietra, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'casa-larga',

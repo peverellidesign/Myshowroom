@@ -96,6 +96,18 @@ export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana',
 // La frase della pagina iniziale
 export const frase = 'Dal 1994 ristrutturiamo case a Milano. Pensiamo a tutto noi, tu parli con una persona sola.'
 
+// La casa da toccare nella pagina iniziale: parte del disegno, nome, spiegazione
+export const parti = [
+  ['tutto', 'Tutta la casa', 'Ce la affidi com’è e la ritrovi finita.'],
+  ['tetto', 'Tetto', 'Strutture in legno e acciaio, travi e coperture.'],
+  ['muri', 'Muri', 'Demolizioni, nuove pareti e facciate.'],
+  ['impianti', 'Impianti', 'Acqua e luce, pensati insieme al progetto.'],
+  ['bagno', 'Bagno', 'Piastrelle, marmo e grandi lastre. Anche come lavoro singolo.'],
+  ['finiture', 'Finiture', 'Parquet, scale, stucchi e boiserie.']
+]
+// Il progetto mostrato nella pagina iniziale
+export const casoStudio = 'villa-del-lucernario'
+
 // Il percorso a tutto schermo: parola, frase, foto, descrizione della foto
 export const percorso = [
   ['Progetto', 'Disegniamo la casa con te e seguiamo tutte le pratiche.', 'disegno', 'Disegno in 3D di un soggiorno con pareti in legno'],
