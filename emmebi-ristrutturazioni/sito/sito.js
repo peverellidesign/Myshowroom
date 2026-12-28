@@ -8,6 +8,7 @@ if (!calmo) {
   if (dice) dice.innerHTML = dice.textContent.split(' ').map(p => `<span>${p}</span>`).join(' ')
   const parole = dice ? [...dice.children] : [], case_ = vetrina ? [...vetrina.querySelectorAll('.casa')] : []
   if (vetrina) vetrina.style.setProperty('--n', case_.length)
+  const cambi = document.querySelectorAll('.cambio')
   let attesa = false
   const muovi = () => {
     attesa = false
@@ -29,6 +30,14 @@ if (!calmo) {
         c.firstElementChild.style.transform = `scale(${1.18 - .18 * q})`
       })
     }
+    // dal cantiere alla casa finita: il taglio segue lo scorrimento
+    cambi.forEach(z => {
+      if (!z.offsetParent) return
+      const c = z.firstElementChild, w = c.clientWidth, h = c.clientHeight
+      const q = dolce(tra01((c.offsetTop / (z.offsetHeight - h) - .12) / .7))
+      c.style.setProperty('--a', h + 'px'); c.style.setProperty('--t', (1 - q) * (w + h + 4) - 2 + 'px')
+      c.style.setProperty('--z', 1.1 - .1 * q)
+    })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((H * .95 - b.top) / (H * .6))
       segno.style.strokeDashoffset = 1 - p; segno.style.fillOpacity = tra01(p * 4 - 3)
@@ -55,11 +64,11 @@ menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); e
 menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 
 // prima e dopo: il taglio segue il dito, il puntatore o le frecce della tastiera
-document.querySelectorAll('.confronto').forEach(c => {
+document.querySelectorAll('.confronto:has(input)').forEach(c => {
   const campo = c.querySelector('input'); let v = .5, giro
   const taglia = n => {
     v = Math.max(0, Math.min(1, n)); const w = c.clientWidth, h = c.clientHeight
-    c.style.setProperty('--h', h + 'px'); c.style.setProperty('--t', v * (w + h) + 'px'); campo.value = v * 100
+    c.style.setProperty('--a', h + 'px'); c.style.setProperty('--t', v * (w + h) + 'px'); campo.value = v * 100
   }
   const segui = e => { cancelAnimationFrame(giro); const b = c.getBoundingClientRect(); taglia((e.clientX - b.left + e.clientY - b.top) / (b.width + b.height)) }
   c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); segui(e) })

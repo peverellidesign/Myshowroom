@@ -42,9 +42,9 @@ export const progetti = [
   }
 ]
 // Prima e dopo: ogni voce diventa un confronto a tutto schermo nella pagina iniziale e nella pagina del progetto.
-// L'effetto è massimo con due foto scattate dallo stesso punto.
+// Con due foto scattate dallo stesso punto aggiungere stessoPunto: true, e compare il cursore da trascinare.
 export const primaDopo = [
-  { progetto: 'casa-della-scala', prima: 'scala-cantiere', dopo: 'scala-salone', parole: ['In cantiere', 'Finita'], altPrima: 'Casa della Scala durante i lavori, con la boiserie appena montata e il pavimento protetto', altDopo: 'Casa della Scala finita, con boiserie, porte a filo e parquet a spina di pesce' }
+  { progetto: 'casa-della-scala', prima: 'scala-cantiere', dopo: 'scala-salone', parole: ['In cantiere', 'Finita'], altPrima: 'Boiserie appena montata e pavimento protetto, durante i lavori', altDopo: 'Casa della Scala finita, con boiserie, porte a filo e parquet a spina di pesce' }
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
 
