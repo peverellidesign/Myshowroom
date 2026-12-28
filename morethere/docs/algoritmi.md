@@ -366,3 +366,5 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 **Impara, solo sul telefono** (`learn`, `withTaste`, chiave `mt.fytaste` per account): «Salva» +1, «Non mi interessa» −1. A −2 l'argomento non viene più chiesto per 30 giorni; un salvataggio lo riabilita subito. Il server non riceve questi dati.
 
 **Rispetto dei siti:** se un sito rifiuta tre volte di fila (robots.txt o errore 4xx) non viene più contattato per un giorno.
+
+**Il perché di ogni notizia** (`reasonFor`, sul telefono): la scheda mostra le tue scoperte da cui nasce (foto e titolo, un tocco le apre). «Hai salvato «X»» compare solo se titolo e scoperta hanno in comune una parola significativa; altrimenti si dice solo quante scoperte hai sul tema. Dentro i temi, le notizie legate a una scoperta precisa vengono prima. Se una scoperta che un amico ha condiviso con te tocca lo stesso argomento, la scheda lo dice e «Manda» lo propone già scelto: la notizia arriva in chat con il link del giornale.

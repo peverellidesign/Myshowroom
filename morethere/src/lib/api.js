@@ -716,7 +716,7 @@ function remoteApi(user) {
     // A message to one or more chats or groups, marked «Inoltrato». A photo or a voice note is copied, so who
     // receives it gets no access to the first chat.
     async forwardMessage(m, target) {
-      if (!m.media_path) return must(await sendChat(target, { body: m.body, forwarded: true }));
+      if (!m.media_path) return must(await sendChat(target, { body: m.body, forwarded: !m.fresh }));
       const path = `${target.world ? `w/${target.world}/${me}` : `${me}/${target.to}`}/${crypto.randomUUID()}.${m.media_path.split('.').pop()}`;
       must(await supabase.storage.from('chat').copy(m.media_path, path));
       try { return must(await sendChat(target, { path, kind: m.media_kind, ms: m.media_ms, forwarded: true })); }

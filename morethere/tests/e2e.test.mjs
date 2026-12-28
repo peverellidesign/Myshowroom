@@ -1700,6 +1700,9 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   const mk = (title, col) => ({ owner_id: id, title, note: '', category: 'Appunti', collection_id: col.id, url: `https://fy.e2e.invalid/${encodeURIComponent(title)}` });
   await admin.from('items').insert([mk('Rolex Daytona, il cronografo più amato', idee), mk('Rolex Submariner in acciaio', idee), mk('Sport watches #rolex', idee), mk('Hotel Lutetia Parigi', alb)]);
   await admin.from('whereabouts').upsert({ user_id: id, place: 'Como', mode: 'here', expires_at: new Date(Date.now() + 86400000).toISOString() });
+  const mate = (await admin.auth.admin.createUser({ email: `fymate.${run}@e2e.morethere.local`, password: 'Fy-pass-12345', email_confirm: true })).data.user.id;
+  await admin.from('profiles').upsert({ id: mate, handle: `fymate${run}`, display_name: 'Elio Amico', first_name: 'Elio', last_name: 'Amico', gender: 'altro' });
+  const conn = await admin.from('connections').insert({ requester_id: id, addressee_id: mate, status: 'accepted' }); assert.ok(!conn.error, conn.error?.message);
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
   const page = await context.newPage();
   let asked = ''; let askedCity = '';
@@ -1729,8 +1732,21 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   const two = await top.boundingBox();
   assert.equal(`${Math.round(one.width)}x${Math.round(one.height)}`, `${Math.round(two.width)}x${Math.round(two.height)}`);
   await shot(page, '29-per-te');
+  await card.getByText('2 di 2').waitFor();
+  // Why it is here: the discoveries of yours behind it, one tap away.
+  await card.getByRole('button', { name: /^Hai salvato 3 scoperte su Rolex/ }).click();
+  await page.locator('.detailPage').waitFor(); await page.locator('.backBtn').click();
+  await top.getByText('Rolex, il nuovo Daytona').waitFor();
+  // Sent to a friend: it lands in the chat with its link.
+  await card.getByRole('button', { name: 'Manda a un amico' }).click();
+  const send = page.getByRole('dialog', { name: 'Manda a' }); await send.getByRole('checkbox', { name: 'Elio Amico' }).click();
+  await send.getByRole('button', { name: 'Manda', exact: true }).click(); await toast(page, 'Mandata');
+  const { data: dm } = await admin.from('direct_messages').select('body, forwarded').eq('recipient_id', mate).single();
+  assert.deepEqual(dm, { body: 'Rolex, il nuovo Daytona\nhttps://news.example.com/rolex2', forwarded: false });
+  for (const w of [320, 820]) { await page.setViewportSize({ width: w, height: 852 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot(page, `29-per-te-${w}`); }
+  await page.setViewportSize({ width: 393, height: 852 });
   // Saved: it asks where it goes, joins your discoveries and leaves the carousel.
-  await card.getByRole('button', { name: 'Salva' }).click();
+  await card.getByRole('button', { name: 'Salva', exact: true }).click();
   await leaveInIdee(page);
   // One left: nothing to turn to. Not for me: gone, and nothing takes its place: the carousel is news only.
   assert.equal(await page.getByRole('button', { name: 'Avanti: la prossima notizia' }).count(), 0);

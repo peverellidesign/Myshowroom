@@ -218,6 +218,27 @@ export function withTaste(topics, taste, now = Date.now()) {
   const left = (topics || []).filter(x => n(x) > -2);
   return [...left.filter(x => !x.theme), ...left.filter(x => x.theme).sort((a, b) => n(b) - n(a))];
 }
+// Words too common to tie a piece of news to a discovery («lago», «italiana», «inverno»).
+const VAGUE = new Set('italia italiana italiano italiane italiani mondo prima primo nuove nuovi anche ancora tutto tutti tutte grande grandi storia storie citta paese centro giorni giorno festa feste natale capodanno estate inverno migliori migliore bella bello belli belle dentro contro senza sopra sotto gennaio weekend settimana'.split(' '));
+const wordsKey = t => new Set(plain(contentOf(t), 30).map(key).filter(w => w.length >= 5 && !STOP.has(w) && !COMMON.has(w) && !GENERIC_HEAD.has(w) && !VAGUE.has(w)).map(stemOf));
+const about = (i, topic, theme) => (theme ? themesTouched(contentOf(i.title)).includes(theme.id) : wordIn(key(i.title).replace(/[^\p{L}\p{N}]+/gu, ' '), key(topic.topic).replace(/[^\p{L}\p{N}]+/gu, ' ')));
+/**
+ * Why a piece of news is on your carousel: the discoveries of yours it comes from (`saved`, the closest first, up to
+ * three), `close` when it shares words with the first one, and the friend whose shared discoveries touch it too
+ * (`friend`, an id). Worked out on the phone; null when nothing of yours is behind it.
+ */
+export function reasonFor(card, topics, items, friends = []) {
+  const topic = (topics || []).find(t => t.topic === card?.topic); if (!topic) return null;
+  const theme = topic.theme ? THEMES.find(t => t.label === topic.topic) : null; const words = wordsKey(card.title);
+  const own = key(topic.topic).split(/\s+/).map(stemOf);
+  const shared = i => [...wordsKey(i.title)].filter(w => words.has(w) && !own.includes(w)).length;
+  const list = (items || []).filter(i => i?.title && (topic.story ? i.title === topic.from : i.url && about(i, topic, theme)))
+    .map(i => ({ i, s: shared(i) })).sort((a, b) => b.s - a.s || (b.i.created || 0) - (a.i.created || 0));
+  // A friend: one of their shared discoveries is on the same name, or close to this very headline.
+  const mate = (friends || []).find(i => i?.by && i.title && (theme ? about(i, topic, theme) && shared(i) : about(i, topic, null)));
+  if (!list.length && !mate) return null;
+  return { story: !!topic.story, saved: list.slice(0, 3).map(x => x.i), n: list.length, close: !!list[0] && (topic.story || list[0].s > 0 || !theme), friend: mate?.by || null };
+}
 /** Only the newest request may write: an older answer that arrives later is dropped. */
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }
 

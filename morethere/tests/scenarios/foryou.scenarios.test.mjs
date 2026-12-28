@@ -135,3 +135,18 @@ test('F14 due «Non mi interessa» tolgono l’argomento per un mese; un «Salva
   assert.deepEqual(withTaste(T, learn({}, 'Cibo', true, NOW), NOW).map(x => x.topic), ['Rolex', 'Cibo', 'Design']);
   assert.deepEqual(withTaste(T, null, NOW), T);
 });
+test('F15 il perché di ogni notizia: la scoperta giusta, e l’amico a cui interessa', async () => {
+  const { reasonFor } = await import('../../src/lib/foryou.js');
+  const s = (title, d, by) => ({ title, url: `https://a.it/${encodeURIComponent(title)}`, created: NOW - d * 864e5, by });
+  const saved = [s('Divano in lino, design italiano', 1), s('Lampade di design in vetro di Murano', 9), s('Rolex Daytona', 3), s('Ciro Grillo, la Cassazione conferma', 4)];
+  const T = [{ topic: 'Ciro Grillo', story: true, from: 'Ciro Grillo, la Cassazione conferma' }, { topic: 'Rolex' }, { topic: 'Design', theme: true }];
+  const r = (topic, title, fr) => reasonFor({ topic, title }, T, saved, fr);
+  assert.equal(r('Ciro Grillo', 'Grillo, la reazione').saved[0].title, 'Ciro Grillo, la Cassazione conferma');
+  const lamp = r('Design', 'Il vetro di Murano torna nelle lampade'); assert.match(lamp.saved[0].title, /^Lampade/); assert.equal(lamp.close, true);
+  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai').close, false, 'same theme, but nothing in common: not claimed');
+  assert.equal(reasonFor({ topic: 'Viaggi', title: 'Lago d’Idro, il glamping è una favola' }, [{ topic: 'Viaggi', theme: true }], [s('Hotel sul lago di Como', 1)]).close, false, '«lago» ties nothing');
+  assert.equal(r('Rolex', 'Rolex, nuovi modelli').n, 1);
+  assert.equal(r('Rolex', 'Rolex, nuovi modelli', [s('Rolex Submariner', 2, 'edo')]).friend, 'edo');
+  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai', [s('Lampade di design', 2, 'edo')]).friend, null);
+  assert.equal(r('Altro', 'x'), null);
+});

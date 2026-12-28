@@ -5528,3 +5528,17 @@ html body .app .sgTitle{margin:6px 0 4px;font-size:32px;line-height:1.1;font-wei
 .sgBar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;justify-items:center;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,255,255,0),#fff 32%)}
 html body .app .sgBar .pill{width:100%;max-width:420px;min-height:54px;justify-content:center;font-size:17px;font-weight:600;background:#2b4c9b!important;border-color:#2b4c9b!important;color:#fff!important}
 .spaceHero .heroEyebrow+.heroKind{margin-left:8px}
+
+/* «Per te»: the discovery of yours behind each piece of news, then what you can do with it. */
+.fyCard .fyCount{position:absolute;top:18px;right:20px;font-size:13px;color:#6e6e73;font-variant-numeric:tabular-nums}
+.fyCard .rdMeta{margin-bottom:12px}
+html body .homePage .fyCard .fyWhy{pointer-events:auto;display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0;border:0;background:none;box-shadow:none;text-align:left;font-size:13.5px;font-weight:500;line-height:1.3;color:#1e3772}
+.fyWhy>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+.fyThumbs{display:flex;flex:none}
+.fyThumbs i{width:36px;height:36px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#c5cfe6;color:#1e3772;font:600 15px/1 inherit;font-style:normal;box-shadow:0 0 0 2px #f1f4fa}
+.fyThumbs i+i{margin-left:-12px}
+.fyThumbs img{width:100%;height:100%;object-fit:cover;display:block}
+html body .homePage .fyCard .rdActs{padding-top:14px;gap:4px}
+html body .homePage .fyCard .rdActs .fyIcon{width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;display:grid;place-items:center;color:#1e3772;border-radius:50%}
+html body .homePage .fyCard .rdActs .rdNext{margin-left:auto}
+html body .homePage .fyCard .rdTitle{font-size:24px;line-height:1.14;letter-spacing:-.028em;-webkit-line-clamp:4;max-width:100%;text-wrap:pretty}

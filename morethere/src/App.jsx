@@ -7,7 +7,7 @@ import {
   FolderPlus, Forward, Reply,
   Layers, CircleCheck,
   Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
-  Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, PartyPopper, Briefcase,
+  Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, ThumbsDown, PartyPopper, Briefcase,
   CalendarClock, GanttChart,
   FolderOpen, Newspaper, BarChart3, ArrowUpDown, ArrowDownWideNarrow, ArrowUpNarrowWide,
 } from 'lucide-react';
@@ -18,7 +18,7 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { carouselTopics, withTaste, learn, muted, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -1611,7 +1611,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     await run(async () => { for (const key of fwdTo) { try { await api.forwardMessage(fwd, key.startsWith('w:') ? { world: key.slice(2) } : { to: key.slice(2) }); n += 1; } catch (e) { if (e?.message === 'objectionable') throw e; console.error(e); left.push(key); } } });
     if (n) refreshMsgs(true).catch(() => {});
     if (left.length) { setFwdTo(left); return toast(n ? 'A qualcuno non è arrivato: riprova con chi è rimasto scelto' : 'Non inoltrato: riprova'); }
-    if (n) { setFwd(null); toast(n === 1 ? 'Inoltrato' : `Inoltrato in ${n} chat`); } };
+    if (n) { const sent = fwd.fresh ? 'Mandata' : 'Inoltrato'; setFwd(null); toast(n === 1 ? sent : `${sent} in ${n} chat`); } };
   // What sits around a bubble: who it answers, «Inoltrato», the reactions.
   const msgTop = (m, list, nameFor) => <>
     {m.forwarded && <small className="fwdTag"><Forward size={12} aria-hidden="true" /> Inoltrato</small>}
@@ -2075,8 +2075,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   useEffect(() => {
     if (!social || !fyFriendIds || !api.loadFriendWorld) { setFyShared([]); return undefined; }
     let alive = true;
-    Promise.all(fyFriendIds.split('|').map(id => api.loadFriendWorld(id).then(d => d?.items || []).catch(() => [])))
-      .then(lists => { if (alive) setFyShared(lists.flat().filter(i => i?.url).map(i => ({ title: i.title, url: i.url, created: i.created }))); });
+    Promise.all(fyFriendIds.split('|').map(id => api.loadFriendWorld(id).then(d => (d?.items || []).map(i => ({ ...i, by: id }))).catch(() => [])))
+      .then(lists => { if (alive) setFyShared(lists.flat().filter(i => i?.url).map(i => ({ title: i.title, url: i.url, created: i.created, by: i.by }))); });
     return () => { alive = false; };
   }, [social, fyFriendIds, fyDay]); // eslint-disable-line react-hooks/exhaustive-deps
   const fyPool = useMemo(() => [...items, ...fyShared,
@@ -2102,9 +2102,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
   // Only news: never your own discoveries, places or anything else. No news today, no carousel.
-  const fyList = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
+  const fyShown = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
+  // The reason of each one, from your own discoveries; within a theme, those that touch one of them come first.
+  const fyWhy = useMemo(() => new Map(fyShown.map(c => [c.url, reasonFor(c, fyTopics, items, fyShared)])), [fyShown.map(c => c.url).join('|'), fyTopics, items, fyShared]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fyFar = c => (c.rank === 2 && !fyWhy.get(c.url)?.close ? 1 : 0);
+  const fyList = [...fyShown.filter(c => !fyFar(c)), ...fyShown.filter(fyFar)];
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
-  const fyCount = c => fyTopics.find(t => t.topic === c.topic)?.n || 0;
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
   const hueFor = t => HUES[[...(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % HUES.length];
   // How new a discovery is, for the last week only: oggi, ieri, 3 giorni fa.
@@ -2579,20 +2582,31 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
         const teach = (c, liked) => { const next = learn(fyTaste, c.topic, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, c.topic)) toast(`Per un mese niente più notizie su ${c.topic}`); };
         const skipFy = c => { teach(c, false); const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
-        const card = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
+        // Someone who saved things like this one: already chosen when you send it.
+        const mateOf = c => { const id = fyWhy.get(c.url)?.friend; return id ? accepted.find(x => x.other?.id === id)?.other : null; };
+        const sendFy = c => { forwardMsg({ body: `${c.title}\n${c.url}`, fresh: true }); const m = mateOf(c); if (m) setFwdTo(['p:' + m.id]); };
+        // The discovery of yours behind it, with its photo: the news belongs to what you keep, not to a feed.
+        const why = (c, ghost) => { const w = fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
+          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
+          const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
+          return first ? <button type="button" className="fyWhy" tabIndex={ghost ? -1 : undefined} aria-label={`${text}. Apri la tua scoperta`} onClick={() => openOrPick(first)}>{inside}</button> : <span className="fyWhy">{inside}</span>; };
+        const card = (r, ghost) => <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
           <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b><Newspaper size={34} strokeWidth={1.6} /></b></span>}</a>
           <div className="rdBody">
-            <em className="rdEyebrow"><Sparkle size={12} aria-hidden="true" /> Oggi · {r.topic}</em>
+            <em className="rdEyebrow">Oggi · {r.topic}</em>
+            {fyList.length > 1 && <small className="fyCount">{fyList.findIndex(x => x.url === r.url) + 1} di {fyList.length}</small>}
             <a className="rdTitle" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={ghost ? -1 : undefined}>{r.title}</a>
             {r.text && <p className="fyText">{r.text}</p>}
-            <small className="rdMeta">{(() => { const st = fyTopics.find(t => t.story && t.topic === r.topic); return st?.from ? `Seguito di «${st.from.length > 48 ? st.from.slice(0, 46) + '…' : st.from}»` : n > 1 ? `Hai salvato ${n} scoperte su ${r.topic}` : `Legato a ${r.topic}`; })()} · {r.source}{r.at ? `, ${agoLong(r.at)}` : ''}</small>
+            <small className="rdMeta">{r.source}{r.at ? ` · ${agoLabel(r.at)}` : ''}</small>
+            {why(r, ghost)}
             <div className="rdActs">
               <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>
-              <button type="button" className="textlink fySkip" onClick={() => { skipFy(r); }}>Non mi interessa</button>
+              {accepted.length > 0 && <button type="button" className="fyIcon" aria-label="Manda a un amico" onClick={() => sendFy(r)}><Send size={18} strokeWidth={1.8} /></button>}
+              <button type="button" className="fyIcon" aria-label="Non mi interessa" onClick={() => skipFy(r)}><ThumbsDown size={18} strokeWidth={1.8} /></button>
               {fyList.length > 1 && <button type="button" className="rdNext" aria-label="Avanti: la prossima notizia" onClick={() => turn(1)}><ChevronRight size={18} /></button>}
             </div>
           </div>
-        </section>; };
+        </section>;
         const f = rdFlip;
         // A page of a book: forward, the current one turns on its left edge and uncovers the next;
         // back, the previous one comes back from the left and lands on top.
@@ -3738,11 +3752,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const rows = [...accepted.map(c => c.other).map(p => ({ key: 'p:' + p.id, name: nameOf(p), at: at(p), av: <span className="av" aria-hidden="true">{face(p)}</span> })),
         ...activeSpaces.map(w => ({ key: 'w:' + w.id, name: w.name, sub: 'Gruppo', at: spaceChats.last[w.id]?.created_at || '', av: <span className={'av gAv ' + (w.purpose === 'lavoro' ? 'gWork' : hueFor(w.name))} aria-hidden="true">{[...w.name.trim()][0]?.toUpperCase()}</span> }))]
         .filter(r => !q || fold(r.name).includes(q)).sort((x, y) => String(y.at).localeCompare(String(x.at)));
-      return <div className="overlay" role="presentation" onClick={() => setFwd(null)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label="Inoltra a" onClick={e => e.stopPropagation()}>
-        <div className="sheetHead"><h2>Inoltra a</h2><button className="close" aria-label="Chiudi" onClick={() => setFwd(null)}><X /></button></div>
+      return <div className="overlay" role="presentation" onClick={() => setFwd(null)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label={fwd.fresh ? 'Manda a' : 'Inoltra a'} onClick={e => e.stopPropagation()}>
+        <div className="sheetHead"><h2>{fwd.fresh ? 'Manda a' : 'Inoltra a'}</h2><button className="close" aria-label="Chiudi" onClick={() => setFwd(null)}><X /></button></div>
         {accepted.length + activeSpaces.length > 6 && <div className="search"><Search size={19} /><input aria-label="Cerca una chat" placeholder="Cerca" value={fwdQ} onChange={e => setFwdQ(e.target.value)} /></div>}
         <div className="friendList ncList">{rows.map(r => { const on = fwdTo.includes(r.key); return <button key={r.key} type="button" role="checkbox" aria-checked={on} className={'friendRow' + (on ? ' on' : '')} aria-label={r.sub ? `${r.sub} ${r.name}` : r.name} onClick={() => setFwdTo(v => (on ? v.filter(x => x !== r.key) : [...v, r.key]))}>{r.av}<span className="frText"><strong>{r.name}</strong>{r.sub && <small>{r.sub}</small>}</span><span className={'ncCheck' + (on ? ' on' : '')} aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}</div>
-        <button type="button" className="pill primary wide" disabled={busy || !fwdTo.length} onClick={sendForward}>Inoltra{fwdTo.length > 1 ? ` in ${fwdTo.length} chat` : ''}</button>
+        <button type="button" className="pill primary wide" disabled={busy || !fwdTo.length} onClick={sendForward}>{fwd.fresh ? 'Manda' : 'Inoltra'}{fwdTo.length > 1 ? ` in ${fwdTo.length} chat` : ''}</button>
       </div></div>; })()}
     {sendItem && (() => {
       const it = sendItem; const kw = keyWords(`${it.title} ${it.note || ''}`);
