@@ -56,11 +56,11 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 
 /* la cornice apre i capitoli, a metà esatta dello spazio */
 .fare,.preventivo{position:relative}
-.fare::before,.preventivo:not(:first-child)::before{content:"";position:absolute;top:calc(var(--blocco)/-2);translate:0 -50%;left:var(--bordo);right:var(--bordo);height:8px;background:var(--cornice)}
+.preventivo:not(:first-child)::before{content:"";position:absolute;top:calc(var(--blocco)/-2);translate:0 -50%;left:var(--bordo);right:var(--bordo);height:8px;background:var(--cornice)}
 
 /* cosa facciamo: riquadri distanziati, un disegno e una frase ciascuno */
 .fare{padding:0 var(--bordo)}/* i tre capitoli: perché, come, che cosa */
-.perche h1,.soglia h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.sotto{max-width:36ch;margin:clamp(16px,1.6vw,26px) auto 0;text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
+.perche h1,.fare>h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.fare>h2{padding-bottom:var(--dentro)}.cosa>h2{padding-bottom:0}.sotto{max-width:36ch;margin:clamp(16px,1.6vw,26px) auto var(--dentro);text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
 .caso>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
 .riquadri{display:grid;gap:var(--fuga)}
 .riquadri article{--t:clamp(28px,3vw,48px);position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);padding:clamp(28px,3.2vw,56px);display:flex;flex-direction:column;justify-content:space-between;gap:36px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--t)),calc(100% - var(--t)) 100%,0 100%)}
@@ -113,9 +113,8 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .stanza .est-l{fill:#fff}.stanza .est-d{fill:#e6e6e6}.stanza :is(.est-v,.est-p,.falda){fill:#000}.stanza .est-t{stroke:#fff;stroke-width:1.4}.stanza .est-m{stroke:#fff;stroke-width:2.6}.stanza .aggraffa{stroke:#6e6e6e;stroke-width:1}
 #stanza-casa .fuori{transition:opacity .35s .2s,translate .7s cubic-bezier(.3,0,.1,1)}#stanza-casa:has(.spenta) .fuori,.viva .r-casa:not(.visto) .fuori{opacity:0;pointer-events:none;transition:opacity .35s,translate .5s}
 #stanza-casa:has(.spenta) .copertura,.viva .r-casa:not(.visto) .copertura{translate:0 -70px}
-/* soglia: tra un capitolo e l'altro due ante si aprono sul titolo e svaniscono */
-.soglia{position:relative;height:clamp(230px,25vw,370px);display:grid;place-items:center;perspective:1700px;overflow:hidden}.soglia i{display:none}.viva .soglia i{display:block;position:absolute;inset:0 50% 0 0;background:#fff;border:1px solid var(--linea);transform-origin:0 50%;will-change:transform,opacity}.viva .soglia i+i{inset:0 0 0 50%;transform-origin:100% 50%;border-left-color:#000}
-.soglia i::before{content:"";position:absolute;inset:clamp(14px,1.7vw,24px);border:1px solid var(--linea)}.soglia i+i::after{content:"";position:absolute;left:9px;top:50%;width:8px;height:8px;border-radius:50%;background:#000}@media(max-width:860px){.soglia i+i::after{left:4px;width:7px;height:7px}}
+/* tra un capitolo e l'altro la pagina cambia tono in dissolvenza */
+body,.testata{transition:background-color .9s ease}.tono,.tono .testata{background-color:#ececec}
 /* dissolvenza breve tra un blocco e l'altro */
 .sfuma{transition:opacity .55s ease}.sfuma.via{opacity:0}
 
