@@ -59,7 +59,7 @@ if (torcia && !calmo && matchMedia('(hover:hover) and (pointer:fine)').matches) 
 const menu = $('#menu')
 const chiudi = () => {
   if (calmo) return menu.close()
-  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 480)
+  menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 260)
 }
 $('#apri').onclick = () => menu.showModal()
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
@@ -99,3 +99,11 @@ f.addEventListener('submit', async e => {
 document.querySelectorAll('[data-lavoro]').forEach(a => a.addEventListener('click', () => {
   const c = [...document.querySelectorAll('[name=Lavoro]')].find(x => x.value === a.dataset.lavoro); if (c) c.checked = true
 }))
+
+// percorso: le frecce spostano di un passo
+const passi = document.querySelector('.passi'), frecce = document.querySelectorAll('[data-verso]')
+if (passi) {
+  const stato = () => { frecce[0].disabled = passi.scrollLeft < 8; frecce[1].disabled = passi.scrollLeft > passi.scrollWidth - passi.clientWidth - 8 }
+  frecce.forEach(b => b.addEventListener('click', () => passi.scrollBy({ left: b.dataset.verso * (passi.children[1].offsetLeft - passi.children[0].offsetLeft), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })))
+  passi.addEventListener('scroll', stato, { passive: true }); frecce[0].disabled = true
+}

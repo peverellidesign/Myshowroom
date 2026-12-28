@@ -14,3 +14,4 @@ Sito statico, indipendente dal resto del repository. La cartella `sito/` è pron
 3. `dominio`: l'indirizzo definitivo (canonical, sitemap, dati strutturati).
 4. Se sostituisce il sito attuale, reindirizzare (301) le vecchie pagine: `/lavori/` e `/servizi/` a `competenze.html`, `/portfolio-progetti/` e `/project/*` a `progetti.html`, `/emmebi-ristrutturazioni/` a `team.html`, `/contatti/` a `contatti.html`.
 5. Registrare la sitemap in Google Search Console e aggiornare la scheda Google dell'azienda.
+- Per togliere o rimettere un progetto (o un confronto) senza cancellarlo: `nascosto: true` in `sorgenti/contenuti.mjs`
