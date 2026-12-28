@@ -105,6 +105,14 @@ export const parti = [
   ['bagno', 'Bagno', 'Piastrelle, marmo e grandi lastre. Anche come lavoro singolo.'],
   ['finiture', 'Finiture', 'Parquet, scale, stucchi e boiserie.']
 ]
+// Le squadre da toccare: nome, cosa fanno
+export const squadre = [
+  ['Muratori', 'Demoliscono, costruiscono e preparano la casa.'],
+  ['Idraulici', 'Bagni e cucina, al momento giusto del cantiere.'],
+  ['Elettricisti', 'Luci e prese dove servono davvero.'],
+  ['Falegnami', 'Porte, parquet e boiserie su misura.'],
+  ['Marmisti', 'Scale, piani e rivestimenti in pietra.']
+]
 // Il progetto mostrato nella pagina iniziale
 export const casoStudio = 'villa-del-lucernario'
 
