@@ -71,8 +71,13 @@ document.querySelectorAll('.confronto:has(input)').forEach(c => {
     c.style.setProperty('--a', h + 'px'); c.style.setProperty('--t', v * (w + h) + 'px'); campo.value = v * 100
   }
   const segui = e => { cancelAnimationFrame(giro); const b = c.getBoundingClientRect(); taglia((e.clientX - b.left + e.clientY - b.top) / (b.width + b.height)) }
-  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); segui(e) })
-  c.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) segui(e) })
+  // col dito conta solo il movimento orizzontale, così scorrere la pagina non sposta il taglio
+  let x0, v0
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') segui(e); else { cancelAnimationFrame(giro); x0 = e.clientX; v0 = v } })
+  c.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') segui(e)
+    else if (e.buttons) taglia(v0 + (e.clientX - x0) / c.clientWidth)
+  })
   campo.addEventListener('input', () => { cancelAnimationFrame(giro); taglia(campo.value / 100) })
   new ResizeObserver(() => taglia(v)).observe(c)
   if (calmo) return

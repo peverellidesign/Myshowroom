@@ -44,6 +44,7 @@ export const progetti = [
 // Prima e dopo: ogni voce diventa un confronto a tutto schermo nella pagina iniziale e nella pagina del progetto.
 // Con due foto scattate dallo stesso punto aggiungere stessoPunto: true, e compare il cursore da trascinare.
 export const primaDopo = [
+  { stessoPunto: true, nome: 'Bagno in via Beatrice d’Este, Milano', testo: 'Stessa finestra, un altro bagno. Via il gradino e la vecchia piastrella: ora una doccia in vetro, grandi lastre scure e un pavimento effetto legno.', prima: 'este-prima', dopo: 'este-dopo', parole: ['Prima', 'Dopo'], altPrima: 'Il bagno prima dei lavori, con piastrelle beige decorate e un gradino a metà stanza', altDopo: 'Lo stesso bagno ristrutturato, con doccia in vetro, rivestimento scuro e pavimento effetto legno' },
   { progetto: 'casa-della-scala', prima: 'scala-cantiere', dopo: 'scala-salone', parole: ['In cantiere', 'Finita'], altPrima: 'Boiserie appena montata e pavimento protetto, durante i lavori', altDopo: 'Casa della Scala finita, con boiserie, porte a filo e parquet a spina di pesce' }
 ]
 export const altriCantieri = ['Appartamento a Parigi', 'Chalet a Crans-Montana', 'Via Beatrice d’Este, Milano', 'Via Popoli Uniti, Milano', 'Via Giacomo Boni, Milano', 'Zona Washington, Milano', 'Milano 3', 'Varigotti, Liguria']
