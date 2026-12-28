@@ -28,7 +28,7 @@ const chiudi = () => {
   if (calmo) return menu.close()
   menu.classList.add('esce'); setTimeout(() => { menu.classList.remove('esce'); menu.close() }, 210)
 }
-$('#apri').onclick = () => menu.showModal()
+$('#apri').onclick = () => { menu.showModal(); menu.focus() }
 menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); else if (e.target.closest('#chiudi')) chiudi() })
 menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 

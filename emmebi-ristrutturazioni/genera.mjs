@@ -78,10 +78,10 @@ const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'progetti.html#p
 const testata = p => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni"><a class="filo" href="#preventivo">Preventivo</a></div></header>
-<dialog class="menu" id="menu" aria-label="Menu">
+<dialog class="menu" id="menu" aria-label="Menu" tabindex="-1" autofocus>
 <div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a></div>
 <nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}"><i></i><span>${v.voce}</span></a>`).join('')}</nav>
-<div class="coda"><a class="tasto" href="#preventivo">Chiedi un preventivo</a></div></dialog>`
+<div class="coda"><a class="filo" href="#preventivo">Chiedi un preventivo</a></div></dialog>`
 const piede = `<footer><img src="img/logo.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><p>${[`${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>`
 
 const url = f => A.dominio + '/' + (f === 'index.html' ? '' : f)
