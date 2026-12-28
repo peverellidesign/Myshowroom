@@ -29,11 +29,11 @@ const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
 <section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><picture><source media="(max-width:860px)" srcset="${serie('casa-alta')}" sizes="80vw">${foto('casa-larga', 'Casa ristrutturata da Emmebi, con parete in pietra e rivestimenti in legno', '900px', true)}</picture><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
-<section class="fare"><h2>Come lo facciamo</h2><div class="riquadri due">
+<section class="fare"><div class="soglia"><div><h2>Come lo facciamo</h2></div><i></i><i></i></div><div class="riquadri due">
 <article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p id="squadra-testo" role="status">Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div><div class="squadre"><div role="group" aria-label="Scegli una squadra">${squadre.map(([n, t], i) => `<button data-squadra="${i}" data-testo="${E(t)} Li coordiniamo noi." aria-pressed="false">${E(n)}</button>`).join('')}</div>${LINEE}<button class="tu" data-squadra="tu" data-testo="Parli solo con noi. Alle squadre pensiamo noi." aria-pressed="false">Tu</button></div></article>
 <article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
 </div></section>
-<section class="fare cosa"><h2>Che cosa facciamo</h2><p class="sotto">${E(frase)}</p><div class="riquadri">
+<section class="fare cosa"><div class="soglia"><div><h2>Che cosa facciamo</h2><p class="sotto">${E(frase)}</p></div><i></i><i></i></div><div class="riquadri">
 <article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${stanze.casa}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
 </div></section>
 <section class="percorso" aria-label="Le quattro fasi"><div class="riquadri due">${percorso.map(f => `<article class="fase" data-fase="${f.id}" data-stato="${f.parte}" data-parte="${f.parte}"><div class="testo"><h3>${E(f.nome)}</h3><p>${E(f.testo)}</p></div>${stanze[f.id]}<div class="tasti" role="group" aria-label="${E(f.nome)}">${f.tasti.map((t, k) => `<button data-stato="${k}" aria-pressed="${k === f.parte}">${E(t)}</button>`).join('')}</div><a class="filo" href="${f.vai[0]}">${E(f.vai[1])}</a></article>`).join('')}</div></section>
@@ -82,7 +82,7 @@ const ANTEPRIMA = process.argv.includes('--anteprima')
 const versoLingua = (p, l, k) => ANTEPRIMA ? `href="#" data-lingua="${k}"` : `href="${l === 'it' ? '' : '../'}${k === 'it' ? '' : k + '/'}${p.file}" hreflang="${k}"`
 const voceLingua = (p, l, testo) => LINGUE.map(x => `<a ${versoLingua(p, l, x[0])} lang="${x[0]}"${x[0] === l ? ' aria-current="true"' : ''}>${x[testo]}</a>`).join('')
 const scegliLingua = (p, l) => `<details class="lingua"><summary aria-label="Lingua">${LINGUE.find(x => x[0] === l)[1]}</summary><div>${voceLingua(p, l, 2)}</div></details>`
-const testata = (p, l = 'it') => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
+const testata = (p, l = 'it') => `<header class="testata" id="testata"><div class="inizio"><button class="apri" id="apri" aria-haspopup="dialog"><i></i><span>Menu</span></button>${scegliLingua(p, l)}</div><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni">${scegliLingua(p, l)}<a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu" tabindex="-1" autofocus>

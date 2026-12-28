@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), calmo = matchMedia('(prefers-reduced-m
 const segno = $('.disegna path'), tra01 = v => Math.max(0, Math.min(1, v)), dolce = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2
 if (!calmo) {
   document.documentElement.classList.add('viva')
-  const coppie = document.querySelectorAll('.coppia'), cornici = [...document.querySelectorAll('.cornice')]
+  const coppie = document.querySelectorAll('.coppia'), cornici = [...document.querySelectorAll('.cornice')], soglie = [...document.querySelectorAll('.soglia')]
   // il taglio a 45 gradi del marchio: dipende solo da dove si trova la foto, la pagina non si ferma mai
   const taglia = (el, q, w, h) => { const t = (w + h) * (1 - q); el.style.clipPath = q >= 1 ? 'none' : `polygon(${t}px 0, ${w + h}px 0, ${w + h}px ${h}px, ${t - h}px ${h}px)` }
   let attesa = false
@@ -14,6 +14,13 @@ if (!calmo) {
     const H = innerHeight
     // profondità: la foto scorre un poco più lenta della sua cornice
     cornici.forEach(c => { if (!c.offsetParent) return; const b = c.getBoundingClientRect(); if (b.bottom > -80 && b.top < H + 80) c.firstElementChild.style.transform = `translateY(${-12.2 * tra01((H - b.top) / (H + b.height))}%)` })
+    // soglia di un capitolo: le ante seguono lo scorrimento nei due sensi, poi svaniscono
+    soglie.forEach(s => {
+      if (!s.offsetParent) return
+      const b = s.getBoundingClientRect(), [h, a, z] = s.children, p = tra01((H * .8 - b.top) / (H * .8 - (H * .5 - b.height / 2)))
+      a.style.transform = `rotateY(${86 * dolce(p)}deg)`; z.style.transform = `rotateY(${-86 * dolce(p)}deg)`; a.style.opacity = z.style.opacity = 1 - tra01((p - .7) / .3)
+      const t = tra01((p - .15) / .5); h.style.opacity = t; h.style.scale = .92 + .08 * dolce(t)
+    })
     coppie.forEach(c => { if (c.offsetParent) taglia(c.lastElementChild, dolce(tra01((H * .52 - c.getBoundingClientRect().top) / (H * .4))), c.clientWidth, c.clientHeight) })
     if (segno?.ownerSVGElement.getClientRects().length) {
       const b = segno.ownerSVGElement.getBoundingClientRect(), p = tra01((innerHeight * .95 - b.top) / (innerHeight * .6))
@@ -105,7 +112,7 @@ document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
 // home: ogni blocco entra ed esce in dissolvenza, senza fermare lo scorrimento
 if (!calmo && porta) {
   const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
-  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+  document.querySelectorAll('.perche,.soglia,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
 
 // foto ingrandita

@@ -33,7 +33,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .marchio{display:block;width:clamp(134px,11vw,158px);padding:8px 0}
 .voci{display:flex;gap:clamp(16px,2vw,44px)}.voci a{white-space:nowrap;display:flex;align-items:center;min-height:44px;font-size:15px;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(50% + 13px)/0 1px no-repeat;transition:background-size .4s var(--passo)}.voci a:hover,.voci [aria-current]{background-size:100% 1px}
 .azioni{display:flex;justify-content:flex-end;align-items:center;gap:clamp(20px,2.2vw,36px)}.azioni .filo{font-size:15px}
-.apri,.capo button{font:400 15px/1 var(--f);color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:10px}.apri{display:none}
+.apri,.capo button{font:400 15px/1 var(--f);color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:10px}.inizio{display:none}
 .apri i{width:20px;height:7px;border:solid;border-width:1px 0}
 .capo i{flex:none;position:relative;width:20px;height:20px}.capo i::before,.capo i::after{content:"";position:absolute;left:0;top:10px;width:20px;height:1px;background:currentColor;rotate:45deg}.capo i::after{rotate:-45deg}
 .menu{margin:0;border:0;padding:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#fff;color:#000;overflow:hidden auto}
@@ -60,8 +60,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 
 /* cosa facciamo: riquadri distanziati, un disegno e una frase ciascuno */
 .fare{padding:0 var(--bordo)}/* i tre capitoli: perché, come, che cosa */
-.perche h1,.fare>h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.fare>h2{padding-bottom:var(--dentro)}
-.cosa>h2{padding-bottom:0}.sotto{max-width:36ch;margin:clamp(18px,1.8vw,30px) auto var(--dentro);text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
+.perche h1,.soglia h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.sotto{max-width:36ch;margin:clamp(16px,1.6vw,26px) auto 0;text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
 .caso>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
 .riquadri{display:grid;gap:var(--fuga)}
 .riquadri article{--t:clamp(28px,3vw,48px);position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);padding:clamp(28px,3.2vw,56px);display:flex;flex-direction:column;justify-content:space-between;gap:36px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--t)),calc(100% - var(--t)) 100%,0 100%)}
@@ -114,6 +113,9 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .stanza .est-l{fill:#fff}.stanza .est-d{fill:#e6e6e6}.stanza :is(.est-v,.est-p,.falda){fill:#000}.stanza .est-t{stroke:#fff;stroke-width:1.4}.stanza .est-m{stroke:#fff;stroke-width:2.6}.stanza .aggraffa{stroke:#6e6e6e;stroke-width:1}
 #stanza-casa .fuori{transition:opacity .35s .2s,translate .7s cubic-bezier(.3,0,.1,1)}#stanza-casa:has(.spenta) .fuori,.viva .r-casa:not(.visto) .fuori{opacity:0;pointer-events:none;transition:opacity .35s,translate .5s}
 #stanza-casa:has(.spenta) .copertura,.viva .r-casa:not(.visto) .copertura{translate:0 -70px}
+/* soglia: tra un capitolo e l'altro due ante si aprono sul titolo e svaniscono */
+.soglia{position:relative;height:clamp(230px,25vw,370px);display:grid;place-items:center;perspective:1700px;overflow:hidden}.soglia i{display:none}.viva .soglia i{display:block;position:absolute;inset:0 50% 0 0;background:#fff;border:1px solid var(--linea);transform-origin:0 50%;will-change:transform,opacity}.viva .soglia i+i{inset:0 0 0 50%;transform-origin:100% 50%;border-left-color:#000}
+.soglia i::before{content:"";position:absolute;inset:clamp(14px,1.7vw,24px);border:1px solid var(--linea)}.soglia i+i::after{content:"";position:absolute;left:9px;top:50%;width:8px;height:8px;border-radius:50%;background:#000}@media(max-width:860px){.soglia i+i::after{left:4px;width:7px;height:7px}}
 /* dissolvenza breve tra un blocco e l'altro */
 .sfuma{transition:opacity .55s ease}.sfuma.via{opacity:0}
 
@@ -192,7 +194,8 @@ footer{color:var(--grigio);margin-top:var(--blocco);padding:0 var(--lato);displa
 /* ebraico: da destra a sinistra */
 [lang=he] :is(h1,h2,h3,p,a,span,button){letter-spacing:0!important}[dir=rtl] .menu nav i{scale:-1 1}[dir=rtl] .squadre{direction:ltr}[dir=rtl] :is(footer p,.tre p){unicode-bidi:plaintext}a[href^="tel:"]{direction:ltr;unicode-bidi:isolate}
 
-@media(max-width:1100px){.voci,.azioni .lingua{display:none}.apri{display:flex;justify-self:start}}
+@media(max-width:1180px){.voci,.azioni .lingua{display:none}.inizio{display:flex;align-items:center;gap:clamp(14px,4vw,26px)}.apri{display:flex}.inizio .lingua div{inset-inline:-18px auto}}
+@media(max-width:560px){.testata{gap:10px}.testata .marchio{width:clamp(112px,33vw,134px)}.apri{min-width:32px}.apri span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:860px){
   :root{--h:60px}
   .scena>img{width:100%}.coppia .scena{height:auto}.mezza>img{position:relative;height:calc(var(--sch)*.58)}.mezza>div{position:relative;inset:auto;padding:28px 0 0;gap:6px;align-content:start}.mezza h2{font-size:clamp(52px,15vw,120px)}
