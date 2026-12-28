@@ -100,3 +100,38 @@ test('F11 i temi trovano solo notizie vicine a ciò che salvi', async () => {
   // One save only: the name alone is not enough.
   assert.deepEqual(ix.subject('Milano', { words: ['ristoranti'], strict: true }).map(c => c.title), ['Nuovo ristorante a Milano, apre in Brera']);
 });
+test('F12 il meglio dei temi: decide la sezione del giornale, niente cronaca nera né elenchi', async () => {
+  const { NewsIndex, sectionsOf } = await import('../../news.mjs');
+  const ix = new NewsIndex({ now: () => NOW }); const add = (title, url, h = 1) => ix.add({ title, url, at: NOW - h * 36e5 });
+  add('Ruba vino in una cantina, il proprietario lo insegue', 'https://www.giornale.it/cronaca/ruba-vino.html');
+  add('Rapina in un ristorante del centro, due arrestati', 'https://www.giornale.it/cucina/rapina-ristorante.html');
+  add('Le nuove enoteche con cucina di Milano', 'https://www.giornale.it/cucina/enoteche-milano.html', 5);
+  add('La pizza napoletana entra nel menu dei grandi hotel', 'https://www.gamberorosso.it/notizie/pizza-hotel.html', 1);
+  add('Guida ai vini: archivi della rubrica settimanale', 'https://www.giornale.it/vino/archivi-rubrica.html');
+  assert.deepEqual(ix.best('Cibo', {}).map(c => c.title), ['La pizza napoletana entra nel menu dei grandi hotel', 'Le nuove enoteche con cucina di Milano']);
+  assert.deepEqual(ix.best('Sconosciuto', {}), []); assert.equal(sectionsOf('non un link'), 0);
+  // Told by three newsrooms: before a newer one told by a single one.
+  ['a', 'b', 'c'].forEach(h => add('Il Louvre apre una nuova ala dedicata al Rinascimento', `https://www.${h}giornale.it/cultura/louvre-nuova-ala.html`, 9));
+  add('Una piccola mostra nel borgo antico', 'https://www.giornale.it/cultura/mostra-borgo.html', 1);
+  assert.match(ix.best('Arte e cultura', {})[0].title, /Louvre/);
+  const big = new NewsIndex({ now: () => NOW }); for (let i = 0; i < 1500; i++) big.add({ title: `Cronaca numero${i}a del comune${i}b, lavori${i}c`, url: `https://www.giornale.it/x/${i}-articolo.html`, at: NOW - 36e5 });
+  assert.equal(big.sameEvent('Contrabbando di chip, incriminata Megaspeed', 'Megaspeed: trasferimento illegale di server'), true);
+  assert.equal(big.sameEvent('Cronaca di Como, neve in centro', 'Cronaca di Lecco, treni fermi'), false);
+});
+test('F13 prima i seguiti, poi i nomi, poi i temi; dentro ogni gruppo la più recente', () => {
+  const c = (u, rank, h) => ({ kind: 'news', url: `https://n.it/${u}`, at: NOW - h * 6e4, rank });
+  const cards = composeCards([], [[c('tema', 2, 1), c('tema2', 2, 3)], [c('nome', 1, 2)], [c('storia', 0, 9)]]);
+  assert.deepEqual(cards.map(x => x.url.split('/').pop()), ['storia', 'nome', 'tema', 'tema2']);
+  assert.deepEqual(visibleCards([...cards].reverse(), { now: NOW }).map(x => x.url), cards.map(x => x.url));
+});
+test('F14 due «Non mi interessa» tolgono l’argomento per un mese; un «Salva» lo riporta subito', async () => {
+  const { learn, withTaste, muted } = await import('../../src/lib/foryou.js');
+  const T = [{ topic: 'Rolex' }, { topic: 'Design', theme: true }, { topic: 'Cibo', theme: true }];
+  let t = learn({}, 'Design', false, NOW); assert.equal(withTaste(T, t, NOW).length, 3, 'once is not enough');
+  t = learn(t, 'design', false, NOW); assert.equal(muted(t, 'Design', NOW), true);
+  assert.deepEqual(withTaste(T, t, NOW).map(x => x.topic), ['Rolex', 'Cibo']);
+  assert.equal(withTaste(T, t, NOW + 31 * 864e5).length, 3, 'forgotten after a month');
+  assert.equal(muted(learn(t, 'Design', true, NOW), 'Design', NOW), false);
+  assert.deepEqual(withTaste(T, learn({}, 'Cibo', true, NOW), NOW).map(x => x.topic), ['Rolex', 'Cibo', 'Design']);
+  assert.deepEqual(withTaste(T, null, NOW), T);
+});

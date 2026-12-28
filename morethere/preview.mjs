@@ -825,6 +825,7 @@ async function gemsIn(city) {
 // ---- News: only links that open ----------------------------------------------------------------
 // Before a newspaper's link is shown we open it once, like a reader with our name on the door: robots.txt first,
 // at most one page a second per site, the answer kept for a day. What does not open for everyone is not shown.
+const shut = new Map(); const isShut = url => { const s = shut.get(hostOf(url)); return !!s && s.n >= 3 && s.exp > Date.now(); };
 const robotsCache = new Map(); const opened = new Map(); const siteTurn = new Map();
 async function robotsOf(origin) {
   const hit = robotsCache.get(origin); if (hit && hit.exp > Date.now()) return hit.txt;
@@ -841,8 +842,9 @@ const DAY_MS = 24 * 3600_000;
 async function politeTurn(host) { const at = Math.max(Date.now(), (siteTurn.get(host) || 0) + 1000); siteTurn.set(host, at); if (siteTurn.size > 2000) siteTurn.clear(); const wait = at - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
 /** The card of an article anyone can open: { title, url, source, at }, or null. */
 export async function openArticle(c) {
+  const door = hostOf(c.url);
   const hit = opened.get(c.url); if (hit && hit.exp > Date.now()) return hit.value;
-  let value = null, sure = true;
+  let value = null, sure = true, refused = false;
   try {
     let url = new URL(c.url); let html = '';
     for (let n = 0; n <= 3 && !html; n++) {
@@ -861,21 +863,24 @@ export async function openArticle(c) {
       const host = hostOf(url.href); const site = decode(page.site || '').trim();
       if (at) value = { title: (headlineOf(decode(page.title), host) || c.title).slice(0, 200), url: url.href, source: site && site.length <= 32 && !/[|:]/.test(site) ? site : host, at };
     }
-  } catch (e) { sure = e.message === 'robots' || (e.status >= 400 && e.status < 500); }
-  if (opened.size > 4000) opened.clear();
+  } catch (e) { sure = refused = e.message === 'robots' || (e.status >= 400 && e.status < 500 && e.status !== 404 && e.status !== 410); if (!sure) sure = e.status === 404 || e.status === 410; }
+  // A site that turns us away three times in a row is left alone for the rest of the day.
+  if (value) shut.delete(door); else if (refused) shut.set(door, { n: (shut.get(door)?.n || 0) + 1, exp: Date.now() + DAY_MS });
+  if (shut.size > 2000) shut.clear(); if (opened.size > 4000) opened.clear();
   opened.set(c.url, { value, exp: Date.now() + (value ? DAY_MS : sure ? 6 * 3600_000 : 600_000) });
   return value;
 }
 // The first `want` candidates that open and pass `keep`, a few pages at a time and never more than `tries`;
 // one piece of news once, whoever tells it.
-async function openFirst(list, want, keep = () => true, tries = 9) {
+async function openFirst(list, want, keep = () => true, tries = 9, same = sameTelling) {
   const out = []; let queue = [...list]; let left = tries;
   while (queue.length && out.length < want && left > 0) {
+    queue = queue.filter(c => !isShut(c.url));
     const batch = []; const later = [];
-    for (const c of queue) (batch.length < Math.min(left, want - out.length) && !batch.some(o => sameTelling(o, c)) ? batch : later).push(c);
+    for (const c of queue) (batch.length < Math.min(left, want - out.length) && !batch.some(o => same(o, c)) ? batch : later).push(c);
     left -= batch.length;
     (await Promise.all(batch.map(openArticle))).forEach((card, i) => { if (card && keep(card) && !out.some(o => o.card.url === card.url || sameNews(o.card.title, card.title))) out.push({ card, from: batch[i] }); });
-    queue = later.filter(c => !out.some(o => sameTelling(o.from, c)));
+    queue = later.filter(c => !out.some(o => same(o.from, c)));
   }
   return out.slice(0, want).map(o => o.card);
 }
@@ -885,23 +890,26 @@ async function openFirst(list, want, keep = () => true, tries = 9) {
 const romeDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(t));
 // `story`: what follows an article you saved (the same story only); else a subject you keep saving.
 // `once`: a name saved a single time, whose news must share another word with that save.
-export async function newsToday({ topic, words, story, once, theme }) {
+// `theme`: one of your themes, the closest to your saves first, then the best of the day (NewsIndex.best); `want` of them.
+export async function newsToday({ topic, words, story, once, theme, want = 3 }) {
   const news = newsIndex(); if (!news) return [];
-  const day = romeDay(Date.now()); const key = `news|${day}|${story ? 's' : once ? 'x' : theme ? 'th' : 't'}|${topic}|${words.join(' ')}`.toLowerCase();
+  const day = romeDay(Date.now()); const key = `news|${day}|${story ? 's' : once ? 'x' : theme ? `th${want}` : 't'}|${topic}|${words.join(' ')}`.toLowerCase();
   const hit = forYouCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
-  const since = Date.now() - 26 * 3600_000;
-  const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same) : theme ? news.theme(topic, { words, since }) : news.subject(topic, { words, since, strict: once });
-  const list = found.filter(c => romeDay(c.at) === day); if (story) list.sort((a, b) => b.at - a.at);
-  const value = (await openFirst(list, story || once ? 2 : 3, c => romeDay(c.at) === day, once ? 4 : 6)).map(c => ({ kind: 'news', ...c, topic }));
+  const since = Date.now() - 26 * 3600_000; const today = l => l.filter(c => romeDay(c.at) === day);
+  const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same)
+    : theme ? [...today(news.theme(topic, { words, since })).slice(0, 3), ...news.best(topic, { words, since, max: 40 })] : news.subject(topic, { words, since, strict: once });
+  const list = today(found).filter((c, i, l) => l.findIndex(x => x.url === c.url) === i); if (story) list.sort((a, b) => b.at - a.at);
+  const value = (await openFirst(list, theme ? want : story || once ? 2 : 3, c => romeDay(c.at) === day, theme ? want * 2 + 2 : once ? 4 : 6, theme ? (a, b) => news.sameEvent(a.title, b.title) : undefined)).map(c => ({ kind: 'news', ...c, topic, rank: story ? 0 : theme ? 2 : 1 }));
   forYouCache.set(key, { value, exp: Date.now() + 3600_000 });
   return value;
 }
-// What follows your discoveries first; your themes only fill a short carousel. The same piece of news once.
-const ENOUGH = 8;
+// What follows your discoveries first; then your themes share the places left. The same piece of news once.
+const ENOUGH = 12;
 export async function carouselNews(topics) {
   const lists = await Promise.all(topics.filter(t => !t.theme).map(newsToday));
-  if (lists.flat().length < ENOUGH) lists.push(...await Promise.all(topics.filter(t => t.theme).map(newsToday)));
+  const themes = topics.filter(t => t.theme); const left = ENOUGH - lists.flat().length;
+  if (themes.length && left > 0) { const want = Math.min(5, Math.max(2, Math.ceil(left / themes.length))); lists.push(...await Promise.all(themes.map(t => newsToday({ ...t, want })))); }
   const kept = []; return lists.map(l => l.filter(c => !kept.some(k => sameNews(k.title, c.title)) && kept.push(c)));
 }
 // «Aggiornamenti»: what came out after an article, about the same story, newest first, only links that open.

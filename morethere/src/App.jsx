@@ -18,7 +18,7 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { carouselTopics, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { carouselTopics, withTaste, learn, muted, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -463,6 +463,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const setActOpen = v => { setActOpenRaw(v); try { localStorage.setItem('mt.actOpen', v ? '1' : '0'); } catch { /* ignore */ } };
   const [combineOpen, setCombineOpen] = useState(false);
   const [forYou, setForYou] = useState([]); const [fyN, setFyN] = useState(0);
+  const [fyTaste, setFyTaste] = useState(() => { try { return JSON.parse(readAcct('mt.fytaste', '{}')) || {}; } catch { return {}; } });
   const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(readAcct('mt.fygone', '[]')) || []; } catch { return []; } });
   // Account switch on the same phone: reload what belongs to the new account; the old shared «Per te» cache is dropped.
   useEffect(() => { try { localStorage.removeItem('mt.foryou'); } catch { /* private mode */ } setReactSeen(Number(readAcct('mt-react-seen', '0')) || 0); try { setFyGone(JSON.parse(readAcct('mt.fygone', '[]')) || []); } catch { setFyGone([]); } setForYou([]); }, [api.me]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2082,15 +2083,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
   // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
   // First the follow-ups of the articles you saved lately (the precise story, newest first), then your usual subjects.
-  const fyTopics = useMemo(() => carouselTopics(fyPool, { exclude: fyFriendNames.split('|') }), [fyPool, fyFriendNames]);
+  const fyTopics = useMemo(() => withTaste(carouselTopics(fyPool, { exclude: fyFriendNames.split('|') }), fyTaste), [fyPool, fyFriendNames, fyTaste]);
   const [fyTick, setFyTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
-  const fyKey = fyTopics.map(t => t.topic).join('|');
-  const fyCacheKey = `${fyDay}#themes#${fyKey}`;
+  const fyKey = fyTopics.map(t => t.topic).sort().join('|');
+  const fyCacheKey = `${fyDay}#best#${fyKey}`;
   useEffect(() => {
     if (!fyKey || !api.forYou) return undefined;
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
@@ -2101,7 +2102,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
   // Only news: never your own discoveries, places or anything else. No news today, no carousel.
-  const fyList = visibleCards(forYou.filter(c => c.kind === 'news'), { gone: fyGone, saved: [...savedUrls] });
+  const fyList = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
   const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
   const fyCount = c => fyTopics.find(t => t.topic === c.topic)?.n || 0;
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
@@ -2575,8 +2576,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         const cur = fyCard;
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next piece of news.
         const turn = dir => { if (rdFlip || fyList.length < 2) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } setFyN(n => n + dir); };
-        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
-        const skipFy = c => { const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
+        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
+        const teach = (c, liked) => { const next = learn(fyTaste, c.topic, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, c.topic)) toast(`Per un mese niente più notizie su ${c.topic}`); };
+        const skipFy = c => { teach(c, false); const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
         const card = (r, ghost) => { const n = fyCount(r); return <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
           <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b><Newspaper size={34} strokeWidth={1.6} /></b></span>}</a>
           <div className="rdBody">

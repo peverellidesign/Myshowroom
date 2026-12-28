@@ -69,6 +69,28 @@ const titleSet = t => new Set(wordsIn(t).map(x => x.w));
 
 // Published today, but nothing happened: recipes, horoscopes, offers, how-to pages.
 const NOT_NEWS = /\b(ricett[ae]|oroscopo|offert[ae]|scont[oi]|coupon|quiz|come (fare|preparare|cucinare)|cosa (cucinare|mangiare))\b/i;
+// Where a newspaper files an article says what it is about better than any word of its headline (wine stolen from a
+// cellar is not food news): the section in its link, or a newsroom that covers nothing else.
+const SECTIONS = {
+  Design: [/^(design|architettura|arredamento|arredo|architecture|casa-e-design|design-e-arredamento)$/, /(^|\.)(domusweb|elledecor|abitare|architetturaecosostenibile|archiportale|internimagazine|professionearchitetto|theplan|designdiffusion|ad-italia)\./],
+  Cibo: [/^(cucina|food|cibo|gusto|ristoranti|enogastronomia|gastronomia|vino|vini|sapori|il-gusto|gusto-e-sapori|food-wine|wine)$/, /(^|\.)(gamberorosso|dissapore|winenews|foodandwineitalia|finedininglovers|identitagolose|scattidigusto|lucianopignataro|cronachedigusto|italiaatavola|intravino|reportergourmet|puntarellarossa|cibotoday)\./],
+  Viaggi: [/^(viaggi|viaggi-e-turismo|turismo|travel|viaggiare|itinerari|vacanze|destinazioni)$/, /(^|\.)(siviaggia|lonelyplanetitalia|turismo-italianews|weekendpremium|travelnostop|touringclub|latitudeslife)\./],
+  'Arte e cultura': [/^(cultura|arte|libri|mostre|cultura-e-spettacoli|cultura-spettacoli|cultura-e-spettacolo|arte-e-cultura|cinema|teatro|musei|letteratura)$/, /(^|\.)(artribune|finestresullarte|exibart|ilgiornaledellarte|artemagazine|illibraio|artslife)\./],
+  Moda: [/^(moda|fashion|moda-e-bellezza|sfilate|moda-e-stile|lusso)$/, /(^|\.)(vogue|fashionnetwork|mffashion|pambianconews|nssmag|fashionmagazine|laconceria)\./],
+  Tecnologia: [/^(tecnologia|tech|hi-tech|hitech|tecnologie|innovazione|scienza-e-tecnologia|scienza-tecnologia|digitale|intelligenza-artificiale|smartphone)$/, /(^|\.)(hdblog|punto-informatico|tomshw|wired|hwupgrade|macitynet|iphoneitalia|tuttoandroid|dday|agendadigitale|startupitalia|smartworld|ai4business|telefonino)\./],
+  Economia: [/^(economia|finanza|mercati|economia-e-finanza|economia-finanza|imprese|borsa|risparmio)$/, /(^|\.)(milanofinanza|finanzaonline|wallstreetitalia|investireoggi|soldionline|forbes|firstonline|economyup)\./],
+  Sport: [/^(sport|calcio|tennis|serie-a|motori|formula-1|basket|sci|olimpiadi|sport-invernali)$/, /(^|\.)(gazzetta|corrieredellosport|tuttosport|eurosport|ubitennis|supertennis|oasport)\./],
+  'Attualità': [/^(politica|esteri|mondo|politica-estera|internazionale)$/, /(^|\.)(internazionale|ilpost|formiche|ispionline)\./],
+};
+const LABELS = Object.keys(SECTIONS);
+export function sectionsOf(url) {
+  let host = '', segs = []; try { const u = new URL(url); host = u.hostname.toLowerCase(); segs = [host.split('.')[0], ...u.pathname.toLowerCase().split('/').slice(1, -1)]; } catch { return 0; }
+  return LABELS.reduce((m, l, i) => (SECTIONS[l][1].test(host) || segs.some(x => SECTIONS[l][0].test(x)) ? m | (1 << i) : m), 0);
+}
+// Crime and accidents get filed anywhere: nobody who saves restaurants or lamps asked for them.
+const GRIM = /\b(mort[eoi]|omicid\w+|uccis[oiae]|arrest\w+|ladr[oi]|rapin\w+|furt[oi]|ruba(to|no)?|violenz\w+|stupr\w+|suicid\w+|incident\w+|sparator\w+|accoltell\w+|indagat\w+|lutto|cadaver\w+|incendi\w*|sequestr\w+|droga|ferit[oi]|truff\w+|condannat\w+|strage|vittim[ae]|funeral\w*|boss|camorr\w+|mafi\w+|clan|ndrangheta)\b/;
+// Pages that are not one piece of news: lists, archives, TV guides, weather, tenders.
+const NOT_A_STORY = /\b(archivi|notizie dalla zona|stasera in tv|programmi tv|in streaming|diretta|meteo|almanacco|bando|webinar|sponsorizzat\w+|risultati e classific\w+|estrazion\w+)\b/;
 export class NewsIndex {
   constructor({ days = 14, now = Date.now } = {}) {
     this.days = days; this.now = now; this.size = 0;
@@ -97,7 +119,7 @@ export class NewsIndex {
     if (tw.length < 3) return false;
     this.seen.add(link);
     const key = Math.floor(at / DAY); let s = this.shelf.get(key);
-    if (!s) this.shelf.set(key, s = { title: [], url: [], at: [], end: [], lead: [], words: new Uint32Array(4096), n: 0 });
+    if (!s) this.shelf.set(key, s = { title: [], url: [], at: [], end: [], lead: [], sec: [], words: new Uint32Array(4096), n: 0 });
     const put = (x, cap) => { if (s.n >= s.words.length) { const b = new Uint32Array(s.words.length * 2); b.set(s.words); s.words = b; } s.words[s.n++] = (this.id(x.w) | (cap ? CAP : 0)) >>> 0; };
     const from = s.n;
     for (const x of tw) put(x, x.up); s.lead.push(s.n);
@@ -193,7 +215,8 @@ export class NewsIndex {
       }
     }
     const broad = named > 25 || Math.max(...ids.map(i => this.weight(i))) < 4.6;
-    return out.filter(c => (!broad && !strict) || c.score > 0).sort((a, b) => (b.score > 0) - (a.score > 0) || b.at - a.at).slice(0, max);
+    // A full name («Jannik Sinner», «Bambu Lab») is proof enough even when saved once; a lone word is not.
+    return out.filter(c => (!broad && (!strict || ids.length > 1)) || c.score > 0).sort((a, b) => (b.score > 0) - (a.score > 0) || b.at - a.at).slice(0, max);
   }
   /**
    * News on a theme of yours (Design, Cibo…): the headline is about that theme and shares two telling words with
@@ -207,7 +230,7 @@ export class NewsIndex {
     if (mine.size < 2) return [];
     const out = [];
     for (const s of this.shelves(since)) for (let a = 0; a < s.end.length; a++) {
-      if (s.at[a] < since || s.title[a].includes('|') || s.title[a].split(/\s[–—-]\s/).length > 3 || NOT_NEWS.test(s.title[a])) continue; // a shop page, a headline with the newspaper's slogan, a recipe
+      if (s.at[a] < since || s.title[a].includes('|') || s.title[a].split(/\s[–—-]\s/).length > 3 || NOT_NEWS.test(s.title[a]) || (label !== 'Attualità' && GRIM.test(fold(s.title[a])))) continue; // a shop page, a headline with the newspaper's slogan, a recipe
       const t = ++this.turn; let n = 0, score = 0, again = false;
       for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) { n++; score += this.weight(i); if (mine.get(i) > 1) again = true; } }
       if (!n) continue;
@@ -216,6 +239,38 @@ export class NewsIndex {
       out.push({ title: s.title[a], url: s.url[a], at: s.at[a], score });
     }
     return out.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, max);
+  }
+  /**
+   * The best of today on a theme of yours: what newspapers file under it (`sectionsOf`), without crime and lists.
+   * First what shares words with your saves, then what more newsrooms are telling, then the newest.
+   */
+  best(label, { words = [], since = 0, max = 20 } = {}) {
+    const bit = 1 << LABELS.indexOf(label); if (!LABELS.includes(label)) return [];
+    const mine = new Map(); for (const w of words) for (const x of wordsIn(w)) { const i = this.vocab.get(x.w); if (i !== undefined && this.weight(i) > 3.5) mine.set(i, (mine.get(i) || 0) + 1); }
+    const out = []; const now = this.now();
+    for (const s of this.shelves(since)) for (let a = 0; a < s.end.length; a++) {
+      if (s.at[a] < since) continue;
+      if (s.sec[a] === undefined) s.sec[a] = sectionsOf(s.url[a]);
+      if (!(s.sec[a] & bit) || s.title[a].includes('|') || NOT_NEWS.test(s.title[a])) continue;
+      const head = fold(s.title[a]); if (NOT_A_STORY.test(head) || (label !== 'Attualità' && GRIM.test(head))) continue;
+      const t = ++this.turn; let own = 0;
+      for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) own += this.weight(i) * Math.min(2, mine.get(i)); }
+      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], own, score: 0 });
+    }
+    // How many newsrooms tell it: among the articles of the same theme, by shared headline words.
+    const sets = out.map(c => titleSet(c.title)); const by = new Map(); sets.forEach((x, i) => x.forEach(w => by.get(w)?.push(i) || by.set(w, [i])));
+    out.forEach((c, i) => {
+      const hit = new Map(); for (const w of sets[i]) { const l = by.get(w); if (l.length <= 60) for (const j of l) hit.set(j, (hit.get(j) || 0) + 1); }
+      const hosts = new Set(); for (const [j, n] of hit) if (n / (sets[i].size + sets[j].size - n) >= 0.35) hosts.add(hostOf(out[j].url));
+      c.score = Math.min(c.own, 16) / 4 + Math.log2(Math.max(1, hosts.size)) + Math.max(0, 1 - (now - c.at) / DAY);
+    });
+    return out.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, max);
+  }
+  /** Two headlines on the same event, however told: they share a word hardly anyone else uses, or two telling ones. */
+  sameEvent(a, b) {
+    const B = titleSet(b); let n = 0;
+    for (const w of titleSet(a)) { if (!B.has(w)) continue; const i = this.vocab.get(w); const v = i === undefined ? 9 : this.weight(i); if (v > 7) return true; if (v > 4) n++; }
+    return n >= 2;
   }
   /** The article with this very headline (to give an old saved link its real address), or null. */
   headline(title) {

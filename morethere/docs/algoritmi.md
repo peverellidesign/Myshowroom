@@ -351,3 +351,18 @@ Vincoli da ricordare:
 - funzioni pure e testabili;
 - testo in italiano;
 - nessun dato personale inviato a servizi esterni (solo argomento o città).
+
+## «Per te», dicembre 2026: più notizie, scelte meglio
+
+Tre livelli, in quest'ordine (campo `rank`); dentro ogni livello la più recente prima:
+
+1. **Seguiti** delle storie salvate (`NewsIndex.story`).
+2. **Nomi** che salvi (`NewsIndex.subject`). Un nome completo salvato una volta sola («Jannik Sinner») basta; una parola sola («Lisbona») ha bisogno di un'altra parola in comune.
+3. **Temi** toccati da almeno due scoperte, fino a 5 (con meno di tre temi così, anche quelli toccati una volta), che si dividono i posti rimasti fino a 12 schede (`NewsIndex.best`, da 2 a 5 per tema).
+
+Il tema di un articolo lo decide il giornale: la sezione nel link (`/moda/`, `/viaggi/`) o una testata specializzata (`sectionsOf`), non una parola del titolo. Fuori cronaca nera (tranne in Attualità), ricette, oroscopi, offerte, archivi, guide TV.
+Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate la raccontano (log2), quanto è recente (fino a 1). Lo stesso fatto raccontato da più testate compare una volta (`sameEvent`).
+
+**Impara, solo sul telefono** (`learn`, `withTaste`, chiave `mt.fytaste` per account): «Salva» +1, «Non mi interessa» −1. A −2 l'argomento non viene più chiesto per 30 giorni; un salvataggio lo riabilita subito. Il server non riceve questi dati.
+
+**Rispetto dei siti:** se un sito rifiuta tre volte di fila (robots.txt o errore 4xx) non viene più contattato per un giorno.
