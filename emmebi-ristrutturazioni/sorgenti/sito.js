@@ -16,10 +16,8 @@ if (!calmo && !visto && !location.hash && document.body.classList.contains('su-f
   requestAnimationFrame(passo)
 }
 
-// testata e barra in basso (telefono)
-const testata = $('#testata'), barra = $('#barra')
-const colora = () => testata.classList.toggle('piena', !document.body.classList.contains('su-foto') || scrollY > innerHeight - 90)
-addEventListener('scroll', colora, { passive: true }); colora()
+// barra in basso (telefono): si nasconde quando il modulo è già sullo schermo
+const barra = $('#barra')
 new IntersectionObserver(([e]) => barra.classList.toggle('via', e.isIntersecting)).observe($('#preventivo'))
 
 const menu = $('#menu')

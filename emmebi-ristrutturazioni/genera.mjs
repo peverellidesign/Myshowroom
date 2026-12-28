@@ -82,7 +82,7 @@ const modulo = h => `<section class="preventivo" id="preventivo"><div><${h}>Chie
 
 const voci = pagine.filter(p => p.voce), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
 const testata = p => `<header class="testata" id="testata"><button class="apri" id="apri" aria-haspopup="dialog"><i></i>Menu</button><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
-<a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img class="b" src="img/logo-bianco.svg" width="1037" height="238" alt=""><img class="s" src="img/logo.svg" width="1037" height="238" alt=""></a>
+<a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni">${tel('numero')}<a class="tasto" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu"><button id="chiudi">Chiudi</button><nav><a href="index.html">Inizio</a>${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}</nav><p>${tel()}</p></dialog>`
 const piede = `<footer><img src="img/logo-bianco.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy"><nav aria-label="Piè di pagina">${voci.map(v => `<a href="${v.file}">${v.voce}</a>`).join('')}<a href="${A.facebook}">Facebook</a></nav><p>${[A.nome, `${A.via}, ${A.cap} ${A.citta}`, A.partitaIva && 'P. IVA ' + A.partitaIva].filter(Boolean).join('<br>')}</p></footer>
@@ -150,7 +150,7 @@ const vai = () => {
   viste.forEach(x => x.hidden = x !== v); document.body.classList.toggle('su-foto', v === viste[0])
   document.querySelectorAll('.voci a').forEach(a => a.getAttribute('href') === '#' + v.dataset.voce ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
   const main = document.getElementById('contenuto'), m = document.getElementById('preventivo'); v.dataset.vista === 'contatti' ? main.prepend(m) : main.append(m)
-  el && !el.dataset.vista ? el.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' }); dispatchEvent(new Event('scroll'))
+  el && !el.dataset.vista ? el.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' })
 }
 addEventListener('hashchange', vai); vai()
 }</script>
