@@ -2118,17 +2118,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
   // First the crossings between your discoveries and your friends', then today's news and the places friends saved where they are going.
   const fyShown = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
-  // The reason of each one, from your own discoveries; within a theme, those that touch one of them come first.
+  // The reason of each one, from your own discoveries; a theme in common is not enough.
   const fyWhy = useMemo(() => new Map(fyShown.map(c => [c.url, reasonFor(c, fyTopics, items, fyMates)])), [fyShown.map(c => c.url).join('|'), fyTopics, items, fyMates]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fyFar = c => (c.rank === 2 && !fyWhy.get(c.url)?.close ? 1 : 0);
-  // Nothing of yours behind it, or a theme's headline from another part of Italy: left out.
-  const fyNear = fyShown.filter(c => { const w = fyWhy.get(c.url); return w && !(c.rank === 2 && w.far); });
+  // Nothing of yours behind it: left out.
+  const fyNear = fyShown.filter(c => fyWhy.get(c.url));
   const fyPeople = accepted.map(c => c.other).filter(p => p?.id);
   const fyTrips = [...fyPeople.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(({ p, w }) => ({ id: p.id, person: p, place: w.place, mode: w.mode })), ...(fyWhere ? [{ id: 'me', mine: true, place: fyWhere.place, mode: fyWhere.mode }] : [])];
   // The first page waits for the day's news, so it does not change under your eyes.
   const fyRest = resting(fySeen, fyGone, fyDay);
   const fyCross = useMemo(() => crossCards({ items, shared: fyWorlds, people: fyPeople, going: fyWhere ? [fyWhere.place] : [], spaces: worlds.map(w => ({ name: w.name, memberIds: (w.others || []).map(o => o.user_id) })), rest: fyRest }), [items, fyWorlds, worlds, circle.connections, fyWhere?.place, fySeen, fyGone, fyDay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fyList = !fyReady ? [] : mixCards({ crossings: fyCross, news: [...fyNear.filter(c => !fyFar(c)), ...fyNear.filter(fyFar)],
+  const fyList = !fyReady ? [] : mixCards({ crossings: fyCross, news: fyNear,
     friends: friendCards(fyTrips, fyWorlds, { inPlace: (l, city) => placesIn(l, city), people: fyPeople, gone: [...fyGone, ...fyCross.filter(c => c.kind === 'gap').map(c => `friend:${c.item.id}`)], saved: [...savedUrls] }) });
   const fyPhotoKey = fyList.filter(c => c.item?.image_path).map(c => c.item.image_path).join('|');
   useEffect(() => { setFyFaces(fyPhotoKey ? fyPhotoKey.split('|') : []); }, [fyPhotoKey]);
@@ -2620,7 +2619,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           if (c.kind === 'ask') return <span className="fyWhy">{thumbs(c.have.items)}<span>Hai {haveLine(c.have.items.length, c.have.group)}</span></span>;
           if (c.kind === 'pair') return <span className="fyWhy"><span className="av fyAv" aria-hidden="true">{face(c.by)}</span><span>{c.mine.length} {c.mine.length === 1 ? 'tuo' : 'tuoi'}, {c.theirs.length} di {firstName(c.by)}</span></span>;
           const w = fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
-          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
+          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : c.rank === 2 || w.n === 1 ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
           const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
           return first ? <button type="button" className="fyWhy" tabIndex={ghost ? -1 : undefined} aria-label={`${text}. Apri la tua scoperta`} onClick={() => openOrPick(first)}>{inside}</button> : <span className="fyWhy">{inside}</span>; };
         const card = (r, ghost) => {

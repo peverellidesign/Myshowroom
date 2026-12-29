@@ -261,10 +261,10 @@ export class NewsIndex {
       if (s.sec[a] === undefined) s.sec[a] = sectionsOf(s.url[a]);
       if (!(s.sec[a] & bit) || s.title[a].includes('|') || NOT_NEWS.test(s.title[a])) continue;
       const head = fold(s.title[a]); if (NOT_A_STORY.test(head) || (label !== 'Attualità' && GRIM.test(head))) continue;
-      const t = ++this.turn; let own = 0;
-      for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) own += this.weight(i) * Math.min(2, mine.get(i)); }
+      const t = ++this.turn; let own = 0, hits = 0;
+      for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) hits++, own += this.weight(i) * Math.min(2, mine.get(i)); }
       const far = farApart(home, s.title[a]); if (far) own = 0; // the same words, in another part of Italy: last
-      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], own, far, score: 0 });
+      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], own, hits, far, score: 0 });
     }
     // How many newsrooms tell it: among the articles of the same theme, by shared headline words.
     const sets = out.map(c => titleSet(c.title)); const by = new Map(); sets.forEach((x, i) => x.forEach(w => by.get(w)?.push(i) || by.set(w, [i])));

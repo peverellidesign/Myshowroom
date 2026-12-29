@@ -143,11 +143,11 @@ test('F15 il perché di ogni notizia: la scoperta giusta, e l’amico a cui inte
   const r = (topic, title, fr) => reasonFor({ topic, title }, T, saved, fr);
   assert.equal(r('Ciro Grillo', 'Grillo, la reazione').saved[0].title, 'Ciro Grillo, la Cassazione conferma');
   const lamp = r('Design', 'Il vetro di Murano torna nelle lampade'); assert.match(lamp.saved[0].title, /^Lampade/); assert.equal(lamp.close, true);
-  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai').close, false, 'same theme, but nothing in common: not claimed');
-  assert.equal(reasonFor({ topic: 'Viaggi', title: 'Lago d’Idro, il glamping è una favola' }, [{ topic: 'Viaggi', theme: true }], [s('Hotel sul lago di Como', 1)]).close, false, '«lago» ties nothing');
+  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai'), null, 'same theme, but nothing in common: not shown');
+  assert.equal(reasonFor({ topic: 'Viaggi', title: 'Lago d’Idro, il glamping è una favola' }, [{ topic: 'Viaggi', theme: true }], [s('Hotel sul lago di Como', 1)]), null, '«lago» ties nothing');
   assert.equal(r('Rolex', 'Rolex, nuovi modelli').n, 1);
   assert.equal(r('Rolex', 'Rolex, nuovi modelli', [s('Rolex Submariner', 2, 'edo')]).friend, 'edo');
-  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai', [s('Lampade di design', 2, 'edo')]).friend, null);
+  assert.equal(r('Design', 'Un nuovo grattacielo a Dubai', [s('Lampade di design', 2, 'edo')]), null);
   assert.equal(r('Altro', 'x'), null);
 });
 test('F16 «Regione» non è un argomento: Como e la Val d’Aosta non si legano', async () => {
@@ -210,4 +210,15 @@ test('F21 il pezzo che manca, tu e un amico, chiedi', async () => {
   assert.deepEqual(crossCards({ items: mine, shared: {}, people: [] }), [], 'nobody to ask');
   assert.deepEqual(crossCards({ items: mine.slice(0, 1), shared, people: [marta] }), [], 'one save is not a plan'); assert.equal(crossCards({ items: mine.slice(0, 1), shared, people: [marta], going: ['Lisbona'] })[0].kind, 'gap', 'unless you are going');
   assert.deepEqual(crossCards({ items: [1, 2, 3].map(k => it(`Como, la protesta numero ${k} al museo`, { url: `https://www.quicomo.it/2026/12/2${k}/p.html` })), shared, people: [marta] }), [], 'town news are not places');
+});
+test('F22 il tema da solo non basta: Harry Potter non arriva a chi salva musei', async () => {
+  const { reasonFor, carouselTopics } = await import('../../src/lib/foryou.js');
+  const s = (title, d) => ({ title, url: `https://a.it/${encodeURIComponent(title)}`, created: NOW - d * 864e5 });
+  const saved = [s('Mostra di Caravaggio a Milano', 1), s('Museo Egizio di Torino, la nuova sala', 2), s('La serie TV sulla moda degli anni 90', 3), s('Botteghe storiche di Como', 4), s('Censimento delle botteghe artigiane storiche', 5)];
+  const r = (topic, title, list = saved) => reasonFor({ topic, title, rank: 2 }, [{ topic, theme: true }], list);
+  for (const t of ['Debutto boom per la serie Hbo su Harry Potter, l’esordio più alto di sempre', 'Harry Potter torna con la serie tv e rilancia il dibattito su Rowling', 'Il misterioso addio di Raoul Bova a Don Matteo']) assert.equal(r('Arte e cultura', t), null, t);
+  assert.equal(r('Arte e cultura', 'Una mostra di Caravaggio apre a Napoli'), null, 'another city than the one saved');
+  assert.match(r('Arte e cultura', 'Milano, la mostra di Caravaggio prolungata').saved[0].title, /^Mostra/);
+  assert.equal(r('Economia', 'Anzio, al via il censimento delle botteghe e attività storiche', saved.slice(0, 4)), null, 'the shops of Como, not of Anzio');
+  assert.ok(!carouselTopics([s('Film da vedere a Natale', 1), s('Il pranzo di Natale', 2), s('Hotel per Capodanno', 3)], { now: NOW }).some(t => /natale|capodanno/i.test(t.topic)), 'a holiday is not a subject');
 });

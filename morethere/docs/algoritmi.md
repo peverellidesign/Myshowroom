@@ -358,7 +358,7 @@ Tre livelli, in quest'ordine (campo `rank`); dentro ogni livello la più recente
 
 1. **Seguiti** delle storie salvate (`NewsIndex.story`).
 2. **Nomi** che salvi (`NewsIndex.subject`). Un nome completo salvato una volta sola («Jannik Sinner») basta; una parola sola («Lisbona») ha bisogno di un'altra parola in comune.
-3. **Temi** toccati da almeno due scoperte, fino a 5 (con meno di tre temi così, anche quelli toccati una volta), che si dividono i posti rimasti fino a 12 schede (`NewsIndex.best`, da 2 a 5 per tema).
+3. **Temi** toccati da almeno due scoperte, fino a 5 (con meno di tre temi così, anche quelli toccati una volta), che si dividono i posti rimasti (`NewsIndex.best`), solo per le notizie con almeno due parole in comune con le tue scoperte.
 
 Il tema di un articolo lo decide il giornale: la sezione nel link (`/moda/`, `/viaggi/`) o una testata specializzata (`sectionsOf`), non una parola del titolo. Fuori cronaca nera (tranne in Attualità), ricette, oroscopi, offerte, archivi, guide TV.
 Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate la raccontano (log2), quanto è recente (fino a 1). Lo stesso fatto raccontato da più testate compare una volta (`sameEvent`).
@@ -367,7 +367,7 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 
 **Rispetto dei siti:** se un sito rifiuta tre volte di fila (robots.txt o errore 4xx) non viene più contattato per un giorno.
 
-**Il perché di ogni notizia** (`reasonFor`, sul telefono): la scheda mostra le tue scoperte da cui nasce (foto e titolo, un tocco le apre). «Hai salvato «X»» compare solo se titolo e scoperta hanno in comune una parola significativa; altrimenti si dice solo quante scoperte hai sul tema. Dentro i temi, le notizie legate a una scoperta precisa vengono prima. Se una scoperta che un amico ha condiviso con te tocca lo stesso argomento, la scheda lo dice e «Manda» lo propone già scelto: la notizia arriva in chat con il link del giornale.
+**Il perché di ogni notizia** (`reasonFor`, sul telefono): la scheda mostra le tue scoperte da cui nasce (foto e titolo, un tocco le apre). **Il tema da solo non basta:** una notizia di tema compare solo se ha in comune almeno due parole significative con una tua scoperta e, se la scoperta nomina un luogo, lo stesso luogo o la stessa regione. Meglio un carosello corto che una notizia a caso. Le feste («Natale», «Capodanno») non sono mai un argomento. Se una scoperta che un amico ha condiviso con te tocca lo stesso argomento, la scheda lo dice e «Manda» lo propone già scelto: la notizia arriva in chat con il link del giornale.
 
 ### «Per te»: posti giusti, amici e incroci (29 dicembre 2026)
 

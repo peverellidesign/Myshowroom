@@ -898,7 +898,7 @@ export async function newsToday({ topic, words, story, once, theme, want = 3 }) 
   if (hit && hit.exp > Date.now()) return hit.value;
   const since = Date.now() - 26 * 3600_000; const today = l => l.filter(c => romeDay(c.at) === day);
   const found = story ? news.story({ title: words.join(' ') }, { since }).filter(c => !c.same)
-    : theme ? [...today(news.theme(topic, { words, since })).slice(0, 3), ...news.best(topic, { words, since, max: 40 })] : news.subject(topic, { words, since, strict: once });
+    : theme ? [...today(news.theme(topic, { words, since })).slice(0, 3), ...news.best(topic, { words, since, max: 40 }).filter(c => c.hits >= 2 && !c.far)] : news.subject(topic, { words, since, strict: once });
   const list = today(found).filter((c, i, l) => l.findIndex(x => x.url === c.url) === i); if (story) list.sort((a, b) => b.at - a.at);
   const value = (await openFirst(list, theme ? want : story || once ? 2 : 3, c => romeDay(c.at) === day, theme ? want * 2 + 2 : once ? 4 : 6, theme ? (a, b) => news.sameEvent(a.title, b.title) : undefined)).map(c => ({ kind: 'news', ...c, topic, rank: story ? 0 : theme ? 2 : 1 }));
   forYouCache.set(key, { value, exp: Date.now() + 3600_000 });

@@ -1,5 +1,6 @@
 import { THEMES, themesTouched } from './interests.js';
 import { farApart, regionsIn } from './italia.js';
+import { placeOf } from './crossings.js';
 import { isPromo, isBlockText, titleFromUrl } from './text.js';
 // «Per te»: the subjects you keep saving, read from your discoveries without AI.
 // A subject is a proper name (brand, person, place) or a hashtag that comes back
@@ -13,7 +14,7 @@ const COMMON = new Set(('sport watch watches video foto photo ricetta ricette re
 // First words shared by unrelated names (New York / New Balance, San Siro / San Pellegrino): never a subject by themselves.
 const GENERIC_HEAD = new Set(('new san santa saint sainte st grand gran grande big little old nuovo nuova villa palazzo casa museo hotel lago monte porta piazza via corso ponte castello real royal united north south east west nord sud est ovest upper lower').split(' '));
 // Institutions and common nouns that newspapers write with a capital: «Regione» is any region, never a subject.
-const NOT_A_NAME = new Set(('regione regioni comune comuni provincia province stato stati governo parlamento senato camera ministero ministro ministri consiglio giunta assessorato assessore prefettura prefetto questura questore procura procuratore tribunale corte cassazione polizia carabinieri guardia finanza vigili fuoco pronto soccorso ospedale policlinico asl ' +
+const NOT_A_NAME = new Set(('natale capodanno pasqua pasquetta ferragosto epifania befana halloween carnevale vigilia avvento immacolata quaresima ramadan regione regioni comune comuni provincia province stato stati governo parlamento senato camera ministero ministro ministri consiglio giunta assessorato assessore prefettura prefetto questura questore procura procuratore tribunale corte cassazione polizia carabinieri guardia finanza vigili fuoco pronto soccorso ospedale policlinico asl ' +
   'sindaco presidente premier papa vescovo diocesi chiesa duomo cattedrale santuario biblioteca teatro museo musei castello palazzo piazza stazione aeroporto porto autostrada statale canale valico università ateneo scuola istituto liceo fondazione associazione comitato agenzia ente ordine sindacato partito congresso assemblea commissione unione europa ' +
   'città paese paesi capitale centro quartiere borgo villaggio territorio nord sud est ovest oriente occidente terra mondo costa costiera riviera lago monte montagna mare isola parco terme bilancio manovra piano fondo bando premio prezzi mercato mercati borsa autore redazione notizie news esteri stampa festa fiera festival congresso presepe concerto ' +
   'befana epifania pasqua ferragosto carnevale famiglia giovani donna donne uomo comunità popolo cultura sicurezza salute tecnica futuro nazionale internazionale italiana italiano italiani italia attività storica storiche storico').split(' ').map(w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
@@ -235,6 +236,8 @@ const about = (i, topic, theme) => (theme ? themesTouched(contentOf(i.title)).in
  * Why a piece of news is on your carousel: the discoveries of yours it comes from (`saved`, the closest first, up to
  * three), `close` when it shares words with the first one, and the friend whose shared discoveries touch it too
  * (`friend`, an id). Worked out on the phone; null when nothing of yours is behind it.
+ * A theme alone is no reason («Harry Potter» for who saves museums): a theme's news needs two telling words in common
+ * with one discovery and, when that discovery names a place, the same place. Better a short carousel than a random one.
  */
 export function reasonFor(card, topics, items, friends = []) {
   const topic = (topics || []).find(t => t.topic === card?.topic); if (!topic) return null;
@@ -243,12 +246,14 @@ export function reasonFor(card, topics, items, friends = []) {
   // A theme's news from another part of Italy is never tied to a discovery of yours, even one that names no place.
   const home = theme ? (items || []).filter(i => i?.title && i.url && about(i, topic, theme)).map(i => i.title).join(' · ') : '';
   const far = !!theme && farApart(home, card.title);
+  const here = i => { const p = placeOf(i); return !p || wordIn(key(card.title).replace(/[^\p{L}\p{N}]+/gu, ' '), key(p)) || [...regionsIn(i.title)].some(r => regionsIn(card.title).has(r)); };
+  const tied = i => shared(i) >= 2 && here(i);
   const shared = i => (far || (theme && farApart(i.title, card.title)) ? [] : [...wordsKey(i.title)]).filter(w => words.has(w) && !own.includes(w)).length;
-  const list = (items || []).filter(i => i?.title && (topic.story ? i.title === topic.from : i.url && about(i, topic, theme)))
+  const list = (items || []).filter(i => i?.title && (topic.story ? i.title === topic.from : i.url && about(i, topic, theme) && (!theme || tied(i))))
     .map(i => ({ i, s: shared(i) })).sort((a, b) => b.s - a.s || (b.i.created || 0) - (a.i.created || 0));
   // A friend: one of their shared discoveries is on the same name, or close to this very headline. When nothing of
   // yours is behind it, only the second counts: «Sintra, vicino a Lisbona» is no reason for any news from Lisbon.
-  const mate = (friends || []).find(i => i?.by && i.title && (theme ? about(i, topic, theme) && shared(i) : about(i, topic, null) && (list.length || shared(i))));
+  const mate = (friends || []).find(i => i?.by && i.title && (theme ? about(i, topic, theme) && tied(i) : about(i, topic, null) && (list.length || shared(i))));
   if (!list.length && !mate) return null;
   return { far, story: !!topic.story, saved: list.slice(0, 3).map(x => x.i), n: list.length, close: !!list[0] && (topic.story || list[0].s > 0 || !theme), friend: mate?.by || null };
 }
