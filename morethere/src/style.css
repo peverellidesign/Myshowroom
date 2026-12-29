@@ -5543,12 +5543,14 @@ html body .homePage .fyCard .rdActs .fyIcon{width:44px;height:44px;min-height:44
 html body .homePage .fyCard .rdActs .rdNext{margin-left:auto}
 html body .homePage .fyCard .rdTitle{font-size:24px;line-height:1.14;letter-spacing:-.028em;-webkit-line-clamp:4;max-width:100%;text-wrap:pretty}
 
-/* Per te: a picture beside the words, for a friend's place or a new product */
+/* Per te: a picture beside the words, for a friend's place */
 .fyMain{display:flex;gap:16px;align-items:flex-start;min-width:0;margin-bottom:12px}
 .fyMain .rdMeta{margin-bottom:0!important}
 .fyMain>div{flex:1;min-width:0}
 .fyShot{flex:none;width:112px;height:112px;margin-top:6px;border-radius:18px;object-fit:cover;background:#fff}
-.fyProd .fyShot{object-fit:contain}
 html body .homePage .fyCard.fyPic .rdTitle{font-size:21px;line-height:1.18}
 .fyWhy .fyAv{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
 .fyWhy .fyAv .faceImg{width:100%;height:100%;object-fit:cover}
+
+.smSeeds{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:15px;color:#3a3a3c}
+.smSeeds button{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#6e6e73;padding:0}

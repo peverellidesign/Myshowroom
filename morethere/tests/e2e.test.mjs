@@ -1689,31 +1689,37 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await list.getByText('Non hai bloccato nessuno.').waitFor();
 });
 
-test('Per te: a friend on a trip and a new product take turns with the news', async () => {
+test('Per te: what you miss and a friend has, a space for two, a friend on a trip, then the news', async () => {
   const mk = async (k, name) => { const email = `mx${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `mx${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
   const lia = await mk('a', 'Lia'), elio = await mk('b', 'Elio');
   const box = async id => (await admin.from('collections').select('id').eq('owner_id', id).eq('name', 'Idee').maybeSingle()).data || (await admin.from('collections').insert({ owner_id: id, name: 'Idee' }).select('id').single()).data;
   const put = async (id, title) => { const r = await admin.from('items').insert({ owner_id: id, title, note: '', category: 'Luoghi', collection_id: (await box(id)).id, url: `https://mx.e2e.invalid/${encodeURIComponent(title)}` }); assert.ok(!r.error, r.error?.message); };
-  await put(lia.id, 'Sneakers e moda, le novità'); await put(lia.id, 'Zaino in pelle, moda uomo'); await put(elio.id, 'Time Out Market, Lisbona'); await put(elio.id, 'Un bar a Roma');
+  for (const t of ['Osteria uno, Lisbona', 'Ristorante due, Lisbona', 'Bar tre, Lisbona']) await put(lia.id, t);
+  for (const t of ['Hotel Alfama, Lisbona', 'Hotel Belém, Lisbona', 'Un bar a Roma']) await put(elio.id, t);
   await admin.from('connections').insert({ requester_id: lia.id, addressee_id: elio.id, status: 'accepted' });
   await admin.from('world_shares').upsert({ owner_id: elio.id, grantee_id: lia.id, scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' });
-  await admin.from('whereabouts').upsert({ user_id: elio.id, place: 'Lisbona', mode: 'going', expires_at: new Date(Date.now() + 86400000).toISOString() });
+  await admin.from('whereabouts').upsert({ user_id: elio.id, place: 'Roma', mode: 'going', expires_at: new Date(Date.now() + 86400000).toISOString() });
   const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage();
-  await page.route('**/api/foryou**', r => r.fulfill({ json: { cards: [{ kind: 'news', topic: 'Moda', rank: 2, title: 'Moda, le sneakers tornano a Milano', url: 'https://news.example.com/moda', source: 'Corriere', at: Date.now() - 60000 }],
-    products: [{ kind: 'product', brand: 'Piquadro', topic: 'Moda', title: 'Zaino uomo porta pc', url: 'https://www.piquadro.example/zaino', image: '', at: Date.now() - 3 * 86400000, lang: 'it' }] } }));
+  await page.route('**/api/foryou**', r => r.fulfill({ json: { cards: [{ kind: 'news', topic: 'Lisbona', rank: 1, title: 'Lisbona, riapre lo storico tram', url: 'https://news.example.com/tram', source: 'Corriere', at: Date.now() - 60000 }] } }));
   await page.goto(APP); await page.getByLabel('EMAIL').fill(lia.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click();
   const card = page.locator('.rdBook > .rediscover'); const next = async () => { await page.getByRole('button', { name: 'Avanti: la prossima scheda' }).click(); await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 4000 }); };
-  await card.getByText('Moda, le sneakers tornano a Milano').waitFor({ timeout: 15000 }); await card.getByText('1 di 3').waitFor();
-  await next(); await card.getByText('Elio va a Lisbona').waitFor(); await card.getByText('Time Out Market, Lisbona').waitFor(); await card.getByText('Lo ha salvato Elio').waitFor(); await shot(page, '29b-per-te-amico');
-  await next(); await card.getByText('Novità · Piquadro').waitFor(); await card.getByText(/^Sito ufficiale · 3 giorni fa/).waitFor(); await card.getByText('Hai salvato «Zaino in pelle, moda uomo»').waitFor(); await shot(page, '29c-per-te-prodotto');
+  // What is missing: restaurants of yours, a hotel of Elio's.
+  await card.getByText('Lisbona · dove dormire').waitFor({ timeout: 15000 }); await card.getByText('Hai 3 posti dove mangiare. Questo lo ha salvato Elio').waitFor(); await shot(page, '29b-per-te-manca');
+  await next(); await card.getByText('Tu ed Elio').waitFor(); await card.getByText('5 posti a Lisbona, tra i tuoi e i suoi. Ne fate un piano?').waitFor(); await card.getByText('3 tuoi, 2 di Elio').waitFor(); await shot(page, '29c-per-te-insieme');
+  await next(); await card.getByText('Lisbona, riapre lo storico tram').waitFor();
+  await next(); await card.getByText('Elio va a Roma').waitFor(); await card.getByText('Lo ha salvato Elio').waitFor();
   for (const w of [320, 820]) { await page.setViewportSize({ width: w, height: 852 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); } await page.setViewportSize({ width: 393, height: 852 });
-  await card.getByRole('button', { name: 'Salva', exact: true }).click(); await leaveInIdee(page);
-  const { data: bag } = await admin.from('items').select('title').eq('owner_id', lia.id).eq('url', 'https://www.piquadro.example/zaino').single(); assert.equal(bag.title, 'Piquadro, Zaino uomo porta pc');
-  // The friend's place: saved with the friend's permission, then it leaves the carousel.
-  if (!await card.getByText('Elio va a Lisbona').count()) await next();
-  await card.getByRole('button', { name: 'Scrivi a Elio' }).waitFor(); await card.getByRole('button', { name: 'Salva', exact: true }).click(); await toast(page, 'Salvata nelle tue scoperte');
-  await card.getByText('Elio va a Lisbona').waitFor({ state: 'detached' });
-  assert.equal((await admin.from('items').select('id').eq('owner_id', lia.id).eq('title', 'Time Out Market, Lisbona')).data.length, 1);
+  // Saved with the friend's permission: it is yours now, and the card is gone.
+  await next(); await card.getByText('Lisbona · dove dormire').waitFor(); await card.getByRole('button', { name: 'Scrivi a Elio' }).waitFor();
+  const hotel = await card.locator('.rdTitle').innerText(); await card.getByRole('button', { name: 'Salva', exact: true }).click(); await toast(page, 'Salvata nelle tue scoperte');
+  await card.getByText('Lisbona · dove dormire').waitFor({ state: 'detached' });
+  assert.equal((await admin.from('items').select('id').eq('owner_id', lia.id).eq('title', hotel)).data.length, 1);
+  // The space for two: the page comes filled in, nothing is made before the button.
+  for (let k = 0; k < 4 && !await card.getByText('Tu ed Elio').count(); k++) await next();
+  await card.getByRole('button', { name: 'Crea lo spazio' }).click(); await page.getByText(/^Dentro, i tuoi \d posti a Lisbona$/).waitFor(); assert.equal(await page.getByLabel('Nome dello spazio').inputValue(), 'Lisbona'); await shot(page, '29d-per-te-spazio');
+  assert.equal((await admin.from('worlds').select('id').eq('owner_id', lia.id)).data?.length || 0, 0);
+  await page.getByRole('button', { name: 'Crea e invita Elio' }).click(); await toast(page, /Lo spazio è pronto/);
+  const { data: w } = await admin.from('worlds').select('id, name').eq('owner_id', lia.id).single(); const { data: inside } = await admin.from('world_items').select('title').eq('world_id', w.id); assert.ok(inside.length >= 3, 'your places are in it: ' + inside.length);
   await context.close(); for (const u of [lia, elio]) await admin.auth.admin.deleteUser(u.id);
 });
 test('Per te: suggestions around what you save, saved or dismissed; Combina con plans collections in sequence', async () => {

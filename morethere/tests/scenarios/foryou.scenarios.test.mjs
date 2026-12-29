@@ -176,21 +176,6 @@ test('F16b la città salvata da un amico non basta: serve un legame con la notiz
   assert.equal(reasonFor({ topic: 'Lisbona', title: 'Lisbona, riapre il sentiero di Sintra' }, T, [], mates)?.friend, 'elio');
   assert.equal(reasonFor({ topic: 'Lisbona', title: 'Lisbona, offerto prolungamento dell’affitto' }, T, [{ title: 'Ristoranti a Lisbona', url: 'https://x.example/2' }], mates)?.friend, 'elio');
 });
-test('F17 prodotti nuovi: solo lanci veri dai canali dei marchi', async () => {
-  const { parseFeed, launchesOf, productName, productsFor, useBrands } = await import('../../brands.mjs'); const at = d => new Date(NOW - d * 864e5);
-  const rss = `<rss><channel><title>Sala stampa</title>${[['Samsung svela la gamma Soundbar 2027', 1], ['Samsung annuncia le nuove nomine ai vertici', 0], ['Risultati del trimestre: nuovi ricavi', 0], ['Football&amp;apos;s new boot launches', 2]].map(([t, d], k) => `<item><title><![CDATA[${t}]]></title><link>https://news.example.com/${k}</link><pubDate>${at(d).toUTCString()}</pubDate><media:content url="https://img.example.com/${k}.jpg" medium="image" /></item>`).join('')}</channel></rss>`;
-  const items = parseFeed(rss); assert.equal(items.length, 4); assert.equal(items[0].image, 'https://img.example.com/0.jpg');
-  assert.deepEqual(launchesOf({ name: 'Samsung' }, items, NOW).map(e => e.title), ['Samsung svela la gamma Soundbar 2027', "Football's new boot launches"]);
-  const entry = (t, d, k) => `<entry><published>${at(d).toISOString()}</published><link rel="alternate" type="text/html" href="https://shop.example.com/products/${k}"/><title>${t}</title><summary type="html"><![CDATA[<img width="200" src="https://cdn.example.com/${k}.jpg">]]></summary></entry>`;
-  const shop = [entry('MOIRE - Bags - Pouch Bag - Unisex - Beige Khaki', 3, 1), entry('MOIRE - Bags - Pouch Bag - Unisex - Black', 3, 2), entry('E. BRICE - Headwear - Hat - Kid unisex - Blue', 1, 3), ...Array.from({ length: 12 }, (_, i) => entry(`2750 COTU ${i} - Sneaker`, 0, `s${i}`))].join('');
-  const list = launchesOf({ name: 'K-Way', shop: true }, parseFeed(shop), NOW);
-  assert.deepEqual(list.map(e => e.title), ['Moire, Pouch Bag'], 'one per product, no children, no catalogue moved in one day'); assert.equal(list[0].image, 'https://cdn.example.com/1.jpg');
-  assert.equal(productName('Zaino uomo porta pc 15,6"'), 'Zaino uomo porta pc 15,6"');
-  useBrands({ 'K-Way': list, Apple: [{ title: 'Apple presenta un nuovo iPad', url: 'https://www.apple.com/1', at: NOW - 864e5, image: '' }, { title: 'Apple presenta il vecchio', url: 'https://www.apple.com/2', at: NOW - 60 * 864e5, image: '' }] });
-  assert.deepEqual(productsFor([{ topic: 'Moda', theme: true }], { now: NOW }).map(p => p.brand), ['K-Way']);
-  const named = productsFor([{ topic: 'Apple' }, { topic: 'Cibo', theme: true }], { now: NOW }); assert.equal(named.length, 1, 'nothing old, nothing off theme'); assert.equal(named[0].named, true);
-  assert.deepEqual(productsFor([{ topic: 'Attualità', theme: true }], { now: NOW }), []); useBrands({});
-});
 test('F18 posti degli amici: solo condivisi, solo lì, mai quelli già tuoi', async () => {
   const { friendCards } = await import('../../src/lib/foryou.js'); const elio = { id: 'e' }, marta = { id: 'm' }; const inPlace = (l, c) => (l || []).filter(i => i.title.includes(c));
   const it = (id, title, url = `https://x.example/${id}`) => ({ id, title, url });
@@ -200,11 +185,29 @@ test('F18 posti degli amici: solo condivisi, solo lì, mai quelli già tuoi', as
   assert.deepEqual(run({ gone: ['friend:3'], saved: ['https://x.example/1'] }).map(c => c.item.id), [4]);
   assert.deepEqual(friendCards([], shared, { inPlace, people: [elio] }), []); assert.deepEqual(friendCards([{ id: 'me', mine: true, place: 'Roma', mode: 'here' }], shared, { inPlace, people: [elio, marta] }).map(c => c.item.id), [2]);
 });
-test('F19 prodotti per un giorno, un marchio una volta; il carosello alterna', async () => {
-  const { productCards, mixCards, learn } = await import('../../src/lib/foryou.js'); const p = (brand, title, d, x = {}) => ({ kind: 'product', brand, title, url: `https://${brand}.example/${title.length}`, at: NOW - d * 864e5, ...x });
-  const all = [p('Rains', 'Cappotto', 1), p('Piquadro', 'Zaino porta computer', 9), p('Piquadro', 'Borsa a mano', 1), p('Apple', 'Nuovo iPad', 12, { named: true }), p('Fellow', 'Macinino', 3)]; const items = [{ title: 'Uno zaino da viaggio' }];
-  const got = productCards(all, { items, today: 'oggi' }); assert.deepEqual(got.map(x => x.title), ['Nuovo iPad', 'Zaino porta computer', 'Cappotto']);
-  assert.ok(!productCards(all, { items, today: 'domani', seen: { [got[0].url]: 'oggi' } }).some(x => x.brand === 'Apple'), 'seen yesterday: not news any more');
-  const no = learn(learn({}, 'Rains', false), 'Rains', false); assert.ok(!productCards(all, { items, taste: no }).some(x => x.brand === 'Rains'));
-  assert.deepEqual(mixCards({ news: [1, 2, 3, 4, 5], friends: ['a'], products: ['x', 'y'] }), [1, 'a', 2, 'x', 3, 4, 'y', 5]); assert.deepEqual(mixCards({ products: ['x'] }), ['x']);
+test('F19 il carosello: prima gli incroci, poi notizie e amici; una scheda vista riposa', async () => {
+  const { mixCards, resting } = await import('../../src/lib/foryou.js');
+  assert.deepEqual(mixCards({ crossings: ['x', 'y'], news: [1, 2, 3], friends: ['a'] }), ['x', 'y', 1, 'a', 2, 3]); assert.equal(mixCards({ news: Array.from({ length: 30 }, (_, i) => i) }).length, 30, 'no small cap');
+  const r = resting({ a: '2026-12-29', b: '2026-12-26', c: '2026-12-20' }, ['z'], '2026-12-29'); assert.deepEqual(['a', 'b', 'c', 'z', 'new'].map(r), [false, true, false, true, false]);
+});
+test('F20 il luogo e il tipo di un posto, dalle parole', async () => {
+  const { placeOf, groupOfPlace, atPlace } = await import('../../src/lib/crossings.js');
+  for (const [t, p, g] of [['Hotel Memmo Alfama, Lisbona', 'Lisbona', 'sleep'], ['Hotel con ristorante sul lago, Como', 'Como', 'sleep'], ['Osteria del Gallo, Como', 'Como', 'eat'], ['Un sentiero a Sintra, vicino a Lisbona', 'Sintra', 'see'], ['Cena al porto', '', 'eat'], ['Spiagge di Porto Cervo', '', ''], ['Ristoranti a Porto', 'Porto', 'eat'], ['È comodo e bello', '', '']]) assert.deepEqual([placeOf({ title: t }), groupOfPlace({ title: t })], [p, g], t);
+  assert.equal(placeOf({ title: 'Cervejaria Ramiro', collection: 'Lisbona 2027' }), 'Lisbona'); assert.equal(placeOf({ title: 'Bar di Nesso' }, ['Nesso, Italia']), 'Nesso');
+  assert.deepEqual(['Lisbona', 'Amsterdam', 'Il Cairo', "L'Avana"].map(atPlace), ['a Lisbona', 'ad Amsterdam', 'al Cairo', 'all’Avana']);
+});
+test('F21 il pezzo che manca, tu e un amico, chiedi', async () => {
+  const { crossCards } = await import('../../src/lib/crossings.js'); let n = 0; const it = (title, x = {}) => ({ id: `i${++n}`, title, url: `https://x.example/${n}`, category: 'Luoghi', ...x });
+  const mine = [it('Osteria uno, Lisbona'), it('Ristorante due, Lisbona'), it('Bar tre, Lisbona')]; const marta = { id: 'm' }, elio = { id: 'e' };
+  const hotel = it('Hotel Alfama, Lisbona'), museum = it('Museo del Azulejo, Lisbona'); const shared = { m: { items: [hotel, museum, it('Hotel a Roma')], share: { can_save: true } }, e: { items: [it('Vecchio articolo, hotel Lisbona', { url: 'https://www.quicomo.it/2026/01/02/hotel-chiuso.html' })] } };
+  const run = o => crossCards({ items: mine, shared, people: [marta, elio], ...o }); const all = run();
+  assert.deepEqual(all.map(c => c.kind), ['gap', 'pair', 'gap']); assert.deepEqual([all[0].item.id, all[0].by.id, all[0].group, all[0].have.group, all[0].have.items.length], [hotel.id, 'm', 'sleep', 'eat', 3]); assert.equal(all[2].item.id, museum.id);
+  assert.deepEqual([all[1].by.id, all[1].place, all[1].n], ['m', 'Lisbona', 5]);
+  assert.ok(!run({ spaces: [{ name: 'Weekend a Lisbona', memberIds: ['m'] }] }).some(c => c.kind === 'pair'), 'already a space of ours');
+  assert.ok(!run({ rest: u => u.startsWith('gap:') }).some(c => c.kind === 'gap'));
+  assert.ok(!crossCards({ items: [...mine, { ...hotel, id: 'copy' }], shared, people: [marta] }).some(c => c.item?.id === hotel.id), 'already mine');
+  assert.deepEqual(crossCards({ items: mine, shared: {}, people: [elio] }).map(c => [c.kind, c.group]), [['ask', 'sleep']]);
+  assert.deepEqual(crossCards({ items: mine, shared: {}, people: [] }), [], 'nobody to ask');
+  assert.deepEqual(crossCards({ items: mine.slice(0, 1), shared, people: [marta] }), [], 'one save is not a plan'); assert.equal(crossCards({ items: mine.slice(0, 1), shared, people: [marta], going: ['Lisbona'] })[0].kind, 'gap', 'unless you are going');
+  assert.deepEqual(crossCards({ items: [1, 2, 3].map(k => it(`Como, la protesta numero ${k} al museo`, { url: `https://www.quicomo.it/2026/12/2${k}/p.html` })), shared, people: [marta] }), [], 'town news are not places');
 });

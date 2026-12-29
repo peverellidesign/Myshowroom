@@ -18,7 +18,8 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, productCards, mixCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { crossCards, atPlace, haveLine, GROUPS } from './lib/crossings.js';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -462,8 +463,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [actOpen, setActOpenRaw] = useState(() => { try { return localStorage.getItem('mt.actOpen') === '1'; } catch { return false; } });
   const setActOpen = v => { setActOpenRaw(v); try { localStorage.setItem('mt.actOpen', v ? '1' : '0'); } catch { /* ignore */ } };
   const [combineOpen, setCombineOpen] = useState(false);
-  const [fyProducts, setFyProducts] = useState([]); const [fyReady, setFyReady] = useState(false); const [fyWorlds, setFyWorlds] = useState({}); const [fyFaces, setFyFaces] = useState([]); const [fyImg, setFyImg] = useState({}); // new products, what friends share, the photos both need
-  const [fySeen, setFySeen] = useState(() => { try { return JSON.parse(readAcct('mt.fyseen', '{}')) || {}; } catch { return {}; } }); // a product is news for one day: url -> the day you saw it
+  const [fyReady, setFyReady] = useState(false); const [fyWorlds, setFyWorlds] = useState({}); const [fyFaces, setFyFaces] = useState([]); // the day's answer is in; what friends share; the photos their cards need
+  const [spaceSeeds, setSpaceSeeds] = useState(null); // your places that go into the space about to be made
+  const [fySeen, setFySeen] = useState(() => { try { return JSON.parse(readAcct('mt.fyseen', '{}')) || {}; } catch { return {}; } }); // the cards of your own crossings rest a week once seen: url -> the day
   const [forYou, setForYou] = useState([]); const [fyN, setFyN] = useState(0);
   const [fyTaste, setFyTaste] = useState(() => { try { return JSON.parse(readAcct('mt.fytaste', '{}')) || {}; } catch { return {}; } });
   const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(readAcct('mt.fygone', '[]')) || []; } catch { return []; } });
@@ -1497,6 +1499,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const w = await run(() => api.createWorld(worldName.trim(), worldPurpose));
     if (!w) return;
     for (const id of spaceMembers) await run(() => api.inviteToWorld(w.id, id));
+    if (spaceSeeds?.name) for (const id of spaceSeeds.ids) await run(() => api.addItemToWorld(w.id, id));
+    setSpaceSeeds(null);
     setWorldName(''); setSpaceMembers([]); setWorldPurpose('svago'); await refreshWorlds();
     toast(spaceMembers.length ? 'Lo spazio è pronto: abbiamo mandato gli inviti' : 'Il tuo spazio è pronto');
     // From the menu, going back leads to all the spaces; from a friend, back to them.
@@ -1760,7 +1764,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   useEffect(() => { if (screen !== 'chat') { threadSeen.current = null; return; } const m = document.querySelector('.app>main'); if (!m) return; const first = threadSeen.current !== chatWith?.id; threadSeen.current = chatWith?.id; requestAnimationFrame(() => m.scrollTo({ top: m.scrollHeight, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); }, [screen, chatWith, threadLen]);
   const agoText = d => { const t = fmtAgo(d); return t === 'ora' ? 'adesso' : /(min| h| g)$/.test(t) ? `${t} fa` : t; };
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
-  const startMoreOfUs = (memberIds = []) => { setSpaceMembers(memberIds); setWorldName(''); setWorldPurpose('svago'); if (memberIds.length) setScreen('worlds', { page: true }); else setScreen('spaces'); };
+  // From «Per te»: the page that makes a space, already filled in; nothing is made or sent until you tap its button.
+  const planWith = c => { setWorldName(c.place); setSpaceMembers([c.by.id]); setWorldPurpose('svago'); setSpaceSeeds({ name: c.place, ids: c.mine.map(i => i.id) }); setScreen('spaces'); };
+  const startMoreOfUs = (memberIds = []) => { setSpaceSeeds(null); setSpaceMembers(memberIds); setWorldName(''); setWorldPurpose('svago'); if (memberIds.length) setScreen('worlds', { page: true }); else setScreen('spaces'); };
   const openWorld = (w, opts) => { setReplyTo(null); setSpaceSec(opts?.sec || 'items'); setSpaceChat(null); setSpacePlan(null); setGroupDraft(''); setPlanMonth(null); setBudgetDraft(null); setDatesDraft(null); setSelected(w); setWorldData(null); setSpaceTab('items'); setSpaceFilter('all'); setShowSpaceAdd(false); setSpaceItem(null); setScreen('world', opts); };
   // @ in chat: what you type after @ is looked up among your discoveries and among real places.
   const mentionQ = (mentionOf(ansDraft) ?? mentionOf(groupDraft) ?? '').trim();
@@ -2100,17 +2106,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
   const fyKey = fyTopics.map(t => t.topic).sort().join('|');
-  const fyCacheKey = `${fyDay}#mix#${fyKey}`;
+  const fyCacheKey = `${fyDay}#cross#${fyKey}`;
   useEffect(() => {
     if (!fyKey || !api.forYou) { const t = setTimeout(() => setFyReady(true), 1500); return () => clearTimeout(t); }
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
-    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); setFyProducts(c.products || []); setFyReady(true); return undefined; } } catch { /* ignore */ }
+    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); setFyReady(true); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics).then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); setFyProducts(r.products || []); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards, products: r.products || [] })); } catch { /* ignore */ } }).catch(() => {}).finally(() => { if (alive) setFyReady(true); }), 600);
+    const t = setTimeout(() => api.forYou(fyTopics).then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}).finally(() => { if (alive) setFyReady(true); }), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
-  // Today's news on what you save, the places friends saved where they are or are going, new products from the brands themselves.
+  // First the crossings between your discoveries and your friends', then today's news and the places friends saved where they are going.
   const fyShown = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
   // The reason of each one, from your own discoveries; within a theme, those that touch one of them come first.
   const fyWhy = useMemo(() => new Map(fyShown.map(c => [c.url, reasonFor(c, fyTopics, items, fyMates)])), [fyShown.map(c => c.url).join('|'), fyTopics, items, fyMates]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2120,20 +2126,18 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const fyPeople = accepted.map(c => c.other).filter(p => p?.id);
   const fyTrips = [...fyPeople.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(({ p, w }) => ({ id: p.id, person: p, place: w.place, mode: w.mode })), ...(fyWhere ? [{ id: 'me', mine: true, place: fyWhere.place, mode: fyWhere.mode }] : [])];
   // The first page waits for the day's news, so it does not change under your eyes.
-  const fyList = !fyReady ? [] : mixCards({ news: [...fyNear.filter(c => !fyFar(c)), ...fyNear.filter(fyFar)],
-    friends: friendCards(fyTrips, fyWorlds, { inPlace: (l, city) => placesIn(l, city), people: fyPeople, gone: fyGone, saved: [...savedUrls] }),
-    products: productCards(fyProducts, { items, gone: fyGone, saved: [...savedUrls], seen: fySeen, taste: fyTaste, today: fyDay }) });
-  const fyPhotoKey = fyList.filter(c => c.kind === 'friend' && c.item.image_path).map(c => c.item.image_path).join('|');
+  const fyRest = resting(fySeen, fyGone, fyDay);
+  const fyCross = useMemo(() => crossCards({ items, shared: fyWorlds, people: fyPeople, going: fyWhere ? [fyWhere.place] : [], spaces: worlds.map(w => ({ name: w.name, memberIds: (w.others || []).map(o => o.user_id) })), rest: fyRest }), [items, fyWorlds, worlds, circle.connections, fyWhere?.place, fySeen, fyGone, fyDay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fyList = !fyReady ? [] : mixCards({ crossings: fyCross, news: [...fyNear.filter(c => !fyFar(c)), ...fyNear.filter(fyFar)],
+    friends: friendCards(fyTrips, fyWorlds, { inPlace: (l, city) => placesIn(l, city), people: fyPeople, gone: [...fyGone, ...fyCross.filter(c => c.kind === 'gap').map(c => `friend:${c.item.id}`)], saved: [...savedUrls] }) });
+  const fyPhotoKey = fyList.filter(c => c.item?.image_path).map(c => c.item.image_path).join('|');
   useEffect(() => { setFyFaces(fyPhotoKey ? fyPhotoKey.split('|') : []); }, [fyPhotoKey]);
   const fyAt = fyList.length ? ((fyN % fyList.length) + fyList.length) % fyList.length : 0;
   const fyCard = fyList[fyAt] || null;
-  // A product's picture comes from the brand's feed through our server (its site never sees the phone); the next card's is ready before you turn.
-  const fyNext = fyList.length > 1 ? fyList[(fyAt + 1) % fyList.length] : null;
   useEffect(() => {
-    if (screen !== 'home') return;
-    [fyCard, fyNext].filter(c => c?.kind === 'product' && c.image && !(c.url in fyImg)).forEach(c => { setFyImg(m => ({ ...m, [c.url]: '' })); api.previewImage(c.image).then(b => b && setFyImg(m => ({ ...m, [c.url]: URL.createObjectURL(b) }))).catch(() => {}); });
-    if (fyCard?.kind === 'product' && !fySeen[fyCard.url]) setFySeen(m => { const next = Object.fromEntries([...Object.entries(m), [fyCard.url, fyDay]].slice(-200)); try { localStorage.setItem(acct('mt.fyseen'), JSON.stringify(next)); } catch { /* ignore */ } return next; });
-  }, [fyCard?.url, fyNext?.url, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (screen !== 'home' || !['gap', 'pair', 'ask'].includes(fyCard?.kind) || fySeen[fyCard.url] === fyDay) return;
+    setFySeen(m => { const next = Object.fromEntries([...Object.entries(m).filter(([k]) => k !== fyCard.url), [fyCard.url, fyDay]].slice(-200)); try { localStorage.setItem(acct('mt.fyseen'), JSON.stringify(next)); } catch { /* ignore */ } return next; });
+  }, [fyCard?.url, screen]); // eslint-disable-line react-hooks/exhaustive-deps
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
   const hueFor = t => HUES[[...(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % HUES.length];
   // How new a discovery is, for the last week only: oggi, ieri, 3 giorni fa.
@@ -2530,6 +2534,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       <div className="smKind" role="radiogroup" aria-label="Per cosa">{[['svago', 'Amici', PartyPopper], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={18} strokeWidth={1.8} aria-hidden="true" />{t}</button>)}</div>
       <button type="button" className={'smWho' + (n ? ' on' : '')} aria-haspopup="dialog" aria-label={n ? `Chi inviti: ${chosen.map(nameOf).join(', ')}. Modifica` : 'Chi inviti?'} onClick={() => { if (!accepted.length) return setShowAddPerson(true); setSpacePickQ(''); setSpacePickOpen(true); }}>
         {n > 0 && memberStack(chosen, 3)}<span className="smWhoText">{n ? names : 'Chi inviti?'}</span>{n ? <ChevronRight size={20} aria-hidden="true" /> : <Plus size={22} strokeWidth={1.8} aria-hidden="true" />}</button>
+      {spaceSeeds && <p className="smSeeds"><span>Dentro, i tuoi {spaceSeeds.ids.length} posti {atPlace(spaceSeeds.name)}</span><button type="button" aria-label="Non metterli nello spazio" onClick={() => setSpaceSeeds(null)}><X size={18} aria-hidden="true" /></button></p>}
       <button type="submit" className="pill primary smGo" disabled={!name || busy}>{n ? `Crea e invita ${n === 1 ? firstName(chosen[0]) || '1 amico' : `${n} amici`}` : 'Crea lo spazio'}</button>
     </form>; };
   // What waits for you in the shared spaces, on top of their list.
@@ -2599,10 +2604,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next piece of news.
         const turn = dir => { if (rdFlip || fyList.length < 2) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } setFyN(n => n + dir); };
         const saveFy = async c => {
-          if (c.kind === 'friend') { if (await run(() => api.saveSharedItem(c.item, focusRow?.id || collectionId('Viaggi') || collectionId('Idee')), 'Salvata nelle tue scoperte')) refreshArchive(); return; }
-          const r = await run(async () => { let image_path; if (c.kind === 'product' && c.image) try { const b = await api.previewImage(c.image); if (b) image_path = await api.uploadPhoto(b); } catch { /* saved without its picture */ }
-            return api.addItem({ title: c.kind === 'product' && !c.title.toLowerCase().includes(c.brand.toLowerCase()) ? `${c.brand}, ${c.title}` : c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...(image_path ? { image_path } : {}), ...dest() }); }, focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
-        const teach = (c, liked) => { if (c.kind === 'friend') return; const about = c.brand || c.topic; const next = learn(fyTaste, about, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, about)) toast(c.brand ? `Per un mese niente più novità di ${about}` : `Per un mese niente più notizie su ${about}`); };
+          if (c.item) { if (await run(() => api.saveSharedItem(c.item, focusRow?.id || collectionId('Viaggi') || collectionId('Idee')), 'Salvata nelle tue scoperte')) refreshArchive(); return; }
+          const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
+        const teach = (c, liked) => { if (c.kind !== 'news') return; const next = learn(fyTaste, c.topic, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, c.topic)) toast(`Per un mese niente più notizie su ${c.topic}`); };
         const skipFy = c => { teach(c, false); const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
         // Someone who saved things like this one: already chosen when you send it.
         const mateOf = c => { if (c.kind !== 'news') return null; const id = fyWhy.get(c.url)?.friend; return id ? accepted.find(x => x.other?.id === id)?.other : null; };
@@ -2610,15 +2614,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         // The discovery of yours behind it, with its photo: the news belongs to what you keep, not to a feed.
         const why = (c, ghost) => {
           if (c.kind === 'friend') return <span className="fyWhy"><span className="av fyAv" aria-hidden="true">{face(c.by)}</span><span>Lo ha salvato {firstName(c.by)}</span></span>;
-          const w = c.kind === 'product' ? reasonFor(c, fyTopics, items) : fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
-          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2 || (c.kind === 'product' && !c.named)) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
-          const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2 || (c.kind === 'product' && !c.named)) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
+          const thumbs = l => <span className="fyThumbs" aria-hidden="true">{l.slice(0, 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span>;
+          // Yours on the left, and what the friend adds in words: this is where the card comes from.
+          if (c.kind === 'gap') return <span className="fyWhy">{thumbs(c.have.items)}<span>Hai {haveLine(c.have.items.length, c.have.group)}. Questo lo ha salvato {firstName(c.by)}</span></span>;
+          if (c.kind === 'ask') return <span className="fyWhy">{thumbs(c.have.items)}<span>Hai {haveLine(c.have.items.length, c.have.group)}</span></span>;
+          if (c.kind === 'pair') return <span className="fyWhy"><span className="av fyAv" aria-hidden="true">{face(c.by)}</span><span>{c.mine.length} {c.mine.length === 1 ? 'tuo' : 'tuoi'}, {c.theirs.length} di {firstName(c.by)}</span></span>;
+          const w = fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
+          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
+          const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
           return first ? <button type="button" className="fyWhy" tabIndex={ghost ? -1 : undefined} aria-label={`${text}. Apri la tua scoperta`} onClick={() => openOrPick(first)}>{inside}</button> : <span className="fyWhy">{inside}</span>; };
         const card = (r, ghost) => {
-          const mate = r.kind === 'friend'; const pic = mate ? photoUrls[r.item.image_path] : r.kind === 'product' ? fyImg[r.url] : r.image; const href = mate ? r.item.url : r.url; const title = mate ? linkless(r.item.title) : r.title;
-          const eyebrow = mate ? (r.trip.mine ? (r.trip.mode === 'here' ? `Sei a ${r.trip.place}` : `Vai a ${r.trip.place}`) : whereText({ ...r.trip, starts_on: null }, firstName(r.trip.person))) : r.kind === 'product' ? `Novità · ${r.brand}` : `Oggi · ${r.topic}`;
-          const meta = mate ? (r.item.collection || '') : r.kind === 'product' ? ['Sito ufficiale', agoLabel(r.at), r.lang === 'en' && 'in inglese'].filter(Boolean).join(' · ') : `${r.source}${r.at ? ` · ${agoLabel(r.at)}` : ''}`;
-          return <section className={'rediscover fyCard rdPlain ' + hueFor(r.topic) + (pic ? ' fyPic' : '') + (r.kind === 'product' ? ' fyProd' : '')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
+          const mate = !!r.item; const pic = mate ? photoUrls[r.item.image_path] : r.image; const href = mate ? r.item.url : r.kind === 'news' ? r.url : ''; const by = r.by ? firstName(r.by) : '';
+          const title = mate ? linkless(r.item.title) : r.kind === 'pair' ? `${r.n} posti ${atPlace(r.place)}, tra i tuoi e i suoi. Ne fate un piano?` : r.kind === 'ask' ? `Chi sa ${GROUPS[r.group]} ${atPlace(r.place)}?` : r.title;
+          const eyebrow = r.kind === 'gap' ? `${r.place} · ${GROUPS[r.group]}` : r.kind === 'ask' ? r.place : r.kind === 'pair' ? `Tu ${/^e/i.test(by) ? 'ed' : 'e'} ${by}` : mate ? (r.trip.mine ? `${r.trip.mode === 'here' ? 'Sei' : 'Vai'} ${atPlace(r.trip.place)}` : whereText({ ...r.trip, starts_on: null }, firstName(r.trip.person))) : `Oggi · ${r.topic}`;
+          const meta = mate ? (r.item.collection && r.item.collection !== 'Idee' ? r.item.collection : '') : r.kind === 'news' ? `${r.source}${r.at ? ` · ${agoLabel(r.at)}` : ''}` : '';
+          return <section className={'rediscover fyCard rdPlain ' + hueFor(r.topic) + (pic ? ' fyPic' : '')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
           <span className="rdMedia" aria-hidden="true"><span className="rdArt"><b><Newspaper size={34} strokeWidth={1.6} /></b></span></span>
           <div className="rdBody">
             <em className="rdEyebrow">{eyebrow}</em>
@@ -2630,9 +2640,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
             </div>{pic && <img className="fyShot" src={pic} alt="" decoding="async" />}</div>
             {why(r, ghost)}
             <div className="rdActs">
-              {(!mate || r.share?.can_save) && <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>}
+              {r.kind === 'pair' && <button type="button" className="pill small dark" onClick={() => planWith(r)}><Plus size={14} /> Crea lo spazio</button>}
+              {r.kind === 'ask' && <button type="button" className="pill small dark" onClick={() => forwardMsg({ body: `Vorrei andare ${atPlace(r.place)}: mi consigli ${GROUPS[r.group]}?`, fresh: true })}><Send size={14} /> Chiedi agli amici</button>}
+              {(r.kind === 'news' || (mate && r.share?.can_save)) && <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>}
               {mate ? <button type="button" className={r.share?.can_save ? 'fyIcon' : 'pill small dark'} aria-label={`Scrivi a ${firstName(r.by)}`} onClick={() => { openChat(r.by); setAnsDraft(`Su «${title}»: `); }}>{r.share?.can_save ? <MessageCircle size={18} strokeWidth={1.8} /> : <><MessageCircle size={14} /> Scrivi</>}</button>
-                : accepted.length > 0 && <button type="button" className="fyIcon" aria-label="Manda a un amico" onClick={() => sendFy(r)}><Send size={18} strokeWidth={1.8} /></button>}
+                : r.kind === 'news' && accepted.length > 0 && <button type="button" className="fyIcon" aria-label="Manda a un amico" onClick={() => sendFy(r)}><Send size={18} strokeWidth={1.8} /></button>}
               <button type="button" className="fyIcon" aria-label="Non mi interessa" onClick={() => skipFy(r)}><ThumbsDown size={18} strokeWidth={1.8} /></button>
               {fyList.length > 1 && <button type="button" className="rdNext" aria-label="Avanti: la prossima scheda" onClick={() => turn(1)}><ChevronRight size={18} /></button>}
             </div>

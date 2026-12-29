@@ -369,7 +369,7 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 
 **Il perché di ogni notizia** (`reasonFor`, sul telefono): la scheda mostra le tue scoperte da cui nasce (foto e titolo, un tocco le apre). «Hai salvato «X»» compare solo se titolo e scoperta hanno in comune una parola significativa; altrimenti si dice solo quante scoperte hai sul tema. Dentro i temi, le notizie legate a una scoperta precisa vengono prima. Se una scoperta che un amico ha condiviso con te tocca lo stesso argomento, la scheda lo dice e «Manda» lo propone già scelto: la notizia arriva in chat con il link del giornale.
 
-### «Per te»: posti giusti, amici e prodotti nuovi (29 dicembre 2026)
+### «Per te»: posti giusti, amici e incroci (29 dicembre 2026)
 
 **Un ente non è un argomento.** «Regione premia 32 attività storiche di Como» faceva cercare «Regione», cioè qualunque regione. Ora un ente o un nome comune con la maiuscola (`NOT_A_NAME`, `OFFICE`) non è mai un argomento da solo, e il server scarta le parole che i titoli scrivono spesso anche in minuscolo (`NewsIndex.common`: almeno 20 usi, 12% minuscoli).
 
@@ -377,12 +377,12 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 
 **I posti degli amici** (`friendCards`). Quando un amico è o va in un posto: ciò che ha salvato lì, poi ciò che hanno salvato lì gli altri tuoi amici; lo stesso per la città dove vai tu. Solo scoperte condivise con te, al massimo 3 per viaggio e 6 in tutto. Il calcolo è sul telefono.
 
-**I prodotti nuovi** (`brands.mjs`, `productCards`). Il server legge ogni tre ore 34 canali ufficiali: sale stampa e pagine «nuovi arrivi» dei negozi dei marchi, pubblicati per essere letti da programmi. Regole:
-- user agent dichiarato, `robots.txt` prima, un marchio che rifiuta tre volte aspetta un giorno;
-- nelle sale stampa conta solo un titolo che annuncia un lancio (`LAUNCH`), non premi, bilanci, nomine (`NOT_LAUNCH`);
-- nei negozi, dieci prodotti messi online lo stesso giorno sono un catalogo spostato, non un lancio; i colori dello stesso prodotto contano una volta;
-- usciti negli ultimi 21 giorni, con la data sempre scritta. Un prodotto visto oggi non torna domani;
-- prima i marchi che salvi per nome, poi i più vicini alle parole delle tue scoperte; uno per marchio, tre al giorno;
-- «Non mi interessa» due volte toglie quel marchio per 30 giorni.
+**Gli incroci** (`src/lib/crossings.js`). Le prime schede del carosello nascono dall'incontro tra le tue scoperte e quelle condivise dagli amici. Tutto sul telefono, senza internet e senza AI.
+- `placeOf`: il luogo di una scoperta, scritto con la maiuscola nel titolo o, se manca, nel nome della raccolta («Porto» non è «il porto»). Conta il primo luogo nominato.
+- `groupOfPlace`: dove dormire, dove mangiare o cosa vedere, dalle parole del titolo. Gli articoli di giornale contano solo se parlano di dove mangiare o dormire.
+- **Il pezzo che manca** (`gap`): almeno 3 tuoi posti in una città (1 basta se ci vai), un tipo che non hai e un amico che lo ha salvato. La scheda dice che cosa hai e chi lo ha salvato, mai «non hai nessun…»: le parole possono non bastare per saperlo.
+- **Chiedi agli amici** (`ask`): se nessuno lo ha salvato, una sola scheda per domandarlo.
+- **Tu e un amico** (`pair`): almeno 2 posti a testa nella stessa città e nessuno spazio già vostro con quel nome. Il bottone apre la pagina Spazi già compilata; niente parte finché non confermi.
+- Una scheda vista riposa una settimana (`resting`); una rifiutata non torna.
 
-**L'ordine** (`mixCards`): notizia, posto di un amico, notizia, prodotto, e da capo.
+**L'ordine** (`mixCards`): prima gli incroci, poi le notizie alternate ai posti degli amici in viaggio. Non c'è più un tetto di 16: il server cerca fino a 18 notizie e il carosello finisce quando non c'è altro che valga la pena.

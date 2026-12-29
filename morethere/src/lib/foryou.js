@@ -135,15 +135,15 @@ export function visibleCards(cards, { now = Date.now(), gone = [], saved = [] } 
     const k = canonicalUrl(c.url); if (hide.has(k) || seen.has(k)) return false; seen.add(k); return true;
   });
   const news = kept.filter(c => c.kind === 'news').sort(byRank);
-  return kept.map(c => (c.kind === 'news' ? news.shift() : c)).slice(0, 14);
+  return kept.map(c => (c.kind === 'news' ? news.shift() : c)).slice(0, 24);
 }
 // Follow-ups of what you saved (rank 0), then the names you save (1), then your themes (2); the newest first in each.
 const byRank = (a, b) => (a.rank ?? 1) - (b.rank ?? 1) || (b.at || 0) - (a.at || 0);
-/** Server side: a local place first when there is one, then the news of every subject, newest first (at most 3 per subject, 5 per theme), a place every few; no fillers. */
-export function composeCards(places, lists, max = 14) {
+/** Server side: a local place first when there is one, then the news of every subject, newest first (at most 3 per subject, 6 per theme), a place every few; no fillers. */
+export function composeCards(places, lists, max = 24) {
   const cards = []; const seen = new Set();
   const push = c => { if (!c?.url) return; const k = canonicalUrl(c.url); if (seen.has(k)) return; seen.add(k); cards.push(c); };
-  const news = lists.flatMap(l => (l || []).slice(0, l?.[0]?.rank === 2 ? 5 : 3)).sort(byRank);
+  const news = lists.flatMap(l => (l || []).slice(0, l?.[0]?.rank === 2 ? 6 : 3)).sort(byRank);
   push(places[0]);
   news.forEach((c, i) => { push(c); if (i % 3 === 2) push(places[(i + 1) / 3]); });
   for (const p of places.slice(1)) push(p);
@@ -400,16 +400,16 @@ export function friendCards(trips, shared, { inPlace, people = [], gone = [], sa
   const out = []; while (out.length < max && lanes.some(l => l.length)) for (const l of lanes) if (l.length && out.length < max) out.push(l.shift());
   return out;
 }
-/** New products: not those turned down, saved, or already shown on another day (`seen`: url → day); closest to your saves first, three at most. */
-export function productCards(products, { items = [], gone = [], saved = [], seen = {}, taste = {}, today = localDay(), max = 3 } = {}) {
-  const hide = new Set([...gone, ...saved].map(canonicalUrl)); const words = new Set(items.flatMap(i => [...wordsKey(i?.title || '')])); const brands = new Set();
-  return (products || []).filter(p => p?.url && p.kind === 'product' && !hide.has(canonicalUrl(p.url)) && !muted(taste, p.brand) && (!seen[p.url] || seen[p.url] === today))
-    .map(p => ({ p, s: (p.named ? 10 : 0) + [...wordsKey(p.title)].filter(w => words.has(w)).length })).sort((a, b) => b.s - a.s || b.p.at - a.p.at)
-    .filter(({ p }) => !brands.has(p.brand) && brands.add(p.brand)).slice(0, max).map(x => x.p);
+/**
+ * One carousel: first what comes from your own discoveries (src/lib/crossings.js), then today's news with a
+ * friend's place every other one. No fixed number: it ends when there is nothing more worth showing.
+ */
+export function mixCards({ crossings = [], news = [], friends = [] }, max = 40) {
+  const n = [...news], f = [...friends]; const out = [...crossings];
+  while (n.length || f.length) { if (n.length) out.push(n.shift()); if (f.length) out.push(f.shift()); }
+  return out.slice(0, max);
 }
-/** One carousel: the news leads, then a friend's place, news, a new product, and so on; what is missing leaves its turn. */
-export function mixCards({ news = [], friends = [], products = [] }, max = 16) {
-  const lanes = { n: [...news], f: [...friends], p: [...products] }; const out = [];
-  while (out.length < max && (lanes.n.length || lanes.f.length || lanes.p.length)) for (const k of ['n', 'f', 'n', 'p']) if (lanes[k].length && out.length < max) out.push(lanes[k].shift());
-  return out;
-}
+/** An article of the day, by its address: a newspaper, or a date in the link. */
+export function isDatedNews(item) { try { const u = new URL(String(item?.url || '')); return NEWS_HOST.test(u.hostname.replace(/^(www|m|amp|mobile)\./, '')) || /\/20\d\d[/_-]?\d{1,2}([/_-]|$)/.test(u.pathname); } catch { return false; } }
+/** A card you saw rests a week before coming back; one you turned down does not come back. `seen`: url → the last day it was shown. */
+export const resting = (seen, gone, today = localDay()) => { const g = new Set(gone || []); return url => g.has(url) || (!!seen?.[url] && seen[url] !== today && Date.parse(today) - Date.parse(seen[url]) < 7 * 864e5); };

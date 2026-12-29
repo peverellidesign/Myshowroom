@@ -10,7 +10,6 @@
 //   * per-user rate limit; results cached for an hour.
 
 import { composeCards } from './src/lib/foryou.js';
-import { productsFor } from './brands.mjs';
 import { newsIndex, newsWhole, robotsAllow, readable, headlineOf, sameNews, sameTelling, dayInUrl, hostOf } from './news.mjs';
 import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
@@ -906,11 +905,11 @@ export async function newsToday({ topic, words, story, once, theme, want = 3 }) 
   return value;
 }
 // What follows your discoveries first; then your themes share the places left. The same piece of news once.
-const ENOUGH = 12;
+const ENOUGH = 18;
 export async function carouselNews(topics) {
   const lists = await Promise.all(topics.filter(t => !t.theme).map(newsToday));
   const themes = topics.filter(t => t.theme); const left = ENOUGH - lists.flat().length;
-  if (themes.length && left > 0) { const want = Math.min(5, Math.max(2, Math.ceil(left / themes.length))); lists.push(...await Promise.all(themes.map(t => newsToday({ ...t, want })))); }
+  if (themes.length && left > 0) { const want = Math.min(6, Math.max(2, Math.ceil(left / themes.length))); lists.push(...await Promise.all(themes.map(t => newsToday({ ...t, want })))); }
   const kept = []; return lists.map(l => l.filter(c => !kept.some(k => sameNews(k.title, c.title)) && kept.push(c)));
 }
 // «Aggiornamenti»: what came out after an article, about the same story, newest first, only links that open.
@@ -959,8 +958,7 @@ export async function handleForYou(req, res) {
     if (forYouCache.size > 800) forYouCache.clear();
     const [places, lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), carouselNews(topics)]);
     // A place first when you are somewhere, then news, one subject after another (src/lib/foryou.js).
-    // New products come from the brands' own feeds, already read (brands.mjs): nobody outside is asked.
-    return json(res, 200, { cards: composeCards(places, lists), products: productsFor(topics) });
+    return json(res, 200, { cards: composeCards(places, lists) });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }
