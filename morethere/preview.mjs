@@ -10,6 +10,7 @@
 //   * per-user rate limit; results cached for an hour.
 
 import { composeCards } from './src/lib/foryou.js';
+import { productsFor } from './brands.mjs';
 import { newsIndex, newsWhole, robotsAllow, readable, headlineOf, sameNews, sameTelling, dayInUrl, hostOf } from './news.mjs';
 import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
@@ -958,7 +959,8 @@ export async function handleForYou(req, res) {
     if (forYouCache.size > 800) forYouCache.clear();
     const [places, lists] = await Promise.all([okCity ? gemsIn(city) : Promise.resolve([]), carouselNews(topics)]);
     // A place first when you are somewhere, then news, one subject after another (src/lib/foryou.js).
-    return json(res, 200, { cards: composeCards(places, lists) });
+    // New products come from the brands' own feeds, already read (brands.mjs): nobody outside is asked.
+    return json(res, 200, { cards: composeCards(places, lists), products: productsFor(topics) });
   } catch {
     return json(res, 502, { error: 'unavailable' });
   }

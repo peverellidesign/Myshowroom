@@ -1,4 +1,5 @@
 import { THEMES, themesTouched } from './interests.js';
+import { farApart, regionsIn } from './italia.js';
 import { isPromo, isBlockText, titleFromUrl } from './text.js';
 // «Per te»: the subjects you keep saving, read from your discoveries without AI.
 // A subject is a proper name (brand, person, place) or a hashtag that comes back
@@ -11,6 +12,12 @@ const STOP = new Set(('il lo la i gli le un uno una di a da in con su per tra fr
 const COMMON = new Set(('sport watch watches video foto photo ricetta ricette recipe hotel albergo casa home viaggio viaggi travel design moda fashion arte art musica music cibo food news notizie guida guide idee idea ideas regalo regali gift gifts libro libri book books film serie show mostra evento eventi concerto ristorante bar caffè cafe pizza vino wine birra beer orologio orologi auto car moto bici bike scarpe shoes borsa bag tecnologia tech scienza salute health fitness yoga mercato mercati economia finanza politica storia cultura natura mare montagna città city weekend vacanza vacanze offerta offerte nuovo nuova nuovi nuove primo prima migliori migliore best top tutto tutti cosa come perché quando dove ecco questo questa').split(/\s+/));
 // First words shared by unrelated names (New York / New Balance, San Siro / San Pellegrino): never a subject by themselves.
 const GENERIC_HEAD = new Set(('new san santa saint sainte st grand gran grande big little old nuovo nuova villa palazzo casa museo hotel lago monte porta piazza via corso ponte castello real royal united north south east west nord sud est ovest upper lower').split(' '));
+// Institutions and common nouns that newspapers write with a capital: «Regione» is any region, never a subject.
+const NOT_A_NAME = new Set(('regione regioni comune comuni provincia province stato stati governo parlamento senato camera ministero ministro ministri consiglio giunta assessorato assessore prefettura prefetto questura questore procura procuratore tribunale corte cassazione polizia carabinieri guardia finanza vigili fuoco pronto soccorso ospedale policlinico asl ' +
+  'sindaco presidente premier papa vescovo diocesi chiesa duomo cattedrale santuario biblioteca teatro museo musei castello palazzo piazza stazione aeroporto porto autostrada statale canale valico università ateneo scuola istituto liceo fondazione associazione comitato agenzia ente ordine sindacato partito congresso assemblea commissione unione europa ' +
+  'città paese paesi capitale centro quartiere borgo villaggio territorio nord sud est ovest oriente occidente terra mondo costa costiera riviera lago monte montagna mare isola parco terme bilancio manovra piano fondo bando premio prezzi mercato mercati borsa autore redazione notizie news esteri stampa festa fiera festival congresso presepe concerto ' +
+  'befana epifania pasqua ferragosto carnevale famiglia giovani donna donne uomo comunità popolo cultura sicurezza salute tecnica futuro nazionale internazionale italiana italiano italiani italia attività storica storiche storico').split(' ').map(w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+const OFFICE = new Set('regione comune provincia consiglio giunta procura questura prefettura tribunale polizia carabinieri asl ospedale sindaco'.split(' '));
 const NAME_RE = /(?:^|[\s(«"“'’-])((?:[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24})(?:\s+(?:di|de|del|della|da|von|van|&)?\s*[A-ZÀ-Ý][\p{L}\p{N}&'’.-]{1,24}){0,2})/gu;
 const TAG_RE = /#([\p{L}\p{N}_]{3,30})/gu;
 const clean = s => s.replace(/[.'’-]+$/g, '').trim();
@@ -40,7 +47,9 @@ export function subjectsOf(text) {
       if (head.length > 1 && head[0].length >= 4 && !STOP.has(key(head[0])) && !GENERIC_HEAD.has(key(head[0]))) out.set(key(head[0]), head[0]);
     }
   }
-  for (const m of t.matchAll(TAG_RE)) { const k = key(m[1]); if (!STOP.has(k) && !/^\d+$/.test(k)) out.set(k, m[1]); }
+  // «Regione», and «Regione Lombardia» or «Comune di Como»: an office deals with everything, it is not a subject.
+  for (const k of [...out.keys()]) { const ws = k.split(/\s+/).filter(w => !STOP.has(w)); const office = ws.some(w => OFFICE.has(w)); if (ws.every(w => NOT_A_NAME.has(w) || (office && regionsIn(w).size))) out.delete(k); }
+  for (const m of t.matchAll(TAG_RE)) { const k = key(m[1]); if (NOT_A_NAME.has(k)) continue; if (!STOP.has(k) && !/^\d+$/.test(k)) out.set(k, m[1]); }
   return out;
 }
 
@@ -220,7 +229,7 @@ export function withTaste(topics, taste, now = Date.now()) {
 }
 // Words too common to tie a piece of news to a discovery («lago», «italiana», «inverno»).
 const VAGUE = new Set('italia italiana italiano italiane italiani mondo prima primo nuove nuovi anche ancora tutto tutti tutte grande grandi storia storie citta paese centro giorni giorno festa feste natale capodanno estate inverno migliori migliore bella bello belli belle dentro contro senza sopra sotto gennaio weekend settimana'.split(' '));
-const wordsKey = t => new Set(plain(contentOf(t), 30).map(key).filter(w => w.length >= 5 && !STOP.has(w) && !COMMON.has(w) && !GENERIC_HEAD.has(w) && !VAGUE.has(w)).map(stemOf));
+const wordsKey = t => new Set(plain(contentOf(t), 30).map(key).filter(w => w.length >= 5 && !STOP.has(w) && !COMMON.has(w) && !GENERIC_HEAD.has(w) && !VAGUE.has(w) && !NOT_A_NAME.has(w)).map(stemOf));
 const about = (i, topic, theme) => (theme ? themesTouched(contentOf(i.title)).includes(theme.id) : wordIn(key(i.title).replace(/[^\p{L}\p{N}]+/gu, ' '), key(topic.topic).replace(/[^\p{L}\p{N}]+/gu, ' ')));
 /**
  * Why a piece of news is on your carousel: the discoveries of yours it comes from (`saved`, the closest first, up to
@@ -231,13 +240,17 @@ export function reasonFor(card, topics, items, friends = []) {
   const topic = (topics || []).find(t => t.topic === card?.topic); if (!topic) return null;
   const theme = topic.theme ? THEMES.find(t => t.label === topic.topic) : null; const words = wordsKey(card.title);
   const own = key(topic.topic).split(/\s+/).map(stemOf);
-  const shared = i => [...wordsKey(i.title)].filter(w => words.has(w) && !own.includes(w)).length;
+  // A theme's news from another part of Italy is never tied to a discovery of yours, even one that names no place.
+  const home = theme ? (items || []).filter(i => i?.title && i.url && about(i, topic, theme)).map(i => i.title).join(' · ') : '';
+  const far = !!theme && farApart(home, card.title);
+  const shared = i => (far || (theme && farApart(i.title, card.title)) ? [] : [...wordsKey(i.title)]).filter(w => words.has(w) && !own.includes(w)).length;
   const list = (items || []).filter(i => i?.title && (topic.story ? i.title === topic.from : i.url && about(i, topic, theme)))
     .map(i => ({ i, s: shared(i) })).sort((a, b) => b.s - a.s || (b.i.created || 0) - (a.i.created || 0));
-  // A friend: one of their shared discoveries is on the same name, or close to this very headline.
-  const mate = (friends || []).find(i => i?.by && i.title && (theme ? about(i, topic, theme) && shared(i) : about(i, topic, null)));
+  // A friend: one of their shared discoveries is on the same name, or close to this very headline. When nothing of
+  // yours is behind it, only the second counts: «Sintra, vicino a Lisbona» is no reason for any news from Lisbon.
+  const mate = (friends || []).find(i => i?.by && i.title && (theme ? about(i, topic, theme) && shared(i) : about(i, topic, null) && (list.length || shared(i))));
   if (!list.length && !mate) return null;
-  return { story: !!topic.story, saved: list.slice(0, 3).map(x => x.i), n: list.length, close: !!list[0] && (topic.story || list[0].s > 0 || !theme), friend: mate?.by || null };
+  return { far, story: !!topic.story, saved: list.slice(0, 3).map(x => x.i), n: list.length, close: !!list[0] && (topic.story || list[0].s > 0 || !theme), friend: mate?.by || null };
 }
 /** Only the newest request may write: an older answer that arrives later is dropped. */
 export function latestOnly() { let n = 0; return () => { const mine = ++n; return () => mine === n; }; }
@@ -365,4 +378,38 @@ export function agoLabel(at, now = Date.now()) {
   if (days === 1) return 'ieri';
   if (days < 7) return `${days} giorni fa`;
   return new Date(at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric' });
+}
+
+/**
+ * What the people you know saved where they are, or are going (and, where you are going, what any of them saved):
+ * the discoveries they share with you, two or three a person. `trips`: [{ id, person, place, mode, mine }];
+ * `shared`: { friendId: { items, share } }; `inPlace(items, city)` is the map's own rule. Nothing leaves the phone.
+ */
+export function friendCards(trips, shared, { inPlace, people = [], gone = [], saved = [], max = 6 } = {}) {
+  const hide = new Set(gone); const mine = new Set(saved.map(canonicalUrl)); const seen = new Set(); const lanes = [];
+  for (const t of trips || []) {
+    const from = t.mine ? people : [t.person, ...people.filter(p => p.id !== t.person.id)]; const lane = [];
+    for (const p of from) for (const i of inPlace(shared?.[p.id]?.items, t.place)) {
+      const url = `friend:${i.id}`; const k = i.url ? canonicalUrl(i.url) : key(i.title);
+      if (!i.title || hide.has(url) || (i.url && mine.has(k)) || seen.has(k)) continue; seen.add(k);
+      lane.push({ kind: 'friend', url, item: i, by: p, trip: t, share: shared[p.id]?.share || null, topic: t.place });
+      if (lane.length === 3) break;
+    }
+    lanes.push(lane.slice(0, 3));
+  }
+  const out = []; while (out.length < max && lanes.some(l => l.length)) for (const l of lanes) if (l.length && out.length < max) out.push(l.shift());
+  return out;
+}
+/** New products: not those turned down, saved, or already shown on another day (`seen`: url → day); closest to your saves first, three at most. */
+export function productCards(products, { items = [], gone = [], saved = [], seen = {}, taste = {}, today = localDay(), max = 3 } = {}) {
+  const hide = new Set([...gone, ...saved].map(canonicalUrl)); const words = new Set(items.flatMap(i => [...wordsKey(i?.title || '')])); const brands = new Set();
+  return (products || []).filter(p => p?.url && p.kind === 'product' && !hide.has(canonicalUrl(p.url)) && !muted(taste, p.brand) && (!seen[p.url] || seen[p.url] === today))
+    .map(p => ({ p, s: (p.named ? 10 : 0) + [...wordsKey(p.title)].filter(w => words.has(w)).length })).sort((a, b) => b.s - a.s || b.p.at - a.p.at)
+    .filter(({ p }) => !brands.has(p.brand) && brands.add(p.brand)).slice(0, max).map(x => x.p);
+}
+/** One carousel: the news leads, then a friend's place, news, a new product, and so on; what is missing leaves its turn. */
+export function mixCards({ news = [], friends = [], products = [] }, max = 16) {
+  const lanes = { n: [...news], f: [...friends], p: [...products] }; const out = [];
+  while (out.length < max && (lanes.n.length || lanes.f.length || lanes.p.length)) for (const k of ['n', 'f', 'n', 'p']) if (lanes[k].length && out.length < max) out.push(lanes[k].shift());
+  return out;
 }

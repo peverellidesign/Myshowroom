@@ -43,7 +43,7 @@ SALVA IN UN TOCCO
 Incolla un link, scatta una foto o scrivi una nota. morethere aggiunge titolo e immagine, e tu scegli la raccolta.
 
 RITROVA TUTTO
-Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. In alto trovi le notizie di oggi sugli argomenti che salvi.
+Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. In alto trovi le notizie di oggi sugli argomenti che salvi, i posti salvati dai tuoi amici dove stanno andando e i prodotti nuovi, dai siti ufficiali dei marchi.
 
 I TUOI AMICI SULLA MAPPA
 Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Solo la città, mai la posizione esatta.

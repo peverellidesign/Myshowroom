@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
 import { startNews } from './news.mjs';
+import { startBrands } from './brands.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
@@ -103,4 +104,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500); res.end();
   }
-}).listen(port, () => { console.log(`morethere listening on ${port}`); if (process.env.NEWS_LIST !== 'off') startNews({ userAgent: BOT_UA }); });
+}).listen(port, () => { console.log(`morethere listening on ${port}`); if (process.env.NEWS_LIST !== 'off') { startNews({ userAgent: BOT_UA }); startBrands({ userAgent: BOT_UA }); } });

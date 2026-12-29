@@ -368,3 +368,21 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 **Rispetto dei siti:** se un sito rifiuta tre volte di fila (robots.txt o errore 4xx) non viene più contattato per un giorno.
 
 **Il perché di ogni notizia** (`reasonFor`, sul telefono): la scheda mostra le tue scoperte da cui nasce (foto e titolo, un tocco le apre). «Hai salvato «X»» compare solo se titolo e scoperta hanno in comune una parola significativa; altrimenti si dice solo quante scoperte hai sul tema. Dentro i temi, le notizie legate a una scoperta precisa vengono prima. Se una scoperta che un amico ha condiviso con te tocca lo stesso argomento, la scheda lo dice e «Manda» lo propone già scelto: la notizia arriva in chat con il link del giornale.
+
+### «Per te»: posti giusti, amici e prodotti nuovi (29 dicembre 2026)
+
+**Un ente non è un argomento.** «Regione premia 32 attività storiche di Como» faceva cercare «Regione», cioè qualunque regione. Ora un ente o un nome comune con la maiuscola (`NOT_A_NAME`, `OFFICE`) non è mai un argomento da solo, e il server scarta le parole che i titoli scrivono spesso anche in minuscolo (`NewsIndex.common`: almeno 20 usi, 12% minuscoli).
+
+**Il luogo conta.** `src/lib/italia.js` riconosce regioni, province e abitanti. Se le tue scoperte su un tema parlano di Como e la notizia parla di valdostani, `farApart` è vero: la notizia non viene legata alle tue scoperte e non compare. Lodi, Fermo, Prato, Potenza, Latina e Imperia restano fuori perché sono anche parole comuni.
+
+**I posti degli amici** (`friendCards`). Quando un amico è o va in un posto: ciò che ha salvato lì, poi ciò che hanno salvato lì gli altri tuoi amici; lo stesso per la città dove vai tu. Solo scoperte condivise con te, al massimo 3 per viaggio e 6 in tutto. Il calcolo è sul telefono.
+
+**I prodotti nuovi** (`brands.mjs`, `productCards`). Il server legge ogni tre ore 34 canali ufficiali: sale stampa e pagine «nuovi arrivi» dei negozi dei marchi, pubblicati per essere letti da programmi. Regole:
+- user agent dichiarato, `robots.txt` prima, un marchio che rifiuta tre volte aspetta un giorno;
+- nelle sale stampa conta solo un titolo che annuncia un lancio (`LAUNCH`), non premi, bilanci, nomine (`NOT_LAUNCH`);
+- nei negozi, dieci prodotti messi online lo stesso giorno sono un catalogo spostato, non un lancio; i colori dello stesso prodotto contano una volta;
+- usciti negli ultimi 21 giorni, con la data sempre scritta. Un prodotto visto oggi non torna domani;
+- prima i marchi che salvi per nome, poi i più vicini alle parole delle tue scoperte; uno per marchio, tre al giorno;
+- «Non mi interessa» due volte toglie quel marchio per 30 giorni.
+
+**L'ordine** (`mixCards`): notizia, posto di un amico, notizia, prodotto, e da capo.

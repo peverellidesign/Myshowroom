@@ -18,7 +18,7 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
+import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, productCards, mixCards, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -462,6 +462,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [actOpen, setActOpenRaw] = useState(() => { try { return localStorage.getItem('mt.actOpen') === '1'; } catch { return false; } });
   const setActOpen = v => { setActOpenRaw(v); try { localStorage.setItem('mt.actOpen', v ? '1' : '0'); } catch { /* ignore */ } };
   const [combineOpen, setCombineOpen] = useState(false);
+  const [fyProducts, setFyProducts] = useState([]); const [fyReady, setFyReady] = useState(false); const [fyWorlds, setFyWorlds] = useState({}); const [fyFaces, setFyFaces] = useState([]); const [fyImg, setFyImg] = useState({}); // new products, what friends share, the photos both need
+  const [fySeen, setFySeen] = useState(() => { try { return JSON.parse(readAcct('mt.fyseen', '{}')) || {}; } catch { return {}; } }); // a product is news for one day: url -> the day you saw it
   const [forYou, setForYou] = useState([]); const [fyN, setFyN] = useState(0);
   const [fyTaste, setFyTaste] = useState(() => { try { return JSON.parse(readAcct('mt.fytaste', '{}')) || {}; } catch { return {}; } });
   const [fyGone, setFyGone] = useState(() => { try { return JSON.parse(readAcct('mt.fygone', '[]')) || []; } catch { return []; } });
@@ -600,7 +602,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     ...(friendData?.items || []).map(i => i.image_path),
     ...(friendWishes || []).map(i => i.image_path),
     ...Object.values(friendItemsOf).flat().map(i => i.image_path),
-    ...Object.values(mapWorlds).flatMap(w => w.items).map(i => i.image_path),
+    ...Object.values(mapWorlds).flatMap(w => w.items).map(i => i.image_path), ...fyFaces,
     ...Object.values(wishesOf).flat().map(i => i.image_path),
     ...thoughts.received.map(t => t.item?.image_path || t.item_image_path),
     ...thoughts.sent.map(t => t.item_image_path),
@@ -613,7 +615,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     ...worlds.flatMap(w => [w.owner?.avatar_path, ...w.others.map(m => m.profile?.avatar_path)]),
     ...(worldData?.members || []).map(m => m.profile?.avatar_path),
     ...thoughts.received.map(t => t.sender?.avatar_path),
-  ].filter(Boolean), [items, friendData, friendWishes, friendItemsOf, mapWorlds, wishesOf, thoughts, worldData, worlds, profile, friend, circle]);
+  ].filter(Boolean), [items, friendData, friendWishes, friendItemsOf, mapWorlds, fyFaces, wishesOf, thoughts, worldData, worlds, profile, friend, circle]);
   useEffect(() => {
     if (!visiblePhotos.length || !api.photoUrls) return;
     let alive = true;
@@ -2073,41 +2075,65 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [fyShared, setFyShared] = useState([]);
   const fyFriendIds = accepted.map(c => c.other?.id).filter(Boolean).slice(0, 15).join('|');
   useEffect(() => {
-    if (!social || !fyFriendIds || !api.loadFriendWorld) { setFyShared([]); return undefined; }
+    if (!social || !fyFriendIds || !api.loadFriendWorld) { setFyShared([]); setFyWorlds({}); return undefined; }
     let alive = true;
-    Promise.all(fyFriendIds.split('|').map(id => api.loadFriendWorld(id).then(d => (d?.items || []).map(i => ({ ...i, by: id }))).catch(() => [])))
+    Promise.all(fyFriendIds.split('|').map(id => api.loadFriendWorld(id).then(d => { if (alive) setFyWorlds(m => ({ ...m, [id]: { items: d?.items || [], share: d?.share || null } })); return (d?.items || []).map(i => ({ ...i, by: id })); }).catch(() => [])))
       .then(lists => { if (alive) setFyShared(lists.flat().filter(i => i?.url).map(i => ({ title: i.title, url: i.url, created: i.created, by: i.by }))); });
     return () => { alive = false; };
   }, [social, fyFriendIds, fyDay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fyPool = useMemo(() => [...items, ...fyShared,
-    ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0 }))], [items, fyShared, thoughts.received]);
+  const fyMates = useMemo(() => [...fyShared, ...(thoughts.received || []).filter(t => t.item_url).map(t => ({ title: t.item_title, url: t.item_url, created: Date.parse(t.created_at) || 0, by: t.sender_id }))], [fyShared, thoughts.received]);
+  const fyPool = useMemo(() => [...items, ...fyMates], [items, fyMates]);
   // The subjects you (and your friends, for you) save most, then the stories of the articles saved lately: today's news on both.
   // First the follow-ups of the articles you saved lately (the precise story, newest first), then your usual subjects.
   const fyTopics = useMemo(() => withTaste(carouselTopics(fyPool, { exclude: fyFriendNames.split('|') }), fyTaste), [fyPool, fyFriendNames, fyTaste]);
   const [fyTick, setFyTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setFyTick(n => n + 1), 3600e3); return () => clearInterval(t); }, []);
   const fyLatest = useRef(latestOnly());
+  // A friend's saved places in the city where they are (or are going): their title, note,
+  // link or collection names the city. No AI: the words are already there.
+  const placesIn = (list, city) => {
+    const c = fold(String(city || '').split(',')[0]).trim(); if (c.length < 3) return [];
+    const re = new RegExp(`(^|[^a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s_+-]*')}([^a-z0-9]|$)`);
+    return (list || []).filter(i => re.test(fold([i.title, i.note, i.collection, decodeURIComponent(String(i.url || '').replace(/%(?![0-9a-f]{2})/gi, ''))].join(' '))));
+  };
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
   const fyKey = fyTopics.map(t => t.topic).sort().join('|');
-  const fyCacheKey = `${fyDay}#best#${fyKey}`;
+  const fyCacheKey = `${fyDay}#mix#${fyKey}`;
   useEffect(() => {
-    if (!fyKey || !api.forYou) return undefined;
+    if (!fyKey || !api.forYou) { const t = setTimeout(() => setFyReady(true), 1500); return () => clearTimeout(t); }
     // The phone keeps today's answer for an hour; a new day starts from nothing (yesterday's news drop out, see visibleCards).
-    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); return undefined; } } catch { /* ignore */ }
+    try { const c = JSON.parse(localStorage.getItem(acct('mt.foryou')) || 'null'); if (c && c.key === fyCacheKey && Date.now() - (c.at || 0) < 3600e3 && Array.isArray(c.cards)) { setForYou(c.cards); setFyProducts(c.products || []); setFyReady(true); return undefined; } } catch { /* ignore */ }
     let alive = true; const current = fyLatest.current();
-    const t = setTimeout(() => api.forYou(fyTopics).then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards })); } catch { /* ignore */ } }).catch(() => {}), 600);
+    const t = setTimeout(() => api.forYou(fyTopics).then(r => { if (!alive || !current() || !r?.cards) return; r = { ...r, cards: r.cards.filter(c => c.kind !== 'place') }; setForYou(r.cards); setFyProducts(r.products || []); try { localStorage.setItem(acct('mt.foryou'), JSON.stringify({ key: fyCacheKey, at: Date.now(), cards: r.cards, products: r.products || [] })); } catch { /* ignore */ } }).catch(() => {}).finally(() => { if (alive) setFyReady(true); }), 600);
     return () => { alive = false; clearTimeout(t); };
   }, [fyCacheKey, fyTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedUrls = useMemo(() => new Set(items.map(i => i.url).filter(Boolean)), [items]);
-  // Only news: never your own discoveries, places or anything else. No news today, no carousel.
+  // Today's news on what you save, the places friends saved where they are or are going, new products from the brands themselves.
   const fyShown = visibleCards(forYou.filter(c => c.kind === 'news' && !muted(fyTaste, c.topic)), { gone: fyGone, saved: [...savedUrls] });
   // The reason of each one, from your own discoveries; within a theme, those that touch one of them come first.
-  const fyWhy = useMemo(() => new Map(fyShown.map(c => [c.url, reasonFor(c, fyTopics, items, fyShared)])), [fyShown.map(c => c.url).join('|'), fyTopics, items, fyShared]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fyWhy = useMemo(() => new Map(fyShown.map(c => [c.url, reasonFor(c, fyTopics, items, fyMates)])), [fyShown.map(c => c.url).join('|'), fyTopics, items, fyMates]); // eslint-disable-line react-hooks/exhaustive-deps
   const fyFar = c => (c.rank === 2 && !fyWhy.get(c.url)?.close ? 1 : 0);
-  const fyList = [...fyShown.filter(c => !fyFar(c)), ...fyShown.filter(fyFar)];
-  const fyCard = fyList.length ? fyList[((fyN % fyList.length) + fyList.length) % fyList.length] : null;
+  // Nothing of yours behind it, or a theme's headline from another part of Italy: left out.
+  const fyNear = fyShown.filter(c => { const w = fyWhy.get(c.url); return w && !(c.rank === 2 && w.far); });
+  const fyPeople = accepted.map(c => c.other).filter(p => p?.id);
+  const fyTrips = [...fyPeople.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(({ p, w }) => ({ id: p.id, person: p, place: w.place, mode: w.mode })), ...(fyWhere ? [{ id: 'me', mine: true, place: fyWhere.place, mode: fyWhere.mode }] : [])];
+  // The first page waits for the day's news, so it does not change under your eyes.
+  const fyList = !fyReady ? [] : mixCards({ news: [...fyNear.filter(c => !fyFar(c)), ...fyNear.filter(fyFar)],
+    friends: friendCards(fyTrips, fyWorlds, { inPlace: (l, city) => placesIn(l, city), people: fyPeople, gone: fyGone, saved: [...savedUrls] }),
+    products: productCards(fyProducts, { items, gone: fyGone, saved: [...savedUrls], seen: fySeen, taste: fyTaste, today: fyDay }) });
+  const fyPhotoKey = fyList.filter(c => c.kind === 'friend' && c.item.image_path).map(c => c.item.image_path).join('|');
+  useEffect(() => { setFyFaces(fyPhotoKey ? fyPhotoKey.split('|') : []); }, [fyPhotoKey]);
+  const fyAt = fyList.length ? ((fyN % fyList.length) + fyList.length) % fyList.length : 0;
+  const fyCard = fyList[fyAt] || null;
+  // A product's picture comes from the brand's feed through our server (its site never sees the phone); the next card's is ready before you turn.
+  const fyNext = fyList.length > 1 ? fyList[(fyAt + 1) % fyList.length] : null;
+  useEffect(() => {
+    if (screen !== 'home') return;
+    [fyCard, fyNext].filter(c => c?.kind === 'product' && c.image && !(c.url in fyImg)).forEach(c => { setFyImg(m => ({ ...m, [c.url]: '' })); api.previewImage(c.image).then(b => b && setFyImg(m => ({ ...m, [c.url]: URL.createObjectURL(b) }))).catch(() => {}); });
+    if (fyCard?.kind === 'product' && !fySeen[fyCard.url]) setFySeen(m => { const next = Object.fromEntries([...Object.entries(m), [fyCard.url, fyDay]].slice(-200)); try { localStorage.setItem(acct('mt.fyseen'), JSON.stringify(next)); } catch { /* ignore */ } return next; });
+  }, [fyCard?.url, fyNext?.url, screen]); // eslint-disable-line react-hooks/exhaustive-deps
   const HUES = ['hueTerra', 'hueSage', 'hueSky', 'hueOchre'];
   const hueFor = t => HUES[[...(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % HUES.length];
   // How new a discovery is, for the last week only: oggi, ieri, 3 giorni fa.
@@ -2167,13 +2193,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const spaceFan = (list, big) => fan(list.length ? list.slice(0, 3).map(w => { const c = photoUrls[w.cover_path || w.covers?.[0]]; return c ? { key: w.id, img: c } : { key: w.id, label: w.name }; }) : emojiTiles(FAN_IDEAS), big ? 'big' : '');
   const collectionTiles = c => { const photos = items.filter(i => i.collection_id === c.id && photoUrls[i.image_path]).map(i => photoUrls[i.image_path]); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: c.id, label: c.name }]; };
   // Friends on the world map: full screen from a chat, or right inside the Mappa tab of Chat.
-  // A friend's saved places in the city where they are (or are going): their title, note,
-  // link or collection names the city. No AI: the words are already there.
-  const placesIn = (list, city) => {
-    const c = fold(String(city || '').split(',')[0]).trim(); if (c.length < 3) return [];
-    const re = new RegExp(`(^|[^a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s_+-]*')}([^a-z0-9]|$)`);
-    return (list || []).filter(i => re.test(fold([i.title, i.note, i.collection, decodeURIComponent(String(i.url || '').replace(/%(?![0-9a-f]{2})/gi, ''))].join(' '))));
-  };
   const storyFor = (pid, city) => (pid === 'me' ? { list: placesIn(items, city), share: null } : { list: placesIn(mapWorlds[pid]?.items, city), share: mapWorlds[pid]?.share || null });
   const openStory = x => {
     const { list, share } = storyFor(x.id, x.place);
@@ -2579,34 +2598,46 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         const cur = fyCard;
         // Flip like the page of a book: the lower half lifts on its fold and lands on top, showing the next piece of news.
         const turn = dir => { if (rdFlip || fyList.length < 2) return; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; if (!reduce) { setRdFlip({ from: cur, dir, k: Date.now() }); setTimeout(() => setRdFlip(null), 900); } setFyN(n => n + dir); };
-        const saveFy = async c => { const r = await run(() => api.addItem({ title: c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...dest() }), focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
-        const teach = (c, liked) => { const next = learn(fyTaste, c.topic, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, c.topic)) toast(`Per un mese niente più notizie su ${c.topic}`); };
+        const saveFy = async c => {
+          if (c.kind === 'friend') { if (await run(() => api.saveSharedItem(c.item, focusRow?.id || collectionId('Viaggi') || collectionId('Idee')), 'Salvata nelle tue scoperte')) refreshArchive(); return; }
+          const r = await run(async () => { let image_path; if (c.kind === 'product' && c.image) try { const b = await api.previewImage(c.image); if (b) image_path = await api.uploadPhoto(b); } catch { /* saved without its picture */ }
+            return api.addItem({ title: c.kind === 'product' && !c.title.toLowerCase().includes(c.brand.toLowerCase()) ? `${c.brand}, ${c.title}` : c.title, url: c.url, note: c.text ? `• ${c.text}` : '', category: 'Pagine', ...(image_path ? { image_path } : {}), ...dest() }); }, focusRow ? `Salvata in «${focusRow.name}»` : undefined); if (r) { teach(c, true); refreshArchive(); if (!focusRow) setGather({ ids: [r.id], name: groupOf({ title: c.title, url: c.url })?.name || '', fresh: c.title }); } };
+        const teach = (c, liked) => { if (c.kind === 'friend') return; const about = c.brand || c.topic; const next = learn(fyTaste, about, liked); setFyTaste(next); try { localStorage.setItem(acct('mt.fytaste'), JSON.stringify(next)); } catch { /* ignore */ } if (!liked && muted(next, about)) toast(c.brand ? `Per un mese niente più novità di ${about}` : `Per un mese niente più notizie su ${about}`); };
         const skipFy = c => { teach(c, false); const next = [...fyGone, c.url].slice(-300); setFyGone(next); try { localStorage.setItem(acct('mt.fygone'), JSON.stringify(next)); } catch { /* ignore */ } };
         // Someone who saved things like this one: already chosen when you send it.
-        const mateOf = c => { const id = fyWhy.get(c.url)?.friend; return id ? accepted.find(x => x.other?.id === id)?.other : null; };
+        const mateOf = c => { if (c.kind !== 'news') return null; const id = fyWhy.get(c.url)?.friend; return id ? accepted.find(x => x.other?.id === id)?.other : null; };
         const sendFy = c => { forwardMsg({ body: `${c.title}\n${c.url}`, fresh: true }); const m = mateOf(c); if (m) setFwdTo(['p:' + m.id]); };
         // The discovery of yours behind it, with its photo: the news belongs to what you keep, not to a feed.
-        const why = (c, ghost) => { const w = fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
-          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
-          const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
+        const why = (c, ghost) => {
+          if (c.kind === 'friend') return <span className="fyWhy"><span className="av fyAv" aria-hidden="true">{face(c.by)}</span><span>Lo ha salvato {firstName(c.by)}</span></span>;
+          const w = c.kind === 'product' ? reasonFor(c, fyTopics, items) : fyWhy.get(c.url); const mate = mateOf(c); const cut = t => (t.length > 44 ? t.slice(0, 42).trimEnd() + '…' : t); const first = w?.saved[0];
+          const text = !first ? `Legato a ${c.topic}` : w.story ? `Seguito di «${cut(first.title)}»` : w.close && (w.n === 1 || c.rank === 2 || (c.kind === 'product' && !c.named)) ? `Hai salvato «${cut(first.title)}»` : `Hai salvato ${w.n === 1 ? 'una scoperta' : `${w.n} scoperte`} su ${c.topic}`;
+          const inside = <><span className="fyThumbs" aria-hidden="true">{(w?.saved || []).slice(0, w?.close && (w.story || c.rank === 2 || (c.kind === 'product' && !c.named)) ? 1 : 3).map(i => <i key={i.id}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : [...i.title.trim()][0]?.toUpperCase()}</i>)}</span><span>{text}{mate && <> · interessa anche a {firstName(mate)}</>}</span></>;
           return first ? <button type="button" className="fyWhy" tabIndex={ghost ? -1 : undefined} aria-label={`${text}. Apri la tua scoperta`} onClick={() => openOrPick(first)}>{inside}</button> : <span className="fyWhy">{inside}</span>; };
-        const card = (r, ghost) => <section className={'rediscover fyCard ' + hueFor(r.topic) + (r.image ? ' rdCover' : ' rdPlain')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
-          <a className="rdMedia" href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${r.title}`} tabIndex={ghost ? -1 : undefined}>{r.image ? <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="rdArt" aria-hidden="true"><b><Newspaper size={34} strokeWidth={1.6} /></b></span>}</a>
+        const card = (r, ghost) => {
+          const mate = r.kind === 'friend'; const pic = mate ? photoUrls[r.item.image_path] : r.kind === 'product' ? fyImg[r.url] : r.image; const href = mate ? r.item.url : r.url; const title = mate ? linkless(r.item.title) : r.title;
+          const eyebrow = mate ? (r.trip.mine ? (r.trip.mode === 'here' ? `Sei a ${r.trip.place}` : `Vai a ${r.trip.place}`) : whereText({ ...r.trip, starts_on: null }, firstName(r.trip.person))) : r.kind === 'product' ? `Novità · ${r.brand}` : `Oggi · ${r.topic}`;
+          const meta = mate ? (r.item.collection || '') : r.kind === 'product' ? ['Sito ufficiale', agoLabel(r.at), r.lang === 'en' && 'in inglese'].filter(Boolean).join(' · ') : `${r.source}${r.at ? ` · ${agoLabel(r.at)}` : ''}`;
+          return <section className={'rediscover fyCard rdPlain ' + hueFor(r.topic) + (pic ? ' fyPic' : '') + (r.kind === 'product' ? ' fyProd' : '')} aria-label={ghost ? undefined : 'Per te'} aria-hidden={ghost || undefined} inert={ghost ? '' : undefined}>
+          <span className="rdMedia" aria-hidden="true"><span className="rdArt"><b><Newspaper size={34} strokeWidth={1.6} /></b></span></span>
           <div className="rdBody">
-            <em className="rdEyebrow">Oggi · {r.topic}</em>
+            <em className="rdEyebrow">{eyebrow}</em>
             {fyList.length > 1 && <small className="fyCount">{fyList.findIndex(x => x.url === r.url) + 1} di {fyList.length}</small>}
-            <a className="rdTitle" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={ghost ? -1 : undefined}>{r.title}</a>
-            {r.text && <p className="fyText">{r.text}</p>}
-            <small className="rdMeta">{r.source}{r.at ? ` · ${agoLabel(r.at)}` : ''}</small>
+            <div className="fyMain"><div>
+              {href ? <a className="rdTitle" href={href} target="_blank" rel="noopener noreferrer" tabIndex={ghost ? -1 : undefined}>{title}</a> : <strong className="rdTitle">{title}</strong>}
+              {r.text && <p className="fyText">{r.text}</p>}
+              {meta && <small className="rdMeta">{meta}</small>}
+            </div>{pic && <img className="fyShot" src={pic} alt="" decoding="async" />}</div>
             {why(r, ghost)}
             <div className="rdActs">
-              <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>
-              {accepted.length > 0 && <button type="button" className="fyIcon" aria-label="Manda a un amico" onClick={() => sendFy(r)}><Send size={18} strokeWidth={1.8} /></button>}
+              {(!mate || r.share?.can_save) && <button type="button" className="pill small dark" disabled={busy} onClick={() => saveFy(r)}><Plus size={14} /> Salva</button>}
+              {mate ? <button type="button" className={r.share?.can_save ? 'fyIcon' : 'pill small dark'} aria-label={`Scrivi a ${firstName(r.by)}`} onClick={() => { openChat(r.by); setAnsDraft(`Su «${title}»: `); }}>{r.share?.can_save ? <MessageCircle size={18} strokeWidth={1.8} /> : <><MessageCircle size={14} /> Scrivi</>}</button>
+                : accepted.length > 0 && <button type="button" className="fyIcon" aria-label="Manda a un amico" onClick={() => sendFy(r)}><Send size={18} strokeWidth={1.8} /></button>}
               <button type="button" className="fyIcon" aria-label="Non mi interessa" onClick={() => skipFy(r)}><ThumbsDown size={18} strokeWidth={1.8} /></button>
-              {fyList.length > 1 && <button type="button" className="rdNext" aria-label="Avanti: la prossima notizia" onClick={() => turn(1)}><ChevronRight size={18} /></button>}
+              {fyList.length > 1 && <button type="button" className="rdNext" aria-label="Avanti: la prossima scheda" onClick={() => turn(1)}><ChevronRight size={18} /></button>}
             </div>
           </div>
-        </section>;
+        </section>; };
         const f = rdFlip;
         // A page of a book: forward, the current one turns on its left edge and uncovers the next;
         // back, the previous one comes back from the left and lands on top.

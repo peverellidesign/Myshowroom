@@ -15,6 +15,7 @@ import { gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { otherBearer, stemOf } from './src/lib/foryou.js';
 import { isBlockText, fold } from './src/lib/text.js';
+import { farApart, regionsIn } from './src/lib/italia.js';
 import { THEMES } from './src/lib/interests.js';
 
 const unzip = promisify(gunzip);
@@ -134,6 +135,12 @@ export class NewsIndex {
     const oldest = Math.floor((this.now() - this.days * DAY) / DAY);
     for (const [k, s] of this.shelf) if (k < oldest) { let a = 0; for (let i = 0; i < s.end.length; i++) { this.count(s, a, s.end[i], -1); a = s.end[i]; this.seen.delete(s.url[i]); } this.size -= s.end.length; this.shelf.delete(k); }
   }
+  /** A word headlines often write in lower case too («regione», «piano») is nobody's name, whatever its capital. */
+  common(i) {
+    let up = 0, low = 0;
+    for (const s of this.shelf.values()) { let from = 0; for (let a = 0; a < s.end.length; a++) { for (let k = from; k < s.lead[a]; k++) if (((s.words[k] & ~CAP) >>> 0) === i) s.words[k] >= CAP ? up++ : low++; from = s.end[a]; } }
+    return up + low >= 20 && low / (up + low) >= 0.12;
+  }
   weight(i) { return Math.log((this.size + 1) / (1 + this.df[i])); }
   bag(s, start, mid, end) { const b = new Map(); for (let k = start; k < end; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (!b.has(i)) b.set(i, this.weight(i) * (k < mid ? 1 : LEAD)); } return b; }
   *shelves(since) { for (const k of [...this.shelf.keys()].sort((a, b) => b - a)) if ((k + 1) * DAY > since) yield this.shelf.get(k); }
@@ -196,6 +203,7 @@ export class NewsIndex {
    */
   subject(name, { words = [], since = 0, max = 12, strict = false } = {}) {
     const ids = wordsIn(name).map(x => this.vocab.get(x.w)); if (!ids.length || ids.some(i => i === undefined)) return [];
+    if (ids.length === 1 && !regionsIn(name).size && this.common(ids[0])) return [];
     const near = new Set(words.flatMap(w => wordsIn(w).map(x => this.vocab.get(x.w))).filter(i => i !== undefined && !ids.includes(i) && this.weight(i) > 4));
     const own = new Set(words.map(fold)); const exact = ` ${fold(name).replace(/[^a-z0-9]+/g, ' ').trim()} `; const out = []; let named = 0;
     for (const s of this.shelves(since)) {
@@ -247,7 +255,7 @@ export class NewsIndex {
   best(label, { words = [], since = 0, max = 20 } = {}) {
     const bit = 1 << LABELS.indexOf(label); if (!LABELS.includes(label)) return [];
     const mine = new Map(); for (const w of words) for (const x of wordsIn(w)) { const i = this.vocab.get(x.w); if (i !== undefined && this.weight(i) > 3.5) mine.set(i, (mine.get(i) || 0) + 1); }
-    const out = []; const now = this.now();
+    const out = []; const now = this.now(); const home = words.join(' ');
     for (const s of this.shelves(since)) for (let a = 0; a < s.end.length; a++) {
       if (s.at[a] < since) continue;
       if (s.sec[a] === undefined) s.sec[a] = sectionsOf(s.url[a]);
@@ -255,14 +263,15 @@ export class NewsIndex {
       const head = fold(s.title[a]); if (NOT_A_STORY.test(head) || (label !== 'Attualità' && GRIM.test(head))) continue;
       const t = ++this.turn; let own = 0;
       for (let k = a ? s.end[a - 1] : 0; k < s.lead[a]; k++) { const i = (s.words[k] & ~CAP) >>> 0; if (this.mark[i] === t) continue; this.mark[i] = t; if (mine.has(i)) own += this.weight(i) * Math.min(2, mine.get(i)); }
-      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], own, score: 0 });
+      const far = farApart(home, s.title[a]); if (far) own = 0; // the same words, in another part of Italy: last
+      out.push({ title: s.title[a], url: s.url[a], at: s.at[a], own, far, score: 0 });
     }
     // How many newsrooms tell it: among the articles of the same theme, by shared headline words.
     const sets = out.map(c => titleSet(c.title)); const by = new Map(); sets.forEach((x, i) => x.forEach(w => by.get(w)?.push(i) || by.set(w, [i])));
     out.forEach((c, i) => {
       const hit = new Map(); for (const w of sets[i]) { const l = by.get(w); if (l.length <= 60) for (const j of l) hit.set(j, (hit.get(j) || 0) + 1); }
       const hosts = new Set(); for (const [j, n] of hit) if (n / (sets[i].size + sets[j].size - n) >= 0.35) hosts.add(hostOf(out[j].url));
-      c.score = Math.min(c.own, 16) / 4 + Math.log2(Math.max(1, hosts.size)) + Math.max(0, 1 - (now - c.at) / DAY);
+      c.score = Math.min(c.own, 16) / 4 + Math.log2(Math.max(1, hosts.size)) + Math.max(0, 1 - (now - c.at) / DAY) - (c.far ? 4 : 0);
     });
     return out.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, max);
   }

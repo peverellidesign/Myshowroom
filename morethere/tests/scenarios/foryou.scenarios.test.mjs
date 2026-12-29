@@ -150,3 +150,61 @@ test('F15 il perché di ogni notizia: la scoperta giusta, e l’amico a cui inte
   assert.equal(r('Design', 'Un nuovo grattacielo a Dubai', [s('Lampade di design', 2, 'edo')]).friend, null);
   assert.equal(r('Altro', 'x'), null);
 });
+test('F16 «Regione» non è un argomento: Como e la Val d’Aosta non si legano', async () => {
+  const { carouselTopics, reasonFor, subjectsOf } = await import('../../src/lib/foryou.js'); const { farApart, regionsIn } = await import('../../src/lib/italia.js'); const { NewsIndex } = await import('../../news.mjs');
+  const s = (title, d, note = '') => ({ title, note, url: `https://www.ciaocomo.it/2026/12/20/${encodeURIComponent(title)}/`, created: NOW - d * 864e5 });
+  const saved = [s('Regione premia 32 ‘nuove’ attività storiche di Como e provincia', 5, '• La Regione Lombardia riconosce 32 attività'), s('Bando della Regione per le botteghe', 6), s('Il Comune e la Regione per il lungolago di Como', 9)];
+  const T = carouselTopics(saved, { now: NOW });
+  assert.ok(!T.some(t => /^(regione|comune|bando)$/i.test(t.topic)), JSON.stringify(T.map(t => t.topic)));
+  assert.ok(!subjectsOf('Il premio della Regione Lombardia').has('regione lombardia'));
+  assert.ok(subjectsOf('Una sera al Duomo di Milano').has('duomo di milano'), 'a place to see stays');
+  const card = { topic: 'Economia', title: 'Energia, il bonus della Regione rischia di creare valdostani di serie A e di serie B' };
+  assert.equal(reasonFor(card, [{ topic: 'Economia', theme: true }], saved)?.close ?? false, false);
+  assert.equal(farApart('Attività storiche di Como', 'Il bonus ai valdostani'), true);
+  assert.equal(farApart('Attività storiche di Como', 'Lombardia, premi alle botteghe'), false, 'same region');
+  assert.equal(farApart('Ristoranti a Milano', 'Nuovi ristoranti'), false, 'no place, no conflict');
+  assert.deepEqual([...regionsIn('Un romanzo comodo sul comune')], [], 'words that only begin like a place');
+  // The server's own check: a word headlines also write in lower case is not a name.
+  const ix = new NewsIndex({ now: () => NOW }); const add = (title, k) => ix.add({ title, url: `https://www.giornale.it/x/${k}-articolo.html`, at: NOW - 36e5 });
+  for (let i = 0; i < 30; i++) add(`Oggi ${i % 4 ? 'Superbonus' : 'superbonus'} numero${i}a lavori${i}b`, i); for (let i = 0; i < 30; i++) add(`Oggi Rolex numero${i}c modello${i}d`, `r${i}`);
+  assert.equal(ix.common(ix.vocab.get('superbonus')), true); assert.equal(ix.common(ix.vocab.get('rolex')), false);
+  assert.deepEqual(ix.subject('Superbonus', { words: ['lavori1b'] }), []);
+});
+test('F16b la città salvata da un amico non basta: serve un legame con la notizia', async () => {
+  const { reasonFor } = await import('../../src/lib/foryou.js'); const mates = [{ title: 'Un sentiero a Sintra, vicino a Lisbona', url: 'https://x.example/1', by: 'elio' }]; const T = [{ topic: 'Lisbona', n: 2 }];
+  assert.equal(reasonFor({ topic: 'Lisbona', title: 'Lisbona, offerto prolungamento dell’affitto' }, T, [], mates), null);
+  assert.equal(reasonFor({ topic: 'Lisbona', title: 'Lisbona, riapre il sentiero di Sintra' }, T, [], mates)?.friend, 'elio');
+  assert.equal(reasonFor({ topic: 'Lisbona', title: 'Lisbona, offerto prolungamento dell’affitto' }, T, [{ title: 'Ristoranti a Lisbona', url: 'https://x.example/2' }], mates)?.friend, 'elio');
+});
+test('F17 prodotti nuovi: solo lanci veri dai canali dei marchi', async () => {
+  const { parseFeed, launchesOf, productName, productsFor, useBrands } = await import('../../brands.mjs'); const at = d => new Date(NOW - d * 864e5);
+  const rss = `<rss><channel><title>Sala stampa</title>${[['Samsung svela la gamma Soundbar 2027', 1], ['Samsung annuncia le nuove nomine ai vertici', 0], ['Risultati del trimestre: nuovi ricavi', 0], ['Football&amp;apos;s new boot launches', 2]].map(([t, d], k) => `<item><title><![CDATA[${t}]]></title><link>https://news.example.com/${k}</link><pubDate>${at(d).toUTCString()}</pubDate><media:content url="https://img.example.com/${k}.jpg" medium="image" /></item>`).join('')}</channel></rss>`;
+  const items = parseFeed(rss); assert.equal(items.length, 4); assert.equal(items[0].image, 'https://img.example.com/0.jpg');
+  assert.deepEqual(launchesOf({ name: 'Samsung' }, items, NOW).map(e => e.title), ['Samsung svela la gamma Soundbar 2027', "Football's new boot launches"]);
+  const entry = (t, d, k) => `<entry><published>${at(d).toISOString()}</published><link rel="alternate" type="text/html" href="https://shop.example.com/products/${k}"/><title>${t}</title><summary type="html"><![CDATA[<img width="200" src="https://cdn.example.com/${k}.jpg">]]></summary></entry>`;
+  const shop = [entry('MOIRE - Bags - Pouch Bag - Unisex - Beige Khaki', 3, 1), entry('MOIRE - Bags - Pouch Bag - Unisex - Black', 3, 2), entry('E. BRICE - Headwear - Hat - Kid unisex - Blue', 1, 3), ...Array.from({ length: 12 }, (_, i) => entry(`2750 COTU ${i} - Sneaker`, 0, `s${i}`))].join('');
+  const list = launchesOf({ name: 'K-Way', shop: true }, parseFeed(shop), NOW);
+  assert.deepEqual(list.map(e => e.title), ['Moire, Pouch Bag'], 'one per product, no children, no catalogue moved in one day'); assert.equal(list[0].image, 'https://cdn.example.com/1.jpg');
+  assert.equal(productName('Zaino uomo porta pc 15,6"'), 'Zaino uomo porta pc 15,6"');
+  useBrands({ 'K-Way': list, Apple: [{ title: 'Apple presenta un nuovo iPad', url: 'https://www.apple.com/1', at: NOW - 864e5, image: '' }, { title: 'Apple presenta il vecchio', url: 'https://www.apple.com/2', at: NOW - 60 * 864e5, image: '' }] });
+  assert.deepEqual(productsFor([{ topic: 'Moda', theme: true }], { now: NOW }).map(p => p.brand), ['K-Way']);
+  const named = productsFor([{ topic: 'Apple' }, { topic: 'Cibo', theme: true }], { now: NOW }); assert.equal(named.length, 1, 'nothing old, nothing off theme'); assert.equal(named[0].named, true);
+  assert.deepEqual(productsFor([{ topic: 'Attualità', theme: true }], { now: NOW }), []); useBrands({});
+});
+test('F18 posti degli amici: solo condivisi, solo lì, mai quelli già tuoi', async () => {
+  const { friendCards } = await import('../../src/lib/foryou.js'); const elio = { id: 'e' }, marta = { id: 'm' }; const inPlace = (l, c) => (l || []).filter(i => i.title.includes(c));
+  const it = (id, title, url = `https://x.example/${id}`) => ({ id, title, url });
+  const shared = { e: { items: [it(1, 'Time Out Market, Lisbona'), it(2, 'Un bar a Roma'), it(3, 'Sintra, Lisbona')], share: { can_save: true } }, m: { items: [it(4, 'Belém, Lisbona'), it(5, 'Time Out Market, Lisbona', 'https://x.example/1')] } };
+  const trips = [{ id: 'e', person: elio, place: 'Lisbona', mode: 'going' }]; const run = o => friendCards(trips, shared, { inPlace, people: [elio, marta], ...o });
+  assert.deepEqual(run().map(c => [c.item.id, c.by.id]), [[1, 'e'], [3, 'e'], [4, 'm']]);
+  assert.deepEqual(run({ gone: ['friend:3'], saved: ['https://x.example/1'] }).map(c => c.item.id), [4]);
+  assert.deepEqual(friendCards([], shared, { inPlace, people: [elio] }), []); assert.deepEqual(friendCards([{ id: 'me', mine: true, place: 'Roma', mode: 'here' }], shared, { inPlace, people: [elio, marta] }).map(c => c.item.id), [2]);
+});
+test('F19 prodotti per un giorno, un marchio una volta; il carosello alterna', async () => {
+  const { productCards, mixCards, learn } = await import('../../src/lib/foryou.js'); const p = (brand, title, d, x = {}) => ({ kind: 'product', brand, title, url: `https://${brand}.example/${title.length}`, at: NOW - d * 864e5, ...x });
+  const all = [p('Rains', 'Cappotto', 1), p('Piquadro', 'Zaino porta computer', 9), p('Piquadro', 'Borsa a mano', 1), p('Apple', 'Nuovo iPad', 12, { named: true }), p('Fellow', 'Macinino', 3)]; const items = [{ title: 'Uno zaino da viaggio' }];
+  const got = productCards(all, { items, today: 'oggi' }); assert.deepEqual(got.map(x => x.title), ['Nuovo iPad', 'Zaino porta computer', 'Cappotto']);
+  assert.ok(!productCards(all, { items, today: 'domani', seen: { [got[0].url]: 'oggi' } }).some(x => x.brand === 'Apple'), 'seen yesterday: not news any more');
+  const no = learn(learn({}, 'Rains', false), 'Rains', false); assert.ok(!productCards(all, { items, taste: no }).some(x => x.brand === 'Rains'));
+  assert.deepEqual(mixCards({ news: [1, 2, 3, 4, 5], friends: ['a'], products: ['x', 'y'] }), [1, 'a', 2, 'x', 3, 4, 'y', 5]); assert.deepEqual(mixCards({ products: ['x'] }), ['x']);
+});
