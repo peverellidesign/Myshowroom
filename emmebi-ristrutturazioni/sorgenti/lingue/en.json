@@ -189,5 +189,13 @@
  "La richiesta non è partita. Riprova, oppure scrivi a {mail}.": "The request was not sent. Try again, or write to {mail}.",
  "Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a {mail}.": "Your email app opens with the message ready: press send. If it doesn’t open, write to {mail}.",
  "Sei qui": "You are here",
- "Lingua": "Language"
+ "Lingua": "Language",
+ "Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito": "Drawing: one room after another, from design to building site, to the finished living room",
+ "Il prossimo progetto": "Next project",
+ "Restauro di interni d’epoca": "Period interior restoration",
+ "Scala e finiture interne": "Staircase and interior finishes",
+ "Ristrutturazione su due piani": "Two-storey renovation",
+ "Ristrutturazione di interni": "Interior renovation",
+ "Foto precedente": "Previous photo",
+ "Foto successiva": "Next photo"
 }

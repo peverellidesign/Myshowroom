@@ -31,6 +31,9 @@ if (!calmo) {
   addEventListener('scroll', chiedi, { passive: true }); addEventListener('resize', chiedi); addEventListener('hashchange', () => setTimeout(chiedi, 60)); addEventListener('load', chiedi); muovi()
 }
 
+// un filo sotto la barra quando la pagina scorre
+const barra = () => $('#testata').classList.toggle('scorsa', scrollY > 24); addEventListener('scroll', barra, { passive: true }); barra()
+
 const menu = $('#menu')
 const chiudi = () => {
   if (calmo) return menu.close()
@@ -48,9 +51,10 @@ const daSolo = (area, avanti, ogni) => {
   if (calmo || !area) return
   let orologio = 0, visto = false, tocco = false, sopra = false
   const voce = area.querySelector('[role=status]')
+  area.style.setProperty('--ogni', ogni + 'ms')
   const regola = () => {
     clearInterval(orologio); const va = visto && !tocco && !sopra && !document.hidden
-    voce?.setAttribute('aria-live', va ? 'off' : 'polite'); if (va) orologio = setInterval(avanti, ogni)
+    voce?.setAttribute('aria-live', va ? 'off' : 'polite'); area.classList.toggle('sola', va); if (va) orologio = setInterval(avanti, ogni)
   }
   const ferma = () => { tocco = true; regola() }
   area.addEventListener('click', ferma); area.addEventListener('focusin', e => e.target.matches(':focus-visible') && ferma())
@@ -87,10 +91,16 @@ const mostraSquadra = b => {
 if (uno) uno.addEventListener('click', e => { const b = e.target.closest('[data-squadra]'); if (b) mostraSquadra(b) })
 daSolo($('.r-uno'), () => mostraSquadra(seguente(uno, '[data-squadra]')), 2600)
 
-// la porta: si apre sulla casa finita
+// @porta
+// la porta: si apre, si attraversa il cantiere e si arriva nella casa finita
 const porta = $('#porta')
 if (porta) {
-  const stato = si => { porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', t(si ? 'Chiudi la porta' : 'Apri la porta')); $('#porta-testo').textContent = t(si ? 'E trovare la tua casa, finita.' : 'Per vederti aprire la porta.') }
+  const scena = scenaPorta(porta.querySelector('canvas')), frase = s => { const p = $('#porta-testo'); if (p.textContent === t(s)) return; p.classList.add('via'); setTimeout(() => { p.textContent = t(s); p.classList.remove('via') }, calmo ? 0 : 260) }
+  const stato = si => {
+    if (porta.getAttribute('aria-expanded') === String(si) && si) return
+    porta.setAttribute('aria-expanded', si); porta.setAttribute('aria-label', t(si ? 'Chiudi la porta' : 'Apri la porta'))
+    if (si) scena.apri(() => frase('E trovare la tua casa, finita.')); else { scena.chiudi(); frase('Per vederti aprire la porta.') }
+  }
   stato(false)
   // si apre da sola ogni volta che torna sullo schermo; dal primo tocco decide chi guarda
   let daSola = 0
@@ -99,7 +109,14 @@ if (porta) {
     if (v.at(-1).intersectionRatio >= .5) daSola = setTimeout(() => stato(true), 1300); else if (!v.at(-1).isIntersecting) stato(false)
   }, { threshold: [0, .5] })
   if (!calmo) guarda.observe(porta)
-  porta.onclick = () => { clearTimeout(daSola); guarda.disconnect(); stato(porta.getAttribute('aria-expanded') !== 'true') }
+  // muovendo il dito o il mouse ci si guarda intorno e il giorno diventa sera; un tocco apre o chiude
+  let giu = null, trascina = false
+  const verso = e => { const r = porta.getBoundingClientRect(); scena.guarda((e.clientX - r.left) / r.width) }
+  porta.addEventListener('pointerdown', e => { giu = e.clientX; trascina = false })
+  porta.addEventListener('pointermove', e => { if (giu !== null && Math.abs(e.clientX - giu) > 8) trascina = true; if (e.pointerType === 'mouse' || giu !== null) verso(e) })
+  for (const x of ['pointerup', 'pointercancel']) addEventListener(x, () => giu = null)
+  porta.addEventListener('keydown', e => { const d = { ArrowLeft: -.2, ArrowRight: .2 }[e.key]; if (d) { e.preventDefault(); scena.guarda(scena.ora + d) } })
+  porta.onclick = e => { if (trascina && e.detail) return trascina = false; clearTimeout(daSola); guarda.disconnect(); stato(porta.getAttribute('aria-expanded') !== 'true') }
 }
 // le quattro fasi: la stessa stanza, dal disegno alle chiavi
 const muoviStanza = t => {
@@ -146,14 +163,22 @@ if (!calmo && porta) {
   document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
 
-// foto ingrandita
+// foto ingrandita: si sfoglia con le frecce, con la tastiera o col dito
 const visore = document.createElement('dialog'); visore.className = 'visore'; visore.setAttribute('aria-label', t('Foto ingrandita'))
-visore.innerHTML = `<img alt=""><button aria-label="${t('Chiudi la foto')}">${t('Chiudi')}</button>`
-document.body.append(visore); visore.onclick = () => visore.close()
+visore.innerHTML = '<img alt=""><button class="chiudi"></button><div><button class="prec"></button><span role="status"></span><button class="succ"></button></div>'
+document.body.append(visore)
+let serie = [], quale = 0, daX = null
+const grande = n => { quale = (n + serie.length) % serie.length; const b = serie[quale], i = visore.firstChild; i.src = b.dataset.grande; i.alt = b.querySelector('img').alt; if (!calmo) i.animate([{ opacity: 0 }, { opacity: 1 }], 260); visore.querySelector('span').textContent = `${quale + 1} / ${serie.length}` }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-grande]'); if (!b) return
-  visore.firstChild.src = b.dataset.grande; visore.firstChild.alt = b.querySelector('img').alt; visore.showModal()
+  serie = [...b.closest('.galleria').querySelectorAll('[data-grande]')]; visore.querySelector('.chiudi').textContent = t('Chiudi'); visore.querySelector('.chiudi').setAttribute('aria-label', t('Chiudi la foto')); visore.querySelector('.prec').setAttribute('aria-label', t('Foto precedente')); visore.querySelector('.succ').setAttribute('aria-label', t('Foto successiva'))
+  grande(serie.indexOf(b)); visore.showModal()
 })
+const verso1 = () => document.documentElement.dir === 'rtl' ? -1 : 1
+visore.addEventListener('click', e => { if (e.target.closest('.prec')) grande(quale - 1); else if (e.target.closest('.succ')) grande(quale + 1); else if (e.target.closest('.chiudi') || e.target === visore) visore.close() })
+visore.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) grande(quale + d * verso1()) })
+visore.addEventListener('pointerdown', e => daX = e.clientX)
+visore.addEventListener('pointerup', e => { const d = e.clientX - daX; if (Math.abs(d) > 45) grande(quale - Math.sign(d) * verso1()) })
 
 // richiesta di preventivo
 const f = $('#modulo'), esito = $('#esito')

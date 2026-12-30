@@ -189,5 +189,13 @@
  "La richiesta non è partita. Riprova, oppure scrivi a {mail}.": "La demande n’est pas partie. Réessayez, ou écrivez à {mail}.",
  "Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a {mail}.": "Votre messagerie s’ouvre avec le message prêt : appuyez sur envoyer. Si elle ne s’ouvre pas, écrivez à {mail}.",
  "Sei qui": "Vous êtes ici",
- "Lingua": "Langue"
+ "Lingua": "Langue",
+ "Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito": "Dessin : une pièce après l’autre, du projet au chantier, jusqu’au séjour terminé",
+ "Il prossimo progetto": "Projet suivant",
+ "Restauro di interni d’epoca": "Restauration d’intérieurs anciens",
+ "Scala e finiture interne": "Escalier et finitions intérieures",
+ "Ristrutturazione su due piani": "Rénovation sur deux étages",
+ "Ristrutturazione di interni": "Rénovation intérieure",
+ "Foto precedente": "Photo précédente",
+ "Foto successiva": "Photo suivante"
 }

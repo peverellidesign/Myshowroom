@@ -13,11 +13,10 @@ const foto = (n, alt, sizes, subito) => {
   const m = misure[n]; if (!m) throw Error('Foto mancante: ' + n)
   return `<img src="img/${n}-${m.l[Math.min(1, m.l.length - 1)]}.webp" srcset="${m.l.map(l => `img/${n}-${l}.webp ${l}w`).join(', ')}" sizes="${sizes}" width="${m.w}" height="${m.h}" alt="${E(alt)}" ${subito ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`
 }
-const serie = n => misure[n].l.map(l => `img/${n}-${l}.webp ${l}w`).join(', ')
 const sede = x => `<p>${x.societa ? E(x.societa) + '<br>' : ''}${E(x.via)}<br>${E(x.dove)}</p><p><a href="tel:${x.link}">${x.tel}</a></p>`
 const pagProgetto = p => `progetto-${p.id}.html`
 const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
-const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3></a>`
+const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3><p>${E(p.tipo)}</p></a>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c['nota' + k] || c.nota ? `<small>${E(c['nota' + k] || c.nota)}</small>` : ''}</div></article>`
 
@@ -28,7 +27,7 @@ const caso = progetti.find(p => p.id === casoStudio)
 const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
-<section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><picture><source media="(max-width:860px)" srcset="${serie('casa-alta')}" sizes="80vw">${foto('casa-larga', 'Casa ristrutturata da Emmebi, con parete in pietra e rivestimenti in legno', '900px', true)}</picture><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
+<section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><canvas role="img" aria-label="Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito"></canvas><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
 <section class="fare"><h2>Come lo facciamo</h2><div class="riquadri due">
 <article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p id="squadra-testo" role="status">Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div><div class="squadre"><div role="group" aria-label="Scegli una squadra">${squadre.map(([n, t], i) => `<button data-squadra="${i}" data-testo="${E(t)} Li coordiniamo noi." aria-pressed="false">${E(n)}</button>`).join('')}</div>${LINEE}<button class="tu" data-squadra="tu" data-testo="Parli solo con noi. Alle squadre pensiamo noi." aria-pressed="false">Tu</button></div></article>
 <article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
@@ -48,7 +47,8 @@ ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="p
     return { file: pagProgetto(p), sotto: 'progetti.html', titolo: `${p.titolo} | Emmebi`, desc: `${p.breve} Un progetto di Emmebi Ristrutturazioni, Milano.`, immagine: p.copertina, briciola: p.nome,
       corpo: `<article><header class="testa"><h1>${E(p.nome)}</h1><p>${E(p.testo[0])}</p></header>
 <div class="galleria">${p.foto.map(([n, a], k) => `<figure><button data-grande="img/${n}-${misure[n].l.at(-1)}.webp" aria-label="Ingrandisci la foto">${foto(n, a, '(max-width:760px) 100vw, 50vw', !k)}</button></figure>`).join('')}</div>
-<p class="oltre"><a class="filo" href="progetti.html">Tutti i progetti</a><a class="filo" href="${pagProgetto(s)}">${E(s.nome)}</a></p></article>` }
+<p class="oltre"><a class="filo" href="progetti.html">Tutti i progetti</a></p></article>
+<section class="prossimo"><a href="${pagProgetto(s)}"><span class="cornice">${foto(s.copertina, altCopertina(s), '(max-width:760px) 100vw, 50vw')}</span><div><p>Il prossimo progetto</p><h2>${E(s.nome)}</h2><p>${E(s.tipo)}</p></div></a></section>` }
   }),
 
   { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
@@ -136,7 +136,7 @@ if (arg < 0) {
     for (const p of pagine) writeFileSync(dove + p.file, html(p, l, manca))
     if (manca.size) console.log(`Da tradurre in sorgenti/lingue/${l}.json:`, [...manca])
   }
-  for (const f of ['stile.css', 'sito.js']) copyFileSync(qui + 'sorgenti/' + f, out + f)
+  copyFileSync(qui + 'sorgenti/stile.css', out + 'stile.css'); writeFileSync(out + 'sito.js', readFileSync(qui + 'sorgenti/sito.js', 'utf8').replace('// @porta', readFileSync(qui + 'sorgenti/porta.js', 'utf8').trim()))
   writeFileSync(out + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pagine.flatMap(p => LINGUE.map(([l]) => `<url><loc>${url(p.file, l)}</loc>${LINGUE.map(([k]) => `<xhtml:link rel="alternate" hreflang="${k}" href="${url(p.file, k)}"/>`).join('')}</url>`)).join('\n')}\n</urlset>\n`)
   writeFileSync(out + 'robots.txt', `User-agent: *\nAllow: /\nSitemap: ${A.dominio}/sitemap.xml\n`)
   for (const p of pagine) console.log(p.file, '| titolo', p.titolo.length, '| descrizione', p.desc.length)
@@ -191,6 +191,6 @@ document.addEventListener('click', e => {
 </body></html>
 `)
   writeFileSync(out + 'lingue.js', 'window.LINGUE=' + JSON.stringify(dizionari))
-  for (const f of ['stile.css', 'sito.js']) copyFileSync(qui + 'sorgenti/' + f, out + f)
+  copyFileSync(qui + 'sorgenti/stile.css', out + 'stile.css'); writeFileSync(out + 'sito.js', readFileSync(qui + 'sorgenti/sito.js', 'utf8').replace('// @porta', readFileSync(qui + 'sorgenti/porta.js', 'utf8').trim()))
   for (const d of ['img', 'font']) cpSync(qui + 'sito/' + d, out + d, { recursive: true })
 }
