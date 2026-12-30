@@ -386,3 +386,16 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 - Una scheda vista riposa una settimana (`resting`); una rifiutata non torna.
 
 **L'ordine** (`mixCards`): prima gli incroci, poi le notizie alternate ai posti degli amici in viaggio. Non c'è più un tetto di 16: il server cerca fino a 18 notizie e il carosello finisce quando non c'è altro che valga la pena.
+
+## La storia di un posto, raccontata da chi c'è (30 dicembre 2026)
+
+**«Per te» è sospeso.** Con pochi amici che salvano, il carosello confonde. Il codice resta (`PER_TE` in `App.jsx`, spento nell'app pubblicata: nessuna scheda e nessuna richiesta al server) e si riaccenderà quando ci saranno abbastanza scoperte condivise.
+
+**La storia sulla mappa** (`storyFor`), nell'ordine:
+1. le foto aggiunte da chi è lì (`place_photos`), dalla prima all'ultima;
+2. quello che sta salvando lì (`savedThere`): scoperte create da quando è arrivato (`whereabouts.since`), solo posti, mai notizie né cose che nominano un'altra città;
+3. i posti di quella città che aveva già salvato (`placesIn`).
+
+Di un amico si vedono solo le scoperte che condivide. Nessun dato da fonti esterne. Chi è ancora in viaggio non ha foto: la sua storia mostra i posti salvati da lui, da te e dagli altri amici.
+
+**Chi vede le foto** lo decide il database, riga per riga e file per file: solo gli amici, solo mentre la persona risulta in quella città, per 7 giorni al massimo. Una foto si aggiunge solo dopo «Sono qui». Nella foto non restano posizione o altri metadati.

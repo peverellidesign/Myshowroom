@@ -45,9 +45,9 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Per trovare i tuoi amici già su morethere, solo quando tocchi «Cerca nella rubrica». Al server arriva solo un’impronta (hash) di numeri ed email, usata per il confronto e non conservata.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Per scattare una foto e salvarla tra le tue scoperte.</string>
+	<string>Per scattare una foto da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Per scegliere una foto da salvare tra le tue scoperte.</string>
+	<string>Per scegliere una foto da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Per registrare un messaggio vocale da mandare in chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

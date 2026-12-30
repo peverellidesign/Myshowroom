@@ -637,9 +637,21 @@ function remoteApi(user) {
       return id;
     },
     // Dove sei / dove vai: the city your friends see in the chats (yours and theirs, while valid).
-    async loadWhereabouts() { let { data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, from_place, expires_at, updated_at'); if (error) ({ data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, expires_at, updated_at')); if (error) return []; return data || []; },
+    async loadWhereabouts() { let { data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, from_place, expires_at, updated_at, since'); if (error) ({ data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, from_place, expires_at, updated_at')); if (error) ({ data, error } = await supabase.from('whereabouts').select('user_id, place, mode, starts_on, expires_at, updated_at')); if (error) return []; return data || []; },
     async setWhereabouts({ place, mode, startsOn = null, from = null }) { return must(await supabase.rpc('set_whereabouts', mode === 'going' ? { p_place: place, p_mode: mode, p_starts_on: startsOn, p_from: from || '' } : { p_place: place, p_mode: mode, p_starts_on: startsOn })); },
     async clearWhereabouts() { must(await supabase.rpc('clear_whereabouts')); },
+    // Photos from where you are, oldest first. Friends stop seeing them after seven days; yours are deleted then.
+    async loadPlacePhotos() {
+      const { data, error } = await supabase.from('place_photos').select('id, user_id, place, image_path, caption, created_at').order('created_at'); if (error) return [];
+      const old = data.filter(p => p.user_id === me && Date.now() - Date.parse(p.created_at) > 7 * 864e5); old.forEach(p => this.deletePlacePhoto(p).catch(() => {}));
+      return data.filter(p => !old.includes(p));
+    },
+    async addPlacePhoto(file, caption = '') {
+      const path = await this.uploadPhoto(file);
+      try { return must(await supabase.rpc('add_place_photo', { p_path: path, p_caption: caption })); }
+      catch (e) { await supabase.storage.from('media').remove([path]); throw e; }
+    },
+    async deletePlacePhoto(p) { must(await supabase.storage.from('media').remove([p.image_path])); must(await supabase.from('place_photos').delete().eq('id', p.id)); },
     // "Sono qui": the phone's position (read once, with consent) -> the city name.
     async coordsOf(place) {
       const key = 'mt_pl_' + String(place).trim().toLowerCase();
@@ -968,7 +980,7 @@ function remoteApi(user) {
     async aiExportThoughts() { return must(await supabase.rpc('ai_export_thoughts')); },
 
     // ---- account ----------------------------------------------------------
-    async exportMyData() { const [all, chats] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats')]); return { ...must(all), ...must(chats) }; },
+    async exportMyData() { const [all, chats, shots] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats'), supabase.from('place_photos').select('place, image_path, caption, created_at').eq('user_id', me)]); return { ...must(all), ...must(chats), place_photos: shots.data || [] }; },
     async deleteAccount() {
       // Photos, voice notes and files first: once the account is gone nobody could remove them.
       for (let last = null; ;) {

@@ -71,3 +71,27 @@ test('friends see where you are; strangers do not; it expires; no direct writes'
   ok(await max.client.rpc('block_user', { p_other: lia.id }));
   assert.equal(ok(await max.client.from('whereabouts').select('*')).length, 0);
 });
+
+test('place photos: only from where you are, only friends, only while you are there, seven days at most', async () => {
+  const { lia, max, zoe } = users; const jpg = new Blob([Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z', 'base64')], { type: 'image/jpeg' });
+  ok(await max.client.rpc('unblock_user', { p_other: lia.id })); assert.equal(await connect(lia, max), 'accepted'); // the test above ended with a block
+  const up = async u => { const path = `${u.id}/${crypto.randomUUID()}.jpg`; ok(await u.client.storage.from('media').upload(path, jpg, { contentType: 'image/jpeg' })); return path; };
+  const add = (u, path, caption = null) => u.client.rpc('add_place_photo', { p_path: path, p_caption: caption });
+  const path = await up(lia);
+  ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'going', p_starts_on: null })); assert.match((await add(lia, path)).error.message, /not_here/, 'not before you arrive');
+  const first = ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'here', p_starts_on: null }));
+  const again = ok(await lia.client.rpc('set_whereabouts', { p_place: 'lisbona', p_mode: 'here', p_starts_on: null })); assert.equal(again.since, first.since, 'the same stay');
+  const row = ok(await add(lia, path, '  Alba  ')); assert.deepEqual([row.place, row.caption], ['lisbona', 'Alba']);
+  assert.ok((await add(max, path)).error, 'nobody else\'s file'); assert.ok((await add(lia, `${lia.id}/${crypto.randomUUID()}.jpg`)).error, 'a file that is not there');
+  assert.ok((await lia.client.from('place_photos').insert({ user_id: lia.id, place: 'X', image_path: path })).error, 'no direct writes');
+  const sees = async u => { const { data } = await u.client.from('place_photos').select('id').eq('user_id', lia.id); const { data: url } = await u.client.storage.from('media').createSignedUrl(path, 60); return [data?.length || 0, !!url?.signedUrl]; };
+  assert.deepEqual(await sees(max), [1, true]); assert.deepEqual(await sees(zoe), [0, false], 'not a friend');
+  assert.ok((await createClient(URL_, ANON, opts).from('place_photos').select('id')).error, 'not signed in');
+  await max.client.from('place_photos').delete().eq('id', row.id); assert.deepEqual(await sees(max), [1, true], 'only hers to delete');
+  await admin.from('place_photos').update({ created_at: new Date(Date.now() - 8 * 864e5).toISOString() }).eq('id', row.id); assert.deepEqual(await sees(max), [0, false], 'after seven days'); assert.deepEqual(await sees(lia), [1, true]);
+  await admin.from('place_photos').update({ created_at: new Date().toISOString() }).eq('id', row.id);
+  ok(await lia.client.rpc('set_whereabouts', { p_place: 'Porto', p_mode: 'here', p_starts_on: null })); assert.deepEqual(await sees(max), [0, false], 'left the city');
+  ok(await lia.client.rpc('set_whereabouts', { p_place: 'Lisbona', p_mode: 'here', p_starts_on: null })); assert.deepEqual(await sees(max), [1, true]);
+  ok(await max.client.rpc('block_user', { p_other: lia.id })); assert.deepEqual(await sees(max), [0, false], 'blocked: nothing');
+  ok(await lia.client.from('place_photos').delete().eq('id', row.id)); assert.deepEqual((await sees(lia))[0], 0);
+});

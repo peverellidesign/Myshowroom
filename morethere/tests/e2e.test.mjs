@@ -1689,6 +1689,36 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await list.getByText('Non hai bloccato nessuno.').waitFor();
 });
 
+test('Map story: who is in a place adds photos, friends see them with what is saved there; others never', async () => {
+  const mk = async name => { const k = name.toLowerCase(); const email = `st${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `st${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
+  const [nora, ugo] = [await mk('Nora'), await mk('Ugo')]; const browser = people.alice.page.context().browser();
+  await admin.from('connections').insert({ requester_id: nora.id, addressee_id: ugo.id, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('world_shares').upsert({ owner_id: nora.id, grantee_id: ugo.id, scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' });
+  const enter = async u => { const context = await browser.newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage(); await page.route('**/api/place**', r => r.fulfill({ json: { lat: 38.72, lon: -9.14 } })); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); return { context, page }; };
+  const toMap = async page => { await page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 12000 }).catch(async e => { await shot(page, '18z-stuck'); throw e; }); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); return page.getByRole('region', { name: 'Amici nel mondo' }); };
+  const n = await enter(nora); const map = await toMap(n.page);
+  assert.equal(await map.getByRole('button', { name: /^Aggiungi una foto/ }).count(), 0, 'no photos before you say where you are');
+  await map.locator('.fmMe').click(); const ws = n.page.getByRole('dialog', { name: 'Dove sei o dove vai' });
+  await ws.getByLabel('Città').fill('Lisbona'); await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click();
+  await map.locator('.fmMe', { hasText: 'Sei a Lisbona' }).waitFor(); await n.page.waitForTimeout(2300); await shot(n.page, '18b-map-camera');
+  const [fc] = await Promise.all([n.page.waitForEvent('filechooser'), map.getByRole('button', { name: 'Aggiungi una foto da Lisbona' }).click()]); await fc.setFiles(EXIF_PHOTO);
+  const sheet = n.page.getByRole('dialog', { name: 'Aggiungi alla tua storia' }); await sheet.getByLabel('Una frase (facoltativa)').fill('Tramonto dal miradouro'); await shot(n.page, '18c-story-add');
+  await sheet.getByRole('button', { name: 'Aggiungi alla storia' }).click(); await toast(n.page, 'È nella tua storia');
+  // Saved while she is there: the title names no city, and it is in the story all the same. A place elsewhere is not.
+  await admin.from('items').insert([{ owner_id: nora.id, title: 'Cervejaria Ramiro', url: 'https://ramiro.example/', category: 'Luoghi' }, { owner_id: nora.id, title: 'Trattoria a Roma', url: 'https://roma.example/', category: 'Luoghi' }]);
+  const u = await enter(ugo); const umap = await toMap(u.page); await umap.locator('.fmCard', { hasText: 'Nora' }).getByText('2 nella storia').waitFor({ timeout: 15000 }); await u.page.waitForTimeout(1500);
+  await umap.locator('.fmCard', { hasText: 'Nora' }).locator('.fmWho').click();
+  const st = u.page.getByRole('dialog', { name: 'I posti di Nora a Lisbona' }); await st.getByRole('heading', { name: 'Tramonto dal miradouro' }).waitFor(); await st.locator('.stSlide.photo img').waitFor(); await shot(u.page, '18d-story-friend');
+  await st.getByRole('button', { name: 'Segnala' }).waitFor(); await st.getByRole('button', { name: 'Posto successivo' }).click(); await st.getByRole('heading', { name: 'Cervejaria Ramiro' }).waitFor(); await st.getByText('Salvato lì').waitFor(); await st.getByRole('button', { name: 'Salva' }).waitFor();
+  await st.getByRole('button', { name: 'Posto precedente' }).click(); await st.getByRole('button', { name: 'Segnala' }).click();
+  const rep = u.page.getByRole('dialog', { name: 'Segnala' }); await rep.getByRole('heading', { name: 'Segnala la foto' }).waitFor(); await rep.getByRole('button', { name: 'Chiudi' }).click();
+  // Hers to delete.
+  await n.page.locator('.fmPin.me').click(); const mine = n.page.getByRole('dialog', { name: 'I tuoi posti a Lisbona' }); await mine.getByRole('button', { name: 'Aggiungi foto' }).waitFor(); await shot(n.page, '18e-story-mine');
+  n.page.once('dialog', d => d.accept()); await mine.getByRole('button', { name: 'Elimina' }).click(); await toast(n.page, 'Foto eliminata');
+  assert.equal((await admin.from('place_photos').select('id').eq('user_id', nora.id)).data.length, 0);
+  for (const c of [n, u]) await c.context.close(); for (const x of [nora, ugo]) await admin.auth.admin.deleteUser(x.id);
+});
+
 test('Per te: what you miss and a friend has, a space for two, a friend on a trip, then the news', async () => {
   const mk = async (k, name) => { const email = `mx${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `mx${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
   const lia = await mk('a', 'Lia'), elio = await mk('b', 'Elio');
@@ -1699,7 +1729,7 @@ test('Per te: what you miss and a friend has, a space for two, a friend on a tri
   await admin.from('connections').insert({ requester_id: lia.id, addressee_id: elio.id, status: 'accepted' });
   await admin.from('world_shares').upsert({ owner_id: elio.id, grantee_id: lia.id, scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' });
   await admin.from('whereabouts').upsert({ user_id: elio.id, place: 'Roma', mode: 'going', expires_at: new Date(Date.now() + 86400000).toISOString() });
-  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage();
+  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } }); await context.addInitScript(() => localStorage.setItem('mt.perte', '1')); const page = await context.newPage();
   await page.route('**/api/foryou**', r => r.fulfill({ json: { cards: [{ kind: 'news', topic: 'Lisbona', rank: 1, title: 'Lisbona, riapre lo storico tram', url: 'https://news.example.com/tram', source: 'Corriere', at: Date.now() - 60000 }] } }));
   await page.goto(APP); await page.getByLabel('EMAIL').fill(lia.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click();
   const card = page.locator('.rdBook > .rediscover'); const next = async () => { await page.getByRole('button', { name: 'Avanti: la prossima scheda' }).click(); await page.locator('.rdBook.flipping').waitFor({ state: 'detached', timeout: 4000 }); };
@@ -1736,7 +1766,7 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   const mate = (await admin.auth.admin.createUser({ email: `fymate.${run}@e2e.morethere.local`, password: 'Fy-pass-12345', email_confirm: true })).data.user.id;
   await admin.from('profiles').upsert({ id: mate, handle: `fymate${run}`, display_name: 'Elio Amico', first_name: 'Elio', last_name: 'Amico', gender: 'altro' });
   const conn = await admin.from('connections').insert({ requester_id: id, addressee_id: mate, status: 'accepted' }); assert.ok(!conn.error, conn.error?.message);
-  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } });
+  const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } }); await context.addInitScript(() => localStorage.setItem('mt.perte', '1'));
   const page = await context.newPage();
   let asked = ''; let askedCity = '';
   await page.route('**/api/foryou**', r => { const q = new URL(r.request().url()).searchParams; asked = q.get('t'); askedCity = q.get('city'); r.fulfill({ json: { cards: [

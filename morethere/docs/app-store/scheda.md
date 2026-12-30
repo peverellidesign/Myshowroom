@@ -43,10 +43,10 @@ SALVA IN UN TOCCO
 Incolla un link, scatta una foto o scrivi una nota. morethere aggiunge titolo e immagine, e tu scegli la raccolta.
 
 RITROVA TUTTO
-Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine. In alto trovi il pezzo che ti manca: hai i ristoranti di Lisbona, un tuo amico sa dove dormire. Poi le notizie di oggi sugli argomenti che salvi.
+Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine.
 
 I TUOI AMICI SULLA MAPPA
-Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Solo la città, mai la posizione esatta.
+Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Quando arrivi, aggiungi le tue foto: chi ti è amico segue il viaggio da lì. Solo la città, mai la posizione esatta.
 
 CONSIGLI DA CHI CONOSCI
 Manda una scoperta con un messaggio, chiacchiera in chat con foto e vocali, chiedi un parere a chi c'è già stato.
@@ -121,11 +121,10 @@ DEMO ACCOUNT
 
 WHERE TO FIND EACH FEATURE
 - Scoperte (first tab): paste a link in the search bar and press return to save it; type words to
-  search. "Organizza" and "Nuova" manage collections. The top card shows only
-  today's news on topics they saved (public news feed, headline and link only); no news, no card.
+  search. "Organizza" and "Nuova" manage collections.
 - Spazi: create a shared space on one page: name, friends or work, who to invite. Inside a space: finds,
   group chat, dates, expenses, tasks, decisions.
-- Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share.
+- Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share. After "Sono qui" the camera button adds a photo to your story there: only friends see it, while you are there, for 7 days at most.
 - Circle: friends, all the shared spaces and their invitations, birthdays and gifts.
 - Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).
 - "Trasferisci a AI" is optional: it lists the two services by name (Claude by Anthropic, ChatGPT by
@@ -137,13 +136,14 @@ USER-GENERATED CONTENT (guideline 1.2)
   names, profile names, shared spaces).
 - Report a message, in a chat or in a group: long-press it and tap "Segnala" (the same menu has
   reactions, reply, forward, copy and, on your own messages, delete). Report a person: "Segnala" on their page or in the chat menu.
+- Report a photo in a friend's story: open it on the map and tap "Segnala". The owner can delete it any time.
 - Block: "Blocca" on the person's page; it ends friendship, chat and sharing at once.
 - Reports are reviewed within 24 hours. Contact and rules:
   https://morethere-production.up.railway.app/support.html
 - Terms (zero tolerance) must be accepted with a checkbox before an account is created.
 
 PERMISSIONS (each asked only when the user taps the related button; the app works without them)
-- Camera and photos: save a photo or send it in chat. Microphone: record a voice message.
+- Camera and photos: save a photo, send it in chat or add it to your story. Microphone: record a voice message.
 - Location (approximate, when in use): find the city name after "Sono qui". Coordinates are rounded
   on the device and never stored.
 - Contacts: "Cerca nella rubrica" finds friends already on morethere. Only hashes are compared and

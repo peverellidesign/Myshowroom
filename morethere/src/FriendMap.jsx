@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation, Maximize2 } from 'lucide-react';
+import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation, Maximize2, Camera } from 'lucide-react';
 import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate, geoCircle } from 'd3-geo';
 import { CITIES } from './lib/worldCities.js';
 
@@ -31,7 +31,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clampLat = l => Math.max(-72, Math.min(78, l));
 const wrapLon = l => ((l + 540) % 360) - 180;
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, storyCount = () => 0, onStory }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory }) {
   const uid = useId().replace(/:/g, '');
   const frame = useRef(null);
   const cards = useRef(null);
@@ -382,13 +382,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       </div>
       {hint && <p className="fmHint" aria-hidden="true">Trascina per girare, due dita per lo zoom</p>}
       {onWhere && <button type="button" className={'fmMe' + (me ? ' on' : '')} onClick={onWhere}><Navigation size={15} aria-hidden="true" />{me ? (me.mode === 'going' ? `Stai andando a ${me.place}` : `Sei a ${me.place}`) : 'Dove sei? Dove vai?'}</button>}
+      {onPhoto && <button type="button" className="fmShot" aria-label={`Aggiungi una foto da ${me?.place || 'qui'}`} onClick={onPhoto}><Camera size={19} aria-hidden="true" /></button>}
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
     <div className="fmCards" ref={cards}>
       {people.length ? people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
         <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) tapPin(pin); else onOpen(p); }}>
           <span className={'fmAv' + (nStory(p) ? ' hasStory' : '')} aria-hidden="true">{p.face}</span>
-          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}{nStory(p) > 0 && <b className="fmStoryN"> · {nStory(p)} {nStory(p) === 1 ? 'posto' : 'posti'}</b>}</small></span>
+          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}{nStory(p) > 0 && <b className="fmStoryN"> · {nStory(p)} nella storia</b>}</small></span>
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
       </div>)

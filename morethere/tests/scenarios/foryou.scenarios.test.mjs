@@ -222,3 +222,10 @@ test('F22 il tema da solo non basta: Harry Potter non arriva a chi salva musei',
   assert.equal(r('Economia', 'Anzio, al via il censimento delle botteghe e attività storiche', saved.slice(0, 4)), null, 'the shops of Como, not of Anzio');
   assert.ok(!carouselTopics([s('Film da vedere a Natale', 1), s('Il pranzo di Natale', 2), s('Hotel per Capodanno', 3)], { now: NOW }).some(t => /natale|capodanno/i.test(t.topic)), 'a holiday is not a subject');
 });
+test('F23 quello che salvi mentre sei lì: posti, non notizie né altre città', async () => {
+  const { savedThere } = await import('../../src/lib/crossings.js'); const at = Date.parse('2026-12-30T10:00:00Z'); const since = new Date(at).toISOString();
+  const i = (id, title, h, x = {}) => ({ id, title, url: `https://x.example/${id}`, category: 'Pagine', created: at + h * 36e5, ...x });
+  const list = [i('dopo', 'Cervejaria Ramiro', 5, { category: 'Luoghi' }), i('prima', 'Pastel de nata', 1, { category: 'Luoghi' }), i('vecchio', 'Osteria', -5, { category: 'Luoghi' }), i('roma', 'Trattoria a Roma', 2), i('idea', 'Lampada in vetro', 2), i('hotel', 'Hotel Alfama', 3), i('news', 'Lisbona, hotel chiuso', 3, { url: 'https://www.quicomo.it/2026/12/30/hotel-lisbona-chiuso.html' })];
+  assert.deepEqual(savedThere(list, { place: 'Lisbona, Portogallo', since }).map(x => x.id), ['prima', 'hotel', 'dopo']);
+  assert.deepEqual(savedThere(list, { place: 'Lisbona', since: null }), []);
+});

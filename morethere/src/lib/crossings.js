@@ -85,3 +85,9 @@ export function crossCards({ items = [], shared = {}, people = [], going = [], s
   const out = []; const G = gaps.slice(0, 4); while (G.length || twos.length) { if (G.length) out.push(G.shift()); if (twos.length) out.push(twos.shift()); }
   return [...out, ...asks.slice(0, 1)].slice(0, max);
 }
+
+/** What someone saved while they are in `place` (`since`): places and photos, not news, nor something about another city. */
+export function savedThere(items, { place, since }) {
+  const from = Date.parse(since || ''); const city = fold(short(place)); if (!from || !city) return [];
+  return (items || []).filter(i => { if (!(i.created >= from) || isDatedNews(i)) return false; const p = placeOf(i, [place]); return (!p || fold(p) === city) && (!!p || i.category === 'Luoghi' || !!groupOfPlace(i)); }).sort((a, b) => a.created - b.created);
+}

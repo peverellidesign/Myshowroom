@@ -5554,3 +5554,11 @@ html body .homePage .fyCard.fyPic .rdTitle{font-size:21px;line-height:1.18}
 
 .smSeeds{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:15px;color:#3a3a3c}
 .smSeeds button{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#6e6e73;padding:0}
+
+/* The story of where you are: add a photo from the map, one picture and one line. */
+.fmShot{position:absolute;right:14px;bottom:34px;z-index:3;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 8px 20px -10px rgba(30,55,114,.6);cursor:pointer}
+.fmShot:active{transform:scale(.95)}
+.shotSheet .shotPic{display:block;width:100%;max-height:46vh;object-fit:cover;border-radius:18px;margin:0 0 14px;background:#ecf0f8}
+.shotSheet input{width:100%;margin:0 0 12px}
+.shotSheet .hint{margin:12px 0 0;text-align:center}
+.stText .stCap{font-size:22px;line-height:1.25;font-weight:600}
