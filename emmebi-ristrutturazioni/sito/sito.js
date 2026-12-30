@@ -364,6 +364,15 @@ if (!calmo && porta) {
   document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.vetrina,.insieme>h2,.insieme article,.caso,.cantiere').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
 
+// i numeri salgono insieme al loro disegno
+if (!calmo) document.querySelectorAll('[data-conta]').forEach(c => {
+  const fino = +c.dataset.conta, dura = 1700; let via = 0
+  new IntersectionObserver((v, o) => {
+    if (!v.at(-1).isIntersecting) return
+    o.disconnect(); c.style.cssText = `display:inline-block;min-width:${c.getBoundingClientRect().width}px`; const sali = ora => { via ||= ora; const q = Math.min((ora - via) / dura, 1); c.textContent = Math.round(fino * (1 - (1 - q) ** 3)); if (q < 1) requestAnimationFrame(sali) }; requestAnimationFrame(sali)
+  }, { threshold: .6 }).observe(c.closest('article'))
+})
+
 // dal cantiere: le storie scorrono da sole quando sono sullo schermo; la pagina resta libera
 const palco = $('.storie')
 if (palco) {

@@ -132,6 +132,8 @@ export const squadre = [
 // Il progetto mostrato nella pagina iniziale
 export const casoStudio = 'villa-del-lucernario'
 
+// I numeri nella pagina Competenze: ogni segno del disegno vale uno. Gli anni si contano da soli da `dal`, a ogni node genera.mjs
+export const numeri = { progetti: 300, nazioni: 30, continenti: 3 }
 // Dal cantiere: in home, le storie dell'account Instagram aziendale (le raccoglie cantiere.mjs). Queste foto si vedono finché l'account non è collegato
 export const dalCantiere = {
   testo: 'I nostri lavori, mentre succedono.',

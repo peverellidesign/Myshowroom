@@ -1,12 +1,13 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, dalCantiere, partner, scene, showroom, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, numeri, dalCantiere, partner, scene, showroom, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 import { news } from './sorgenti/news.mjs'
 import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
 import { ambienti } from './sorgenti/ambienti.mjs'
 import { mappa } from './sorgenti/mappa.mjs'
+import { grafici } from './sorgenti/numeri.mjs'
 import { LINGUE, dizionari, TESTI_JS, traduci } from './sorgenti/lingue.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
@@ -25,6 +26,9 @@ const galleria = (f, dopo) => `<div class="galleria">${f.map(([n, a], k) => `<fi
 // cornici vuote, una stanza in prospettiva: spariscono appena ci sono le foto
 const attesa = `<div class="galleria attesa">${[[1600, 900], [900, 900], [900, 900]].map(([w, h]) => { const x = w * .3, y = h * .3; return `<figure><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="M0 0L${x} ${y}M${w} 0L${w - x} ${y}M0 ${h}L${x} ${h - y}M${w} ${h}L${w - x} ${h - y}M${x} ${y}H${w - x}V${h - y}H${x}Z"/></svg><figcaption>Foto in arrivo</figcaption></figure>` }).join('')}</div>`
 const storie = `<section class="cantiere" id="dal-cantiere" aria-labelledby="titolo-cantiere"><div class="testo"><h2 id="titolo-cantiere">Dal cantiere</h2><p>${E(dalCantiere.testo)}</p>${dalCantiere.instagram ? `<a class="filo" href="${dalCantiere.instagram}" target="_blank" rel="noopener">Seguici su Instagram</a>` : ''}</div><div class="storie" data-fonte="/dal-cantiere/">${dalCantiere.riserva.map(([n, a], i) => `<figure data-posto="${i}">${foto(n, a, '(max-width:860px) 70vw, 360px')}<figcaption>${E(a)}</figcaption></figure>`).join('')}<div class="barre" aria-hidden="true"></div><button class="indietro" aria-label="Storia precedente"></button><button class="avanti" aria-label="Storia successiva"></button><button class="pausa"></button><button class="audio" hidden>Audio</button></div></section>`
+const oggi = new Date().getFullYear()
+const cifra = (q, piu, testo, g) => `<article>${g}<h3><span class="cifra"><span data-conta="${q}">${q}</span>${piu ? '+' : ''}</span> <span>${E(testo)}</span></h3></article>`
+const inNumeri = `<section class="numeri" aria-labelledby="titolo-numeri"><h2 id="titolo-numeri">I nostri numeri</h2><div class="riquadri due">${cifra(numeri.progetti, true, 'progetti realizzati', grafici.case_(numeri.progetti))}${cifra(oggi - A.dal, false, 'anni di esperienza', grafici.metro(A.dal, oggi))}${cifra(numeri.nazioni, true, 'nazioni in cui abbiamo lavorato', grafici.porte(numeri.nazioni))}${cifra(numeri.continenti, false, 'continenti su 7', grafici.anello(numeri.continenti))}</div></section>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c['nota' + k] || c.nota ? `<small>${E(c['nota' + k] || c.nota)}</small>` : ''}</div></article>`
 
@@ -88,6 +92,7 @@ ${galleria(p.foto)}
 
   { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
     corpo: `<section class="testa"><h1>Competenze</h1><p>Tutta la casa, oppure solo la parte che ti serve.</p></section>
+${inNumeri}
 <div class="servizi">${servizi.map(c => `<section id="${c.id}"${c.scena ? ` class="fase" ${attr(c.scena, 0)}` : ''}>${c.scena ? disegno(c.scena, 'servizio-' + c.scena) : `<span class="cornice">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}</span>`}<div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p>${c.scena ? fraseScena(c.scena, 0) + tastiScena(c.scena, 0) : ''}${c.con ? versoPartner(partner[c.con]) : ''}${c.vai ? `<a class="filo" href="${c.vai[0]}">${E(c.vai[1])}</a>` : ''}</div></section>`).join('')}</div>` },
 
   { file: 'showroom.html', voce: 'Showroom', titolo: 'Showroom domotico a Milano, via Morimondo 26 | Emmebi', desc: 'Un appartamento tipo tutto domotizzato, da provare di persona: luci, tapparelle, sala cinema. Showroom Emmebi in via Morimondo 26, Milano. Prenota una visita.', immagine: 'apertura-colonna',

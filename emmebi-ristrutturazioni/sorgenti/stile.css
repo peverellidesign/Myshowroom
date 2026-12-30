@@ -52,7 +52,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .coda{flex:none;padding:0 var(--lato) max(32px,env(safe-area-inset-bottom));display:grid;justify-items:start}
 
 /* ogni blocco dista dal precedente sempre lo stesso spazio */
-.fare,.percorso,.insieme,.ambiente,.luogo,.cantiere,.vetrina,.caso,.coppia,.tre,.domande,.preventivo,.manifesto{margin-top:var(--blocco)}.testa+*{margin-top:0}.preventivo:first-child{margin-top:clamp(72px,10vw,152px)}
+.fare,.percorso,.insieme,.ambiente,.luogo,.cantiere,.vetrina,.numeri,.caso,.coppia,.tre,.domande,.preventivo,.manifesto{margin-top:var(--blocco)}.testa+*{margin-top:0}.preventivo:first-child{margin-top:clamp(72px,10vw,152px)}
 
 /* la cornice apre i capitoli, a metà esatta dello spazio */
 .fare,.preventivo{position:relative}
@@ -61,7 +61,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 /* cosa facciamo: riquadri distanziati, un disegno e una frase ciascuno */
 .fare{padding:0 var(--bordo)}/* i tre capitoli: perché, come, che cosa */
 .perche h2,.fare>h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.fare>h2{padding-bottom:var(--dentro)}.cosa>h2{padding-bottom:0}.sotto{max-width:36ch;margin:clamp(16px,1.6vw,26px) auto var(--dentro);text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
-.caso>h2,.insieme>h2,.vetrina>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
+.caso>h2,.insieme>h2,.vetrina>h2,.numeri>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
 .riquadri{display:grid;gap:var(--fuga)}
 .riquadri article{--t:clamp(28px,3vw,48px);position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);padding:clamp(28px,3.2vw,56px);display:flex;flex-direction:column;justify-content:space-between;gap:36px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--t)),calc(100% - var(--t)) 100%,0 100%)}
 .riquadri h3,.caso h3{font-size:clamp(29px,2.9vw,50px);font-weight:300;font-stretch:112%;letter-spacing:-.034em;line-height:1.1}
@@ -329,3 +329,12 @@ html:not([lang=it]) .solo-it{display:none!important}
 @media(min-width:861px){.insieme h3{white-space:nowrap;font-size:clamp(26px,3.1vw,42px)}.insieme .testo{min-height:max(9.8em,12vw)}}
 /* home: le foto dello showroom */
 .vetrina>h2{padding-inline:var(--bordo)}.vetrina>div:last-child{display:grid;justify-items:center;gap:8px;text-align:center;padding:var(--dentro) var(--bordo) 0}.vetrina p{color:var(--grigio);max-width:34em}
+/* competenze: i numeri */
+.numeri{padding:0 var(--bordo)}.testa+.numeri+*{margin-top:var(--blocco)}
+.numeri article{display:grid;gap:clamp(28px,3vw,48px);align-content:space-between}.numeri svg{display:block;width:100%;direction:ltr;overflow:visible;fill:none;stroke:#000;stroke-width:1.4}
+.numeri h3{display:grid;gap:4px;font-size:clamp(17px,1.4vw,21px);font-weight:400;letter-spacing:0;line-height:1.3;color:var(--grigio)}.cifra{font-size:clamp(64px,8.4vw,132px);font-weight:250;font-stretch:112%;line-height:.95;letter-spacing:-.055em;color:#000;direction:ltr;unicode-bidi:isolate}
+.numeri text{fill:#666;stroke:none;font:400 15px var(--f)}.numeri .nasce{transition:opacity .4s calc(var(--i)*38ms)}article:nth-child(1)>svg .nasce{fill:#000;stroke:none}.numeri .forte{stroke-width:2.4}.numeri .vano{fill:#fff;stroke:#bdbdbd}.numeri .anta{fill:#000;stroke:none;transform-box:fill-box;transform-origin:0 50%;transition:transform .5s calc(var(--i)*42ms) var(--passo)}
+.numeri .fatto{fill:#000;stroke:none;transition:opacity .5s calc(var(--i)*50ms)}.numeri .resto{fill:#e6e6e6;stroke:none}
+.viva .numeri article:not(.visto) :is(.nasce,.fatto){opacity:0}.viva .numeri article:not(.visto) .anta{transform:scaleX(0)}
+.numeri article{grid-template-columns:minmax(0,1fr);justify-content:stretch}[dir=rtl] .cifra{justify-self:start}
+[dir=rtl] .numeri article:nth-child(4)>svg{transform:scaleX(-1)}
