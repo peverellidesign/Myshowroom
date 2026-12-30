@@ -183,7 +183,7 @@ if (arg < 0) {
   const [inizio] = pagine
   writeFileSync(out + 'index.html', `<!DOCTYPE html>
 <html lang="it"><head>
-${testa({ ...inizio, titolo: 'Emmebi Ristrutturazioni' }).replace('</title>', '</title>\n<meta name="claude:search" content="Anteprima del sito di Emmebi Ristrutturazioni, impresa di ristrutturazioni chiavi in mano a Milano. Si vedono i progetti, i servizi e il percorso dall’inizio alla fine, e si chiede un preventivo. Grafica bianca e nera con foto grandi.">')}
+${testa({ ...inizio, titolo: 'Sito Massimo Bisol' })}
 </head><body>
 ${lega(testata(inizio))}
 <main id="contenuto">${pagine.map(p => `<div data-vista="${vista(p.file).slice(1)}" data-invito="${invito(p)}" data-pagina="${E(p.briciola || p.voce || 'Inizio')}" data-voce="${vista(p.sotto || p.file).slice(1)}"${p === inizio ? '' : ' hidden'}>${lega(p.corpo)}</div>`).join('\n')}
