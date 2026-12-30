@@ -2,6 +2,7 @@
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
 import { azienda as A, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { news } from './sorgenti/news.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
 import { LINGUE, dizionari, TESTI_JS, traduci } from './sorgenti/lingue.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
@@ -11,7 +12,7 @@ const MARCHIO = 'M168 712 376.1 502.1A96 96 0 0 1 540 565A95.5 95.5 0 0 1 615 71
 
 const foto = (n, alt, sizes, subito) => {
   const m = misure[n]; if (!m) throw Error('Foto mancante: ' + n)
-  return `<img src="img/${n}-${m.l[Math.min(1, m.l.length - 1)]}.webp" srcset="${m.l.map(l => `img/${n}-${l}.webp ${l}w`).join(', ')}" sizes="${sizes}" width="${m.w}" height="${m.h}" alt="${E(alt)}" ${subito ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`
+  return `<img src="img/${n}-${m.l.find(l => l >= 640) || m.l.at(-1)}.webp" srcset="${m.l.map(l => `img/${n}-${l}.webp ${l}w`).join(', ')}" sizes="${sizes}" width="${m.w}" height="${m.h}" alt="${E(alt)}" ${subito ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`
 }
 const sede = x => `<p>${x.societa ? E(x.societa) + '<br>' : ''}${E(x.via)}<br>${E(x.dove)}</p><p><a href="tel:${x.link}">${x.tel}</a></p>`
 const pagProgetto = p => `progetto-${p.id}.html`
@@ -23,6 +24,15 @@ const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : 
 // disegni dei riquadri "Cosa facciamo"
 const LINEE = `<svg class="traccia" viewBox="60 0 88 220" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${squadre.map((_, i) => { const y = 22 + i * 44, d = Math.abs(y - 110), v = `M-300 ${y}H${104 - d}L104 110`; return `<g data-linea="${i}"><path pathLength="1" d="${v}"/><path class="corre" pathLength="1" d="${v}H148"/></g>` }).join('')}<path class="forte" pathLength="1" d="M104 110H148"/><path class="nodo" d="M72 84H134V136H72Z"/><g transform="translate(103 110) scale(.125) translate(-391.500 -591)"><path class="segno" d="${MARCHIO}"/></g></svg>`
 const caso = progetti.find(p => p.id === casoStudio)
+
+// news: solo in italiano, perché rispondono a ricerche fatte in Italia
+const pagNews = n => `news-${n.id}.html`
+const giorno = d => new Date(d + 'T12:00Z').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+const legami = s => E(s).replace(/\[([^\]]+)\]\(([\w-]+\.html(?:#[\w-]+)?)\)/g, (_, t, h) => {
+  const f = h.split('#')[0]; if (f.startsWith('news-') ? !news.some(n => pagNews(n) === f) : f.startsWith('progetto-') && !progetti.some(p => pagProgetto(p) === f)) throw Error('Link rotto nelle news: ' + h)
+  return `<a href="${h}">${t}</a>` })
+const minuti = n => Math.max(2, Math.ceil(JSON.stringify([n.sintesi, n.corpo, n.faq]).split(/\s+/).length / 200))
+const righeNews = l => `<div class="righe">${l.map(n => `<a href="${pagNews(n)}"><span class="cornice">${foto(n.foto, '', '(max-width:1000px) 176px, 32vw')}</span><div><small>${E(n.tema)}</small><h2>${E(n.titolo)}</h2></div></a>`).join('')}</div>`
 
 const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
@@ -61,12 +71,29 @@ ${team.persone.length ? `<section class="blocco su"><div class="griglia">${team.
 <section class="manifesto"><svg class="disegna" viewBox="164 470 471 246" aria-hidden="true"><path pathLength="1" d="${MARCHIO}"/></svg><p>La nostra soddisfazione è l’emozione del cliente a lavori conclusi.</p></section>
 <section class="tre">${motivi.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>` },
 
-  { file: 'contatti.html', voce: 'Contatti', titolo: 'Preventivo e sopralluogo a Milano | Emmebi Ristrutturazioni', desc: `Chiedi un preventivo per la tua ristrutturazione. Ufficio in ${A.via} e showroom in via Morimondo 26, Milano. Telefono ${A.telefono}.`, immagine: 'casa-larga', moduloSu: true,
+  { file: 'news.html', voce: 'News', soloIt: true, titolo: 'News e guide sulla ristrutturazione a Milano | Emmebi', desc: 'Guide semplici per chi ristruttura casa a Milano: preventivo, pratiche, bonus, bagni, parquet, scale e case d’epoca. Scritte da Emmebi Ristrutturazioni.', immagine: news[0].foto,
+    corpo: `<section class="testa"><h1>News</h1><p>Guide semplici per chi sta per ristrutturare casa.</p></section>
+<section class="prossimo prima"><a href="${pagNews(news[0])}"><span class="cornice">${foto(news[0].foto, '', '(max-width:860px) 100vw, 55vw', true)}</span><div><p>${E(news[0].tema)}</p><h2>${E(news[0].titolo)}</h2><p>${E(news[0].sintesi)}</p></div></a></section>
+<section class="altre" aria-label="Tutti gli articoli">${righeNews(news.slice(1))}</section>` },
+
+  ...news.map((n, i) => {
+    const stessi = news.filter(x => x !== n && x.tema === n.tema), altri = [...stessi, ...news.slice(i + 1), ...news.slice(0, i)].filter((x, k, a) => a.indexOf(x) === k).slice(0, 3)
+    return { file: pagNews(n), sotto: 'news.html', soloIt: true, articolo: n, titolo: n.seo, desc: n.desc, immagine: n.foto, briciola: n.titolo, faq: n.faq,
+      corpo: `<article class="articolo"><header class="testa"><p><a class="filo" href="news.html">News</a></p><h1>${E(n.titolo)}</h1><p><time datetime="${n.data}">${giorno(n.data)}</time>, ${minuti(n)} minuti di lettura</p></header>
+<span class="cornice"${misure[n.foto].w < 640 ? ' style="max-width:560px"' : ''}>${foto(n.foto, n.alt, '(max-width:1000px) 100vw, 980px', true)}</span>
+<div class="scritto"><p class="sintesi">${E(n.sintesi)}</p>
+${n.corpo.map(([h, ...x]) => `<h2>${E(h)}</h2>${x.map(y => Array.isArray(y) ? `<ul>${y.map(z => `<li>${legami(z)}</li>`).join('')}</ul>` : `<p>${legami(y)}</p>`).join('')}`).join('\n')}
+<h2>Domande frequenti</h2>${n.faq.map(([a, b]) => `<h3>${E(a)}</h3><p>${E(b)}</p>`).join('')}
+${n.nota ? `<p class="nota">${E(n.nota)}</p>` : ''}<p><a class="filo" href="${n.servizio[0]}">Che cosa facciamo: ${E(n.servizio[1])}</a></p></div></article>
+<section class="altre"><h2>Leggi anche</h2>${righeNews(altri).replace(/h2>/g, 'h3>')}</section>` }
+  }),
+
+  { file: 'contatti.html', voce: 'Contatti', faq: domande, titolo: 'Preventivo e sopralluogo a Milano | Emmebi Ristrutturazioni', desc: `Chiedi un preventivo per la tua ristrutturazione. Ufficio in ${A.via} e showroom in via Morimondo 26, Milano. Telefono ${A.telefono}.`, immagine: 'casa-larga', moduloSu: true,
     corpo: `<section class="tre">${A.sedi.map(x => `<div><h2>${E(x.nome)}</h2>${sede(x)}</div>`).join('')}</section>
 <section class="domande"><h2>Domande</h2>${domande.map(([a, b]) => `<details><summary>${E(a)}</summary><p>${E(b)}</p></details>`).join('')}</section>` }
 ]
 
-const invito = p => p.sotto ? 'Vuoi una casa così?' : p.moduloSu ? 'Contatti' : 'Iniziamo'
+const invito = p => p.sotto && !p.articolo ? 'Vuoi una casa così?' : p.moduloSu ? 'Contatti' : 'Iniziamo'
 const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="invito">${invito(p)}</${h}><p>Lasciaci il tuo numero. Ti richiamiamo per un sopralluogo.</p>
 <form id="modulo" data-email="${A.email}" data-invio="${E(A.invioModulo)}" novalidate>
 <input type="hidden" name="Pagina" id="f-pagina" value="${E(p.briciola || p.voce || 'Inizio')}">
@@ -77,25 +104,27 @@ const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="
 <address><a href="tel:${A.telefonoLink}">${A.telefono}</a><a href="mailto:${A.email}">${A.email}</a></address></section>`
 
 const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'progetti.html#prima-e-dopo', voce: 'Prima e dopo' }), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''
+const vociPer = l => voci.filter(v => l === 'it' || !v.soloIt), soloIt = v => v.soloIt ? ' class="solo-it"' : ''
 // scelta della lingua: nella pagina vera porta alla stessa pagina tradotta, nell'anteprima cambia i testi sul posto
 const ANTEPRIMA = process.argv.includes('--anteprima')
-const versoLingua = (p, l, k) => ANTEPRIMA ? `href="#" data-lingua="${k}"` : `href="${l === 'it' ? '' : '../'}${k === 'it' ? '' : k + '/'}${p.file}" hreflang="${k}"`
+const versoLingua = (p, l, k) => ANTEPRIMA ? `href="#" data-lingua="${k}"` : p.soloIt && k !== 'it' ? `href="${k}/index.html" hreflang="${k}"` : `href="${l === 'it' ? '' : '../'}${k === 'it' ? '' : k + '/'}${p.file}" hreflang="${k}"`
 const voceLingua = (p, l, testo) => LINGUE.map(x => `<a ${versoLingua(p, l, x[0])} lang="${x[0]}"${x[0] === l ? ' aria-current="true"' : ''}>${x[testo]}</a>`).join('')
 const scegliLingua = (p, l) => `<details class="lingua"><summary aria-label="Lingua">${LINGUE.find(x => x[0] === l)[1]}</summary><div>${voceLingua(p, l, 2)}</div></details>`
-const testata = (p, l = 'it') => `<header class="testata" id="testata"><div class="inizio"><button class="apri" id="apri" aria-haspopup="dialog"><i></i><span>Menu</span></button>${scegliLingua(p, l)}</div><nav class="voci" aria-label="Principale">${voci.map(v => `<a href="${v.file}"${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
+const testata = (p, l = 'it') => `<header class="testata" id="testata"><div class="inizio"><button class="apri" id="apri" aria-haspopup="dialog"><i></i><span>Menu</span></button>${scegliLingua(p, l)}</div><nav class="voci" aria-label="Principale">${vociPer(l).map(v => `<a href="${v.file}"${soloIt(v)}${attuale(p, v)}>${v.voce}</a>`).join('')}</nav>
 <a class="marchio" href="index.html" aria-label="Emmebi Ristrutturazioni, pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>
 <div class="azioni">${scegliLingua(p, l)}<a class="filo" href="#preventivo">Preventivo</a></div></header>
 <dialog class="menu" id="menu" aria-label="Menu" tabindex="-1" autofocus>
 <div class="capo"><button id="chiudi"><i></i>Chiudi</button><a class="marchio" href="index.html" aria-label="Pagina iniziale"><img src="img/logo.svg" width="1037" height="238" alt=""></a>${scegliLingua(p, l)}</div>
-<nav>${[{ file: 'index.html', voce: 'Inizio' }, ...voci].map((v, i) => `<a href="${v.file}"${attuale(p, v)} style="--i:${i}" data-qui="Sei qui"><i></i><span>${v.voce}</span></a>`).join('')}</nav>
+<nav>${[{ file: 'index.html', voce: 'Inizio' }, ...vociPer(l)].map((v, i) => `<a href="${v.file}"${soloIt(v)}${attuale(p, v)} style="--i:${i}" data-qui="Sei qui"><i></i><span>${v.voce}</span></a>`).join('')}</nav>
 <div class="coda"><a class="filo" href="#preventivo">Chiedi un preventivo</a></div></dialog>`
 const piede = (p, l = 'it') => `<footer><img src="img/logo.svg" width="1037" height="238" alt="Emmebi Ristrutturazioni" loading="lazy">${p.moduloSu ? '' : `<div class="sedi">${A.sedi.map(x => `<div><b>${E(x.nome)}</b>${sede(x)}</div>`).join('')}</div>`}${A.partitaIva ? `<p>P. IVA ${A.partitaIva}</p>` : ''}<nav class="lingue" aria-label="Lingua">${voceLingua(p, l, 1)}</nav></footer>`
 
 const url = (f, l = 'it') => A.dominio + '/' + (l === 'it' ? '' : l + '/') + (f === 'index.html' ? '' : f)
 const dati = (p, l) => {
   const g = [{ '@type': 'GeneralContractor', '@id': url('index.html') + '#azienda', name: A.nome, url: url('index.html'), telephone: A.telefonoLink, email: A.email, foundingDate: String(A.dal), image: `${A.dominio}/img/casa-larga.jpg`, logo: `${A.dominio}/img/logo.svg`, address: { '@type': 'PostalAddress', streetAddress: A.via, postalCode: A.cap, addressLocality: A.citta, addressRegion: 'MI', addressCountry: 'IT' }, areaServed: { '@type': 'City', name: 'Milano' }, location: A.sedi.map(x => ({ '@type': 'Place', name: x.nome, telephone: x.link, address: { '@type': 'PostalAddress', streetAddress: x.via, addressLocality: x.paese === 'AE' ? 'Dubai' : 'Milano', ...(x.paese === 'IT' ? { postalCode: x.dove.slice(0, 5) } : {}), addressCountry: x.paese } })), sameAs: [A.facebook], hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Competenze', itemListElement: servizi.map(c => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: c.nome, description: c.testo } })) } }]
-  if (p.file !== 'index.html') g.push({ '@type': 'BreadcrumbList', itemListElement: [['Inizio', 'index.html'], ...(p.sotto ? [['Progetti', p.sotto], [p.briciola, p.file]] : [[p.voce, p.file]])].map(([name, f], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url(f, l) })) })
-  if (p.file === 'contatti.html') g.push({ '@type': 'FAQPage', mainEntity: domande.map(([a, b]) => ({ '@type': 'Question', name: a, acceptedAnswer: { '@type': 'Answer', text: b } })) })
+  if (p.file !== 'index.html') g.push({ '@type': 'BreadcrumbList', itemListElement: [['Inizio', 'index.html'], ...(p.sotto ? [[pagine.find(x => x.file === p.sotto).voce, p.sotto], [p.briciola, p.file]] : [[p.voce, p.file]])].map(([name, f], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url(f, l) })) })
+  if (p.articolo) g.push({ '@type': 'BlogPosting', headline: p.articolo.titolo, description: p.desc, datePublished: p.articolo.data, dateModified: p.articolo.aggiornato || p.articolo.data, inLanguage: 'it', image: `${A.dominio}/img/${p.immagine}.jpg`, author: { '@type': 'Organization', name: A.nome, url: url('team.html') }, publisher: { '@id': url('index.html') + '#azienda' }, mainEntityOfPage: url(p.file) })
+  if (p.faq) g.push({ '@type': 'FAQPage', mainEntity: p.faq.map(([a, b]) => ({ '@type': 'Question', name: a, acceptedAnswer: { '@type': 'Answer', text: b } })) })
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': g }, (_, v) => typeof v === 'string' && dizionari[l]?.[v] || v).replace(/</g, '\\u003c')
 }
 const contenuto = p => p.moduloSu ? modulo('h1', p) + p.corpo : p.corpo + modulo('h2', p)
@@ -111,9 +140,8 @@ const pagina = (p, l) => `<!DOCTYPE html>
 <html lang="it"><head>
 ${testa(p)}
 <link rel="canonical" href="${url(p.file, l)}">
-${LINGUE.map(([k]) => `<link rel="alternate" hreflang="${k}" href="${url(p.file, k)}">`).join('\n')}
-<link rel="alternate" hreflang="x-default" href="${url(p.file)}">
-<meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:site_name" content="${A.nome}">
+${p.soloIt ? '' : LINGUE.map(([k]) => `<link rel="alternate" hreflang="${k}" href="${url(p.file, k)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${url(p.file)}">`}
+<meta property="og:type" content="${p.articolo ? 'article' : 'website'}"><meta property="og:locale" content="it_IT"><meta property="og:site_name" content="${A.nome}">
 <meta property="og:title" content="${E(p.titolo)}"><meta property="og:description" content="${E(p.desc)}"><meta property="og:url" content="${url(p.file, l)}"><meta property="og:image" content="${A.dominio}/img/${p.immagine}.jpg">
 <script type="application/ld+json">${dati(p, l)}</script>${l === 'it' ? '' : `<script>TESTI=${JSON.stringify(Object.fromEntries(TESTI_JS.map(t => [t, dizionari[l][t]])))}</script>`}
 </head><body>
@@ -133,11 +161,11 @@ if (arg < 0) {
   for (const [l] of LINGUE) {
     const manca = new Set(), dove = l === 'it' ? out : out + l + '/'
     if (l !== 'it') { rmSync(dove, { recursive: true, force: true }); mkdirSync(dove) }
-    for (const p of pagine) writeFileSync(dove + p.file, html(p, l, manca))
+    for (const p of pagine) if (l === 'it' || !p.soloIt) writeFileSync(dove + p.file, html(p, l, manca))
     if (manca.size) console.log(`Da tradurre in sorgenti/lingue/${l}.json:`, [...manca])
   }
   copyFileSync(qui + 'sorgenti/stile.css', out + 'stile.css'); writeFileSync(out + 'sito.js', readFileSync(qui + 'sorgenti/sito.js', 'utf8').replace('// @porta', readFileSync(qui + 'sorgenti/porta.js', 'utf8').trim()))
-  writeFileSync(out + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pagine.flatMap(p => LINGUE.map(([l]) => `<url><loc>${url(p.file, l)}</loc>${LINGUE.map(([k]) => `<xhtml:link rel="alternate" hreflang="${k}" href="${url(p.file, k)}"/>`).join('')}</url>`)).join('\n')}\n</urlset>\n`)
+  writeFileSync(out + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pagine.flatMap(p => p.soloIt ? [`<url><loc>${url(p.file)}</loc><lastmod>${p.articolo ? p.articolo.aggiornato || p.articolo.data : news.map(n => n.data).sort().at(-1)}</lastmod></url>`] : LINGUE.map(([l]) => `<url><loc>${url(p.file, l)}</loc>${LINGUE.map(([k]) => `<xhtml:link rel="alternate" hreflang="${k}" href="${url(p.file, k)}"/>`).join('')}</url>`)).join('\n')}\n</urlset>\n`)
   writeFileSync(out + 'robots.txt', `User-agent: *\nAllow: /\nSitemap: ${A.dominio}/sitemap.xml\n`)
   for (const p of pagine) console.log(p.file, '| titolo', p.titolo.length, '| descrizione', p.desc.length)
 } else {
@@ -184,6 +212,7 @@ document.addEventListener('click', e => {
   document.querySelectorAll('a[href^="tel:+39"]').forEach(x => { const s = x.textContent.replace('+39 ', ''); x.textContent = l === 'it' ? s : '+39 ' + s })
   document.querySelectorAll('.lingua summary').forEach(s => s.textContent = document.querySelector('.lingue [data-lingua=' + l + ']').textContent)
   document.querySelectorAll('[data-lingua]').forEach(x => x.dataset.lingua === l ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'))
+  if (l !== 'it' && location.hash.startsWith('#news')) location.hash = 'inizio'
   document.querySelectorAll('.lingua').forEach(d => d.open = false); dispatchEvent(new Event('resize'))
 })
 }</script>

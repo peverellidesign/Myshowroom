@@ -31,7 +31,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .testata,.capo{height:var(--h);padding:0 var(--lato);display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);gap:16px;align-items:center}
 .testata{position:sticky;top:0;z-index:5;background:#fff}
 .marchio{display:block;width:clamp(134px,11vw,158px);padding:8px 0}
-.voci{display:flex;gap:clamp(16px,2vw,44px)}.voci a{white-space:nowrap;display:flex;align-items:center;min-height:44px;font-size:15px;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(50% + 13px)/0 1px no-repeat;transition:background-size .4s var(--passo)}.voci a:hover,.voci [aria-current]{background-size:100% 1px}
+.voci{display:flex;gap:clamp(13px,1.45vw,40px)}.voci a{white-space:nowrap;display:flex;align-items:center;min-height:44px;font-size:15px;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(50% + 13px)/0 1px no-repeat;transition:background-size .4s var(--passo)}.voci a:hover,.voci [aria-current]{background-size:100% 1px}
 .azioni{display:flex;justify-content:flex-end;align-items:center;gap:clamp(20px,2.2vw,36px)}.azioni .filo{font-size:15px}
 .apri,.capo button{font:400 15px/1 var(--f);color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:10px}.inizio{display:none}
 .apri i{width:20px;height:7px;border:solid;border-width:1px 0}
@@ -212,3 +212,19 @@ footer{color:var(--grigio);margin-top:var(--blocco);padding:0 var(--lato);displa
 @media(max-width:860px){.prossimo a{grid-template-columns:minmax(0,1fr);gap:20px}
 .percorso{padding:0}.percorso .riquadri{grid-template-columns:repeat(4,min(82vw,440px));gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--lato);scroll-padding:0 var(--lato);scrollbar-width:none}.percorso .riquadri::-webkit-scrollbar{display:none}.percorso article{scroll-snap-align:start}.percorso .testo{min-height:7.4em}}
 @media(max-width:760px){.galleria{grid-template-columns:1fr 1fr;gap:10px}.galleria figure:first-child{grid-column:1/-1}.galleria figure:nth-child(even):last-child{grid-column:1/-1}.galleria figure:not(:first-child) img{aspect-ratio:1}}
+
+/* news */
+html:not([lang=it]) .solo-it{display:none!important}
+html[lang=it] .menu nav{grid-template-rows:.7fr 1.05fr .9fr .9fr .75fr;min-height:470px}html[lang=it] .menu nav a:last-child{grid-column:1/-1}
+.prossimo.prima p+h2+p{max-width:42ch;font-size:clamp(17px,1.3vw,20px);line-height:1.5}
+.altre{margin-top:var(--blocco);padding:0 var(--bordo)}.altre>h2{font-size:clamp(28px,2.8vw,46px);margin-bottom:clamp(20px,2.4vw,36px)}.prima+.altre{margin-top:var(--dentro)}
+.righe{display:grid;grid-template-columns:repeat(3,1fr);column-gap:clamp(24px,4vw,72px)}.righe a{display:grid;align-content:start;gap:clamp(18px,2vw,32px);align-items:center;padding:clamp(16px,1.6vw,24px) 0;border-top:1px solid var(--linea);text-decoration:none}
+.righe .cornice{aspect-ratio:1.15}.righe small{font-size:15px;color:var(--grigio)}.righe :is(h2,h3){font-size:clamp(20px,1.8vw,29px);line-height:1.18;letter-spacing:-.025em;font-weight:300;margin:6px 0 0;text-wrap:balance}
+.articolo .testa h1{font-size:clamp(40px,6vw,104px);line-height:1.02;max-width:15ch;text-wrap:balance}.articolo .testa p:first-child{color:#000}
+.articolo>.cornice{display:block;width:min(980px,100% - 2*var(--lato));margin:0 auto;aspect-ratio:1.5}
+.scritto{max-width:calc(660px + 2*var(--lato));margin:0 auto;padding:var(--dentro) var(--lato) 0;font-size:clamp(17px,1.25vw,19px);line-height:1.65}
+.scritto p{margin:0 0 1.1em}.scritto .sintesi{font-size:clamp(22px,1.9vw,29px);line-height:1.38;letter-spacing:-.018em;font-weight:300}.scritto h2{font-size:clamp(28px,2.6vw,40px);line-height:1.12;margin:1.7em 0 .6em}.scritto h3{font-size:clamp(19px,1.45vw,22px);line-height:1.3;letter-spacing:-.015em;font-weight:500;margin:1.4em 0 .35em}
+.scritto ul{list-style:none;margin:0 0 1.1em;padding:0}.scritto li{padding:.62em 0;border-top:1px solid var(--linea);line-height:1.45}.scritto li:last-child{border-bottom:1px solid var(--linea)}.scritto :is(p,li)>a:not(.filo){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}.scritto .nota{margin-top:2.6em;font-size:15px;line-height:1.55;color:var(--grigio)}
+@media(max-width:1000px){.righe{grid-template-columns:minmax(0,1fr)}.righe a{grid-template-columns:clamp(96px,12vw,176px) 1fr;align-content:center}}
+@media(max-width:760px){.articolo>.cornice{aspect-ratio:1.2}}
+@media(max-width:1400px){.voci{gap:14px}.voci a{font-size:14px}}

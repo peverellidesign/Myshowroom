@@ -16,3 +16,4 @@ Sito statico, indipendente dal resto del repository. La cartella `sito/` è pron
 4. Se sostituisce il sito attuale, reindirizzare (301) le vecchie pagine: `/lavori/` e `/servizi/` a `competenze.html`, `/portfolio-progetti/` e `/project/*` a `progetti.html`, `/emmebi-ristrutturazioni/` a `team.html`, `/contatti/` a `contatti.html`.
 5. Registrare la sitemap in Google Search Console e aggiornare la scheda Google dell'azienda.
 - Per togliere o rimettere un progetto (o un confronto) senza cancellarlo: `nascosto: true` in `sorgenti/contenuti.mjs`
+- News: gli articoli sono in `sorgenti/news.mjs` (solo italiano). Per aggiungerne uno copia un blocco, poi `node genera.mjs`: pagina, sitemap, dati per Google e «Leggi anche» si creano da soli. Se aggiorni un articolo aggiungi `aggiornato: 'AAAA-MM-GG'`. Bonus e pratiche vanno ricontrollati ogni anno.
