@@ -399,3 +399,14 @@ Punteggio: parole in comune con le tue scoperte (fino a 4 punti), quante testate
 Di un amico si vedono solo le scoperte che condivide. Nessun dato da fonti esterne. Chi è ancora in viaggio non ha foto: la sua storia mostra i posti salvati da lui, da te e dagli altri amici.
 
 **Chi vede le foto** lo decide il database, riga per riga e file per file: solo gli amici, solo mentre la persona risulta in quella città, per 7 giorni al massimo. Una foto si aggiunge solo dopo «Sono qui». Nella foto non restano posizione o altri metadati.
+
+## «Ci voglio andare»: il posto va da solo nella raccolta della sua città (`src/lib/going.js`)
+
+Tutto sul telefono, senza AI; nessun testo delle chat viene inviato. Scenari: `tests/scenarios/going.scenarios.test.mjs` (G01–G07).
+
+- **Quando**: ✈️ «Ci voglio andare» o 📌 «Da provare» su una scoperta; in chat, una scoperta o un 📍 proposti da una persona e confermati da un'altra entro 24 ore («ci andiamo», «confermo», «la prenoto», o un «sì»/👍 se la proposta era una domanda). «Che bello», «forse», «ok» senza domanda, i messaggi inoltrati e chi si risponde da solo non contano. Più proposte insieme: solo quella nominata. Un «annulliamo» toglie la scelta. Negli spazi, solo se hai proposto o confermato tu.
+- **Quale città**: nel titolo, nell'indirizzo del 📍, nel nome della raccolta, nelle parole intorno, nella nota; altrimenti quella in cui sei o vai (solo per un posto). Se non si capisce, non succede nulla.
+- **Quale raccolta**: quella con il nome della città, o che la nomina («Weekend ad Aprica»); se manca viene creata, con la data del piano. Una scoperta si sposta solo da Idee, Viaggi e Posti da provare: se l'avevi messa tu altrove, resta lì. Mai doppioni.
+- **Permessi**: una scoperta di un'altra persona si copia solo se lo ha permesso.
+- **Annulla**: nell'avviso, per 6 secondi; ogni scelta viene guardata una volta sola, quindi non ritorna.
+- **Collegamenti**: la storia del posto legge la raccolta (e le scoperte ricevute in chat per quella città); dalla storia si apre la raccolta, dal menu della raccolta la storia; «Salva» in una storia usa la stessa raccolta.

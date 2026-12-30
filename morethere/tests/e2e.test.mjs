@@ -1719,6 +1719,42 @@ test('Map story: who is in a place adds photos, friends see them with what is sa
   for (const c of [n, u]) await c.context.close(); for (const x of [nora, ugo]) await admin.auth.admin.deleteUser(x.id);
 });
 
+test('Going: a yes in the chat or ✈️ puts the place in the collection of its city, and in its story', async () => {
+  const mk = async name => { const email = `go${name.toLowerCase()}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `go${name.toLowerCase()}${run}`.slice(0, 20), display_name: name }); return { id: data.user.id, email }; };
+  const [rita, timo] = [await mk('Rita'), await mk('Timo')]; const browser = people.alice.page.context().browser();
+  const cols = async u => (await admin.from('collections').select('id, name').eq('owner_id', u.id)).data;
+  const inCol = async (u, name) => { const c = (await cols(u)).find(x => x.name === name); return c ? (await admin.from('items').select('title').eq('collection_id', c.id)).data.map(i => i.title) : null; };
+  const until = async (f, what) => { for (let k = 0; k < 40; k++) { if (await f()) return; await new Promise(r => setTimeout(r, 250)); } assert.fail(what); };
+  const idee = async u => (await cols(u)).find(c => c.name === 'Idee')?.id || (await admin.from('collections').insert({ owner_id: u.id, name: 'Idee' }).select('id').single()).data.id;
+  await admin.from('connections').insert({ requester_id: rita.id, addressee_id: timo.id, status: 'accepted', responded_at: new Date().toISOString() });
+  const { data: rif } = await admin.from('items').insert({ owner_id: rita.id, title: 'Rifugio Cristina', url: 'https://rifugio.example/', category: 'Luoghi', collection_id: await idee(rita) }).select('id').single();
+  await admin.from('items').insert([{ owner_id: timo.id, title: 'Trattoria a Lisbona', url: 'https://lisbona.example/', category: 'Luoghi', collection_id: await idee(timo) }, { owner_id: timo.id, title: 'Lampada in vetro', url: 'https://lampada.example/', category: 'Pagine', collection_id: await idee(timo) }]);
+  const sent = await admin.from('thoughts').insert({ sender_id: rita.id, recipient_id: timo.id, source_item_id: rif.id, item_title: 'Rifugio Cristina', item_url: 'https://rifugio.example/', item_category: 'Luoghi', message: 'Ci andiamo sabato ad Aprica?', allow_save: true }); assert.ok(!sent.error, sent.error?.message);
+  const enter = async u => { const context = await browser.newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage(); await page.route('**/api/place**', r => r.fulfill({ json: { lat: 46.15, lon: 10.15 } })); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); return { context, page }; };
+  const t = await enter(timo); const page = t.page; const chats = () => page.getByRole('button', { name: /^Apri le chat/ }).click();
+  await chats(); await page.locator('.chatRow, button', { hasText: 'Rita' }).first().click(); const box = page.locator('.chatBar textarea');
+  await box.fill('Che bello!'); await box.press('Enter'); await page.getByText('Che bello!').first().waitFor(); await page.waitForTimeout(1500); assert.equal(await inCol(timo, 'Aprica'), null, 'a compliment is not a yes');
+  await box.fill('Sì, ci andiamo!'); await box.press('Enter'); await toast(page, '«Rifugio Cristina» è in «Aprica»'); await shot(page, '18f-going-toast');
+  assert.deepEqual(await inCol(timo, 'Aprica'), ['Rifugio Cristina']);
+  // Undone: nothing is left, and it does not come back.
+  await page.getByRole('button', { name: 'Annulla', exact: true }).click(); await toast(page, 'Annullato'); assert.equal(await inCol(timo, 'Aprica'), null); assert.equal((await admin.from('items').select('id').eq('owner_id', timo.id)).data.length, 2);
+  await page.reload(); await page.getByRole('button', { name: /^Apri le chat/ }).waitFor(); await page.waitForTimeout(2500); assert.equal(await inCol(timo, 'Aprica'), null);
+  // For who proposed it, their own discovery moves from Idee to the collection of the city.
+  const r = await enter(rita); await until(async () => (await inCol(rita, 'Aprica'))?.length === 1, 'Rita has it in Aprica'); assert.deepEqual(await inCol(rita, 'Idee'), []);
+  // ✈️ on a discovery: Lisbona from its title; no city said, nothing happens.
+  const open = async title => { await page.getByRole('button', { name: new RegExp(title) }).first().click(); await page.getByRole('button', { name: '✈️ Ci voglio andare' }).click(); };
+  await open('Lampada in vetro'); await page.waitForTimeout(1200); assert.equal((await cols(timo)).some(c => c.name === 'Lampada'), false); assert.ok((await inCol(timo, 'Idee')).includes('Lampada in vetro'));
+  await page.goto(APP); await open('Trattoria a Lisbona'); await toast(page, '«Trattoria a Lisbona» è in «Lisbona»'); assert.deepEqual(await inCol(timo, 'Lisbona'), ['Trattoria a Lisbona']);
+  // From the collection to its story, and back.
+  await page.goto(APP); await page.locator('.shelf, section, .sharedCol, button', { hasText: 'Lisbona' }).first().waitFor(); await shot(page, '18g-going-home');
+  // The story of Rita's trip on the map tells it too.
+  await r.page.getByRole('button', { name: /^Apri le chat/ }).click(); await r.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await r.page.locator('.fmMe').click();
+  const ws = r.page.getByRole('dialog', { name: 'Dove sei o dove vai' }); await ws.getByLabel('Città').fill('Aprica'); await ws.getByRole('button', { name: 'Fallo sapere agli amici' }).click(); await r.page.locator('.fmMe', { hasText: 'Sei ad Aprica' }).or(r.page.locator('.fmMe', { hasText: 'Aprica' })).first().waitFor(); await r.page.waitForTimeout(2300);
+  await r.page.locator('.fmPin.me').click(); const st = r.page.getByRole('dialog', { name: /^I tuoi posti a/ }); await st.getByRole('heading', { name: 'Rifugio Cristina' }).waitFor(); await shot(r.page, '18h-going-story');
+  await st.getByRole('button', { name: 'Apri la raccolta Aprica' }).click(); await r.page.getByText('Rifugio Cristina').first().waitFor(); await shot(r.page, '18i-going-collection');
+  for (const c of [t, r]) await c.context.close(); for (const x of [rita, timo]) await admin.auth.admin.deleteUser(x.id);
+});
+
 test('Per te: what you miss and a friend has, a space for two, a friend on a trip, then the news', async () => {
   const mk = async (k, name) => { const email = `mx${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `mx${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
   const lia = await mk('a', 'Lia'), elio = await mk('b', 'Elio');

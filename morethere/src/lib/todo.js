@@ -168,9 +168,9 @@ export const whenLabel = (w, now = Date.now(), tz = deviceZone()) => {
 // words is made once (a WeakMap: nothing is kept once the text is gone).
 const byText = fn => { const m = new WeakMap(); return a => { let v = m.get(a); if (v === undefined) { v = fn(a); m.set(a, v); } return v; }; };
 
-const isYes = byText((a) => { const o = a.original.trim(); if (/[👍👌✅🤝]/u.test(o)) return true; if (/(^|[^\p{L}])sì([^\p{L}]|$)/u.test(o)) return true; const t = a.plain.trim(); return /^si([^a-z]|$)/.test(t) && !/^si\s+[a-z]{3,}/.test(t.replace(/^si[,!.]\s*/, '')) ? true : YES_RE.test(t.replace(/^si\s+[a-z]{3,}.*$/, '')); });
-const isNo = byText(a => NO_RE.test(a.plain) && !YES_RE.test(a.plain.replace(/(^|[^a-z])no([^a-z]|$)/g, ' ')));
-const isTentative = byText(a => TENTATIVE_RE.test(a.plain));
+export const isYes = byText((a) => { const o = a.original.trim(); if (/[👍👌✅🤝]/u.test(o)) return true; if (/(^|[^\p{L}])sì([^\p{L}]|$)/u.test(o)) return true; const t = a.plain.trim(); return /^si([^a-z]|$)/.test(t) && !/^si\s+[a-z]{3,}/.test(t.replace(/^si[,!.]\s*/, '')) ? true : YES_RE.test(t.replace(/^si\s+[a-z]{3,}.*$/, '')); });
+export const isNo = byText(a => NO_RE.test(a.plain) && !YES_RE.test(a.plain.replace(/(^|[^a-z])no([^a-z]|$)/g, ' ')));
+export const isTentative = byText(a => TENTATIVE_RE.test(a.plain));
 const isPhatic = byText(a => !a.hasLink && PHATIC_RE.test(a.plain.replace(/[^\p{L}\p{N}\p{Extended_Pictographic}\s!?.,]/gu, ' ').trim()));
 const contentWords = s => new Set((fold(s).match(/[a-z]{4,}/g) || []).filter(w => !/^(sono|come|cosa|quando|dove|questo|questa|anche|ancora|allora|perche|molto|tutto|tutti|stasera|domani|oggi|ciao|grazie|fare|fatto|hai|ho|avete|abbiamo|puoi|mandarmi|mandi|giri|passi|essere|sei|siamo|vuoi|volete|tuoi|tue|mio|mia)$/.test(w)));
 const stem = w => w.replace(/(i|e|a|o)$/, '');

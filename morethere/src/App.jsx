@@ -18,8 +18,9 @@ import { parseVcf, tidyContacts, fingerprints, normPhone, sha256Hex } from './li
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
-import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel } from './lib/foryou.js';
-import { crossCards, atPlace, haveLine, GROUPS, savedThere } from './lib/crossings.js';
+import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel, canonicalUrl } from './lib/foryou.js';
+import { crossCards, atPlace, haveLine, GROUPS, savedThere, placeOf } from './lib/crossings.js';
+import { chosenIn, cityOf, collectionFor, LOOSE } from './lib/going.js';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -528,7 +529,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const photoTarget = useRef(null); // item id when replacing a photo, else null
 
   const toastTimer = useRef();
-  const toast = t => { setNotice(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setNotice(''), 3200); };
+  const [noticeAct, setNoticeAct] = useState(null); // { label, go } beside the notice
+  const toast = (t, act = null) => { setNotice(t); setNoticeAct(act); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setNotice(''), act ? 6000 : 3200); };
   const run = async (fn, ok) => {
     setBusy(true);
     try { const r = await fn(); if (ok) toast(ok); return r === undefined ? true : r; } catch (e) { console.error(e); toast(friendlyError(e)); return undefined; } finally { setBusy(false); }
@@ -1463,6 +1465,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const on = !reactions.some(r => r.item_id === item.id && r.user_id === api.me && r.kind === kind);
     setReactions(rs => (on ? [{ item_id: item.id, user_id: api.me, kind, created_at: new Date().toISOString() }, ...rs] : rs.filter(r => !(r.item_id === item.id && r.user_id === api.me && r.kind === kind))));
     if (on) play('sent');
+    if (on && (kind === 'andare' || kind === 'provare')) putInPlace({ item, thought: thoughts.received.find(t => t.item?.id === item.id) });
     try { await api.react(item.id, kind, on); } catch (err) { toast(friendlyError(err)); setReactTick(t => t + 1); }
   };
   // Everyone who might react: you, your friends, people in your spaces.
@@ -2106,6 +2109,53 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const re = new RegExp(`(^|[^a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s_+-]*')}([^a-z0-9]|$)`);
     return (list || []).filter(i => re.test(fold([i.title, i.note, i.collection, decodeURIComponent(String(i.url || '').replace(/%(?![0-9a-f]{2})/gi, ''))].join(' '))));
   };
+  // Something you want to go to: into the collection of its city (made if missing), once, one at a time. The story on
+  // the map reads that collection. What a friend did not allow to copy stays theirs: the story shows it from them.
+  const goingQueue = useRef(Promise.resolve());
+  const putInPlace = c => { goingQueue.current = goingQueue.current.then(() => fileInPlace(c)).catch(err => console.error(err)); return goingQueue.current; };
+  const fileInPlace = async ({ item, thought, pin, text = '', when = null, city = '', canSave = false }) => {
+    if (!social) return;
+    const src = pin ? { title: pin.name, url: pin.url, category: 'Luoghi', address: pin.address } : item || thought?.item || { title: thought?.item_title, url: thought?.item_url, note: thought?.item_note, category: thought?.item_category };
+    if (!src?.title) return;
+    const mine = whereOf(api.me)?.place || ''; const w = thought && thought.sender_id !== api.me ? whereOf(thought.sender_id) : null; const theirs = w?.mode === 'here' ? w.place : '';
+    const near = mine && theirs && fold(mine) !== fold(theirs) ? '' : mine || theirs;
+    const place = city ? String(city).split(',')[0].trim() : cityOf({ ...src, text: `${text} ${thought?.message || ''}` }, { near, known: Object.values(whereabouts).map(x => x.place) });
+    if (!place) return;
+    const a = await api.loadArchive();
+    const own = a.items.find(i => i.id === src.id) || a.items.find(i => (src.url && i.url ? canonicalUrl(i.url) === canonicalUrl(src.url) : fold(i.title) === fold(src.title)));
+    let col = collectionFor(a.collections, place); if (own && col && own.collection_id === col.id) return;
+    if (own?.collection_id && !LOOSE.includes(fold(own.collection || ''))) return; // you had put it somewhere yourself
+    const share = canSave || !!mapWorlds[src.owner_id]?.share?.can_save || (friend?.id === src.owner_id && !!friendData?.share?.can_save);
+    if (!own && !pin && !thought?.allow_save && !share) return;
+    const made = !col; const c = when?.civil; const due = c ? `${c.y}-${String(c.m).padStart(2, '0')}-${String(c.d).padStart(2, '0')}` : null;
+    if (made) col = await api.addCollection(place.slice(0, 60), a.collections.length, due);
+    let id = own?.id;
+    if (own) await api.updateItem(own.id, { collection_id: col.id });
+    else if (pin) id = (await api.addItem({ title: pin.name, url: pin.url, note: pin.address || '', category: 'Luoghi', collection_id: col.id })).id;
+    else if (thought?.allow_save) { id = await api.saveThought(thought); await api.updateItem(id, { collection_id: col.id }); }
+    else id = await api.saveSharedItem(src, col.id);
+    await refreshArchive(); if (thought) refreshThoughts();
+    const short = src.title.length > 34 ? src.title.slice(0, 32).trimEnd() + '…' : src.title;
+    toast(`«${short}» è in «${col.name}»`, { label: 'Annulla', go: async () => {
+      await run(async () => { if (own) await api.updateItem(own.id, { collection_id: own.collection_id || null }); else await api.deleteItem((await api.loadArchive()).items.find(i => i.id === id) || { id }); if (made && !(await api.loadArchive()).items.some(i => i.collection_id === col.id)) await api.deleteCollection(col.id); return true; }, 'Annullato'); refreshArchive(); } });
+  };
+  // What you two chose in the chats of the last two days, read on this phone; each choice is looked at once.
+  const takeChosen = list => {
+    const key = acct('mt.going'); let seen = []; try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* ignore */ }
+    const fresh = list.filter(c => Date.now() - c.at < 2 * 864e5 && !seen.includes(c.key)); if (!fresh.length) return;
+    try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map(c => c.key)].slice(-300))); } catch { /* private mode */ }
+    fresh.forEach(c => putInPlace(c));
+  };
+  useEffect(() => {
+    if (!social || !loaded || !chatsReady) return;
+    const since = Date.now() - 3 * 864e5;
+    takeChosen(accepted.map(c => c.other?.id).filter(Boolean).flatMap(id => { const tl = chatTimeline(id).filter(x => +new Date(x.at) > since); return tl.length > 1 || chats.reacts?.length ? chosenIn(tl, { reacts: chats.reacts || [] }) : []; }));
+  }, [chats, thoughts, loaded, chatsReady, circle.connections]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!social || !loaded || !spaceChat?.messages?.length) return;
+    const tl = spaceChat.messages.filter(m => Date.now() - new Date(m.created_at) < 3 * 864e5).map(m => ({ kind: 'msg', m, at: m.created_at, from: m.sender_id })).sort((x, y) => new Date(x.at) - new Date(y.at));
+    takeChosen(chosenIn(tl, { reacts: spaceChat.reacts || [] }).filter(c => c.by === api.me || c.from === api.me));
+  }, [spaceChat, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // Where you are, or where you're going: typical places to eat there, not the tourist ones.
   // «Per te» is today's news only: no places from the internet (map stories show what people you know saved).
   const fyWhere = whereOf(api.me);
@@ -2216,7 +2266,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     // person's own, then your friends'. Never places from the internet.
     const seen = new Set(list.filter(i => !i.shot).map(i => fold(i.title)));
     const fresh = i => { const k = fold(i.title || ''); if (!k || seen.has(k)) return false; seen.add(k); return true; };
-    const fromFriends = accepted.map(c => c.other).filter(fp => fp.id !== x.id).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null }))).filter(fresh);
+    const fromFriends = accepted.map(c => c.other).filter(fp => fp.id !== x.id).flatMap(fp => placesIn(mapWorlds[fp.id]?.items, city).map(i => ({ ...i, id: `fr-${fp.id}-${i.id}`, src: i.id, by: fp, byShare: mapWorlds[fp.id]?.share || null }))).concat(placesIn((thoughts.received || []).map(t => ({ ...(t.item || { title: t.item_title, url: t.item_url, note: t.item_note, image_path: t.item_image_path, category: t.item_category }), id: `th-${t.id}`, thought: t })), city).map(i => ({ ...i, by: personById(i.thought.sender_id), byShare: { can_save: i.thought.allow_save } })).filter(i => i.by && i.by.id !== x.id)).filter(fresh);
     if (x.id !== 'me') {
       // A friend who is there tells their own story. On the way there: theirs, then what you and your other friends saved.
       const fromMe = placesIn(items, city).filter(fresh).map(i => ({ ...i, id: `me-${i.id}`, by: profile ? { ...profile, id: api.me } : null, byMe: true }));
@@ -2248,7 +2298,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         {it.none ? <div className="stText"><h2>{story.me && story.here ? `Racconta ${String(story.city).split(',')[0]}` : `Ancora niente da ${String(story.city).split(',')[0]}`}</h2><p>{story.me && story.here ? 'Le tue foto e i posti che salvi qui: li vedono i tuoi amici, sulla mappa.' : story.me ? 'Quando arrivi puoi aggiungere le tue foto.' : `Quando ${story.first} aggiunge una foto o salva un posto, lo trovi qui.`}</p></div>
           : it.shot ? <div className="stText">{it.title && <h2 className="stCap">{it.title}</h2>}<small>{agoLabel(Date.parse(it.shot.created_at))}</small></div>
           : <div className="stText">
-          {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>{it.byMe ? 'Salvato da te' : `Salvato da ${firstName(it.by)}`}</em> : it.now ? <em>{story.me ? 'Salvato qui' : 'Salvato lì'}</em> : it.collection && <em>{it.collection}</em>}
+          {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>{it.byMe ? 'Salvato da te' : `Salvato da ${firstName(it.by)}`}</em> : it.now ? <em>{story.me ? 'Salvato qui' : 'Salvato lì'}</em> : it.collection && (story.me && it.collection_id ? <button type="button" className="stCol" aria-label={`Apri la raccolta ${it.collection}`} onPointerDown={e => e.stopPropagation()} onClick={() => { setStory(null); setMapOpen(false); setFilter(it.collection); setScreen('home'); }}>{it.collection} <ChevronRight size={14} aria-hidden="true" /></button> : <em>{it.collection}</em>)}
           <h2>{it.title}</h2>
           {it.note && <p>{it.note}</p>}
           {it.url && <small>{hostOf(it.url)}</small>}
@@ -2259,9 +2309,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
         {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> Apri</a>}
         {it.byMe && !story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const u = it.url; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Ti consiglio «${t}» a ${story.city}: ${u}`); }}><Send size={16} aria-hidden="true" /> Consiglialo</button>}
-        {it.by && it.byShare?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem({ ...it, id: it.src }, collectionId('Viaggi') || collectionId('Idee')), 'Salvato nelle tue scoperte'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {it.by && it.byShare?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { await putInPlace({ item: it.thought ? undefined : { ...it, id: it.src }, thought: it.thought, city: story.city, canSave: true }); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {it.by && !it.byMe && <button type="button" className="stAct main" onClick={() => { const p = it.by; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Chiedi {/^[aeiou]/i.test(firstName(it.by)) ? 'ad' : 'a'} {firstName(it.by)}</button>}
-        {!story.me && !it.by && !it.shot && !it.none && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { const r = await run(() => api.saveSharedItem(it, collectionId('Idee')), 'Salvato nel tuo archivio'); if (r) refreshArchive(); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {!story.me && !it.by && !it.shot && !it.none && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { await putInPlace({ item: it, city: story.city, canSave: true }); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {story.me && it.shot && <button type="button" className="stAct" disabled={busy} onClick={async () => { const p = it.shot; if (!window.confirm('Eliminare questa foto? Sparisce anche per i tuoi amici.')) return; await run(async () => { await api.deletePlacePhoto(p); return true; }, 'Foto eliminata'); setStory(null); refreshChats(); }}><Trash2 size={17} aria-hidden="true" /> Elimina</button>}
         {story.me && story.here && <button type="button" className="stAct main" onClick={() => shotInput.current?.click()}><Camera size={17} aria-hidden="true" /> Aggiungi foto</button>}
         {!story.me && it.shot && <button type="button" className="stAct" onClick={() => { const p = story.p; setStory(null); setMapOpen(false); openReport(p, null, it.shot); }}><Flag size={16} aria-hidden="true" /> Segnala</button>}
@@ -3550,6 +3600,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           <label className="ncRow"><span className="ncRowIc" aria-hidden="true"><CalendarDays size={18} /></span><span className="ncRowText"><strong>Per quando?</strong><small>{c.due_on ? `${fmtMemory(c.due_on)}${dueLabel(c.due_on) ? ' · ' + dueLabel(c.due_on).toLowerCase() : ''}` : 'Facoltativo: conta i giorni che mancano'}</small></span><input type="date" aria-label={`Data di ${c.name}`} value={c.due_on || ''} onChange={async e => { const v = e.target.value; await run(() => api.setCollectionDue(c.id, v)); await refreshArchive(); }} /></label>
         </div>
         <div className="cmGroup cmList">
+          {(() => { const city = social && placeOf({ title: c.name }, Object.values(whereabouts).map(x => x.place)); return city && <button type="button" className="cmRow" onClick={() => { close(); openStory({ id: 'me', p: { ...profile, id: api.me }, place: city, first: firstName(profile), face: face(profile) }); }}><MapPin size={18} /> Storia di {city}</button>; })()}
           <button type="button" className="cmRow" onClick={() => { close(); setCollectionDialog({ id: c.id, name: c.name }); }}><Pencil size={18} /> Rinomina</button>
           <button type="button" className="cmRow" onClick={() => { close(); startAI({ collection: c.name }); }}><MessageSquareShare size={18} /> Trasferisci a AI</button>
           <button type="button" className="cmRow danger" onClick={() => { close(); deleteCollection(); }}><Trash2 size={18} /> Elimina raccolta</button>
@@ -3830,6 +3881,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         {(!social || !accepted.length) && <button type="button" className="pill dark wide" onClick={shareOut}><Share size={16} /> Manda con un'altra app</button>}
       </div></div>;
     })()}
-    {notice && <div className="toast" role="status"><Check size={17} />{notice}</div>}
+    {notice && <div className="toast" role="status"><Check size={17} />{notice}{noticeAct && <button type="button" className="toastAct" onClick={() => { const g = noticeAct.go; setNotice(''); g(); }}>{noticeAct.label}</button>}</div>}
   </div>;
 }

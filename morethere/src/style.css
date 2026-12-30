@@ -5562,3 +5562,12 @@ html body .homePage .fyCard.fyPic .rdTitle{font-size:21px;line-height:1.18}
 .shotSheet input{width:100%;margin:0 0 12px}
 .shotSheet .hint{margin:12px 0 0;text-align:center}
 .stText .stCap{font-size:22px;line-height:1.25;font-weight:600}
+
+.toastAct{flex:none;margin:-6px -8px -6px 6px;min-height:36px;padding:0 10px;border:0;background:none;box-shadow:none;color:#c5cfe6;font:inherit;font-weight:700}
+.stCol{position:relative;z-index:4;display:inline-flex;align-items:center;gap:3px;min-height:32px;margin-bottom:10px;padding:0 8px 0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;font-weight:600}
+.stSlide .stText:has(.stCol){z-index:4;pointer-events:none}
+.stSlide .stCol{pointer-events:auto}
+/* Once in, the slide is no layer of its own: the collection's button rises above the tap areas. */
+.stSlide{animation-fill-mode:backwards}
+/* In a chat the notice stays off the writing bar. */
+.app:has(.chatComposer) .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 76px)}
