@@ -52,7 +52,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 .coda{flex:none;padding:0 var(--lato) max(32px,env(safe-area-inset-bottom));display:grid;justify-items:start}
 
 /* ogni blocco dista dal precedente sempre lo stesso spazio */
-.fare,.percorso,.caso,.coppia,.tre,.domande,.preventivo,.manifesto{margin-top:var(--blocco)}.testa+*{margin-top:0}.preventivo:first-child{margin-top:clamp(72px,10vw,152px)}
+.fare,.percorso,.insieme,.ambiente,.caso,.coppia,.tre,.domande,.preventivo,.manifesto{margin-top:var(--blocco)}.testa+*{margin-top:0}.preventivo:first-child{margin-top:clamp(72px,10vw,152px)}
 
 /* la cornice apre i capitoli, a metà esatta dello spazio */
 .fare,.preventivo{position:relative}
@@ -213,7 +213,7 @@ footer{color:var(--grigio);margin-top:var(--blocco);padding:0 var(--lato);displa
 
 /* news */
 html:not([lang=it]) .solo-it{display:none!important}
-html[lang=it] .menu nav{grid-template-rows:.7fr 1.05fr .9fr .9fr .75fr;min-height:470px}html[lang=it] .menu nav a:last-child{grid-column:1/-1}
+.menu nav{grid-template-rows:.7fr 1.05fr .9fr .9fr .9fr;min-height:470px}html:not([lang=it]) .menu nav a:last-child{grid-column:1/-1}
 .prossimo.prima p+h2+p{max-width:42ch;font-size:clamp(17px,1.3vw,20px);line-height:1.5}
 .altre{margin-top:var(--blocco);padding:0 var(--bordo)}.altre>h2{font-size:clamp(28px,2.8vw,46px);margin-bottom:clamp(20px,2.4vw,36px)}.prima+.altre{margin-top:var(--dentro)}
 .righe{display:grid;grid-template-columns:repeat(3,1fr);column-gap:clamp(24px,4vw,72px)}.righe a{display:grid;align-content:start;gap:clamp(18px,2vw,32px);align-items:center;padding:clamp(16px,1.6vw,24px) 0;border-top:1px solid var(--linea);text-decoration:none}
@@ -270,3 +270,31 @@ html[lang=it] .menu nav{grid-template-rows:.7fr 1.05fr .9fr .9fr .75fr;min-heigh
 .passi .pausa{width:44px;display:grid;place-items:center;margin-inline-start:4px}.pausa::before{content:"";width:9px;height:12px;border:solid #fff;border-width:0 2px}.pausa[aria-pressed=true]::before{width:0;height:0;border:6px solid transparent;border-inline:10px solid #fff;border-right:0;translate:2px 0}
 .apertura :focus-visible{outline-color:#fff}.apertura+.perche{padding-top:var(--blocco)}
 @container (max-aspect-ratio:1/1){.quadro>div{--w:calc(max(100cqw,100cqh*var(--r))*var(--z));left:calc((100cqw - var(--w))*var(--ax));top:calc((100cqh - var(--w)/var(--r))*var(--ay))}}
+/* showroom, cinema, arredi, casa da comprare: ogni disegno cambia con lo stato del riquadro */
+.stanza :is(.maniglia,.palo){stroke-width:2.4;stroke-linecap:round}.stanza .cassetta{fill:#fff}.stanza .quadretto{fill:#000}.stanza .spia{fill:#fff;stroke:none}.stanza .paralume{fill:#fff}.stanza .doga{fill:#ececec;stroke:#a3a3a3;stroke-width:.7}.stanza .filetto{stroke:#fff;stroke-width:3;opacity:0}.stanza .fuga{stroke:#777}.stanza .gambo{stroke-width:2}
+.stanza .lamella{fill:#cfcfcf;stroke:#8c8c8c;stroke-width:.7}.stanza .striscia{fill:#fff;stroke:none}.stanza :is(.lamella,.striscia){opacity:0;transition:opacity .16s calc(var(--i)*1ms),fill .6s}.stanza :is(.film,.fascio){opacity:0;transition:opacity .5s}.stanza .film path{stroke:none}
+.stanza .cielo{fill:#fff}.stanza .astro{fill:#000}.stanza .monte{fill:#bcbcbc}.stanza .piano{fill:#5a5a5a}.stanza .raggio{fill:#fff;stroke:none;opacity:.075}.stanza .riflesso{fill:#fff;stroke:none;opacity:.2}
+/* sera, cinema, casa chiusa */
+[data-fase=domotica]:not([data-stato="0"]),[data-fase=cinema][data-stato="1"]{& .pav{fill:#3a3a3a}& .pb{fill:#1c1c1c}& .pa{fill:#2b2b2b}& .rilievo{stroke:#5e5e5e}& .spina{stroke:#565656}& .vetro{fill:#000}& .spalla{fill:#111}& .anta{fill:#3d3d3d}& .maniglia{stroke:#bbb}& .sole{opacity:0}& .tappeto{fill:#a8a8a8}& .m-z{fill:#dedede}& .m-y{fill:#8a8a8a}& .m-x{fill:#5a5a5a}& .m-z.scuro{fill:#4a4a4a}& .m-y.scuro{fill:#1c1c1c}& .m-x.scuro{fill:#000}& .cassetta{fill:#777}& .doga{fill:#353535;stroke:#5a5a5a}}
+[data-fase=domotica]:not([data-stato="0"]) .lamella{opacity:1;fill:#2f2f2f;stroke:#6a6a6a}
+[data-fase=domotica][data-stato="1"]{& .luce path{opacity:.3}& .led{opacity:1}& .paralume{fill:#fff}}
+[data-fase=domotica]:is([data-stato="2"],[data-stato="3"]){& .pav{fill:#262626}& .pb{fill:#101010}& .pa{fill:#1a1a1a}& .spina{stroke:#3c3c3c}& .rilievo{stroke:#404040}& .paralume{fill:#666}& .tappeto{fill:#5c5c5c}& .m-z{fill:#8a8a8a}& .m-y{fill:#4c4c4c}& .m-x{fill:#2c2c2c}}
+[data-fase=domotica][data-stato="3"]{& .m-z{fill:#4e4e4e}& .m-y{fill:#333}& .m-x{fill:#1d1d1d}& .tappeto{fill:#383838}& .quadretto{stroke:#fff}& .spia{animation:spia 1.8s ease-in-out infinite}}@keyframes spia{50%{opacity:.25}}
+:is([data-fase=domotica][data-stato="2"],[data-fase=cinema]) .striscia{opacity:1}[data-fase=domotica][data-stato="2"] :is(.film,.fascio),[data-fase=cinema][data-stato="1"] :is(.film,.fascio){opacity:1;transition:opacity .6s .75s}
+[data-fase=cinema]{& .led{stroke:#000;stroke-width:1.2;opacity:1}&[data-stato="1"]{& .led{opacity:.25;stroke:#fff}& .filetto{opacity:1}& .m-z:not(.scuro){fill:#555}& .m-y:not(.scuro){fill:#333}& .m-x:not(.scuro){fill:#222}}}
+/* Emmebi costruisce, Peverelli Design arreda */
+.scatola-casa,.arredi-casa{transition:opacity .6s}[data-fase=insieme][data-stato="1"] .scatola-casa{opacity:.13}
+.arredi-casa>*{opacity:1;transition:opacity .3s calc(var(--i)*1ms),translate .55s calc(var(--i)*1ms) cubic-bezier(.2,.8,.2,1)}[data-fase=insieme]:is([data-stato="0"],[data-stato="-1"]) .arredi-casa>*{opacity:0;translate:0 -26px;transition:opacity .25s,translate 0s .25s}
+/* la casa con il cartello */
+.stanza .cartello{fill:#000}.stanza [class^=scritta-]{fill:#fff;stroke:none;font-size:34px;font-weight:350;letter-spacing:-.02em;opacity:0;transition:opacity .3s}[data-stato="0"] .scritta-0,[data-stato="1"] .scritta-1,[data-stato="2"] .scritta-2{opacity:1}
+[data-fase=agenzia][data-stato="0"]{& .falda{fill:#fff}& .aggraffa{stroke:#bdbdbd}& :is(.est-v,.est-p){fill:#d6d6d6}}
+[data-fase=agenzia][data-stato="2"]{& .est-l:not(.copertura *){fill:#4a4a4a}& .est-d{fill:#2b2b2b}& .est-v{fill:#fff}& .est-t{stroke:#000}}
+.insieme,.ambiente{padding:0 var(--bordo)}.testa+.ambiente{margin-top:0}.insieme .testo{min-height:9.2em}
+.riquadri .ampia .testo{min-height:0;align-self:end}.ampia h2{font-size:clamp(36px,4vw,68px);margin-bottom:14px}.ampia .stanza{margin:0}.sotto-scena{align-self:start;display:grid;justify-items:start;gap:14px}.sotto-scena>.filo,.servizi .fase>div>.filo{align-self:auto;font-size:17px}.riquadri .ampia .frase-scena{min-height:3em}
+.servizi .fase .stanza{margin:0;padding:0 clamp(10px,2vw,32px)}.servizi section:nth-child(even) .stanza{order:1}.servizi div>.filo{justify-self:start}.servizi .frase-scena{min-height:3.2em;color:#000}
+.dove p{font-size:clamp(32px,4.6vw,76px);letter-spacing:-.04em;line-height:1.1;font-weight:250}.dove{gap:clamp(20px,2vw,32px)}.dove .filo{font-size:18px}
+[data-fase=agenzia][data-stato="2"]{& .cartello{fill:#fff}& .scritta-2{fill:#000}}
+@media(max-width:860px){.servizi section:nth-child(even) .stanza{order:0}.servizi div>.filo{justify-self:center}.servizi .tasti{justify-content:center}.riquadri .ampia .testo{align-self:auto}.servizi .fase .stanza{padding:0}}
+.testa+.ambiente .ampia{grid-template-columns:.72fr 1.28fr!important}@media(max-width:860px){.testa+.ambiente .ampia{grid-template-columns:minmax(0,1fr)!important}}
+@media(min-width:1181px) and (max-width:1520px){.voci{gap:11px}.voci a{font-size:13.5px;letter-spacing:-.01em}.testata .azioni{gap:18px}}
+@media(max-width:1250px){.voci,.azioni .lingua{display:none}.inizio{display:flex;align-items:center;gap:clamp(14px,4vw,26px)}.inizio .lingua div{inset-inline:-18px auto}}

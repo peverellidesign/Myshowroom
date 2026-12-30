@@ -99,7 +99,7 @@ if (spazio) {
 }
 
 // la casa da toccare
-const casa = $('.r-casa')
+const casa = $('.r-casa:not(.ampia)')
 const mostraParte = b => {
   casa.querySelectorAll('[data-mostra]').forEach(x => x.setAttribute('aria-pressed', x === b))
   casa.querySelectorAll('[data-parte]').forEach(x => x.classList.toggle('spenta', b.dataset.mostra !== 'tutto' && x.dataset.parte !== b.dataset.mostra))
@@ -179,20 +179,21 @@ const versoVolume = fine => {
 const fasi = document.querySelectorAll('.fase')
 const mostraFase = (f, k) => {
   f.dataset.stato = k; f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.stato === String(k)))
+  const scelto = f.querySelector(`button[data-stato="${k}"]`), frase = f.querySelector('.frase-scena'); if (scelto?.dataset.testo && frase) frase.textContent = scelto.dataset.testo
   if (f.dataset.fase === 'progetto') versoVolume(+k)
 }
 fasi.forEach(f => f.addEventListener('click', e => {
   const b = e.target.closest('button'), n = f.querySelectorAll('button').length
   if (b || e.target.closest('svg')) { f.dataset.toccata = 1; mostraFase(f, b ? b.dataset.stato : (Math.max(0, +f.dataset.stato) + 1) % n) }
 }))
-fasi.forEach(f => daSolo(f, () => { const n = f.querySelectorAll('button').length; mostraFase(f, (Math.max(-1, +f.dataset.stato) + 1) % n) }, { progetto: 3600, cantiere: 3000, finiture: 3300, chiavi: 3900 }[f.dataset.fase]))
+fasi.forEach(f => daSolo(f, () => { const n = f.querySelectorAll('button').length; mostraFase(f, (Math.max(-1, +f.dataset.stato) + 1) % n) }, { progetto: 3600, cantiere: 3000, finiture: 3300, chiavi: 3900 }[f.dataset.fase] || 4000))
 if (!calmo) {
-  fasi.forEach(f => { f.dataset.stato = ({ progetto: 0, chiavi: 0 })[f.dataset.fase] ?? -1 }); if (fasi.length) muoviStanza(volume = 0)
+  fasi.forEach(f => { f.dataset.stato = ({ progetto: 0, cantiere: -1, finiture: -1, chiavi: 0, insieme: -1 })[f.dataset.fase] ?? f.dataset.parte }); if (fasi.length) muoviStanza(volume = 0)
   const arriva = new IntersectionObserver(v => v.forEach(({ isIntersecting, target: f }) => {
     if (!isIntersecting) return
     arriva.unobserve(f); if (f.dataset.toccata) return
     if (f.dataset.fase === 'cantiere') mostraFase(f, 0)
-    setTimeout(() => f.dataset.toccata || mostraFase(f, f.dataset.parte), { progetto: 700, cantiere: 1500, finiture: 150, chiavi: 1100 }[f.dataset.fase])
+    setTimeout(() => f.dataset.toccata || mostraFase(f, f.dataset.parte), { progetto: 700, cantiere: 1500, finiture: 150, chiavi: 1100, insieme: 0 }[f.dataset.fase] ?? 0)
   }), { threshold: .45 })
   fasi.forEach(f => arriva.observe(f))
 }
@@ -203,7 +204,7 @@ document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
 // home: ogni blocco entra ed esce in dissolvenza, senza fermare lo scorrimento
 if (!calmo && porta) {
   const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
-  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.insieme article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
 
 // foto ingrandita: si sfoglia con le frecce, con la tastiera o col dito

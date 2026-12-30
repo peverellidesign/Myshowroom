@@ -87,3 +87,5 @@ const casa = svg('casa', tondo.replace('CLIP', 'taglio-5')
   + g('tetto', p([0, 1.25, 2.5, 3.75, L].map(falda), 'trave', 0) + p([[[-T, 1.9, H + 1.2], [L, 1.9, H + 1.2]], [[-T, W, H], [L, W, H]]], 'trave', 0))
   + `<g class="fuori mura" data-apri="muri">${fronte + fianco}</g><g class="fuori copertura" data-apri="tetto">${copertura}</g>`)
 export const stanze = { casa, progetto, cantiere, finiture, chiavi }
+// pezzi usati dagli altri disegni (ambienti.mjs)
+export const pezzi = { H, T, L, W, S, PX, FY, FZ, A, B, F, FL, FI, p, pr, i, svg, spina, tondo, pavimento, pareti, tagli, finestra: FORI.slice(0, 3).map(([v, c]) => p(v, c)).join('') + p([[0, 2.1, FZ[0]], [0, 2.1, FZ[1]]], 'filo-s', 0), box, palla, cilindro, cerchio, pezzo, riq, fronte, fianco, copertura }

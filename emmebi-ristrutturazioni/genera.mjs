@@ -1,10 +1,11 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, partner, scene, showroom, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 import { news } from './sorgenti/news.mjs'
 import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
+import { ambienti } from './sorgenti/ambienti.mjs'
 import { LINGUE, dizionari, TESTI_JS, traduci } from './sorgenti/lingue.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
@@ -40,6 +41,15 @@ const larga = d => { const m = misure[d.foto]; return m.w / m.h }
 const lastraFoto = (d, i) => `<figure class="quadro${i ? '' : ' accesa'}" style="--r:${larga(d).toFixed(4)};--fx:${d.fuoco[0]};--fy:${d.fuoco[1]};--ax:${d.alto[0]};--ay:${d.alto[1]};--z:${d.zoom || 1}"${i ? ' hidden' : ''}><div>${d.video ? `<video src="${d.video}" poster="img/${d.foto}.jpg" muted playsinline preload="none"${apertura.length > 1 ? '' : ' loop'} aria-label="${E(d.alt)}"></video>` : foto(d.foto, d.alt, `(max-aspect-ratio:1/1) ${Math.round(larga(d) * 52 * (d.zoom || 1))}vh,max(100vw,${Math.round(larga(d) * 88)}vh)`, !i)}${(d.luci || []).length && !d.video ? `<i class="buio"></i>${d.luci.map(([x, y, r], k) => `<i class="luce" style="--x:${x}%;--y:${y}%;--g:${r}%;--i:${k}"></i>`).join('')}<i class="caldo" style="--x:${d.caldo[0]}%;--y:${d.caldo[1]}%;--g:${d.caldo[2]}%"></i>` : ''}</div></figure>`
 const spazio = `<section class="apertura" id="apertura" aria-roledescription="carousel" aria-label="Le nostre case">${apertura.map(lastraFoto).join('')}<div class="scritta"><h1>Ristrutturiamo case e appartamenti</h1><p>A Milano, dal ${A.dal}.</p>${apertura.length > 1 ? `<div class="passi">${apertura.map((_, i) => `<button data-quadro="${i}" aria-label="${i + 1} / ${apertura.length}" aria-pressed="${!i}"><i></i></button>`).join('')}<button class="pausa" aria-label="Ferma le immagini" aria-pressed="false"></button></div>` : ''}</div></section>`
 
+// ambiente da toccare: disegno, frase che cambia, tasti. Ogni copia ha il suo id
+const tastiScena = (k, parte) => `<div class="tasti" role="group" aria-label="Scegli una scena">${scene[k].map(([n, t], i) => `<button data-stato="${i}" data-testo="${E(t)}" aria-pressed="${i === parte}">${E(n)}</button>`).join('')}</div>`
+const fraseScena = (k, parte) => `<p class="frase-scena" role="status">${E(scene[k][parte][1])}</p>`
+const disegno = (k, id) => ambienti[k](id, scene[k].map(x => E(x[0])))
+const attr = (k, parte) => `data-fase="${k}" data-stato="${parte}" data-parte="${parte}"`
+const versoPartner = x => x.sito ? `<a class="filo" href="${x.sito}" target="_blank" rel="noopener">${E(x.invito)}</a>` : ''
+const carta = (k, id, parte, h, vai) => `<article class="fase" ${attr(k, parte)}><div class="testo"><h3>${E(h)}</h3>${fraseScena(k, parte)}</div>${disegno(k, id)}${tastiScena(k, parte)}${vai}</article>`
+const grande = (k, id, parte, h, coda = '') => `<div class="riquadri"><article class="r-casa fase ampia" ${attr(k, parte)}><div class="testo">${h}${fraseScena(k, parte)}</div>${disegno(k, id)}<div class="sotto-scena">${tastiScena(k, parte)}${coda}</div></article></div>`
+
 const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
@@ -53,6 +63,7 @@ ${spazio}
 <article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${stanze.casa}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
 </div></section>
 <section class="percorso" aria-label="Le quattro fasi"><div class="riquadri due">${percorso.map(f => `<article class="fase" data-fase="${f.id}" data-stato="${f.parte}" data-parte="${f.parte}"><div class="testo"><h3>${E(f.nome)}</h3><p>${E(f.testo)}</p></div>${stanze[f.id]}<div class="tasti" role="group" aria-label="${E(f.nome)}">${f.tasti.map((t, k) => `<button data-stato="${k}" aria-pressed="${k === f.parte}">${E(t)}</button>`).join('')}</div><a class="filo" href="${f.vai[0]}">${E(f.vai[1])}</a></article>`).join('')}</div></section>
+<section class="insieme" aria-label="Lo showroom e i nostri partner"><div class="riquadri due">${carta('domotica', 'showroom-casa', 0, 'Lo showroom', '<a class="filo" href="showroom.html">Entra nello showroom</a>')}${carta('insieme', 'arredo-casa', 2, 'Con Peverelli Design', `<a class="filo" href="${partner.peverelli.sito}" target="_blank" rel="noopener">${E(partner.peverelli.invito)}</a>`)}</div></section>
 <section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: interni d’epoca, scale in marmo, pareti in pietra, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'casa-larga',
@@ -70,13 +81,22 @@ ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="p
 
   { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
     corpo: `<section class="testa"><h1>Competenze</h1><p>Tutta la casa, oppure solo la parte che ti serve.</p></section>
-<div class="servizi">${servizi.map(c => `<section id="${c.id}"><span class="cornice">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}</span><div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p></div></section>`).join('')}</div>` },
+<div class="servizi">${servizi.map(c => `<section id="${c.id}"${c.scena ? ` class="fase" ${attr(c.scena, 0)}` : ''}>${c.scena ? disegno(c.scena, 'servizio-' + c.scena) : `<span class="cornice">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}</span>`}<div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p>${c.scena ? fraseScena(c.scena, 0) + tastiScena(c.scena, 0) : ''}${c.con ? versoPartner(partner[c.con]) : ''}${c.vai ? `<a class="filo" href="${c.vai[0]}">${E(c.vai[1])}</a>` : ''}</div></section>`).join('')}</div>` },
+
+  { file: 'showroom.html', voce: 'Showroom', titolo: 'Showroom domotico a Milano, via Morimondo 26 | Emmebi', desc: 'Un appartamento tipo tutto domotizzato, da provare di persona: luci, tapparelle, sala cinema. Showroom Emmebi in via Morimondo 26, Milano. Prenota una visita.', immagine: 'apertura-colonna',
+    invito: ['Vieni a provarlo', 'Lasciaci il tuo numero. Ti richiamiamo per fissare la visita.', 'Prenota una visita'],
+    corpo: `<section class="testa"><h1>Showroom</h1><p>${E(showroom.testo)}</p></section>
+<section class="ambiente">${grande('domotica', 'showroom', 0, '<h2>Tocca la casa</h2>')}</section>
+<section class="tre">${showroom.prove.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>
+<section class="manifesto dove"><p>Via Morimondo, 26<br>20143 Milano</p><a class="filo" href="${showroom.mappa}" target="_blank" rel="noopener">Apri la mappa</a></section>` },
 
   { file: 'team.html', voce: 'Team', titolo: `Il team: ristrutturazioni a Milano dal ${A.dal} | Emmebi`, desc: `Emmebi Ristrutturazioni, a Milano dal ${A.dal}: artigiani di fiducia, un solo referente e un preventivo chiaro, dal progetto alla consegna.`, immagine: 'scala-marmo',
     corpo: `<section class="testa"><h1>Il team</h1><p>Dal ${A.dal} trasformiamo progetti complessi in case da vivere, insieme ad artigiani che ci affiancano da anni.</p></section>
 ${team.persone.length ? `<section class="blocco su"><div class="griglia">${team.persone.map(p => `<figure>${foto(p.foto, `${p.nome}, ${p.ruolo}`, '(max-width:760px) 100vw, 50vw')}<figcaption><b>${E(p.nome)}</b> ${E(p.ruolo)}</figcaption></figure>`).join('')}</div></section>` : ''}
 <section class="manifesto"><svg class="disegna" viewBox="164 470 471 246" aria-hidden="true"><path pathLength="1" d="${MARCHIO}"/></svg><p>La nostra soddisfazione è l’emozione del cliente a lavori conclusi.</p></section>
-<section class="tre">${motivi.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>` },
+<section class="tre">${motivi.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>
+<section class="ambiente" id="partner">${grande('insieme', 'arredo', 2, '<h2>Con Peverelli Design</h2>', `<p>${E(partner.peverelli.testo)}</p>${versoPartner(partner.peverelli)}`)}</section>
+<section class="ambiente">${grande('agenzia', 'agenzia', 0, '<h2>Con Elle Emme Immobiliare</h2>', `<p>${E(partner.immobiliare.testo)}</p>${versoPartner(partner.immobiliare)}`)}</section>` },
 
   { file: 'news.html', voce: 'News', soloIt: true, titolo: 'News e guide sulla ristrutturazione a Milano | Emmebi', desc: 'Guide semplici per chi ristruttura casa a Milano: preventivo, pratiche, bonus, bagni, parquet, scale e case d’epoca. Scritte da Emmebi Ristrutturazioni.', immagine: news[0].foto,
     corpo: `<section class="testa"><h1>News</h1><p>Guide semplici per chi sta per ristrutturare casa.</p></section>
@@ -100,14 +120,14 @@ ${n.nota ? `<p class="nota">${E(n.nota)}</p>` : ''}<p><a class="filo" href="${n.
 <section class="domande"><h2>Domande</h2>${domande.map(([a, b]) => `<details><summary>${E(a)}</summary><p>${E(b)}</p></details>`).join('')}</section>` }
 ]
 
-const invito = p => p.sotto && !p.articolo ? 'Vuoi una casa così?' : p.moduloSu ? 'Contatti' : 'Iniziamo'
-const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="invito">${invito(p)}</${h}><p>Lasciaci il tuo numero. Ti richiamiamo per un sopralluogo.</p>
+const invito = p => p.invito ? p.invito[0] : p.sotto && !p.articolo ? 'Vuoi una casa così?' : p.moduloSu ? 'Contatti' : 'Iniziamo'
+const modulo = (h, p) => `<section class="preventivo" id="preventivo"><${h} id="invito">${invito(p)}</${h}><p>${E(p.invito?.[1] || 'Lasciaci il tuo numero. Ti richiamiamo per un sopralluogo.')}</p>
 <form id="modulo" data-email="${A.email}" data-invio="${E(A.invioModulo)}" novalidate>
 <input type="hidden" name="Pagina" id="f-pagina" value="${E(p.briciola || p.voce || 'Inizio')}">
 <label for="f-nome">Nome<input id="f-nome" name="Nome" autocomplete="name" required></label>
 <label for="f-telefono">Telefono<input id="f-telefono" name="Telefono" type="tel" autocomplete="tel" required></label>
 <label for="f-note">Com’è la casa? (facoltativo)<textarea id="f-note" name="Casa" rows="2"></textarea></label>
-<button class="tasto">Chiedi un preventivo</button><p id="esito" role="status"></p></form>
+<button class="tasto">${E(p.invito?.[2] || 'Chiedi un preventivo')}</button><p id="esito" role="status"></p></form>
 <address><a href="tel:${A.telefonoLink}">${A.telefono}</a><a href="mailto:${A.email}">${A.email}</a></address></section>`
 
 const voci = pagine.filter(p => p.voce).toSpliced(1, 0, { file: 'progetti.html#prima-e-dopo', voce: 'Prima e dopo' }), attuale = (p, v) => p.file === v.file || p.sotto === v.file ? ' aria-current="page"' : ''

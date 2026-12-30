@@ -132,6 +132,45 @@ export const squadre = [
 // Il progetto mostrato nella pagina iniziale
 export const casoStudio = 'villa-del-lucernario'
 
+// Le aziende con cui lavorate
+export const partner = {
+  peverelli: { nome: 'Peverelli Design', sito: 'https://www.peverellidesign.com/', testo: 'Cucine, bagni, arredi di design e progettazione d’interni, con showroom a Milano, Como e Lugano.', invito: 'Scopri Peverelli Design' },
+  immobiliare: { nome: 'Elle Emme Immobiliare', sito: '', testo: 'Per comprare, vendere o affittare casa a Milano. Ai lavori pensiamo noi.', invito: 'Scopri Elle Emme Immobiliare' }
+}
+// Ambienti da toccare (disegni in ambienti.mjs): ogni tasto ha la sua frase
+export const scene = {
+  domotica: [
+    ['Mattina', 'Le tapparelle si alzano ed entra la luce.'],
+    ['Sera', 'Le tapparelle scendono e le luci si abbassano.'],
+    ['Cinema', 'Scende lo schermo e la stanza si fa buia.'],
+    ['Esci', 'Un tocco solo, e si spegne tutto.']
+  ],
+  insieme: [
+    ['Emmebi', 'Noi costruiamo la casa: muri, impianti, pavimenti e rivestimenti.'],
+    ['Peverelli Design', 'Loro la arredano: cucina, bagno, mobili e progetto d’interni.'],
+    ['Insieme', 'Due aziende, un solo progetto. La casa è pronta da vivere.']
+  ],
+  cinema: [
+    ['Luci accese', 'Pareti che assorbono il suono, impianti nascosti, poltrone su due livelli.'],
+    ['Film', 'La luce si abbassa e resta solo lo schermo.']
+  ],
+  agenzia: [
+    ['Compra', 'Prima dell’acquisto guardiamo insieme quali lavori servono.'],
+    ['Vendi', 'Rimettiamo a nuovo la casa, poi si cerca chi la compra.'],
+    ['Affitta', 'La prepariamo per chi verrà ad abitarla.']
+  ]
+}
+// La pagina dello showroom
+export const showroom = {
+  testo: 'Un appartamento tipo, tutto domotizzato. Vieni a provarlo in via Morimondo.',
+  prove: [
+    ['Luce', 'Scene pronte per ogni momento della giornata, da un solo comando.'],
+    ['Comfort', 'Tapparelle e temperatura che seguono le tue abitudini.'],
+    ['Cinema', 'Schermo, suono e buio: il salotto diventa una sala.']
+  ],
+  mappa: 'https://www.google.com/maps/search/?api=1&query=Via+Morimondo+26+20143+Milano'
+}
+
 // Le quattro fasi: la stessa stanza (disegni in stanza.mjs), con i tasti e la pagina a cui portano. "parte" = tasto acceso all'arrivo
 export const percorso = [
   { id: 'progetto', nome: 'Progetto', testo: 'Disegniamo la casa con te e seguiamo tutte le pratiche.', tasti: ['Pianta', 'Volume'], parte: 1, vai: ['competenze.html#progetto-e-pratiche', 'Progetto e pratiche'] },
@@ -142,10 +181,12 @@ export const percorso = [
 
 export const servizi = [
   { id: 'casa-completa', nome: 'Casa completa', testo: 'Ci affidi la casa e la ritrovi finita. Demolizioni, murature, impianti, pavimenti e finiture, con un calendario e un preventivo diviso voce per voce.', foto: 'pietra-soggiorno', alt: 'Soggiorno con parete in pietra e rivestimenti in legno' },
-  { id: 'bagni-e-cucine', nome: 'Bagni e cucine', testo: 'Anche come intervento singolo. Piastrelle, marmo e grandi lastre, dalla vasca alla doccia, con impianti e rivestimenti pensati insieme.', foto: 'goldoni-mosaico', alt: 'Parete di piastrelle decorate' },
+  { id: 'bagni-e-cucine', nome: 'Bagni e cucine', testo: 'Anche come intervento singolo. Piastrelle, marmo e grandi lastre, dalla vasca alla doccia, con impianti e rivestimenti pensati insieme. Mobili e composizioni li scegli con Peverelli Design.', con: 'peverelli', foto: 'goldoni-mosaico', alt: 'Parete di piastrelle decorate' },
   { id: 'finiture-di-pregio', nome: 'Finiture di pregio', testo: 'Parquet a spina di pesce, boiserie, stucchi, marmi e pareti in pietra. Nelle case d’epoca recuperiamo quello che c’è.', foto: 'villa-lucernario', alt: 'Lucernario ovale incorniciato dagli stucchi' },
+  { id: 'sale-cinema', nome: 'Sale cinema', testo: 'Una stanza di casa diventa la tua sala. Seguiamo isolamento acustico, impianti, luci e rivestimenti.', scena: 'cinema', vai: ['showroom.html', 'Guarda lo showroom'] },
   { id: 'strutture-e-tetti', nome: 'Strutture e tetti', testo: 'Tetti in legno e acciaio, travi, facciate e spazi esterni. Poi restiamo noi anche per gli interni.', foto: 'cantiere-travi', alt: 'Montaggio delle travi in acciaio' },
-  { id: 'progetto-e-pratiche', nome: 'Progetto e pratiche', testo: 'Progettazione d’interni, catasto, conformità, certificazione energetica e detrazioni fiscali. Ti aiutiamo anche prima di comprare o vendere.', foto: 'disegno', alt: 'Disegno in 3D di un soggiorno con pareti in legno' }
+  { id: 'progetto-e-pratiche', nome: 'Progetto e pratiche', testo: 'Catasto, conformità, certificazione energetica e detrazioni fiscali. La progettazione d’interni la curiamo insieme a Peverelli Design.', con: 'peverelli', foto: 'disegno', alt: 'Disegno in 3D di un soggiorno con pareti in legno' },
+  { id: 'comprare-vendere-affittare', nome: 'Comprare, vendere, affittare', testo: 'In collaborazione con Elle Emme Immobiliare ti seguiamo anche prima e dopo i lavori.', scena: 'agenzia', con: 'immobiliare' }
 ]
 
 // Dalla presentazione aziendale
@@ -163,6 +204,8 @@ export const domande = [
   ['Vi occupate di tutto?', 'Sì: sopralluogo, progetto, pratiche, cantiere, finiture e consegna. Tu parli con una persona sola e ricevi la casa finita.'],
   ['Quanto costa ristrutturare una casa?', 'Dipende dalla metratura, dagli impianti e dai materiali. Dopo il sopralluogo prepariamo un preventivo diviso voce per voce.'],
   ['Fate anche un solo bagno?', 'Sì, con la stessa cura di una casa intera.'],
+  ['Vi occupate anche degli arredi?', 'Sì, insieme a Peverelli Design: cucine, bagni, mobili e progettazione d’interni. Noi costruiamo la casa, loro la arredano.'],
+  ['Posso vedere una casa finita?', 'Sì. Nello showroom di via Morimondo 26 c’è un appartamento tipo, tutto domotizzato. Lascia il tuo numero e fissiamo la visita.'],
   ['Lavorate solo a Milano?', 'Soprattutto a Milano, ma abbiamo seguito case anche in Liguria, a Parigi e in Svizzera.']
 ]
 
