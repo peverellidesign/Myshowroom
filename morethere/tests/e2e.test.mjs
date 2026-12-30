@@ -1891,13 +1891,15 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   // Combina con: from «Idee», add «Alberghi» in one tap.
   await page.locator('.shelf', { hasText: 'Idee' }).getByText('Vedi tutto').click();
   const plus = page.getByRole('button', { name: "Combina «Idee» con un'altra raccolta" }); await shot(page, '30a-combina');
-  for (const w of [320, 393]) { await page.setViewportSize({ width: w, height: 852 }); const [b, t] = [await plus.boundingBox(), await page.locator('.sectionTop .sectionLabel').boundingBox()]; assert.ok(b.x + b.width > w - 90 && b.x + b.width <= w && b.y < t.y + t.height && b.x >= t.x + t.width - 1, `beside the title, on the right, at ${w}`); }
+  for (const w of [320, 393]) { await page.setViewportSize({ width: w, height: 852 }); const [b, t] = [await plus.boundingBox(), await page.getByRole('button', { name: 'Togli il filtro Idee' }).boundingBox()]; assert.ok(b.x + b.width > w - 40 && b.x + b.width <= w && Math.abs(b.y + b.height / 2 - t.y - t.height / 2) < 4 && (w < 393 || b.x >= t.x + t.width), `on the filters' line, on the right, at ${w}`); }
+  assert.equal(await page.getByRole('button', { name: /^Organizza/ }).count(), 0, 'inside a collection there is nothing left to organize');
   await plus.click(); await shot(page, '30b-combina-con');
   await page.getByRole('button', { name: 'Combina con Alberghi' }).click();
   await page.locator('.sectionLabel', { hasText: 'Idee → Alberghi' }).waitFor();
   const rows = await page.locator('.shelf').allInnerTexts();
   assert.match(rows[0], /^Idee/, 'the first row is the collection you started from');
   assert.match(rows[1], /^Alberghi/, 'then the one you added');
+  const again = await page.getByRole('button', { name: /^Combina «Idee, Alberghi»/ }).count(); if (again) { const b = await page.locator('.combineBtn').boundingBox(); assert.ok(b.x + b.width <= 393); }
   await shot(page, '30-combina');
   await context.close();
 });

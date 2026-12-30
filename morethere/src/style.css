@@ -5101,8 +5101,6 @@ html body .detailPage .actFold .actGroup{margin:0!important;border-radius:0!impo
 @keyframes actIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
 /* Combina: one quiet line under the title, the list opens in a sheet (no sideways scrolling) */
-.homePage .sectionTop .combineBtn{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px;border:0;background:none;color:#2b4c9b;font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}
-.homePage .sectionTop .combineBtn:active{opacity:.55}
 .combineSheet .sheetHead p{margin:4px 0 0;font-size:13px}
 .combineSheet .fRow .fName{display:grid;gap:2px;flex:1 1 auto;text-align:left}
 .combineSheet .fRow .fName small{font-size:12.5px;color:#8e8e93;font-weight:400}
@@ -5612,3 +5610,8 @@ html body .homePage .fyCard.fyPic .rdTitle{font-size:21px;line-height:1.18}
 .fmMine .fmAv{background:#ecf0f8;color:#2b4c9b;display:grid;place-items:center;overflow:hidden}
 .fmMine .fmAv img{width:100%;height:100%;object-fit:cover}
 .stAct.slim{flex:none!important;width:52px;padding:0!important;display:grid;place-items:center}
+
+/* Inside a collection «Combina» stays in sight on the right, however long the names beside it are. */
+html body .homePage .chips.quick .gatherBtn.combineBtn{position:sticky;right:0;z-index:2;background:#fff!important;border-radius:0!important;overflow:visible}
+html body .homePage .chips.quick .gatherBtn.combineBtn::before{content:"";position:absolute;top:-1px;bottom:-1px;right:100%;width:28px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);pointer-events:none}
+html body .homePage .chips.quick .gatherBtn.combineBtn:active{opacity:1;color:#1e3772!important}
