@@ -1,0 +1,159 @@
+
+// dentro la porta: un disegno in prospettiva, una stanza dopo l'altra fino alla casa finita
+const scenaPorta = tela => {
+  const g = tela.getContext('2d'), VIA = -2.2, ARRIVO = 12.45, H3 = 3
+  let w = 0, h = 0, f = 0, u = 0, cam = { x: 0, y: 1.5, z: VIA, a: 0 }, k = 0, s, c
+  const tono = (a, b = a) => { const v = Math.round(a + (b - a) * k); return `rgb(${v},${v},${v})` }
+  // proiezione con taglio sul piano vicino
+  const gira = ([x, y, z]) => { const X = x - cam.x, Z = z - cam.z; return [X * c - Z * s, y - cam.y, X * s + Z * c] }
+  const su = p => [w / 2 + f * p[0] / p[2], h * .5 - f * p[1] / p[2]], N = .06
+  const taglio = (a, b) => { const t = (N - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, N] }
+  const giro = punti => {
+    const p = punti.map(gira), o = []
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (a[2] >= N) o.push(a); if ((a[2] >= N) !== (b[2] >= N)) o.push(taglio(a, b)) })
+    if (o.length > 2) o.forEach((q, i) => { const [x, y] = su(q); i ? g.lineTo(x, y) : g.moveTo(x, y) }), g.closePath()
+  }
+  const faccia = (punti, pieno, tratto, spesso = 1) => { g.beginPath(); giro(punti); if (pieno) { g.fillStyle = pieno; g.fill() } if (tratto) { g.strokeStyle = tratto; g.lineWidth = spesso; g.stroke() } }
+  const linee = (segni, tratto, spesso = 1) => {
+    g.beginPath()
+    for (const [p, q] of segni) { let a = gira(p), b = gira(q); if (a[2] < N && b[2] < N) continue; if (a[2] < N) a = taglio(a, b); else if (b[2] < N) b = taglio(b, a); g.moveTo(...su(a)); g.lineTo(...su(b)) }
+    g.strokeStyle = tratto; g.lineWidth = spesso; g.stroke()
+  }
+  const piano = (x0, x1, z0, z1, y) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
+  const lato = (x, z0, z1, y0, y1) => [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]]
+  const fronte = (z, x0, x1, y0, y1) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]
+  const bordi = p => p.map((a, i) => [a, p[(i + 1) % 4]])
+  const scatola = (x0, x1, y0, y1, z0, z1, alto, davanti, fianco) => {
+    if (cam.x < x0) faccia(lato(x0, z0, z1, y0, y1), fianco, fianco, .6); if (cam.x > x1) faccia(lato(x1, z0, z1, y0, y1), fianco, fianco, .6)
+    if (cam.y > y1) faccia(piano(x0, x1, z0, z1, y1), alto, alto, .6); faccia(fronte(z0, x0, x1, y0, y1), davanti, davanti, .6)
+  }
+  const tondo = (x, y, z, r, n = 40) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 6.2832), y, z + r * Math.sin(i / n * 6.2832)])
+  const guscio = (X, z0, z1, pav, sx, dx, cielo) => { faccia(piano(-X, X, z0, z1, H3), cielo); faccia(piano(-X, X, z0, z1, 0), pav); faccia(lato(-X, z0, z1, 0, H3), sx); faccia(lato(X, z0, z1, 0, H3), dx) }
+  // parete con il varco per la stanza seguente
+  const varco = (z, X, fondo, spalla) => {
+    if (z + .28 < cam.z) return
+    faccia(lato(-.85, z, z + .28, 0, 2.35), spalla); faccia(lato(.85, z, z + .28, 0, 2.35), spalla); faccia(piano(-.85, .85, z, z + .28, 2.35), spalla)
+    if (z <= cam.z + N) return
+    g.beginPath(); giro(fronte(z, -X, X, 0, H3)); giro(fronte(z, -.85, .85, 0, 2.35)); g.fillStyle = fondo; g.fill('evenodd')
+    for (const d of [.0, .09, .13]) linee([[[-.85 - d, 0, z], [-.85 - d, 2.35 + d, z]], [[-.85 - d, 2.35 + d, z], [.85 + d, 2.35 + d, z]], [[.85 + d, 2.35 + d, z], [.85 + d, 0, z]]], d ? '#9a9a9a' : '#000', d ? 1 : 1.4)
+    linee([[[-X, 0, z], [-.98, 0, z]], [[.98, 0, z], [X, 0, z]], [[-X, H3, z], [X, H3, z]], [[-X, 0, z], [-X, H3, z]], [[X, 0, z], [X, H3, z]]], '#000')
+  }
+  const spigoli = (X, z0, z1) => [[[-X, 0, z0], [-X, 0, z1]], [[X, 0, z0], [X, 0, z1]], [[-X, H3, z0], [-X, H3, z1]], [[X, H3, z0], [X, H3, z1]]]
+  // spina ungherese
+  const spina = (X, z0, z1, col, passo) => { const o = []; for (let x = -X, i = 0; x < X - .01; x += col, i++) { o.push([[x, 0, z0], [x, 0, z1]]); for (let z = z0; z < z1 - .3; z += passo) o.push([[x, 0, z + (i % 2 ? .3 : 0)], [x + col, 0, z + (i % 2 ? 0 : .3)]]) } return o }
+  const pannelli = (X, z0, z1, n) => { const o = [], l = (z1 - z0) / n; for (const x of [-X, X]) for (let i = 0; i < n; i++) for (const [a, b] of [[.18, .82], [1.02, 2.66]]) for (const r of [0, .06]) o.push(...bordi(lato(x, z0 + i * l + .16 + r, z0 + (i + 1) * l - .16 - r, a + r, b - r))); return o }
+  const W = 2.2, griglia = [], mattoni = [], montanti = [], misure = []
+  for (let x = -W; x <= W + .01; x += .55) griglia.push([[x, 0, 0], [x, 0, 4]])
+  for (let z = 0; z <= 4.01; z += .5) griglia.push([[-W, 0, z], [W, 0, z]])
+  for (const [x, a] of [[-W + .25, 1], [W - .25, -1]]) { misure.push([[x, 0, .3], [x, 0, 3.8]]); for (const z of [.3, 3.8]) misure.push([[x - .09, 0, z - .09], [x + .09, 0, z + .09]]) }
+  for (let y = 0, r = 0; y < 2.95; y += .24, r++) { mattoni.push([[-W, y, 4.28], [-W, y, 8]]); for (let z = 4.28 + (r % 2 ? .28 : .56); z < 8; z += .56) mattoni.push([[-W, y, z], [-W, Math.min(3, y + .24), z]]) }
+  for (let z = 4.6; z < 8; z += .55) montanti.push([[W, 0, z], [W, 3, z]], [[W, 0, z + .08], [W, 3, z + .08]])
+  const tubi = [[[W, .4, 4.28], [W, .4, 6.6]], [[W, .4, 6.6], [W, 1.9, 6.6]], [[W, 1.9, 6.6], [W, 1.9, 8]], [[W, .62, 4.28], [W, .62, 6.3]], [[W, .62, 6.3], [W, 3, 6.3]]]
+  const spinaC = spina(W, 8.28, 12, .55, .17), pannC = pannelli(W, 8.4, 11.9, 3), spinaD = spina(3, 12.28, 18.4, .6, .2), pannD = pannelli(3, 13.2, 18.2, 4)
+  // la città oltre la finestra, senza pretese: qualche torre di Milano ridotta a geometria
+  const torri = [[-15, 3.4, 5], [-9, 6.6, 2.6], [-4.4, 4.4, 3.4], [1.6, 7.4, 2.2], [5.4, 5.6, 2.2], [9.6, 2.8, 6], [-21, 4.6, 4], [17, 6, 2.4], [-28, 3, 6], [22, 3.6, 7]]
+  const citta = () => {
+    g.save(); g.beginPath(); giro(fronte(18.4, -2.05, 2.05, .95, 2.62)); g.clip()
+    g.fillStyle = tono(238, 14); g.fillRect(0, 0, w, h)
+    // il sole scende e diventa luna
+    const [sx, sy] = su(gira([-6 + 15 * k, 9.6 - 5 * Math.sin(k * Math.PI), 60])), r = f * .95 / 48
+    g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fillStyle = tono(255, 236); g.fill()
+    torri.forEach(([x, y, l], i) => {
+      const z = 52 + i % 3 * 5, t = tono([206, 190, 214][i % 3], [40, 30, 52][i % 3]); faccia(fronte(z, x, x + l, -6, y), t)
+      if (i === 1) faccia(fronte(z - .1, x - .6, x + l + .6, y - 2.6, y), t) // la torre che si allarga in cima
+      if (i === 3) faccia([[x + l * .4, y, z], [x + l * .6, y, z], [x + l * .5, y + 2.6, z]], t)
+      if (k > .02) { g.beginPath(); for (let a = 0; a < 4; a++) for (let b = 0; b < 7; b++) if ((a * 7 + b * 5 + i * 3) % 4 < 2) giro(fronte(z - .2, x + .35 + a * l / 4, x + .35 + a * l / 4 + l * .1, y - .9 - b, y - .55 - b)); g.fillStyle = `rgba(255,255,255,${k * .8})`; g.fill() }
+    })
+    g.restore()
+  }
+  const soggiorno = () => {
+    guscio(3, 12.28, 18.4, tono(222, 58), tono(236, 74), tono(244, 88), tono(252, 60))
+    linee(spinaD, tono(186, 88), .8); linee(pannD, tono(200, 112), .8)
+    faccia(fronte(18.4, -3, 3, 0, 3), tono(247, 96)); citta()
+    const nero = tono(0, 0), filo = tono(20, 190)
+    for (const d of [0, .07]) linee(bordi(fronte(18.4, -2.05 - d, 2.05 + d, .95 - d, 2.62 + d)), d ? tono(170, 150) : filo, d ? 1 : 1.6)
+    linee([[[-.68, .95, 18.4], [-.68, 2.62, 18.4]], [[.68, .95, 18.4], [.68, 2.62, 18.4]]], filo, 1.6)
+    linee([...spigoli(3, 12.28, 18.4), [[-3, 3, 18.4], [3, 3, 18.4]], [[-3, 0, 18.4], [3, 0, 18.4]], [[-3, 0, 18.4], [-3, 3, 18.4]], [[3, 0, 18.4], [3, 3, 18.4]]], tono(0, 170))
+    linee([[[-2.92, 2.88, 13], [-2.92, 2.88, 18.38]], [[2.92, 2.88, 13], [2.92, 2.88, 18.38]], [[-2.92, 2.88, 18.38], [2.92, 2.88, 18.38]]], tono(180, 120))
+    // quadro: il taglio a 45 gradi
+    faccia(lato(-2.97, 15.2, 17, 1.12, 2.5), tono(255, 232), nero, 1.4); faccia([[-2.96, 1.12, 15.2], [-2.96, 1.12, 16.4], [-2.96, 2.5, 17], [-2.96, 2.5, 16.1]], nero)
+    // luce sul pavimento: di giorno dalla finestra
+    if (k < .98) { g.globalAlpha = 1 - k; const d = (k - .4) * 2; faccia([[-1.9, 0, 18.2], [-.75, 0, 18.2], [-.95 + d, 0, 14.2], [-2.3 + d, 0, 14.2]], 'rgba(255,255,255,.7)'); faccia([[-.6, 0, 18.2], [.6, 0, 18.2], [.55 + d, 0, 14.2], [-.75 + d, 0, 14.2]], 'rgba(255,255,255,.7)'); faccia([[.75, 0, 18.2], [1.9, 0, 18.2], [2.1 + d, 0, 14.2], [.75 + d, 0, 14.2]], 'rgba(255,255,255,.7)'); g.globalAlpha = 1 }
+    faccia(piano(-1.75, 1.75, 14.5, 16.7, .01), tono(250, 128), tono(150, 170)); linee(bordi(piano(-1.65, 1.65, 14.6, 16.6, .012)), tono(190, 160), .8)
+    // pianta
+    linee(Array.from({ length: 11 }, (_, i) => { const a = -1.25 + i * .25; return [[2.35, .5, 17.7], [2.35 + Math.sin(a) * .62, .55 + Math.cos(a) * 1.05, 17.7]] }), tono(0, 10), 1.6)
+    for (let i = 0; i < 11; i++) { const a = -1.25 + i * .25, l = .62 + (i % 3) * .1, X = 2.35 + Math.sin(a) * l, Y = .62 + Math.cos(a) * (1.05 + i % 2 * .2), u = Math.cos(a) * .075, v = Math.sin(a) * .075; faccia([[X - Math.sin(a) * .36, Y - Math.cos(a) * .4, 17.7], [X - u, Y + v, 17.7], [X + Math.sin(a) * .16, Y + Math.cos(a) * .2, 17.7], [X + u, Y - v, 17.7]], nero) }
+    scatola(2.12, 2.58, 0, .5, 17.45, 17.9, tono(255, 190), tono(255, 170), tono(214, 130))
+    // divano
+    const da = tono(255, 214), df = tono(240, 168), dl = tono(214, 132)
+    scatola(-1.4, 1.4, .1, .82, 17.25, 17.5, da, df, dl); scatola(-1.4, 1.4, .1, .42, 16.5, 17.25, da, df, dl); scatola(-1.62, -1.4, .1, .6, 16.45, 17.5, da, df, dl); scatola(1.4, 1.62, .1, .6, 16.45, 17.5, da, df, dl)
+    linee([[[0, .42, 16.5], [0, .42, 17.25]], [[0, .42, 17.25], [0, .82, 17.25]], [[0, .1, 16.5], [0, .42, 16.5]], ...bordi(fronte(16.5, -1.4, 1.4, .1, .42)), [[-1.4, .82, 17.25], [1.4, .82, 17.25]]], tono(120, 90), .8)
+    scatola(.75, 1.2, .43, .78, 17.05, 17.2, tono(30, 0), nero, nero)
+    // tavolino
+    const sotto = tondo(.1, .06, 15.9, .46), sopra = tondo(.1, .34, 15.9, .52); faccia(sotto, nero); faccia([[-.36, .06, 15.9], [.56, .06, 15.9], [.62, .34, 15.9], [-.42, .34, 15.9]], nero); faccia(sopra, tono(26, 60), tono(0, 200))
+    // poltrona
+    const pa = tono(46, 70), pf = tono(16, 24), pl = tono(0, 8)
+    scatola(-2.3, -2.08, .1, .8, 14.7, 15.5, pa, pf, pl); scatola(-2.08, -1.4, .1, .4, 14.7, 15.5, pa, pf, pl); scatola(-2.08, -1.42, .4, .58, 15.36, 15.5, pa, pf, pl); scatola(-2.08, -1.42, .4, .58, 14.7, 14.84, pa, pf, pl)
+    // lampada ad anello
+    const y = 2.02, z = 15.9; linee([[[.1, 3, z], [-.42, y, z]], [[.1, 3, z], [.62, y, z]], [[.1, 3, z], [.1, y, z + .52]]], tono(60, 190), .8)
+    if (k > .02) { const [lx, ly] = su(gira([.1, y, z])), R = h * .62, a = g.createRadialGradient(lx, ly, 0, lx, ly, R); a.addColorStop(0, `rgba(255,255,255,${.5 * k})`); a.addColorStop(.35, `rgba(255,255,255,${.16 * k})`); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h) }
+    faccia(tondo(.1, y, z, .53), '', tono(0, 255), Math.max(2, h * .011))
+  }
+  const cantiere = () => {
+    guscio(W, 4.28, 8, '#e9e9e9', '#f4f4f4', '#fafafa', '#efefef')
+    linee(mattoni, '#c6c6c6', .8); linee(montanti, '#b8b8b8', .8)
+    for (let z = 7.6; z > 4.3; z -= .66) scatola(-W, W, 2.8, 3, z, z + .14, '#fff', '#1b1b1b', '#000'), faccia(piano(-W, W, z, z + .14, 2.8), '#000')
+    linee(tubi, '#000', 2.4); linee(spigoli(W, 4.28, 8), '#000')
+    // scala da cantiere
+    const S = []; for (const z of [6.1, 6.6]) S.push([[-1.95, 0, z], [-1.5, 2.1, z]], [[-1.05, 0, z], [-1.5, 2.1, z]]); for (let i = 1; i < 7; i++) { const u = i / 7; S.push([[-1.05 - .45 * u, 2.1 * u, 6.1], [-1.05 - .45 * u, 2.1 * u, 6.6]], [[-1.95 + .45 * u, 2.1 * u, 6.1], [-1.95 + .45 * u, 2.1 * u, 6.6]]) }
+    linee(S, '#000', 1.3)
+  }
+  const disegno = () => {
+    guscio(W, 0, 4, '#fff', '#fff', '#fff', '#fff'); linee(griglia, '#dcdcdc'); linee(misure, '#8a8a8a')
+    g.setLineDash([5, 5]); linee([...bordi(lato(-W, 1.2, 2.8, .9, 2.4)), ...bordi(lato(W, 1.2, 2.8, 0, 2.4)), [[-W, 1.5, 0], [-W, 1.5, 1.2]], [[-W, 1.5, 2.8], [-W, 1.5, 4]]], '#8a8a8a'); g.setLineDash([])
+    linee(spigoli(W, 0, 4), '#000')
+  }
+  const disegna = () => {
+    s = Math.sin(cam.a); c = Math.cos(cam.a); g.clearRect(0, 0, w, h); g.lineJoin = 'round'
+    soggiorno()
+    if (cam.z < 12.28) varco(12, W, '#f6f6f6', '#dedede')
+    if (cam.z < 12) { guscio(W, 8.28, 12, '#e4e4e4', '#f1f1f1', '#f7f7f7', '#fff'); linee(spinaC, '#b4b4b4', .8); linee(pannC, '#b0b0b0', .8); linee(spigoli(W, 8.28, 12), '#000'); }
+    if (cam.z < 8.28) varco(8, W, '#ededed', '#cfcfcf')
+    if (cam.z < 8) cantiere()
+    if (cam.z < 4.28) varco(4, W, '#fff', '#ececec')
+    if (cam.z < 4) disegno()
+    g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(.5, .5, w - 1, h - 1)
+    // giorno e sera: quanto manca e dove si è
+    if (cam.z > ARRIVO - .6) {
+      const l = 40, y = h - 17, col = tono(0, 255); g.globalAlpha = tra01((cam.z - ARRIVO + .6) / .6)
+      g.strokeStyle = g.fillStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2 - l, y); g.lineTo(w / 2 + l, y); g.stroke()
+      g.beginPath(); g.arc(w / 2 - l + 2 * l * u, y, 4.5, 0, 7); g.fill(); g.globalAlpha = 1
+    }
+  }
+  // movimento: si cammina fino in fondo, poi si guarda intorno; il dito o il mouse decidono direzione e ora del giorno
+  let passo = 0, inizio = 0, aperta = false, vista = false, arrivato, ultimoTocco = -1e9, voluto = .1, quieta = 0
+  const DURATA = 6800, liscio = q => q * q * q * (q * (q * 6 - 15) + 10)
+  const misura = () => { const r = tela.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); const W2 = tela.clientWidth, H2 = tela.clientHeight; if (!W2) return; w = W2; h = H2; tela.width = w * d; tela.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); f = h * .7333 }
+  const quadro = ora => {
+    passo = 0; if (!vista) return
+    if (!inizio) inizio = ora
+    const q = aperta ? tra01((ora - inizio) / DURATA) : 0; if (aperta) cam.z = VIA + (ARRIVO - VIA) * liscio(q)
+    if (q === 1) {
+      if (arrivato) { arrivato(); arrivato = 0; quieta = ora }
+      const libera = ora - ultimoTocco > 2600; if (libera && voluto >= 0 && ultimoTocco > 0) { quieta = ora - Math.acos(1 - 2 * u) / .00042; ultimoTocco = -1e9 }
+      const meta = libera ? (1 - Math.cos((ora - quieta) * .00042)) / 2 : voluto; u += (meta - u) * .07
+    } else u += (0 - u) * .1
+    k = tra01((u - .25) / .5); k = k * k * (3 - 2 * k)
+    const giro = (u - .5) * tra01((q - .85) / .15) ; cam.x += (giro * 1.5 - cam.x) * .12; cam.a = -cam.x * .1; cam.y = 1.5 + Math.sin(q * 40) * .012 * (q < 1 ? 1 : 0)
+    disegna(); if (aperta) passo = requestAnimationFrame(quadro)
+  }
+  const vai = () => { if (!passo) passo = requestAnimationFrame(quadro) }
+  addEventListener('resize', () => { misura(); vai() }); addEventListener('hashchange', () => setTimeout(() => { misura(); vai() }, 60)); misura()
+  new IntersectionObserver(v => { vista = v.at(-1).isIntersecting; if (vista) { if (!w) misura(); vai() } }).observe(tela)
+  return {
+    apri(fine) { aperta = true; inizio = calmo ? -1e9 : 0; arrivato = fine; if (calmo) { fine(); cam.z = ARRIVO; u = voluto = .1; k = 0; ultimoTocco = 1e12; aperta = false; vista = true; misura(); disegna() } else vai() },
+    chiudi() { aperta = false; arrivato = 0; setTimeout(() => { if (!aperta) { cam = { x: 0, y: 1.5, z: VIA, a: 0 }; k = u = 0; ultimoTocco = -1e9; vai() } }, calmo ? 0 : 1000) },
+    guarda(v) { voluto = tra01(v); ultimoTocco = calmo ? 1e12 : performance.now(); if (calmo) { u = voluto; k = dolce(u); cam.x = (u - .5) * 1.5; cam.a = -cam.x * .1; disegna() } },
+    get ora() { return voluto }
+  }
+}

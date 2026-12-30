@@ -1,0 +1,19 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+	# copia di prova: fuori da Google
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	header /img/* Cache-Control "public, max-age=86400"
+	header /font/* Cache-Control "public, max-age=2592000"
+	file_server
+	handle_errors {
+		redir * / 302
+	}
+}
