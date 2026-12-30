@@ -338,3 +338,5 @@ html:not([lang=it]) .solo-it{display:none!important}
 .viva .numeri article:not(.visto) :is(.nasce,.fatto){opacity:0}.viva .numeri article:not(.visto) .anta{transform:scaleX(0)}
 .numeri article{grid-template-columns:minmax(0,1fr);justify-content:stretch}[dir=rtl] .cifra{justify-self:start}
 [dir=rtl] .numeri article:nth-child(4)>svg{transform:scaleX(-1)}
+/* competenze: stacco tra i numeri e i lavori */
+.stacco{position:relative;padding:calc(var(--blocco)*.8) var(--bordo) var(--dentro);text-align:center}.stacco::before{content:"";position:absolute;top:0;left:var(--bordo);right:var(--bordo);height:8px;background:var(--cornice)}.stacco h2{font-size:clamp(38px,5.2vw,88px);max-width:14em;margin-inline:auto}

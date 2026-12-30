@@ -93,6 +93,7 @@ ${galleria(p.foto)}
   { file: 'competenze.html', voce: 'Competenze', titolo: 'Ristrutturazioni, bagni, finiture e pratiche a Milano | Emmebi', desc: 'Case complete, bagni e cucine, finiture di pregio, strutture e tetti, progetto e pratiche. Emmebi segue la tua ristrutturazione a Milano dall’inizio alla fine.', immagine: 'casa-larga',
     corpo: `<section class="testa"><h1>Competenze</h1><p>Tutta la casa, oppure solo la parte che ti serve.</p></section>
 ${inNumeri}
+<section class="stacco"><h2>Cosa possiamo fare per la tua casa</h2></section>
 <div class="servizi">${servizi.map(c => `<section id="${c.id}"${c.scena ? ` class="fase" ${attr(c.scena, 0)}` : ''}>${c.scena ? disegno(c.scena, 'servizio-' + c.scena) : `<span class="cornice">${foto(c.foto, c.alt, '(max-width:760px) 100vw, 50vw')}</span>`}<div><h2>${E(c.nome)}</h2><p>${E(c.testo)}</p>${c.scena ? fraseScena(c.scena, 0) + tastiScena(c.scena, 0) : ''}${c.con ? versoPartner(partner[c.con]) : ''}${c.vai ? `<a class="filo" href="${c.vai[0]}">${E(c.vai[1])}</a>` : ''}</div></section>`).join('')}</div>` },
 
   { file: 'showroom.html', voce: 'Showroom', titolo: 'Showroom domotico a Milano, via Morimondo 26 | Emmebi', desc: 'Un appartamento tipo tutto domotizzato, da provare di persona: luci, tapparelle, sala cinema. Showroom Emmebi in via Morimondo 26, Milano. Prenota una visita.', immagine: 'apertura-colonna',
