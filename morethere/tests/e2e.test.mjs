@@ -1890,7 +1890,9 @@ test('Per te: suggestions around what you save, saved or dismissed; Combina con 
   assert.equal(await page.getByText('Te lo ricordi?').count(), 0);
   // Combina con: from «Idee», add «Alberghi» in one tap.
   await page.locator('.shelf', { hasText: 'Idee' }).getByText('Vedi tutto').click();
-  await page.getByRole('button', { name: "Combina con un'altra raccolta" }).click();
+  const plus = page.getByRole('button', { name: "Combina «Idee» con un'altra raccolta" }); await shot(page, '30a-combina');
+  for (const w of [320, 393]) { await page.setViewportSize({ width: w, height: 852 }); const [b, t] = [await plus.boundingBox(), await page.locator('.sectionTop .sectionLabel').boundingBox()]; assert.ok(b.x + b.width > w - 90 && b.x + b.width <= w && b.y < t.y + t.height && b.x >= t.x + t.width - 1, `beside the title, on the right, at ${w}`); }
+  await plus.click(); await shot(page, '30b-combina-con');
   await page.getByRole('button', { name: 'Combina con Alberghi' }).click();
   await page.locator('.sectionLabel', { hasText: 'Idee → Alberghi' }).waitFor();
   const rows = await page.locator('.shelf').allInnerTexts();
