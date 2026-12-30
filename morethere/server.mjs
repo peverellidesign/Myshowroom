@@ -31,6 +31,7 @@ const headers = {
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: ${supabase}`.trim(),
+    `media-src 'self' data: blob: ${supabase}`.trim(), // voice notes and videos in the chats
     "manifest-src 'self'", "worker-src 'self'",
     "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'",
   ].join('; '),

@@ -45,11 +45,11 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Per trovare i tuoi amici già su morethere, solo quando tocchi «Cerca nella rubrica». Al server arriva solo un’impronta (hash) di numeri ed email, usata per il confronto e non conservata.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Per scattare una foto da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
+	<string>Per scattare una foto o girare un video da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Per scegliere una foto da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
+	<string>Per scegliere una foto o un video da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Per registrare un messaggio vocale da mandare in chat.</string>
+	<string>Per registrare un messaggio vocale o l'audio di un video da mandare in chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Per dire ai tuoi amici in che città sei, solo quando lo chiedi tu. Non salviamo mai la posizione esatta.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

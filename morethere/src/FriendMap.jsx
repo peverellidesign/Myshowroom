@@ -31,7 +31,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clampLat = l => Math.max(-72, Math.min(78, l));
 const wrapLon = l => ((l + 540) % 360) - 180;
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory, places = [], onPlace }) {
   const uid = useId().replace(/:/g, '');
   const frame = useRef(null);
   const cards = useRef(null);
@@ -57,6 +57,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     places.forEach(pl => coordsOf(pl).then(c => { if (on && c) setCoords(m => ({ ...m, [pl.toLowerCase()]: c })); }).catch(() => {}));
     return () => { on = false; };
   }, [people, me, coordsOf]);
+
+  // Your own places: the big cities are drawn from the phone, the others are looked up by name, one at a time.
+  const placeKey = places.map(p => p.city).join('|');
+  useEffect(() => {
+    let on = true;
+    (async () => { for (const { city } of places) { if (!on) return; const known = CITY_LL.find(c => c.name === city); const c = known ? { lon: known.ll[0], lat: known.ll[1] } : await coordsOf(city).catch(() => null); if (on && c) setCoords(m => (m[city.toLowerCase()] ? m : { ...m, [city.toLowerCase()]: c })); } })();
+    return () => { on = false; };
+  }, [placeKey, coordsOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const el = frame.current; if (!el) return undefined;
@@ -130,15 +138,16 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     // portraits stand above their city
     return { lon: c[0], lat: c[1] + (26 / s) * D, s };
   };
-  const allBox = () => frameOn(pins);
+  const spots = useMemo(() => places.map(p => ({ ...p, ll: at(p.city) })).filter(p => p.ll), [places, coords]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allBox = () => frameOn(pins.length ? pins : spots.slice(0, 6));
 
   // First the whole globe, slowly turning towards the friends.
-  const placedKey = pins.map(p => p.id + p.place).join('|');
+  const placedKey = pins.length ? pins.map(p => p.id + p.place).join('|') : `s${spots.length}`;
   const started = useRef(false);
   useEffect(() => {
     if (!size.w) return undefined;
     if (!started.current) { started.current = true; const f = frameOn(pins); live({ lon: f.lon - 40, lat: 25, s: base }); }
-    const t = setTimeout(() => fly(allBox(), 1400), pins.length ? 450 : 0);
+    const t = setTimeout(() => fly(allBox(), 1400), pins.length || spots.length ? 450 : 0);
     return () => clearTimeout(t);
   }, [placedKey, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -252,6 +261,9 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     return out.map((g, _, all) => ({ ...g, room: !all.some(o => o !== g && Math.abs(o.left - g.left) < 150 && o.top - g.top > -30 && o.top - g.top < 90) }));
   }, [pins, proj]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A small round photo on each of your places, where no portrait is in the way.
+  const dots = useMemo(() => { const out = []; for (const p of spots) { if (!facing(p.ll)) continue; const s2 = toScreen(p.ll);
+    if (groups.some(g => Math.abs(g.left - s2.left) < 44 && s2.top - g.top > -74 && s2.top - g.top < 24) || out.some(o => Math.hypot(o.left - s2.left, o.top - s2.top) < 40)) continue; out.push({ ...p, ...s2 }); } return out; }, [spots, groups]); // eslint-disable-line react-hooks/exhaustive-deps
   const focus = p => {
     if (sel && sel.length === 1 && sel[0] === p.id) { setSel(null); fly(allBox(), 800); return; }
     setSel([p.id]);
@@ -350,6 +362,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         {selPin && (() => { const [x, y] = proj(selPin.ll); return <circle key={'rip' + sel.join()} className="fmRipple" cx={x} cy={y} r={60} />; })()}
       </svg>
       <div className={'fmPins' + (settled ? ' settled' : '')}>
+      {dots.map(p => <button key={'s' + p.city} type="button" className={'fmSpot' + (sel ? ' dim' : '')} style={{ left: p.left, top: p.top }} aria-label={`${p.city}, ${p.n} ${p.n === 1 ? 'ricordo' : 'ricordi'}`} onClick={() => onPlace?.(p)}><span className="fsFace" aria-hidden="true">{p.img ? <img src={p.img} alt="" /> : p.n}</span>{z > 3.2 && <span className="fsName" aria-hidden="true">{p.city}</span>}</button>)}
       {groups.map(g => {
         const p = g.members[0]; const many = g.members.length > 1;
         const on = g.members.some(m => isSel(m.id));
@@ -386,13 +399,14 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
     <div className="fmCards" ref={cards}>
-      {people.length ? people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
+      {people.length || places.length ? <>{people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
         <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) tapPin(pin); else onOpen(p); }}>
           <span className={'fmAv' + (nStory(p) ? ' hasStory' : '')} aria-hidden="true">{p.face}</span>
           <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}{nStory(p) > 0 && <b className="fmStoryN"> · {nStory(p)} nella storia</b>}</small></span>
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
-      </div>)
+      </div>)}
+        {(!sel || sel.length < 2) && places.slice(0, 12).map(p => <div key={'c' + p.city} className="fmCard fmMine"><button type="button" className="fmWho" onClick={() => onPlace?.(p)}><span className="fmAv" aria-hidden="true">{p.img ? <img src={p.img} alt="" /> : <MapPin size={18} />}</span><span className="fmText"><strong>{p.city}</strong><small>{p.n} {p.n === 1 ? 'tuo ricordo' : 'tuoi ricordi'}</small></span></button></div>)}</>
         : <div className="fmEmpty"><strong>Ancora nessun amico in giro</strong><small>Di' dove sei o dove vai: i tuoi amici ti vedranno qui.</small></div>}
     </div>
   </div>;

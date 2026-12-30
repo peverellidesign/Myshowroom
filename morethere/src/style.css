@@ -5571,3 +5571,45 @@ html body .homePage .fyCard.fyPic .rdTitle{font-size:21px;line-height:1.18}
 .stSlide{animation-fill-mode:backwards}
 /* In a chat the notice stays off the writing bar. */
 .app:has(.chatComposer) .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 76px)}
+
+/* A photo or a video with its words: one bubble */
+.chatPage .capBubble{width:min(240px,62vw);border-radius:20px;overflow:hidden;background:#f2f2f4;color:#1d1d1f}
+.chatPage .msg.me .capBubble{background:var(--btn-ink);color:#fff}
+.chatPage .capBubble .photoBubble{width:100%!important;background:none!important;border-radius:0!important;padding:3px 3px 0!important;box-shadow:none}
+.chatPage .capBubble p{margin:0;padding:8px 13px 11px;font-size:15.5px;line-height:1.38;overflow-wrap:anywhere;white-space:pre-wrap}
+.chatPage .msg.me .capBubble a{color:#fff}
+.chatPage .photoBubble.clip{position:relative;cursor:pointer}
+.phPlay{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;background:rgba(29,29,31,.55);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.phPlay svg{fill:currentColor;margin-left:3px}
+.photoViewer video{max-width:100%;max-height:100%;border-radius:10px}
+/* Before it goes */
+.mcSheet{position:fixed;z-index:120;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:540px;height:100dvh;display:flex;flex-direction:column;background:#fff;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 12px);animation:pvIn .2s ease}
+.mcHead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-size:17px}
+.mcHead strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcClose{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;margin-left:-10px}
+.mcStage{flex:1;min-height:90px;margin:8px 0 12px;display:grid;place-items:center;border-radius:22px;overflow:hidden;background:#f5f5f7}
+.mcStage img,.mcStage video{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.mcStrip{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:2px;scrollbar-width:none}
+.mcStrip button{position:relative;flex:none;width:52px;height:52px;padding:0;border:0;border-radius:12px;overflow:hidden;background:#ecf0f8;opacity:.6}
+.mcStrip button.on{opacity:1;box-shadow:0 0 0 2px #2b4c9b}
+.mcStrip img{width:100%;height:100%;object-fit:cover}.mcStrip svg{position:absolute;right:5px;bottom:5px;color:#fff;fill:#fff}
+.mcPlace{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 6px}
+.mcPlace small{color:#6e6e73;font-size:13px}
+.mcCity{display:inline-flex;align-items:center;border-radius:999px;background:#ecf0f8;color:#2b4c9b;font-weight:600}
+.mcPlace button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 6px 0 13px;border:0;background:none;color:#2b4c9b;font:inherit;font-size:15px;font-weight:600}
+.mcCity button+button{padding:0 11px 0 5px}
+.mcPlace .mcAsk{padding-left:4px}
+.mcPlace input{flex:1;min-height:40px;border:0;border-radius:999px;background:#f5f5f7;padding:0 16px;font-size:16px}
+.mcBar{display:flex;align-items:flex-end;gap:10px}
+.mcBar textarea{flex:1;min-height:46px;max-height:110px;padding:12px 17px;border:1px solid #d2d2d7;border-radius:23px;background:#fff;font:inherit;font-size:16px;line-height:1.3;resize:none}
+.mcBar textarea:focus{outline:none;border-color:#2b4c9b}
+.mcSend{flex:none;width:46px;height:46px;border:0;border-radius:50%;display:grid;place-items:center;background:#2b4c9b;color:#fff}
+/* Your places on the map */
+.fmSpot{position:absolute;z-index:1;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;display:grid;place-items:center;transition:opacity .35s ease}
+.fmSpot.dim{opacity:.35}
+.fsFace{width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid #fff;background:#2b4c9b;color:#fff;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(30,55,114,.28)}
+.fsFace img{width:100%;height:100%;object-fit:cover}
+.fsName{position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:600;color:#1e3772;text-shadow:0 0 4px #fff,0 0 4px #fff}
+.fmMine .fmAv{background:#ecf0f8;color:#2b4c9b;display:grid;place-items:center;overflow:hidden}
+.fmMine .fmAv img{width:100%;height:100%;object-fit:cover}
+.stAct.slim{flex:none!important;width:52px;padding:0!important;display:grid;place-items:center}

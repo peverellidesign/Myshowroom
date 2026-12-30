@@ -410,3 +410,18 @@ Tutto sul telefono, senza AI; nessun testo delle chat viene inviato. Scenari: `t
 - **Permessi**: una scoperta di un'altra persona si copia solo se lo ha permesso.
 - **Annulla**: nell'avviso, per 6 secondi; ogni scelta viene guardata una volta sola, quindi non ritorna.
 - **Collegamenti**: la storia del posto legge la raccolta (e le scoperte ricevute in chat per quella città); dalla storia si apre la raccolta, dal menu della raccolta la storia; «Salva» in una storia usa la stessa raccolta.
+
+### Parlando normalmente
+
+La proposta non deve essere una scoperta: «Sabato andiamo al rifugio Cristina ad Aprica?» e «Sì!» bastano (`spotsOf`: un tipo di posto più il suo nome proprio; «un bar» non è un posto). La città è nella frase, o è l'ultima nominata in quella chat nelle 12 ore prima.
+
+## La memoria delle chat, sulla mappa (`src/lib/chatMemory.js`)
+
+Sul telefono, con regole fisse, quando si apre la mappa. Scenari: `tests/scenarios/memory.scenarios.test.mjs` (K01–K09).
+
+- **Cosa ricorda**: foto e video con la loro didascalia; i posti nominati («cena all’Osteria del Lupo»); i viaggi («siamo ad Aprica», «sabato andiamo ad Aprica»). Una domanda conta solo dopo il sì. Fuori: negazioni, «se…», messaggi inoltrati, città solo citate («hai visto Milano-Inter?»).
+- **La città di una foto**, in ordine: quella confermata prima di inviare; la didascalia; dove si trova chi la manda; dove ha appena detto di essere (12 ore). Se nessuno lo dice, non va sulla mappa.
+- **Chi la vede**: solo chi è in quella chat. Non passa mai nella storia che vedono gli altri amici.
+- **Controllo**: prima di inviare si vede la città, si cambia o si toglie; dopo, «Togli dalla mappa» (il messaggio resta in chat).
+- **Video**: al massimo 50 MB; prima dell’invio si cancella dal file dove è stato girato (`src/lib/cleanVideo.js`). Il fermo immagine si fa sul telefono.
+- **Rete**: esce solo il nome della città, per disegnarla sulla mappa, e solo se non è già tra quelle del telefono.

@@ -682,6 +682,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   assert.equal(chooser.isMultiple(), true, 'more photos at once from the library');
   await chooser.setFiles(PHOTO);
   await photoSheet.waitFor({ state: 'detached' });
+  await bob.getByRole('dialog', { name: 'Manda a Alice' }).getByRole('button', { name: 'Invia' }).click();
   await bob.locator('.msg.me .photoBubble img').waitFor();
   await bob.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 15000 });
   const gotPhoto = alice.locator('.msg.them .photoBubble img');
@@ -1128,7 +1129,7 @@ test('Spazi: a group chat with photos, and a plan with dates, budget and expense
   // A photo to the whole group.
   await bob.getByRole('button', { name: 'Manda una foto' }).click();
   const [chooser] = await Promise.all([bob.waitForEvent('filechooser'), bob.getByRole('dialog', { name: 'Manda una foto' }).getByRole('button', { name: 'Scegli dalla libreria' }).click()]);
-  await chooser.setFiles(PHOTO);
+  await chooser.setFiles(PHOTO); await bob.getByRole('dialog', { name: 'Manda al gruppo' }).getByRole('button', { name: 'Invia' }).click();
   await alice.locator('.msg.them .photoBubble img').waitFor({ timeout: 15000 });
   await shot(alice, '14b-group-chat');
   await alice.locator('.app>main').evaluate(m => m.scrollTo(0, m.scrollHeight));
@@ -1753,6 +1754,41 @@ test('Going: a yes in the chat or ✈️ puts the place in the collection of its
   await r.page.locator('.fmPin.me').click(); const st = r.page.getByRole('dialog', { name: /^I tuoi posti a/ }); await st.getByRole('heading', { name: 'Rifugio Cristina' }).waitFor(); await shot(r.page, '18h-going-story');
   await st.getByRole('button', { name: 'Apri la raccolta Aprica' }).click(); await r.page.getByText('Rifugio Cristina').first().waitFor(); await shot(r.page, '18i-going-collection');
   for (const c of [t, r]) await c.context.close(); for (const x of [rita, timo]) await admin.auth.admin.deleteUser(x.id);
+});
+
+test('Chat memory: a photo or a video with its words in one message, and what you say, on the map of who is in the chat', async () => {
+  const mk = async name => { const email = `me${name.toLowerCase()}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `me${name.toLowerCase()}${run}`.slice(0, 20), display_name: name }); return { id: data.user.id, email }; };
+  const [lea, ivo, zoe] = [await mk('Lea'), await mk('Ivo'), await mk('Zoe')]; const browser = people.alice.page.context().browser();
+  for (const x of [ivo, zoe]) await admin.from('connections').insert({ requester_id: lea.id, addressee_id: x.id, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('direct_messages').insert({ sender_id: ivo.id, recipient_id: lea.id, body: 'Ciao Lea' });
+  const enter = async (u, w = 393) => { const context = await browser.newContext({ viewport: { width: w, height: 852 } }); const page = await context.newPage(); await page.route('**/api/place**', r => r.fulfill({ json: { lat: 46.15, lon: 10.15 } })); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); await page.getByRole('button', { name: /^Apri le chat/ }).click(); return { context, page }; };
+  const talk = async (page, name) => { await page.locator('.chatRow, button', { hasText: name }).first().click(); await page.locator('.chatBar textarea').waitFor(); };
+  const attach = async (page, file) => { await page.getByRole('button', { name: 'Manda una foto' }).click(); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Scegli dalla libreria' }).click()]); await fc.setFiles(file); const d = page.getByRole('dialog', { name: 'Manda a Ivo' }); await d.waitFor(); return d; };
+  const l = await enter(lea), i = await enter(ivo); await talk(l.page, 'Ivo'); await talk(i.page, 'Lea');
+  // One message: the photo and its words, and the city read from them before it goes.
+  let d = await attach(l.page, EXIF_PHOTO); await d.getByRole('button', { name: 'Dove?' }).waitFor(); await d.getByLabel('Didascalia').fill('Primo giorno ad Aprica ❄️'); await d.getByRole('button', { name: 'Luogo: Aprica. Cambia' }).waitFor(); await shot(l.page, '18j-compose');
+  await d.getByRole('button', { name: 'Invia' }).click(); await i.page.locator('.msg.them .capBubble', { hasText: 'Primo giorno ad Aprica' }).locator('img').waitFor({ timeout: 15000 });
+  let { data: sent } = await admin.from('direct_messages').select('*').eq('sender_id', lea.id); assert.equal(sent.length, 1, 'one message'); assert.equal(sent[0].body, 'Primo giorno ad Aprica ❄️'); assert.equal(sent[0].place, 'Aprica'); assert.equal(sent[0].media_kind, 'photo');
+  // A video too, with a still of itself.
+  d = await attach(l.page, new URL('./fixtures/clip.webm', import.meta.url).pathname); await d.locator('video').waitFor(); await d.getByLabel('Didascalia').fill('La pista da Aprica'); await d.getByRole('button', { name: 'Invia' }).click();
+  await i.page.getByRole('button', { name: 'Video di Lea' }).click({ timeout: 20000 }); await i.page.waitForFunction(() => document.querySelector('.photoViewer video')?.currentTime > 0, null, { timeout: 10000 }); await i.page.getByRole('button', { name: 'Chiudi' }).click(); await shot(i.page, '18k-captions');
+  // One kept off the map.
+  d = await attach(l.page, EXIF_PHOTO); await d.getByLabel('Didascalia').fill('Segreto di Aprica'); await d.getByRole('button', { name: 'Non metterla sulla mappa' }).click(); await d.getByRole('button', { name: 'Invia' }).click(); await i.page.locator('.capBubble', { hasText: 'Segreto' }).locator('img').waitFor({ timeout: 15000 });
+  // Just talking: a place named, and one agreed on without sending any discovery.
+  const say = async (page, t) => { const b = page.locator('.chatBar textarea'); await b.fill(t); await b.press('Enter'); await page.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 10000 }); };
+  await say(l.page, 'Ieri cena all’Osteria del Lupo, buonissima'); await say(l.page, 'Sabato andiamo al rifugio Cristina?'); await i.page.getByText('Sabato andiamo al rifugio Cristina?').waitFor(); await say(i.page, 'Sì!'); await toast(i.page, '«Rifugio Cristina» è in «Aprica»');
+  // On his map: Aprica, with the photo, the video, the restaurant, the hut; the secret one is not there.
+  await i.page.goto(APP); await i.page.getByRole('button', { name: /^Apri le chat/ }).click(); await i.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); const map = i.page.getByRole('region', { name: 'Amici nel mondo' });
+  await map.getByRole('button', { name: 'Aprica, 4 ricordi' }).waitFor({ timeout: 15000 }); await i.page.waitForTimeout(2500); await shot(i.page, '18l-memory-map'); await map.locator('.fmMine .fmWho', { hasText: 'Aprica' }).click();
+  const st = i.page.getByRole('dialog', { name: /^I tuoi posti a/ }); const seen = [];
+  for (let k = 0; k < 9 && await st.count(); k++) { seen.push(await st.locator('h2').innerText()); if (/Osteria/.test(seen.at(-1))) { await shot(i.page, '18m-memory-spot'); await st.getByRole('button', { name: 'Salva' }).click(); await toast(i.page, '«Osteria del Lupo» è in «Aprica»'); } if (/Primo giorno/.test(seen.at(-1))) { await st.locator('.stSlide.photo img').waitFor(); await st.getByText('Tu e Lea').waitFor(); await shot(i.page, '18n-memory-photo'); } await st.getByRole('button', { name: 'Posto successivo' }).click(); await i.page.waitForTimeout(150); }
+  for (const w of ['Primo giorno', 'La pista', 'Osteria del Lupo', 'Rifugio Cristina']) assert.ok(seen.some(t => t.includes(w)), `${w} in ${seen.join(' | ')}`); assert.ok(!seen.some(t => t.includes('Segreto'))); assert.equal(seen.filter(t => t.includes('Rifugio Cristina')).length, 1);
+  const { data: col } = await admin.from('collections').select('id').eq('owner_id', ivo.id).eq('name', 'Aprica').single(); assert.deepEqual((await admin.from('items').select('title').eq('collection_id', col.id)).data.map(x => x.title).sort(), ['Osteria del Lupo', 'Rifugio Cristina']);
+  // A friend of hers who is not in that chat: nothing.
+  const z = await enter(zoe, 320); await z.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await z.page.waitForTimeout(2500); assert.equal(await z.page.getByRole('button', { name: /^Aprica/ }).count(), 0); assert.equal(await z.page.locator('.fmMine').count(), 0);
+  // Three stills and one video, nothing else, in their private folder.
+  const files = async () => (await admin.storage.from('chat').list(`${lea.id}/${ivo.id}`)).data.length; assert.equal(await files(), 4);
+  for (const c of [l, i, z]) await c.context.close(); for (const x of [lea, ivo, zoe]) await admin.auth.admin.deleteUser(x.id);
 });
 
 test('Per te: what you miss and a friend has, a space for two, a friend on a trip, then the news', async () => {

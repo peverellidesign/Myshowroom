@@ -23,22 +23,43 @@ export function pinsOf(body) {
   return links.filter(l => l.q && [...text.matchAll(PIN)].some(p => fold(p[1]).startsWith(fold(l.q.split(',')[0])))).map(l => { const [name, ...rest] = l.q.split(','); return { name: name.trim(), address: rest.join(',').trim(), url: l.url }; });
 }
 
+const KIND = 'osteria|trattoria|ristorante|pizzeria|enoteca|birreria|bistrot|locanda|agriturismo|rifugio|malga|baita|hotel|albergo|ostello|resort|pasticceria|gelateria|panificio|caffetteria|caffe|bar|pub|museo|galleria|pinacoteca|fondazione|teatro|castello|villa|palazzo|basilica|duomo|chiesa|santuario|abbazia|parco|giardino|giardini|lago|cascata|cascate|spiaggia|cala|passo|monte|terme|mercato|libreria|stadio|torre|ponte|miradouro';
+const SPOT = new RegExp(`(^|[^\\p{L}])((?:${KIND.replace('caffe|', 'caff[eè]|')})(?:\\s+(?:d[aei]|d[aei]l|d[aei]lla|d[aei]lle|dello|dallo|degli|dei|di|al|alla|ai|il|la|lo|le|san|santa|e|&))*(?:\\s+(?:d[’']|dell[’']|all[’']|l[’'])?\\p{Lu}[\\p{L}\\p{N}’'-]*)+)`, 'giu');
+/** The places named in a sentence: a kind and its own name («il rifugio Cristina», «Osteria del Lupo»). «Un bar» is no place. */
+export function spotsOf(text) {
+  const out = [];
+  const src = String(text || '').replace(/https?:\S+/g, ' '); const re = new RegExp(SPOT.source, SPOT.flags); let m;
+  while ((m = re.exec(src))) {
+    // The flag that ignores capitals would take any word: the name needs a real one after its kind.
+    const words = m[2].split(/\s+/); let end = 0; for (let k = 1; k < words.length; k++) { if (/^(?:\p{Ll}+[’'])?\p{Lu}/u.test(words[k])) end = k; else if (!/^(d[aei]l?l?[aeo]?|degli|dei|di|al|alla|ai|il|la|lo|le|san|santa|e|&)$/i.test(words[k])) break; }
+    const name = words.slice(0, end + 1).join(' '); re.lastIndex = m.index + m[1].length + name.length; if (!end) continue; // the next place may be in the same breath
+    const nice = name[0].toUpperCase() + name.slice(1);
+    if (!out.some(o => fold(o) === fold(nice))) out.push(nice);
+  }
+  return out;
+}
 /**
  * What was chosen in a chat: a discovery or a 📍 one person proposed and another said yes to. A yes counts when it says so
  * («ci andiamo», «confermo»), or answers a question or a plan («Sabato?» «Sì»). Several proposals together and no name: nothing.
  * @returns [{ key, at, from, by, thought?, pin?, text, when }]
  */
 export function chosenIn(timeline, { reacts = [], tz } = {}) {
-  const props = []; const out = [];
+  const props = []; const out = []; let topic = null;
   const open = (before, by) => props.filter(p => !p.done && p.at < before && before - p.at < 24 * HOUR && (p.from !== by || (p.asked && p.asked !== by)));
   const choose = (p, by, at) => { p.done = true; p.by = by; p.chosenAt = at; out.push(p); };
   for (const x of timeline || []) {
     const at = +new Date(x.at);
     if (x.kind === 'disc') { const m = x.t.message || ''; props.push({ key: `t:${x.t.id}`, at, from: x.from, asked: isQuestion(m) || isPlan(m) ? x.from : null, thought: x.t, text: m, when: whenOf(m, at, tz), name: x.t.item?.title || x.t.item_title || '' }); continue; }
-    if (x.kind !== 'msg' || !x.m?.body || x.m.forwarded) continue;
+    if (x.kind !== 'msg' || !x.m?.body || x.m.forwarded || x.m.media_kind === 'audio') continue;
     const a = analyse(x.m.body); const pins = pinsOf(x.m.body);
     if (pins.length) { const words = x.m.body.replace(/https?:\S+/g, ''); pins.forEach((pin, k) => props.push({ key: `m:${x.m.id}:${k}`, msgId: String(x.m.id), at, from: x.from, asked: x.from, pin, text: words, when: whenOf(words, at, tz), name: pin.name })); continue; }
     if (isCancel(x.m.body)) { const last = out[out.length - 1]; if (last && at - last.chosenAt < 24 * HOUR) out.pop(); else props.filter(p => !p.done && at - p.at < 24 * HOUR).forEach(p => { p.done = true; }); continue; }
+    const talk = x.m.body.replace(/https?:\S+/g, ''); const city = placeOf({ title: talk }); if (city) topic = { city, at };
+    const spots = (isQuestion(talk) || isPlan(talk)) && !NOT.test(a.plain) && !isCancel(talk) ? spotsOf(talk) : [];
+    if (spots.length) { // «Sabato andiamo al rifugio Cristina?»: the place is in the words, no need to send it as a discovery
+      spots.forEach((name, k) => { const near = placeOf({ title: name }) || city || (topic && at - topic.at < 12 * HOUR ? topic.city : ''); props.push({ key: `m:${x.m.id}:s${k}`, msgId: String(x.m.id), at, from: x.from, asked: x.from, pin: { name, address: near, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, near].filter(Boolean).join(', '))}` }, text: talk, when: whenOf(talk, at, tz), name }); });
+      continue;
+    }
     const q = isQuestion(x.m.body); const go = GO.test(a.plain) && !NOT.test(a.plain) && !isTentative(a);
     if (q || (!go && isPlan(x.m.body))) { // «Ci andiamo sabato?» after a proposal: now it waits for the other's yes
       const last = props.filter(p => !p.done && at - p.at < 24 * HOUR).pop(); if (last) { last.asked = x.from; last.when = whenOf(x.m.body, at, tz) || last.when; last.text += ` ${x.m.body}`; last.askId = String(x.m.id); }

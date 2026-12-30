@@ -71,3 +71,21 @@ test('photos and voice notes: friends only, private to the two', async () => {
   assert.ok((await ada.client.storage.from('chat').createSignedUrl(path, 60)).data?.signedUrl, "the friend cannot delete your photo");
   ok(await ada.client.storage.from('chat').remove([path]));
 });
+
+test('a photo or a video with its words: one message, same privacy, only from your own folder', async () => {
+  const { ada, ben, cleo } = users; const dir = `${ada.id}/${ben.id}`; const id = randomUUID(); const still = `${dir}/${id}.jpg`, clip = `${dir}/${id}.mp4`;
+  const up = (who, path, type) => who.client.storage.from('chat').upload(path, JPEG, { contentType: type });
+  ok(await up(ada, still, 'image/jpeg')); ok(await up(ada, clip, 'video/mp4')); const send = (who, x) => who.client.rpc('send_chat_media', x);
+  const mid = ok(await send(ada, { p_to: ben.id, p_path: still, p_video: clip, p_caption: '  Che neve!  ', p_place: 'Aprica' }));
+  const m = ok(await ben.client.from('direct_messages').select('*').eq('id', mid).single()); assert.deepEqual([m.body, m.place, m.video_path, m.media_kind], ['Che neve!', 'Aprica', clip, 'photo']);
+  assert.ok((await ben.client.storage.from('chat').createSignedUrl(clip, 60)).data?.signedUrl); assert.ok(!(await cleo.client.storage.from('chat').createSignedUrl(clip, 60)).data?.signedUrl, 'a stranger never sees the video');
+  assert.equal(ok(await cleo.client.from('direct_messages').select('id').eq('id', mid)).length, 0);
+  // Without words it still says what it is; not said where is null, kept off the map is ''.
+  const plain = ok(await ben.client.from('direct_messages').select('body, place').eq('id', ok(await send(ada, { p_to: ben.id, p_path: still }))).single()); assert.deepEqual(plain, { body: '📷 Foto', place: null });
+  assert.equal(ok(await ben.client.from('direct_messages').select('place').eq('id', ok(await send(ada, { p_to: ben.id, p_path: still, p_place: '' }))).single()).place, '');
+  // Refused: a stranger, someone else's files, a video from another folder or that is not there, signed out.
+  assert.ok((await up(cleo, `${cleo.id}/${ada.id}/${randomUUID()}.mp4`, 'video/mp4')).error); assert.ok((await up(ben, `${dir}/${randomUUID()}.mp4`, 'video/mp4')).error);
+  const mine = `${ben.id}/${ada.id}/${randomUUID()}.jpg`; ok(await up(ben, mine, 'image/jpeg'));
+  for (const x of [{ p_to: ada.id, p_path: still }, { p_to: ada.id, p_path: mine, p_video: clip }, { p_to: ada.id, p_path: mine, p_video: mine.replace('.jpg', '.mp4') }, { p_to: ada.id }, { p_to: cleo.id, p_path: mine }]) assert.ok((await send(ben, x)).error, JSON.stringify(x));
+  assert.ok((await createClient(URL_, ANON, opts).rpc('send_chat_media', { p_to: ben.id, p_path: still })).error);
+});

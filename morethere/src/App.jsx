@@ -6,7 +6,7 @@ import {
   ShieldCheck, Download, LogOut, Settings, ChevronDown, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, Grid2x2Plus, ArrowUp, Gift, Sparkle, FileText, Library,
   FolderPlus, Forward, Reply,
   Layers, CircleCheck,
-  Flag, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
+  Flag, EyeOff, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
   Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, ThumbsDown, PartyPopper, Briefcase,
   CalendarClock, GanttChart,
   FolderOpen, Newspaper, BarChart3, ArrowUpDown, ArrowDownWideNarrow, ArrowUpNarrowWide,
@@ -19,8 +19,11 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
 import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel, canonicalUrl } from './lib/foryou.js';
-import { crossCards, atPlace, haveLine, GROUPS, savedThere, placeOf } from './lib/crossings.js';
+import { crossCards, atPlace, haveLine, GROUPS, savedThere, placeOf, groupOfPlace } from './lib/crossings.js';
 import { chosenIn, cityOf, collectionFor, LOOSE } from './lib/going.js';
+import { memoriesIn, tidy, captionOf, cityOfPhoto, tripIn } from './lib/chatMemory.js';
+import { videoPoster } from './lib/videoPoster.js';
+import MediaCompose from './MediaCompose.jsx';
 import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
@@ -290,7 +293,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [goingMode, setGoingMode] = useState('going'); const [goingOpen, setGoingOpen] = useState(false); const [goingPlace, setGoingPlace] = useState(''); const [goingDate, setGoingDate] = useState(''); const [goingFrom, setGoingFrom] = useState(''); const [geoTarget, setGeoTarget] = useState('ask');
   const [chatsReady, setChatsReady] = useState(false);
   const [pending, setPending] = useState([]); // messages on their way: { id, to, body, at, failed }
-  const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState({}); const [photoMenu, setPhotoMenu] = useState(null); const [viewPhoto, setViewPhoto] = useState(null); const [mediaDraft, setMediaDraft] = useState(null); const [plusMenu, setPlusMenu] = useState(false);
   const [spaceSec, setSpaceSec] = useState('items'); const [spaceChat, setSpaceChat] = useState(null); const [spacePlan, setSpacePlan] = useState(null); const [spaceChats, setSpaceChats] = useState({ last: {}, unread: {} });
   const [groupDraft, setGroupDraft] = useState(''); const [dateDraft, setDateDraft] = useState(null); const [planTitle, setPlanTitle] = useState(null); const [planPlace, setPlanPlace] = useState(null); const [propDraft, setPropDraft] = useState(''); const [spaceUpcoming, setSpaceUpcoming] = useState({ plans: [], dates: [] }); const [planMonth, setPlanMonth] = useState(null); const [expDraft, setExpDraft] = useState({ title: '', amount: '', paidBy: '' }); const [budgetDraft, setBudgetDraft] = useState(null); const [datesDraft, setDatesDraft] = useState(null); const [planDay, setPlanDay] = useState(null); const spaceIdRef = useRef(null);
   const [rec, setRec] = useState(null); const recRef = useRef(null); const camInput = useRef(null); const libInput = useRef(null);
@@ -1531,6 +1534,33 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const mapReadAt = useRef({});
   // The map shows a ring on friends with a story where they are: load what they share, again when it is a minute old.
   const mapShown = mapOpen || (screen === 'advice' && chatTab === 'map');
+  // The places your chats remember (src/lib/chatMemory.js): worked out on the phone when the map is open.
+  const knownPlaces = useMemo(() => [...new Set(Object.values(whereabouts).map(x => x.place).filter(Boolean))], [whereabouts]);
+  const whereAt = (id, at) => { const w = whereabouts[id]; return w?.mode === 'here' && at >= +new Date(w.since || w.updated_at) && at <= +new Date(w.expires_at) ? w.place : ''; };
+  const memoriesOf = ({ to, world }) => {
+    const list = world ? [...((spaceChats.messages || []).filter(m => m.world_id === world))].reverse() : dmWith(to);
+    return memoriesIn(list.map(m => ({ kind: 'msg', m, at: m.created_at, from: m.sender_id })).sort((x, y) => new Date(x.at) - new Date(y.at)), { known: knownPlaces, where: whereAt }).map(x => ({ ...x, chat: world || to })); };
+  const [memOff, setMemOff] = useState(() => { try { return JSON.parse(localStorage.getItem(acct('mt.memoff')) || '[]'); } catch { return []; } });
+  const memories = useMemo(() => (!social || !mapShown ? [] : tidy([
+    ...accepted.flatMap(c => memoriesOf({ to: c.other.id }).map(x => ({ ...x, withP: c.other }))),
+    ...worlds.flatMap(w => memoriesOf({ world: w.id }).map(x => ({ ...x, inW: w }))),
+  ]).filter(x => !memOff.includes(x.key))), [social, mapShown, chats.messages, spaceChats, circle.connections, worlds, whereabouts, memOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One dot on the map for every city you have something from: said and photographed in the chats, or saved.
+  const myPlaces = useMemo(() => {
+    if (!mapShown) return []; const by = new Map(); const at = (city, k) => { const key = fold(city); if (!by.has(key)) by.set(key, { city, n: 0, cover: '', last: 0 }); const e = by.get(key); e.n += 1; e.last = Math.max(e.last, k || 0); return e; };
+    const mineToo = new Set(items.map(i => fold(i.title)));
+    memories.forEach(x => { if (x.kind === 'spot' && mineToo.has(fold(x.title))) return; const e = at(x.city, x.at); // saved already: counted once, below
+      if (!e.cover && x.m?.media_path) e.cover = x.m.media_path; });
+    items.forEach(i => { const inCol = placeOf({ title: i.collection }, knownPlaces); const city = placeOf(i, knownPlaces); if (city && (inCol || i.category === 'Luoghi' || groupOfPlace(i))) { const e = at(city, i.created); if (!e.photo && i.image_path) e.photo = i.image_path; } });
+    return [...by.values()].sort((p, q) => q.last - p.last).slice(0, 40);
+  }, [mapShown, memories, items, knownPlaces]);
+  useEffect(() => { const want = myPlaces.map(p => p.cover).filter(c => c && !mediaUrls[c]); if (want.length) api.chatMediaUrls(want).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {}); }, [myPlaces]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const want = (story?.list || []).map(i => i.mem?.m?.media_path).filter(c => c && !mediaUrls[c]); if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {}); }, [story?.list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const playVideo = async (path, poster, blob) => { let u = blob || mediaUrls[path]; if (!u) { const r = await api.chatMediaUrls([path]).catch(() => ({})); setMediaUrls(v => ({ ...v, ...r })); u = r[path]; } if (u) setViewPhoto({ video: u, poster }); else toast('Non riesco ad aprire il video: riprova'); };
+  // A photo or a video in a bubble, its words right under it.
+  const photoBubble = (r, me, name, hold) => { const m = r.m; const u = r.tmp?.preview || mediaUrls[m.media_path]; const video = r.tmp ? r.tmp.clip : m.video_path; const cap = r.tmp ? captionOf({ ...m, media_path: 'x' }) : captionOf(m);
+    const pic = <button type="button" className={'bubble photoBubble' + (video ? ' clip' : '')} aria-label={video ? (me ? 'Il tuo video' : `Video di ${name}`) : me ? 'La tua foto' : `Foto di ${name}`} onClick={() => { if (!u || justHeld()) return; if (video) playVideo(m.video_path, u, r.tmp?.clip); else setViewPhoto(u); }} {...hold}>{u ? <img src={u} alt={cap} loading="lazy" decoding="async" onLoad={e => { const box = e.currentTarget.closest('.app>main'); if (box && box.scrollHeight - box.scrollTop - box.clientHeight < e.currentTarget.offsetHeight + 140) box.scrollTop = box.scrollHeight; }} /> : <span className="phWait" />}{video && <span className="phPlay" aria-hidden="true"><Play size={22} /></span>}</button>;
+    return cap ? <div className="capBubble">{pic}<p {...hold}>{linkify(cap)}</p></div> : pic; };
   useEffect(() => { if (mapShown && social) refreshChats().catch(() => {}); }, [mapShown, social]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!mapShown || !social) return;
@@ -1609,7 +1639,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     return { onContextMenu: e => { e.preventDefault(); clear(); open(); }, onPointerDown: e => { if (e.pointerType === 'mouse') return; t = setTimeout(open, 450); }, onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear };
   };
   const justHeld = () => Date.now() - heldAt.current < 700; // the finger that opened the menu is still lifting
-  const msgPreview = m => (m.media_kind === 'photo' ? 'Foto' : m.media_kind === 'audio' ? 'Messaggio vocale' : linkless(m.body));
+  const msgPreview = m => (m.media_kind === 'photo' ? captionOf(m) || (m.video_path ? 'Video' : 'Foto') : m.media_kind === 'audio' ? 'Messaggio vocale' : linkless(m.body));
   const refreshMsgs = group => Promise.all([refreshChats(), group ? refreshSpace() : null]);
   const reactTo = async (m, group, emoji) => { setMsgMenu(null); const mine = reactsOf(m, group).find(r => r.user_id === api.me);
     await run(() => api.reactToMessage(m.id, group, mine?.emoji === emoji ? null : emoji)); refreshMsgs(group).catch(() => {}); };
@@ -1680,8 +1710,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const deliver = async m => {
     setPending(v => [...v.filter(x => x.id !== m.id), { ...m, failed: false }]);
     try {
-      if (m.world) { if (m.kind === 'photo') await api.sendSpacePhoto(m.world, m.file, { reply: m.reply }); else if (m.kind === 'audio') await api.sendSpaceAudio(m.world, m.blob, m.ms, { reply: m.reply }); else await api.sendSpaceMessage(m.world, m.body, { reply: m.reply }); await Promise.all([refreshSpace(), refreshChats()]); }
-      else { if (m.kind === 'photo') await api.sendChatPhoto(m.to, m.file, { reply: m.reply }); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms, { reply: m.reply }); else await api.sendDirectMessage(m.to, m.body, { reply: m.reply }); await refreshChats(); }
+      if (m.world) { if (m.kind === 'photo') await api.sendChatMedia({ world: m.world }, m.file, { caption: captionOf({ ...m, media_path: 'x' }), place: m.place, reply: m.reply }, m.still); else if (m.kind === 'audio') await api.sendSpaceAudio(m.world, m.blob, m.ms, { reply: m.reply }); else await api.sendSpaceMessage(m.world, m.body, { reply: m.reply }); await Promise.all([refreshSpace(), refreshChats()]); }
+      else { if (m.kind === 'photo') await api.sendChatMedia({ to: m.to }, m.file, { caption: captionOf({ ...m, media_path: 'x' }), place: m.place, reply: m.reply }, m.still); else if (m.kind === 'audio') await api.sendChatAudio(m.to, m.blob, m.ms, { reply: m.reply }); else await api.sendDirectMessage(m.to, m.body, { reply: m.reply }); await refreshChats(); }
       setPending(v => v.filter(x => x.id !== m.id)); }
     catch (e) {
       // Not allowed: it does not stay there asking to be sent again.
@@ -1689,12 +1719,23 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       console.error(e); setPending(v => v.map(x => (x.id === m.id ? { ...x, failed: true } : x))); }
   };
   // Photos: taken now or chosen from the library, shown at once while they upload.
-  const sendPhotos = (target, files) => {
-    setPhotoMenu(null); const reply = takeReply();
-    [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)).slice(0, 10).forEach((file, k) => {
-      deliver({ id: `tmp-ph-${Date.now()}-${k}`, ...target, reply: k ? null : reply, kind: 'photo', file, preview: URL.createObjectURL(file), body: '📷 Foto', at: new Date(Date.now() + k).toISOString() });
-    });
+  const sendPhotos = async ({ target, label }, files) => {
+    setPhotoMenu(null); const isVideo = f => /^video\//.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name);
+    let list = [...(files || [])].filter(f => isVideo(f) || /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)).slice(0, 10);
+    const big = list.filter(f => isVideo(f) && f.size > 50 * 1024 * 1024); if (big.length) { toast('Il video è troppo lungo: al massimo 50 MB'); list = list.filter(f => !big.includes(f)); }
+    if (!list.length) return;
+    const ready = await Promise.all(list.map(async file => { const url = URL.createObjectURL(file); if (!isVideo(file)) return { file, url }; const still = await videoPoster(file); return { file, url, video: true, still, poster: URL.createObjectURL(still) }; }));
+    setMediaDraft({ target, label, group: !!target.world, items: ready });
   };
+  const sendMedia = (list, caption, place) => {
+    const { target } = mediaDraft; setMediaDraft(null); const reply = takeReply();
+    // One caption: it goes with the first, the others follow it.
+    list.forEach((x, k) => deliver({ id: `tmp-ph-${Date.now()}-${k}`, ...target, reply: k ? null : reply, kind: 'photo', file: x.file, still: x.still || null, preview: x.poster || x.url, clip: x.video ? x.url : null, place, body: (!k && caption) || (x.video ? '🎬 Video' : '📷 Foto'), at: new Date(Date.now() + k).toISOString() }));
+  };
+  // The city a photo would go to, read from its words, from what was just said, from where you are.
+  const placeForMedia = words => { const me = api.me; const target = mediaDraft?.target || {}; const now = Date.now();
+    const talk = memoriesOf(target).filter(x => x.from === me && x.kind === 'trip' && now - x.at < 12 * 3600e3 && tripIn(x.title, knownPlaces)?.here).pop();
+    return cityOfPhoto({ media_path: 'x', body: words }, { known: knownPlaces, here: whereAt(me, now), said: talk?.city || '' }); };
   // Voice notes: tap the microphone, speak, tap send (or the bin to throw it away). Two minutes at most.
   const startRec = async target => {
     if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') return toast('Qui non riesco a registrare: aggiorna il telefono e riprova');
@@ -2257,7 +2298,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const here = w?.mode === 'here' && fold(w.place) === fold(city);
     const shots = here ? placePhotos.filter(p => p.user_id === uid && fold(p.place) === fold(city)).map(p => ({ id: `ph-${p.id}`, shot: p, title: p.caption || '', image_path: p.image_path })) : [];
     const now = here ? savedThere(all, { place: city, since: w.since || w.updated_at }).map(i => ({ ...i, now: true })) : []; const ids = new Set(now.map(i => i.id));
-    return { list: [...shots, ...now, ...placesIn(all, city).filter(i => !ids.has(i.id))], here, share: pid === 'me' ? null : mapWorlds[pid]?.share || null };
+    const saved = placesIn(all, city).filter(i => !ids.has(i.id)); const have = new Set([...now, ...saved].map(i => fold(i.title)));
+    // From your chats, in your own story only: who was not in that chat never sees it.
+    const mem = pid === 'me' ? memories.filter(x => fold(x.city) === fold(String(city).split(',')[0]) && !(x.kind === 'spot' && have.has(fold(x.title)))).map(x => ({ id: `mem-${x.key}`, mem: x, title: x.title })) : [];
+    return { list: [...shots, ...mem, ...now, ...saved], here, share: pid === 'me' ? null : mapWorlds[pid]?.share || null };
   };
   const openStory = x => {
     const { list, share, here } = storyFor(x.id, x.place);
@@ -2282,20 +2326,21 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // left for the one before, hold to pause, swipe down to close.
   const storyGo = d => setStory(st => { if (!st) return st; const i = st.i + d; if (i < 0) return { ...st, i: 0, t: Date.now() }; if (i >= st.list.length) return null; return { ...st, i, t: Date.now() }; });
   const storyView = () => {
-    const it = story.list[story.i]; const img = photoUrls[it.image_path];
-    return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} a ${story.city}`}
+    const it = story.list[story.i]; const mem = it.mem; const img = mem ? mediaUrls[mem.m.media_path] : photoUrls[it.image_path];
+    return createPortal(<div className={'story' + (story.paused ? ' paused' : '')} role="dialog" aria-modal="true" aria-label={`${story.me ? 'I tuoi posti' : `I posti di ${story.first}`} ${atPlace(story.city)}`}
       onKeyDown={e => { if (e.key === 'Escape') setStory(null); if (e.key === 'ArrowRight') storyGo(1); if (e.key === 'ArrowLeft') storyGo(-1); }}
       onPointerDown={e => { storySwipe.current = e.clientY; setStory(st => st && { ...st, paused: true }); }}
       onPointerUp={e => { const from = storySwipe.current; storySwipe.current = null; setStory(st => st && { ...st, paused: false }); if (from != null && e.clientY - from > 90) setStory(null); }}>
       <div className="stBars" aria-hidden="true">{story.list.map((x, k) => <i key={x.id} className={k < story.i ? 'done' : ''}>{k === story.i && !(x.none && k === story.list.length - 1) && <b key={story.t || 0} onAnimationEnd={() => storyGo(1)} />}</i>)}</div>
       <header className="stHead">
         <span className="stFace" aria-hidden="true">{story.face}</span>
-        <span className="stWho"><strong>{story.me ? 'La tua storia' : story.first}</strong><small>a {story.city}{it.none ? '' : ` · ${story.i + 1} di ${story.list.length}`}</small></span>
+        <span className="stWho"><strong>{story.me ? 'La tua storia' : story.first}</strong><small>{atPlace(story.city)}{it.none ? '' : ` · ${story.i + 1} di ${story.list.length}`}</small></span>
         <button type="button" className="stClose" aria-label="Chiudi" autoFocus onClick={() => setStory(null)}><X size={22} /></button>
       </header>
       <div key={it.id} className={'stSlide' + (img ? ' photo' : ' ideaArt' + tintOf(it.title || story.city)) + (it.none ? ' forYou' : '')}>
         {img && <img src={img} alt="" />}
         {it.none ? <div className="stText"><h2>{story.me && story.here ? `Racconta ${String(story.city).split(',')[0]}` : `Ancora niente da ${String(story.city).split(',')[0]}`}</h2><p>{story.me && story.here ? 'Le tue foto e i posti che salvi qui: li vedono i tuoi amici, sulla mappa.' : story.me ? 'Quando arrivi puoi aggiungere le tue foto.' : `Quando ${story.first} aggiunge una foto o salva un posto, lo trovi qui.`}</p></div>
+          : mem ? <div className="stText"><em>{mem.inW ? `In «${mem.inW.name}»` : `Tu e ${firstName(mem.withP)}`}</em>{mem.title && <h2 className={mem.kind === 'spot' ? undefined : 'stCap'}>{mem.kind === 'trip' ? `«${mem.title}»` : mem.title}</h2>}<small>{mem.from === api.me ? 'Tu' : firstName(personById(mem.from)) || 'Un membro'}, {agoLabel(mem.at)} · dalla chat, {mem.inW ? 'solo per il gruppo' : 'solo per voi due'}</small></div>
           : it.shot ? <div className="stText">{it.title && <h2 className="stCap">{it.title}</h2>}<small>{agoLabel(Date.parse(it.shot.created_at))}</small></div>
           : <div className="stText">
           {it.by ? <em className="stBy"><span className="stByFace" aria-hidden="true">{face(it.by)}</span>{it.byMe ? 'Salvato da te' : `Salvato da ${firstName(it.by)}`}</em> : it.now ? <em>{story.me ? 'Salvato qui' : 'Salvato lì'}</em> : it.collection && (story.me && it.collection_id ? <button type="button" className="stCol" aria-label={`Apri la raccolta ${it.collection}`} onPointerDown={e => e.stopPropagation()} onClick={() => { setStory(null); setMapOpen(false); setFilter(it.collection); setScreen('home'); }}>{it.collection} <ChevronRight size={14} aria-hidden="true" /></button> : <em>{it.collection}</em>)}
@@ -2307,13 +2352,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       <button type="button" className="stTap prev" aria-label="Posto precedente" onClick={() => storyGo(-1)} />
       <button type="button" className="stTap next" aria-label="Posto successivo" onClick={() => storyGo(1)} />
       <footer className="stActs" onPointerDown={e => e.stopPropagation()}>
+        {mem && <button type="button" className="stAct slim" aria-label="Togli dalla mappa" onClick={() => { const next = [...memOff, mem.key].slice(-500); setMemOff(next); try { localStorage.setItem(acct('mt.memoff'), JSON.stringify(next)); } catch { /* private mode */ } setStory(null); toast('Tolto dalla mappa: in chat resta'); }}><EyeOff size={17} aria-hidden="true" /></button>}
+        {mem?.kind === 'spot' && <button type="button" className="stAct" disabled={busy} onClick={() => putInPlace({ pin: { name: mem.title, address: mem.address || mem.city, url: mem.url || mapsUrl({ name: mem.title, address: mem.city }) }, city: mem.city })}><Plus size={17} aria-hidden="true" /> Salva</button>}
+        {mem?.kind === 'video' && <button type="button" className="stAct" onClick={() => { setStory(null); playVideo(mem.m.video_path, img); }}><Play size={16} aria-hidden="true" /> Guarda</button>}
+        {mem && <button type="button" className="stAct main" onClick={() => { setStory(null); setMapOpen(false); if (mem.inW) openWorld(mem.inW, { sec: 'chat' }); else openChat(mem.withP); }}><MessageCircle size={16} aria-hidden="true" /> Vai alla chat</button>}
         {it.url && <a className="stAct" href={it.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} aria-hidden="true" /> Apri</a>}
         {it.byMe && !story.me && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const u = it.url; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Ti consiglio «${t}» a ${story.city}: ${u}`); }}><Send size={16} aria-hidden="true" /> Consiglialo</button>}
         {it.by && it.byShare?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { await putInPlace({ item: it.thought ? undefined : { ...it, id: it.src }, thought: it.thought, city: story.city, canSave: true }); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {it.by && !it.byMe && <button type="button" className="stAct main" onClick={() => { const p = it.by; const t = it.title; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(`Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Chiedi {/^[aeiou]/i.test(firstName(it.by)) ? 'ad' : 'a'} {firstName(it.by)}</button>}
         {!story.me && !it.by && !it.shot && !it.none && story.share?.can_save && <button type="button" className="stAct" disabled={busy} onClick={async () => { await putInPlace({ item: it, city: story.city, canSave: true }); }}><Plus size={17} aria-hidden="true" /> Salva</button>}
         {story.me && it.shot && <button type="button" className="stAct" disabled={busy} onClick={async () => { const p = it.shot; if (!window.confirm('Eliminare questa foto? Sparisce anche per i tuoi amici.')) return; await run(async () => { await api.deletePlacePhoto(p); return true; }, 'Foto eliminata'); setStory(null); refreshChats(); }}><Trash2 size={17} aria-hidden="true" /> Elimina</button>}
-        {story.me && story.here && <button type="button" className="stAct main" onClick={() => shotInput.current?.click()}><Camera size={17} aria-hidden="true" /> Aggiungi foto</button>}
+        {story.me && story.here && !mem && <button type="button" className="stAct main" onClick={() => shotInput.current?.click()}><Camera size={17} aria-hidden="true" /> Aggiungi foto</button>}
         {!story.me && it.shot && <button type="button" className="stAct" onClick={() => { const p = story.p; setStory(null); setMapOpen(false); openReport(p, null, it.shot); }}><Flag size={16} aria-hidden="true" /> Segnala</button>}
         {!story.me && !it.by && !it.none && <button type="button" className="stAct main" onClick={() => { const p = story.p; const t = it.title; const own = it.shot; setStory(null); setMapOpen(false); openChat(p); setAnsDraft(own ? `Sulla tua foto ${atPlace(story.city)}: ` : `Su «${t}»: `); }}><Send size={16} aria-hidden="true" /> Rispondi</button>}
       </footer>
@@ -2324,7 +2373,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={myPlaces.filter(x => fold(x.city) !== fold(String(mw?.place || '').split(',')[0])).map(x => ({ ...x, img: mediaUrls[x.cover] || photoUrls[x.photo] || '' }))} onPlace={x => openStory({ id: 'me', p: meP, place: x.city, first: firstName(meP), face: face(meP) })} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => { const w = whereOf(x.id); setMapOpen(false); openChat(x.p); if (w) setTimeout(() => { setAttachCol(null); setAnsSearch(w.place); setAttachOpen(true); }, 260); }} /></React.Suspense>; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
@@ -2930,7 +2979,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
                 const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '');
                 const u = r.m.media_kind ? (r.tmp?.preview || mediaUrls[r.m.media_path]) : null;
                 const hold = r.tmp ? {} : holdPress(r.m, who, true);
-                const bubble = r.m.media_kind === 'photo' ? <button type="button" className="bubble photoBubble" aria-label={me ? 'La tua foto' : `Foto di ${firstName(who) || 'un membro'}`} onClick={() => u && !justHeld() && setViewPhoto(u)} {...hold}>{u ? <img src={u} alt="" loading="lazy" decoding="async" /> : <span className="phWait" />}</button>
+                const bubble = r.m.media_kind === 'photo' ? photoBubble(r, me, firstName(who) || 'un membro', hold)
                   : r.m.media_kind === 'audio' ? <div className="bubble audioBubble" {...hold}><AudioNote url={u} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
                   : <div className="bubble" {...hold}>{linkify(r.m.body)}</div>;
                 return [sep, <div key={r.key} id={`m-${r.m.id}`} className={cls + (me ? '' : ' grp')}>
@@ -3253,7 +3302,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           const cont = near(prev, r), more = near(r, next); const when = clock(r.at);
           const sep = (!prev || day(prev.at) !== day(r.at)) && <div key={`d-${r.key}`} className="daySep" role="separator"><span>{dayLabel(r.at)}</span></div>;
           const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '') + (k === all.length - 1 && Date.now() - new Date(r.at) < 15000 ? ' arrive' : '');
-          if (r.kind === 'msg') return [sep, <div key={r.key} id={`m-${r.m.id}`} className={cls}><div className="msgBody">{msgTop(r.m, chats.messages, id => (id === api.me ? 'Tu' : first))}{r.m.media_kind === 'photo' ? (() => { const u = r.tmp?.preview || mediaUrls[r.m.media_path]; return <button type="button" className="bubble photoBubble" aria-label={me ? 'La tua foto' : `Foto di ${first}`} onClick={() => u && !justHeld() && setViewPhoto(u)} {...(r.tmp ? {} : holdPress(r.m, p, false))}>{u ? <img src={u} alt="" loading="lazy" decoding="async" /> : <span className="phWait" />}</button>; })()
+          if (r.kind === 'msg') return [sep, <div key={r.key} id={`m-${r.m.id}`} className={cls}><div className="msgBody">{msgTop(r.m, chats.messages, id => (id === api.me ? 'Tu' : first))}{r.m.media_kind === 'photo' ? photoBubble(r, me, first, r.tmp ? {} : holdPress(r.m, p, false))
               : r.m.media_kind === 'audio' ? <div className="bubble audioBubble" {...(r.tmp ? {} : holdPress(r.m, p, false))}><AudioNote url={r.tmp?.preview || mediaUrls[r.m.media_path]} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
               : <div className="bubble" {...(r.tmp ? {} : holdPress(r.m, p, false))}>{linkify(r.m.body)}</div>}{!r.tmp && msgReacts(r.m, false, p)}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
           if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Lightbulb size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
@@ -3744,16 +3793,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       </div></div>; })()}
     {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(null)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" />
-      <div className="asWho"><span className="av" aria-hidden="true">{photoMenu.cover || face(photoMenu.who)}</span><span><strong>Manda una foto {photoMenu.target.world ? 'al gruppo' : `a ${photoMenu.label}`}</strong><small>{photoMenu.target.world ? `La vede solo chi è in «${photoMenu.label}»` : 'La vedete solo voi due'}</small></span></div>
+      <div className="asWho"><span className="av" aria-hidden="true">{photoMenu.cover || face(photoMenu.who)}</span><span><strong>Foto o video {photoMenu.target.world ? 'al gruppo' : `a ${photoMenu.label}`}</strong><small>{photoMenu.target.world ? `Solo per chi è in «${photoMenu.label}»` : 'Solo per voi due'}</small></span></div>
       <div className="asGroup">
-        <button type="button" className="asRow" onClick={() => camInput.current?.click()}><Camera size={20} /> Scatta una foto</button>
+        <button type="button" className="asRow" onClick={() => camInput.current?.click()}><Camera size={20} /> Scatta una foto o un video</button>
         <button type="button" className="asRow" onClick={() => libInput.current?.click()}><ImageIcon size={20} /> Scegli dalla libreria</button>
       </div>
       <button type="button" className="asCancel" onClick={() => setPhotoMenu(null)}>Annulla</button>
     </div></div></div>, document.body)}
-    {photoMenu && <input ref={camInput} type="file" accept="image/*" capture="environment" hidden aria-label="Scatta una foto" onChange={e => { sendPhotos(photoMenu.target, e.target.files); e.target.value = ''; }} />}
-    {photoMenu && <input ref={libInput} type="file" accept="image/*" multiple hidden aria-label="Foto dalla libreria" onChange={e => { sendPhotos(photoMenu.target, e.target.files); e.target.value = ''; }} />}
-    {viewPhoto && createPortal(<div className="photoViewer" role="dialog" aria-modal="true" aria-label="Foto" onClick={() => setViewPhoto(null)}><img src={viewPhoto} alt="" /><button type="button" className="pvClose" aria-label="Chiudi" onClick={() => setViewPhoto(null)}><X size={22} /></button></div>, document.body)}
+    {photoMenu && <input ref={camInput} type="file" accept="image/*,video/*" capture="environment" hidden aria-label="Scatta una foto" onChange={e => { sendPhotos(photoMenu, [...e.target.files]); e.target.value = ''; }} />}
+    {photoMenu && <input ref={libInput} type="file" accept="image/*,video/*" multiple hidden aria-label="Foto dalla libreria" onChange={e => { sendPhotos(photoMenu, [...e.target.files]); e.target.value = ''; }} />}
+    {mediaDraft && <MediaCompose draft={mediaDraft} placeFor={placeForMedia} onSend={sendMedia} onClose={() => { mediaDraft.items.forEach(x => URL.revokeObjectURL(x.url)); setMediaDraft(null); }} />}
+    {viewPhoto && createPortal(<div className="photoViewer" role="dialog" aria-modal="true" aria-label={viewPhoto.video ? 'Video' : 'Foto'} onClick={() => setViewPhoto(null)}>{viewPhoto.video ? <video src={viewPhoto.video} poster={viewPhoto.poster} controls autoPlay playsInline onClick={e => e.stopPropagation()} /> : <img src={viewPhoto} alt="" />}<button type="button" className="pvClose" aria-label="Chiudi" onClick={() => setViewPhoto(null)}><X size={22} /></button></div>, document.body)}
     {personMenu && (() => { const p = personMenu; const close = () => setPersonMenu(null); const act = f => () => { close(); f(); };
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet actionSheet" role="dialog" aria-modal="true" aria-label={`Azioni per ${nameOf(p)}`} onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" />

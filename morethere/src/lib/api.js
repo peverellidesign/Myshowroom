@@ -1,6 +1,8 @@
 // Supabase-backed data layer. Every call runs as the signed-in user; the
 // database decides what that user may read or change (see supabase/migrations).
 
+import { withoutMetadata } from './cleanVideo.js';
+import { NO_WORDS } from './chatMemory.js';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from './supabase.js';
 import { siteUrl } from './server.js';
@@ -15,6 +17,7 @@ const ERRORS = {
   rate_limited: 'Troppe richieste. Riprova più tardi.',
   invitation_invalid: 'Questo invito non è valido, è scaduto o è già stato usato.',
   cannot_accept_own_invitation: 'Non puoi accettare un tuo invito.',
+  video_too_big: 'Il video è troppo lungo: al massimo 50 MB.',
   not_connected: 'Potete condividere solo tra persone connesse.',
   item_not_found: 'Elemento non disponibile.',
   save_not_permitted: 'Questa persona non ha consentito di salvare copie.',
@@ -731,6 +734,12 @@ function remoteApi(user) {
       if (!m.media_path) return must(await sendChat(target, { body: m.body, forwarded: !m.fresh }));
       const path = `${target.world ? `w/${target.world}/${me}` : `${me}/${target.to}`}/${crypto.randomUUID()}.${m.media_path.split('.').pop()}`;
       must(await supabase.storage.from('chat').copy(m.media_path, path));
+      if (m.media_kind === 'photo' && (m.video_path || !NO_WORDS.test(m.body || ''))) { // its words and its video go along; where it was does not
+        const video = m.video_path ? path.replace(/\.jpg$/, `.${m.video_path.split('.').pop()}`) : null;
+        try { if (video) must(await supabase.storage.from('chat').copy(m.video_path, video));
+          return must(await supabase.rpc('send_chat_media', { p_to: target.to || null, p_world: target.world || null, p_path: path, p_video: video, p_caption: NO_WORDS.test(m.body || '') ? '' : m.body, p_place: '', p_forwarded: true })); }
+        catch (e) { await supabase.storage.from('chat').remove([path, video].filter(Boolean)); throw e; }
+      }
       try { return must(await sendChat(target, { path, kind: m.media_kind, ms: m.media_ms, forwarded: true })); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
     },
@@ -738,7 +747,7 @@ function remoteApi(user) {
     async deleteMessage(m, group = false) {
       const gone = must(await supabase.from(group ? 'world_messages' : 'direct_messages').delete().eq('id', m.id).select('id'));
       if (!gone.length) throw new Error('not_allowed');
-      if (m.media_path) await supabase.storage.from('chat').remove([m.media_path]);
+      if (m.media_path) await supabase.storage.from('chat').remove([m.media_path, m.video_path].filter(Boolean));
     },
     async reactToMessage(id, group, emoji) { must(await supabase.rpc('react_to_message', { p_message: id, p_group: !!group, p_emoji: emoji || null })); },
     // Photos and voice notes: uploaded to the private "chat" bucket, then sent as a message.
@@ -748,6 +757,18 @@ function remoteApi(user) {
       must(await supabase.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
       try { return must(await (opts?.reply ? sendChat({ to }, { path, kind: 'photo', reply: opts.reply }) : supabase.rpc('send_direct_media', { p_to: to, p_path: path, p_kind: 'photo' }))); }
       catch (e) { await supabase.storage.from('chat').remove([path]); throw e; }
+    },
+    // A photo or a video with its words, one message, to a person or to a group. `poster`: the still of a video.
+    async sendChatMedia(target, file, { caption = '', place = null, reply = null } = {}, poster = null) {
+      if (poster && file.size > 50 * 1024 * 1024) throw new Error('video_too_big');
+      const dir = target.world ? `w/${target.world}/${me}` : `${me}/${target.to}`; const id = crypto.randomUUID(); const up = [];
+      const put = async (path, blob, contentType) => { must(await supabase.storage.from('chat').upload(path, blob, { contentType, upsert: false })); up.push(path); return path; };
+      try {
+        const path = await put(`${dir}/${id}.jpg`, poster || await resizeImage(file, 1600, 0.82), 'image/jpeg'); let video = null;
+        if (poster) { const ext = /quicktime/.test(file.type) || /\.mov$/i.test(file.name || '') ? 'mov' : /webm/.test(file.type) ? 'webm' : 'mp4';
+          video = await put(`${dir}/${id}.${ext}`, await withoutMetadata(file), { mov: 'video/quicktime', webm: 'video/webm', mp4: 'video/mp4' }[ext]); }
+        return must(await supabase.rpc('send_chat_media', { p_to: target.to || null, p_world: target.world || null, p_path: path, p_video: video, p_caption: caption, p_place: place, p_reply: reply }));
+      } catch (e) { if (up.length) await supabase.storage.from('chat').remove(up); throw e; }
     },
     async sendChatAudio(to, blob, ms, opts) {
       const type = (blob.type || 'audio/webm').split(';')[0];
@@ -776,7 +797,7 @@ function remoteApi(user) {
     // The last message of every space you are in, and when you last read each one.
     async loadSpaceChats() {
       const [msgs, reads] = await Promise.all([
-        supabase.from('world_messages').select('id, world_id, sender_id, body, media_kind, created_at').order('created_at', { ascending: false }).limit(1500),
+        supabase.from('world_messages').select('id, world_id, sender_id, body, media_kind, media_path, video_path, place, forwarded, created_at').order('created_at', { ascending: false }).limit(1500),
         supabase.from('world_chat_reads').select('world_id, read_at').eq('user_id', me),
       ]);
       if (msgs.error) return { last: {}, unread: {} };
@@ -786,7 +807,7 @@ function remoteApi(user) {
         if (!last[m.world_id]) last[m.world_id] = m;
         if (m.sender_id !== me && (!readAt[m.world_id] || m.created_at > readAt[m.world_id])) unread[m.world_id] = (unread[m.world_id] || 0) + 1;
       }
-      return { last, unread };
+      return { last, unread, messages: msgs.data || [] };
     },
     async sendSpaceMessage(worldId, body, opts) { return must(await (opts?.reply || opts?.forwarded ? sendChat({ world: worldId }, { body, ...opts }) : supabase.rpc('send_world_message', { p_world: worldId, p_body: body }))); },
     async sendSpacePhoto(worldId, file, opts) {
