@@ -141,7 +141,7 @@ export const dalCantiere = {
 // Le aziende con cui lavorate
 export const partner = {
   peverelli: { nome: 'Peverelli Design', sito: 'https://www.peverellidesign.com/', testo: 'Cucine, bagni, arredi di design e progettazione d’interni, con showroom a Milano, Como e Lugano.', invito: 'Scopri Peverelli Design' },
-  immobiliare: { nome: 'Elle Emme Immobiliare', sito: '', testo: 'Per comprare, vendere o affittare casa a Milano. Ai lavori pensiamo noi.', invito: 'Scopri Elle Emme Immobiliare' }
+  immobiliare: { nome: 'Elle Emme Immobiliare', sito: 'https://www.elleemmeimmobiliare.it/', testo: 'Ricerca, vendita e affitto di case a Milano, dal 2013.', invito: 'Scopri Elle Emme Immobiliare' }
 }
 // Ambienti da toccare (disegni in ambienti.mjs): ogni tasto ha la sua frase
 export const scene = {
@@ -161,9 +161,9 @@ export const scene = {
     ['Film', 'La luce si abbassa e resta solo lo schermo.']
   ],
   agenzia: [
-    ['Compra', 'Prima dell’acquisto guardiamo insieme quali lavori servono.'],
-    ['Vendi', 'Rimettiamo a nuovo la casa, poi si cerca chi la compra.'],
-    ['Affitta', 'La prepariamo per chi verrà ad abitarla.']
+    ['Compra', 'Per la ricerca e la vendita di immobili ci affidiamo al nostro partner di fiducia, Elle Emme Immobiliare.'],
+    ['Vendi', 'Per la ricerca e la vendita di immobili ci affidiamo al nostro partner di fiducia, Elle Emme Immobiliare.'],
+    ['Affitta', 'Per la ricerca e la vendita di immobili ci affidiamo al nostro partner di fiducia, Elle Emme Immobiliare.']
   ]
 }
 // La pagina dello showroom
@@ -194,7 +194,7 @@ export const servizi = [
   { id: 'sale-cinema', nome: 'Sale cinema', testo: 'Una stanza di casa diventa la tua sala. Seguiamo isolamento acustico, impianti, luci e rivestimenti.', scena: 'cinema', vai: ['showroom.html', 'Guarda lo showroom'] },
   { id: 'strutture-e-tetti', nome: 'Strutture e tetti', testo: 'Tetti in legno e acciaio, travi, facciate e spazi esterni. Poi restiamo noi anche per gli interni.', foto: 'cantiere-travi', alt: 'Montaggio delle travi in acciaio' },
   { id: 'progetto-e-pratiche', nome: 'Progetto e pratiche', testo: 'Catasto, conformità, certificazione energetica e detrazioni fiscali. Per la progettazione degli arredi ci affidiamo al nostro partner di fiducia, Peverelli Design.', con: 'peverelli', foto: 'disegno', alt: 'Disegno in 3D di un soggiorno con pareti in legno' },
-  { id: 'comprare-vendere-affittare', nome: 'Comprare, vendere, affittare', testo: 'In collaborazione con Elle Emme Immobiliare ti seguiamo anche prima e dopo i lavori.', scena: 'agenzia', con: 'immobiliare' }
+  { id: 'comprare-vendere-affittare', nome: 'Comprare, vendere, affittare', testo: 'Cerchi casa, o vuoi venderla? Ti seguiamo anche prima e dopo i lavori.', scena: 'agenzia', con: 'immobiliare' }
 ]
 
 // Dalla presentazione aziendale
@@ -213,6 +213,7 @@ export const domande = [
   ['Quanto costa ristrutturare una casa?', 'Dipende dalla metratura, dagli impianti e dai materiali. Dopo il sopralluogo prepariamo un preventivo diviso voce per voce.'],
   ['Fate anche un solo bagno?', 'Sì, con la stessa cura di una casa intera.'],
   ['Vi occupate anche degli arredi?', 'Sì. Per la progettazione e la fornitura degli arredi ci affidiamo al nostro partner di fiducia, Peverelli Design.'],
+  ['Mi aiutate a trovare o vendere casa?', 'Sì. Per la ricerca e la vendita di immobili ci affidiamo al nostro partner di fiducia, Elle Emme Immobiliare.'],
   ['Posso vedere una casa finita?', 'Sì. Nello showroom di via Morimondo 26 c’è un appartamento tipo, tutto domotizzato. Lascia il tuo numero e fissiamo la visita.'],
   ['Lavorate solo a Milano?', 'Soprattutto a Milano, ma abbiamo seguito case anche in Liguria, a Parigi e in Svizzera.']
 ]

@@ -204,7 +204,7 @@ document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
 // home: ogni blocco entra ed esce in dissolvenza, senza fermare lo scorrimento
 if (!calmo && porta) {
   const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
-  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.insieme article,.caso,.cantiere').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.insieme>h2,.insieme article,.caso,.cantiere').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
 }
 
 // dal cantiere: le storie scorrono da sole quando sono sullo schermo; la pagina resta libera

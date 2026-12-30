@@ -61,7 +61,7 @@ img[srcset],.visore img{filter:saturate(.74) contrast(1.02)}
 /* cosa facciamo: riquadri distanziati, un disegno e una frase ciascuno */
 .fare{padding:0 var(--bordo)}/* i tre capitoli: perché, come, che cosa */
 .perche h2,.fare>h2{font-size:min(9.7vw,clamp(38px,6vw,104px));font-weight:250;letter-spacing:-.048em;line-height:1;text-align:center}.fare>h2{padding-bottom:var(--dentro)}.cosa>h2{padding-bottom:0}.sotto{max-width:36ch;margin:clamp(16px,1.6vw,26px) auto var(--dentro);text-align:center;font-size:clamp(20px,1.9vw,30px);line-height:1.4;color:var(--grigio);text-wrap:balance}
-.caso>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
+.caso>h2,.insieme>h2{text-align:center;font-size:clamp(29px,2.9vw,50px);font-weight:300;letter-spacing:-.034em;padding-bottom:var(--dentro)}
 .riquadri{display:grid;gap:var(--fuga)}
 .riquadri article{--t:clamp(28px,3vw,48px);position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);padding:clamp(28px,3.2vw,56px);display:flex;flex-direction:column;justify-content:space-between;gap:36px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--t)),calc(100% - var(--t)) 100%,0 100%)}
 .riquadri h3,.caso h3{font-size:clamp(29px,2.9vw,50px);font-weight:300;font-stretch:112%;letter-spacing:-.034em;line-height:1.1}
@@ -324,3 +324,6 @@ html:not([lang=it]) .solo-it{display:none!important}
 .cantiere :focus-visible{outline-offset:-4px}
 @media(max-width:1100px){.storie{--larga:min(320px,68vw)}}@media(max-width:860px){.cantiere{grid-template-columns:minmax(0,1fr)}.cantiere .testo{gap:10px}}
 @media(prefers-reduced-motion:reduce){.storie figure,.storie figure::after{transition:none}.storie .oggi::before{animation:none}}
+/* i due partner: riquadri gemelli */
+.insieme [data-fase=agenzia] .stanza{transform:scale(.88)}
+@media(min-width:861px){.insieme h3{white-space:nowrap;font-size:clamp(26px,3.1vw,42px)}.insieme .testo{min-height:max(9.8em,12vw)}}
