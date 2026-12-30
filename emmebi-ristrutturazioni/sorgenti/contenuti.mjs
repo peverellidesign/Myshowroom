@@ -165,3 +165,12 @@ export const domande = [
   ['Fate anche un solo bagno?', 'Sì, con la stessa cura di una casa intera.'],
   ['Lavorate solo a Milano?', 'Soprattutto a Milano, ma abbiamo seguito case anche in Liguria, a Parigi e in Svizzera.']
 ]
+
+// LO SPAZIO IN APERTURA: foto o video, uno dopo l'altro. Le luci si accendono una alla volta.
+// luci: [x, y, raggio] in percentuale della foto. caldo: il punto che resta a brillare. fuoco: che cosa resta al centro (0-1), su computer e su telefono. zoom: solo telefono.
+// Per un video: { video: 'video/nome.mp4', foto: 'immagine-di-attesa', alt: '...' } e metti il file in sito/video/
+export const apertura = [
+  { foto: 'apertura-colonna', alt: 'Soggiorno con parquet scuro e un pilastro in ferro e cemento illuminato dall’interno', luci: [[91, 25, 17], [87.5, 15, 20], [84, 8.3, 26], [79.7, 36, 17], [64, 45, 34]], caldo: [63.7, 42, 30], fuoco: [.5, .42], alto: [.8, .5] },
+  { foto: 'casa-larga', alt: 'Sala da pranzo con parete in pietra, legno a tutta altezza e lampadario acceso', luci: [[60, 32, 14], [71, 33, 14], [16, 28, 17], [44, 28, 17], [31, 30, 40]], caldo: [31, 28, 30], fuoco: [.5, .45], alto: [.2, .5] },
+  { foto: 'scala-marmo', alt: 'Scala in marmo scuro con luci segnapasso', luci: [[62, 41.2, 15], [64.4, 46.8, 20], [68.6, 55.5, 27], [76, 71.5, 40]], caldo: [72, 66, 34], fuoco: [.5, .66], alto: [.62, .72], zoom: 1.35 }
+]

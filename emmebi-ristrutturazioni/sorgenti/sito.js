@@ -65,6 +65,39 @@ const daSolo = (area, avanti, ogni, subito) => {
 }
 const seguente = (area, s) => { const b = [...area.querySelectorAll(s)]; return b[(b.findIndex(x => x.getAttribute('aria-pressed') === 'true') + 1) % b.length] }
 
+// lo spazio in apertura: le luci si accendono una alla volta, poi arriva l'immagine dopo
+const spazio = $('#apertura')
+if (spazio) {
+  const quadri = [...spazio.querySelectorAll('.quadro')], passi = [...spazio.querySelectorAll('[data-quadro]')], pausa = spazio.querySelector('.pausa')
+  let qui = 0, timer = 0, visto = true, fermo = calmo
+  const DURATA = 7500; spazio.style.setProperty('--durata', DURATA + 'ms')
+  // ogni luce è un pezzo della stessa foto che riemerge dal buio
+  const luci = q => { const f = q.querySelector('img'), metti = () => q.style.setProperty('--foto', `url("${f.currentSrc}")`); if (f) f.complete && f.currentSrc ? metti() : f.addEventListener('load', metti, { once: true }) }
+  const orario = () => {
+    clearTimeout(timer); const va = visto && !fermo && !document.hidden, v = quadri[qui].querySelector('video')
+    spazio.classList.toggle('va', va); if (v) va ? v.play().catch(() => {}) : v.pause()
+    if (va && quadri.length > 1 && !v) timer = setTimeout(() => mostra(qui + 1), DURATA)
+  }
+  const mostra = n => {
+    const v = quadri[qui].querySelector('video'); if (v) { v.pause(); v.currentTime = 0 }
+    qui = (n + quadri.length) % quadri.length; quadri.forEach((q, i) => q.classList.toggle('accesa', i === qui)); passi.forEach((b, i) => b.setAttribute('aria-pressed', i === qui)); orario()
+  }
+  luci(quadri[0])
+  const altri = () => quadri.slice(1).forEach(q => { q.hidden = false; luci(q) })
+  document.readyState === 'complete' ? altri() : addEventListener('load', altri)
+  quadri.forEach(q => q.querySelector('video')?.addEventListener('ended', () => mostra(qui + 1)))
+  passi.forEach((b, i) => b.onclick = () => mostra(i))
+  const segnaPausa = () => { if (pausa) { pausa.setAttribute('aria-pressed', fermo); pausa.setAttribute('aria-label', t(fermo ? 'Fai scorrere le immagini' : 'Ferma le immagini')) } }
+  if (pausa) pausa.onclick = () => { fermo = !fermo; segnaPausa(); orario() }
+  segnaPausa()
+  let da = null
+  spazio.addEventListener('pointerdown', e => { da = e.target.closest('button') ? null : [e.clientX, e.clientY] })
+  addEventListener('pointerup', e => { if (da && Math.abs(e.clientX - da[0]) > 45 && Math.abs(e.clientX - da[0]) > Math.abs(e.clientY - da[1]) && quadri.length > 1) mostra(qui + (e.clientX < da[0] ? 1 : -1) * (document.dir === 'rtl' ? -1 : 1)); da = null })
+  addEventListener('pointercancel', () => da = null)
+  document.addEventListener('visibilitychange', orario)
+  new IntersectionObserver(v => { visto = v.at(-1).intersectionRatio > .25; orario() }, { threshold: [0, .25] }).observe(spazio)
+}
+
 // la casa da toccare
 const casa = $('.r-casa')
 const mostraParte = b => {

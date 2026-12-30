@@ -1,7 +1,7 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 import { news } from './sorgenti/news.mjs'
 import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
@@ -36,10 +36,15 @@ const legami = s => E(s).replace(/\[([^\]]+)\]\(([\w-]+\.html(?:#[\w-]+)?)\)/g, 
 const minuti = n => Math.max(2, Math.ceil(JSON.stringify([n.sintesi, n.corpo, n.faq]).split(/\s+/).length / 200))
 const righeNews = l => `<div class="righe">${l.map(n => `<a href="${pagNews(n)}"><span class="cornice">${foto(n.foto, '', '(max-width:1000px) 176px, 32vw')}</span><div><small>${E(n.tema)}</small><h2>${E(n.titolo)}</h2></div></a>`).join('')}</div>`
 
+const larga = d => { const m = misure[d.foto]; return m.w / m.h }
+const lastraFoto = (d, i) => `<figure class="quadro${i ? '' : ' accesa'}" style="--r:${larga(d).toFixed(4)};--fx:${d.fuoco[0]};--fy:${d.fuoco[1]};--ax:${d.alto[0]};--ay:${d.alto[1]};--z:${d.zoom || 1}"${i ? ' hidden' : ''}><div>${d.video ? `<video src="${d.video}" poster="img/${d.foto}.jpg" muted playsinline preload="none"${apertura.length > 1 ? '' : ' loop'} aria-label="${E(d.alt)}"></video>` : foto(d.foto, d.alt, `(max-aspect-ratio:1/1) ${Math.round(larga(d) * 52 * (d.zoom || 1))}vh,max(100vw,${Math.round(larga(d) * 88)}vh)`, !i)}${(d.luci || []).length && !d.video ? `<i class="buio"></i>${d.luci.map(([x, y, r], k) => `<i class="luce" style="--x:${x}%;--y:${y}%;--g:${r}%;--i:${k}"></i>`).join('')}<i class="caldo" style="--x:${d.caldo[0]}%;--y:${d.caldo[1]}%;--g:${d.caldo[2]}%"></i>` : ''}</div></figure>`
+const spazio = `<section class="apertura" id="apertura" aria-roledescription="carousel" aria-label="Le nostre case">${apertura.map(lastraFoto).join('')}<div class="scritta"><h1>Ristrutturiamo case e appartamenti</h1><p>A Milano, dal ${A.dal}.</p>${apertura.length > 1 ? `<div class="passi">${apertura.map((_, i) => `<button data-quadro="${i}" aria-label="${i + 1} / ${apertura.length}" aria-pressed="${!i}"><i></i></button>`).join('')}<button class="pausa" aria-label="Ferma le immagini" aria-pressed="false"></button></div>` : ''}</div></section>`
+
 const pagine = [
   { file: 'index.html', titolo: 'Ristrutturazioni chiavi in mano a Milano | Emmebi', desc: `Emmebi ristruttura case di pregio a Milano dal ${A.dal}, dall’inizio alla fine: progetto, pratiche, cantiere e finiture. Un solo referente. Chiedi un preventivo.`, immagine: 'casa-larga',
     corpo: `
-<section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><canvas role="img" aria-label="Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito"></canvas><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
+${spazio}
+<section class="perche"><h2>Perché lo facciamo</h2><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><canvas role="img" aria-label="Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito"></canvas><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
 <section class="fare"><h2>Come lo facciamo</h2><div class="riquadri due">
 <article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p id="squadra-testo" role="status">Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div><div class="squadre"><div role="group" aria-label="Scegli una squadra">${squadre.map(([n, t], i) => `<button data-squadra="${i}" data-testo="${E(t)} Li coordiniamo noi." aria-pressed="false">${E(n)}<i></i></button>`).join('')}</div>${LINEE}<button class="tu" data-squadra="tu" data-testo="Parli solo con noi. Alle squadre pensiamo noi." aria-pressed="false">Tu</button></div><p class="tocca" aria-hidden="true">Scegli una squadra</p></article>
 <article class="r-costi" data-stato="0"><div class="testo"><h3 id="promessa-nome">${E(promesse[0][1])}</h3><p id="promessa-testo" role="status">${E(promesse[0][2])}</p></div>${costi}<div class="tasti" role="group" aria-label="Costi, tempi e promesse">${promesse.map(([k, n, t], i) => `<button data-promessa="${i}" data-nome="${E(n)}" data-testo="${E(t)}" aria-pressed="${!i}">${E(k)}</button>`).join('')}</div></article>
