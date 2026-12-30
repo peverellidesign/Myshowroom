@@ -123,7 +123,7 @@ function pezzi(t, n = 9000) { const r = []; let b = ''; for (const l of t.split(
 const Claude_ = {
   s: null, immagini: 0, pronto: false,
   async apri() { this.s = await window.claude?.use?.('sample').catch(() => null) ?? null; if (this.s) this.immagini = (await this.s.limits().catch(() => null))?.images?.maxCount || 0; this.pronto = true; },
-  perche: x => ({ not_granted: 'Non hai dato a Claude il permesso di leggere. Ricarica la pagina per riprovare, oppure misura sulla pianta.', rate_limited: 'Hai finito per ora l’uso di Claude. Riprova più tardi, oppure misura sulla pianta.', session_expired: 'Rientra nel tuo account Claude e riprova.', invalid_json: 'La lettura si è interrotta. Riprova.', image_rejected: 'Questa immagine non va bene. Prova con un PDF o un JPG.' })[x?.code] || (x instanceof Error && x.message) || 'Claude non ha risposto. Riprova fra poco.',
+  perche: x => ({ not_granted: 'Non hai dato a Claude il permesso di leggere. Ricarica la pagina per riprovare, oppure misura sulla pianta.', rate_limited: 'Hai finito per ora l’uso di Claude. Riprova più tardi, oppure misura sulla pianta.', session_expired: 'Rientra nel tuo account Claude e riprova.', invalid_json: 'La lettura si è interrotta. Riprova.', chiave: 'La chiave di Claude non funziona. Va controllata nelle impostazioni del server.', credito: 'Il credito di Claude è finito. Va ricaricato.', image_rejected: 'Questa immagine non va bene. Prova con un PDF o un JPG.' })[x?.code] || (x instanceof Error && x.message) || 'Claude non ha risposto. Riprova fra poco.',
   /* tutta la pianta più quattro ingrandimenti: le quote piccole restano leggibili */
   async pianta(c, signal) {
     const imm = [await inBlob(c)];
