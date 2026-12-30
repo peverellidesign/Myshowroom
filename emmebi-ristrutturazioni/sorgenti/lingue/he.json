@@ -82,7 +82,6 @@
  "Parli solo con noi. Alle squadre pensiamo noi.": "אתם מדברים רק איתנו. בצוותים אנחנו מטפלים.",
  "Tu": "אתם",
  "Costi chiari": "עלויות ברורות",
- "Un preventivo diviso voce per voce.": "הצעת מחיר מפורטת, סעיף אחר סעיף.",
  "Demolizioni": "הריסות",
  "Impianti": "מערכות",
  "Rivestimenti": "חיפויים",
@@ -197,5 +196,17 @@
  "Ristrutturazione su due piani": "שיפוץ בשתי קומות",
  "Ristrutturazione di interni": "שיפוץ פנים",
  "Foto precedente": "התמונה הקודמת",
- "Foto successiva": "התמונה הבאה"
+ "Foto successiva": "התמונה הבאה",
+ "Costi": "עלויות",
+ "Tempi": "לוח זמנים",
+ "Promesse": "הבטחות",
+ "Tempi chiari": "לוח זמנים ברור",
+ "Promesse mantenute": "הבטחות שמקוימות",
+ "Un preventivo diviso voce per voce: sai quanto costa ogni lavoro prima di iniziare.": "הצעת מחיר מפורטת, סעיף אחר סעיף: אתם יודעים כמה עולה כל עבודה לפני שמתחילים.",
+ "Un calendario con tutte le fasi, dal primo giorno alle chiavi. Sai sempre a che punto siamo.": "לוח זמנים עם כל השלבים, מהיום הראשון ועד המפתחות. אתם תמיד יודעים איפה אנחנו עומדים.",
+ "Quello che scriviamo è quello che facciamo. Se qualcosa cambia, lo decidi prima tu.": "מה שאנחנו כותבים הוא מה שאנחנו עושים. אם משהו משתנה, אתם מחליטים קודם.",
+ "Costi, tempi e promesse": "עלויות, לוח זמנים והבטחות",
+ "Primo giorno": "היום הראשון",
+ "Promesso": "הובטח",
+ "Fatto": "בוצע"
 }

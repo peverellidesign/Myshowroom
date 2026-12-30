@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
 import { azienda as A, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 import { news } from './sorgenti/news.mjs'
+import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
 import { LINGUE, dizionari, TESTI_JS, traduci } from './sorgenti/lingue.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
@@ -40,7 +41,7 @@ const pagine = [
 <section class="perche"><h1>Perché lo facciamo</h1><button class="porta" id="porta" aria-expanded="true" aria-label="Apri la porta"><canvas role="img" aria-label="Disegno: una stanza dopo l’altra, dal progetto al cantiere, fino al soggiorno finito"></canvas><i></i><i></i></button><p id="porta-testo" role="status">Per vederti aprire la porta.</p></section>
 <section class="fare"><h2>Come lo facciamo</h2><div class="riquadri due">
 <article class="r-uno"><div class="testo"><h3>Una persona sola</h3><p id="squadra-testo" role="status">Le squadre le coordiniamo noi. Tu parli sempre con lo stesso referente.</p></div><div class="squadre"><div role="group" aria-label="Scegli una squadra">${squadre.map(([n, t], i) => `<button data-squadra="${i}" data-testo="${E(t)} Li coordiniamo noi." aria-pressed="false">${E(n)}</button>`).join('')}</div>${LINEE}<button class="tu" data-squadra="tu" data-testo="Parli solo con noi. Alle squadre pensiamo noi." aria-pressed="false">Tu</button></div></article>
-<article class="r-costi"><div class="testo"><h3>Costi chiari</h3><p>Un preventivo diviso voce per voce.</p></div><ul class="foglio" aria-hidden="true">${['Demolizioni', 'Impianti', 'Rivestimenti', 'Finiture'].map(x => `<li>${x}<i></i></li>`).join('')}</ul></article>
+<article class="r-costi" data-stato="0"><div class="testo"><h3 id="promessa-nome">${E(promesse[0][1])}</h3><p id="promessa-testo" role="status">${E(promesse[0][2])}</p></div>${costi}<div class="tasti" role="group" aria-label="Costi, tempi e promesse">${promesse.map(([k, n, t], i) => `<button data-promessa="${i}" data-nome="${E(n)}" data-testo="${E(t)}" aria-pressed="${!i}">${E(k)}</button>`).join('')}</div></article>
 </div></section>
 <section class="fare cosa"><h2>Che cosa facciamo</h2><p class="sotto">${E(frase)}</p><div class="riquadri">
 <article class="r-casa"><div class="testo"><h3 id="parte-nome">${E(parti[0][1])}</h3><p id="parte-testo" role="status">${E(parti[0][2])}</p></div>${stanze.casa}<div class="tasti" role="group" aria-label="Scegli una parte della casa">${parti.map(([k, n, t], i) => `<button data-mostra="${k}" data-testo="${E(t)}" aria-pressed="${!i}">${E(n)}</button>`).join('')}</div></article>
@@ -200,7 +201,7 @@ const vai = () => {
 }
 addEventListener('hashchange', vai); cambia()
 // lingue: ogni testo ricorda il suo originale italiano
-const inverso = {}, memo = new WeakMap, ATTR = ['alt', 'aria-label', 'data-testo', 'data-qui', 'data-invito']
+const inverso = {}, memo = new WeakMap, ATTR = ['alt', 'aria-label', 'data-testo', 'data-nome', 'data-qui', 'data-invito']
 for (const d of Object.values(LINGUE)) for (const k in d) inverso[d[k]] ??= k
 const cerca = (o, chiave, v) => { const m = memo.get(o) || memo.set(o, {}).get(o), c = m[chiave], it = c && c.ora === v ? c.it : inverso[v] || v, ora = window.TESTI?.[it] ?? it; m[chiave] = { it, ora }; return ora }
 document.addEventListener('click', e => {

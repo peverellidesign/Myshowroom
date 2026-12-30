@@ -82,7 +82,6 @@
  "Parli solo con noi. Alle squadre pensiamo noi.": "Solo hablas con nosotros. De los equipos nos ocupamos nosotros.",
  "Tu": "Tú",
  "Costi chiari": "Costes claros",
- "Un preventivo diviso voce per voce.": "Un presupuesto por partidas.",
  "Demolizioni": "Demoliciones",
  "Impianti": "Instalaciones",
  "Rivestimenti": "Revestimientos",
@@ -197,5 +196,17 @@
  "Ristrutturazione su due piani": "Reforma en dos plantas",
  "Ristrutturazione di interni": "Reforma de interiores",
  "Foto precedente": "Foto anterior",
- "Foto successiva": "Foto siguiente"
+ "Foto successiva": "Foto siguiente",
+ "Costi": "Costes",
+ "Tempi": "Plazos",
+ "Promesse": "Promesas",
+ "Tempi chiari": "Plazos claros",
+ "Promesse mantenute": "Promesas cumplidas",
+ "Un preventivo diviso voce per voce: sai quanto costa ogni lavoro prima di iniziare.": "Un presupuesto por partidas: sabes cuánto cuesta cada trabajo antes de empezar.",
+ "Un calendario con tutte le fasi, dal primo giorno alle chiavi. Sai sempre a che punto siamo.": "Un calendario con todas las fases, del primer día a las llaves. Siempre sabes en qué punto estamos.",
+ "Quello che scriviamo è quello che facciamo. Se qualcosa cambia, lo decidi prima tu.": "Lo que escribimos es lo que hacemos. Si algo cambia, lo decides tú antes.",
+ "Costi, tempi e promesse": "Costes, plazos y promesas",
+ "Primo giorno": "Primer día",
+ "Promesso": "Prometido",
+ "Fatto": "Hecho"
 }

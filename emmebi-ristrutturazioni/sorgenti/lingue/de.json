@@ -82,7 +82,6 @@
  "Parli solo con noi. Alle squadre pensiamo noi.": "Sie sprechen nur mit uns. Um die Gewerke kümmern wir uns.",
  "Tu": "Sie",
  "Costi chiari": "Klare Kosten",
- "Un preventivo diviso voce per voce.": "Ein Angebot, Posten für Posten.",
  "Demolizioni": "Abbruch",
  "Impianti": "Haustechnik",
  "Rivestimenti": "Verkleidungen",
@@ -197,5 +196,17 @@
  "Ristrutturazione su due piani": "Renovierung über zwei Etagen",
  "Ristrutturazione di interni": "Innenrenovierung",
  "Foto precedente": "Vorheriges Foto",
- "Foto successiva": "Nächstes Foto"
+ "Foto successiva": "Nächstes Foto",
+ "Costi": "Kosten",
+ "Tempi": "Termine",
+ "Promesse": "Zusagen",
+ "Tempi chiari": "Klare Termine",
+ "Promesse mantenute": "Gehaltene Zusagen",
+ "Un preventivo diviso voce per voce: sai quanto costa ogni lavoro prima di iniziare.": "Ein Angebot, Posten für Posten: Sie wissen vor dem Start, was jede Arbeit kostet.",
+ "Un calendario con tutte le fasi, dal primo giorno alle chiavi. Sai sempre a che punto siamo.": "Ein Zeitplan mit allen Phasen, vom ersten Tag bis zum Schlüssel. Sie wissen immer, wo wir stehen.",
+ "Quello che scriviamo è quello che facciamo. Se qualcosa cambia, lo decidi prima tu.": "Was wir schreiben, machen wir. Ändert sich etwas, entscheiden Sie vorher.",
+ "Costi, tempi e promesse": "Kosten, Termine und Zusagen",
+ "Primo giorno": "Erster Tag",
+ "Promesso": "Zugesagt",
+ "Fatto": "Erledigt"
 }

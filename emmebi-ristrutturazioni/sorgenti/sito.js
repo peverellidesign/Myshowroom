@@ -91,6 +91,15 @@ const mostraSquadra = b => {
 if (uno) uno.addEventListener('click', e => { const b = e.target.closest('[data-squadra]'); if (b) mostraSquadra(b) })
 daSolo($('.r-uno'), () => mostraSquadra(seguente(uno, '[data-squadra]')), 2600)
 
+// costi, tempi, promesse: le stesse quattro lastre si ricompongono
+const patti = $('.r-costi')
+const mostraPatto = b => {
+  patti.dataset.stato = b.dataset.promessa; patti.querySelectorAll('[data-promessa]').forEach(x => x.setAttribute('aria-pressed', x === b))
+  $('#promessa-nome').textContent = b.dataset.nome; $('#promessa-testo').textContent = b.dataset.testo
+}
+if (patti) patti.addEventListener('click', e => { const b = e.target.closest('[data-promessa]') || e.target.closest('svg') && seguente(patti, '[data-promessa]'); if (b) mostraPatto(b) })
+daSolo(patti, () => mostraPatto(seguente(patti, '[data-promessa]')), 4200)
+
 // @porta
 // la porta: si apre, si attraversa il cantiere e si arriva nella casa finita
 const porta = $('#porta')
