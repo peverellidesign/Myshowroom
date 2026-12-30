@@ -239,5 +239,17 @@ html[lang=it] .menu nav{grid-template-rows:.7fr 1.05fr .9fr .9fr .75fr;min-heigh
 [data-stato="2"] .costi .fy{fill:#1c1c1c;transition:fill .5s .95s}[data-stato="2"] .costi .fx{fill:#000;transition:fill .5s .95s}
 .viva .r-costi:not(.visto) .lastra{transform:translate(var(--fatto))}.viva .r-costi:not(.visto) .voce{opacity:0}
 @media(max-width:480px){.r-costi .testo{min-height:10.6em}}
-@media(min-width:861px){.squadre,.riquadri .traccia{height:310px}.squadre button{min-height:62px;font-size:17px}.r-uno{justify-content:flex-start!important}.squadre{margin-block:auto}}
+@media(min-width:1181px){.squadre,.riquadri .traccia{height:310px}.squadre button{min-height:62px;font-size:17px}.r-uno{justify-content:flex-start!important}.squadre{margin-block:auto}}
 @media(min-width:1500px){.r-costi .testo{min-height:9.6em}}
+/* squadre: pulsanti collegati alla loro linea */
+.squadre{gap:0!important}.squadre>div{justify-items:stretch}.squadre button{background:none!important;animation:none!important}.squadre div button{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#000}
+.squadre i{flex:none;width:28px;height:28px;border:1.2px solid #000;border-radius:50%;background:linear-gradient(#000,#000) 50%/10px 1.3px no-repeat,linear-gradient(#000,#000) 50%/1.3px 10px no-repeat,#fff;transition:background-color .3s,box-shadow .3s}
+@media(hover:hover){.squadre div button:hover i{box-shadow:0 0 0 5px #e4e4e4}}.squadre div button:active i{scale:.88}
+.squadre [aria-pressed=true] i{background:radial-gradient(circle,#fff 3px,#000 3.6px)}.sola .squadre [aria-pressed=true] i{animation:onda 1.3s ease-out}@keyframes onda{0%{box-shadow:0 0 0 0 #0005}100%{box-shadow:0 0 0 16px #0000}}
+.squadre .tu{margin-inline-start:10px}.squadre .arriva{animation:batte .5s .95s ease-out!important}@keyframes batte{35%{scale:1.22}}
+.traccia .corre{stroke-width:6}.traccia .va>:first-child{stroke-width:2.2}
+.riquadri .tocca{margin:0;font-size:15px;line-height:1.4;transition:opacity .4s}.toccata .tocca{opacity:0}
+.riquadri .r-uno{gap:24px}
+.riquadri .stretta{display:none}@media(max-width:1180px){.riquadri .larga{display:none}.riquadri .stretta{display:block}}
+@media(max-width:480px){.squadre i{width:25px;height:25px}.squadre div button{gap:8px}.squadre .tu{margin-inline-start:4px;font-size:32px;min-width:44px}}
+@media(max-width:380px){.squadre .tu{font-size:25px;min-width:38px}}

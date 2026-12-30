@@ -46,22 +46,22 @@ menu.addEventListener('cancel', e => { e.preventDefault(); chiudi() })
 // la scelta della lingua si chiude toccando altrove
 document.addEventListener('click', e => document.querySelectorAll('.lingua[open]').forEach(d => d.contains(e.target) || (d.open = false)))
 
-// i disegni interattivi vanno avanti da soli mentre si guardano; al primo tocco decide chi guarda, finché il blocco non esce dallo schermo
-const daSolo = (area, avanti, ogni) => {
+// i disegni interattivi vanno avanti da soli mentre si guardano (subito: il primo passo parte appena arrivano sullo schermo);
+// al primo tocco decide chi guarda, finché il blocco non esce dallo schermo
+const daSolo = (area, avanti, ogni, subito) => {
   if (calmo || !area) return
-  let orologio = 0, visto = false, tocco = false, sopra = false
+  let orologio = 0, visto = false, tocco = false, primo = 0
   const voce = area.querySelector('[role=status]')
   area.style.setProperty('--ogni', ogni + 'ms')
   const regola = () => {
-    clearInterval(orologio); const va = visto && !tocco && !sopra && !document.hidden
+    clearInterval(orologio); const va = visto && !tocco && !document.hidden
     voce?.setAttribute('aria-live', va ? 'off' : 'polite'); area.classList.toggle('sola', va); if (va) orologio = setInterval(avanti, ogni)
+    clearTimeout(primo); if (va && subito) primo = setTimeout(avanti, 350)
   }
   const ferma = () => { tocco = true; regola() }
   area.addEventListener('click', ferma); area.addEventListener('focusin', e => e.target.matches(':focus-visible') && ferma())
-  area.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { sopra = true; regola() } })
-  area.addEventListener('pointerleave', () => { if (sopra) { sopra = false; regola() } })
   document.addEventListener('visibilitychange', regola)
-  new IntersectionObserver(v => { visto = v.at(-1).intersectionRatio >= .5; if (!v.at(-1).isIntersecting) tocco = false; regola() }, { threshold: [0, .5] }).observe(area)
+  new IntersectionObserver(v => { const ora = v.at(-1).intersectionRatio >= .4, cambia = ora !== visto; visto = ora; if (!v.at(-1).isIntersecting) tocco = false; if (cambia) regola() }, { threshold: [0, .4] }).observe(area)
 }
 const seguente = (area, s) => { const b = [...area.querySelectorAll(s)]; return b[(b.findIndex(x => x.getAttribute('aria-pressed') === 'true') + 1) % b.length] }
 
@@ -86,10 +86,11 @@ const mostraSquadra = b => {
     const tutte = b.dataset.squadra === 'tu', sua = x.dataset.linea === b.dataset.squadra
     x.classList.toggle('spenta', !tutte && !sua); x.classList.remove('va'); if (tutte || sua) { x.getBoundingClientRect(); x.classList.add('va') }
   })
+  const tu = uno.querySelector('.tu'); tu.classList.remove('arriva'); tu.getBoundingClientRect(); tu.classList.add('arriva')
   $('#squadra-testo').textContent = b.dataset.testo
 }
-if (uno) uno.addEventListener('click', e => { const b = e.target.closest('[data-squadra]'); if (b) mostraSquadra(b) })
-daSolo($('.r-uno'), () => mostraSquadra(seguente(uno, '[data-squadra]')), 2600)
+if (uno) uno.addEventListener('click', e => { const b = e.target.closest('[data-squadra]'); if (b) { mostraSquadra(b); $('.r-uno').classList.add('toccata') } })
+daSolo($('.r-uno'), () => mostraSquadra(seguente(uno, '[data-squadra]')), 2600, true)
 
 // costi, tempi, promesse: le stesse quattro lastre si ricompongono
 const patti = $('.r-costi')
