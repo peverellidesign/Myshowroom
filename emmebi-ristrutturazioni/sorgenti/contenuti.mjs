@@ -162,6 +162,8 @@ export const scene = {
 }
 // La pagina dello showroom
 export const showroom = {
+  // Foto dello showroom: ['nome-foto', 'descrizione']. La prima è la più grande. Finché è vuoto si vedono le cornici «Foto in arrivo»
+  foto: [],
   testo: 'Un appartamento tipo, tutto domotizzato. Vieni a provarlo in via Morimondo.',
   prove: [
     ['Luce', 'Scene pronte per ogni momento della giornata, da un solo comando.'],

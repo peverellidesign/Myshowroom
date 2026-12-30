@@ -4,7 +4,7 @@ export const LINGUE = [['it', 'IT', 'Italiano'], ['en', 'EN', 'English'], ['fr',
 export const dizionari = Object.fromEntries(LINGUE.slice(1).map(([l]) => [l, JSON.parse(readFileSync(new URL(`./lingue/${l}.json`, import.meta.url)))]))
 // i testi che scrive sito.js
 export const TESTI_JS = ['Ferma le immagini', 'Fai scorrere le immagini', 'Apri la porta', 'Chiudi la porta', 'Per vederti aprire la porta.', 'E trovare la tua casa, finita.', 'Foto ingrandita', 'Chiudi la foto', 'Foto precedente', 'Foto successiva', 'Chiudi', 'Scrivi il tuo nome e un numero di telefono, così possiamo richiamarti.', 'Invio in corso…', 'Richiesta inviata. Ti richiamiamo al numero che ci hai lasciato.', 'La richiesta non è partita. Riprova, oppure scrivi a {mail}.', 'Si apre la tua email già compilata: premi invia. Se non si apre, scrivi a {mail}.']
-const NOMI = new Set([...LINGUE.flat(), 'Emmebi Technical Services L.L.C.', 'Emmebi', 'Peverelli Design', 'Elle Emme Immobiliare'])
+const NOMI = new Set([...LINGUE.flat(), 'Emmebi Technical Services L.L.C.', 'Emmebi', 'Peverelli Design', 'Elle Emme Immobiliare', 'Naviglio Grande', 'OpenStreetMap', 'Via Morimondo, 26'])
 const ATTRIBUTI = /^(alt|aria-label|data-testo|data-nome|data-qui|data-invito|content|placeholder)$/
 const SALTA = v => NOMI.has(v) || !/\p{L}{2}/u.test(v) || /^(https?:|mailto:|tel:|img\/|width=|#|[\w.+-]+@|index,|noindex|website|summary)/.test(v)
 export const dec = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&')

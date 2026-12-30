@@ -6,6 +6,7 @@ import { news } from './sorgenti/news.mjs'
 import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
 import { ambienti } from './sorgenti/ambienti.mjs'
+import { mappa } from './sorgenti/mappa.mjs'
 import { LINGUE, dizionari, TESTI_JS, traduci } from './sorgenti/lingue.mjs'
 const progetti = tuttiProgetti.filter(p => !p.nascosto), primaDopo = confronti.filter(c => !c.nascosto)
 const qui = new URL('.', import.meta.url).pathname, misure = JSON.parse(readFileSync(qui + 'sorgenti/foto.json'))
@@ -20,6 +21,9 @@ const sede = x => `<p>${x.societa ? E(x.societa) + '<br>' : ''}${E(x.via)}<br>${
 const pagProgetto = p => `progetto-${p.id}.html`
 const altCopertina = p => p.foto.find(f => f[0] === p.copertina)?.[1] || p.nome
 const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${foto(p.copertina, altCopertina(p), '(max-width:760px) 100vw, 60vw')}</span><h3>${E(p.nome)}</h3><p>${E(p.tipo)}</p></a>`
+const galleria = f => `<div class="galleria">${f.map(([n, a], k) => `<figure><button data-grande="img/${n}-${misure[n].l.at(-1)}.webp" aria-label="Ingrandisci la foto">${foto(n, a, '(max-width:760px) 100vw, 50vw', !k)}</button></figure>`).join('')}</div>`
+// cornici vuote, una stanza in prospettiva: spariscono appena ci sono le foto
+const attesa = `<div class="galleria attesa">${[[1600, 900], [900, 900], [900, 900]].map(([w, h]) => { const x = w * .3, y = h * .3; return `<figure><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="M0 0L${x} ${y}M${w} 0L${w - x} ${y}M0 ${h}L${x} ${h - y}M${w} ${h}L${w - x} ${h - y}M${x} ${y}H${w - x}V${h - y}H${x}Z"/></svg><figcaption>Foto in arrivo</figcaption></figure>` }).join('')}</div>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c['nota' + k] || c.nota ? `<small>${E(c['nota' + k] || c.nota)}</small>` : ''}</div></article>`
 
@@ -74,7 +78,7 @@ ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="p
     const s = progetti[(i + 1) % progetti.length]
     return { file: pagProgetto(p), sotto: 'progetti.html', titolo: `${p.titolo} | Emmebi`, desc: `${p.breve} Un progetto di Emmebi Ristrutturazioni, Milano.`, immagine: p.copertina, briciola: p.nome,
       corpo: `<article><header class="testa"><h1>${E(p.nome)}</h1><p>${E(p.testo[0])}</p></header>
-<div class="galleria">${p.foto.map(([n, a], k) => `<figure><button data-grande="img/${n}-${misure[n].l.at(-1)}.webp" aria-label="Ingrandisci la foto">${foto(n, a, '(max-width:760px) 100vw, 50vw', !k)}</button></figure>`).join('')}</div>
+${galleria(p.foto)}
 <p class="oltre"><a class="filo" href="progetti.html">Tutti i progetti</a></p></article>
 <section class="prossimo"><a href="${pagProgetto(s)}"><span class="cornice">${foto(s.copertina, altCopertina(s), '(max-width:760px) 100vw, 50vw')}</span><div><p>Il prossimo progetto</p><h2>${E(s.nome)}</h2><p>${E(s.tipo)}</p></div></a></section>` }
   }),
@@ -86,9 +90,10 @@ ${primaDopo.filter(c => !c.soloProgetto).map(c => `<section class="coppia" id="p
   { file: 'showroom.html', voce: 'Showroom', titolo: 'Showroom domotico a Milano, via Morimondo 26 | Emmebi', desc: 'Un appartamento tipo tutto domotizzato, da provare di persona: luci, tapparelle, sala cinema. Showroom Emmebi in via Morimondo 26, Milano. Prenota una visita.', immagine: 'apertura-colonna',
     invito: ['Vieni a provarlo', 'Lasciaci il tuo numero. Ti richiamiamo per fissare la visita.', 'Prenota una visita'],
     corpo: `<section class="testa"><h1>Showroom</h1><p>${E(showroom.testo)}</p></section>
+${showroom.foto.length ? galleria(showroom.foto) : attesa}
 <section class="ambiente">${grande('domotica', 'showroom', 0, '<h2>Tocca la casa</h2>')}</section>
 <section class="tre">${showroom.prove.map(([a, b]) => `<div><h2>${E(a)}</h2><p>${E(b)}</p></div>`).join('')}</section>
-<section class="manifesto dove"><p>Via Morimondo, 26<br>20143 Milano</p><a class="filo" href="${showroom.mappa}" target="_blank" rel="noopener">Apri la mappa</a></section>` },
+<section class="luogo" aria-labelledby="luogo"><a class="pianta" href="${showroom.mappa}" target="_blank" rel="noopener" aria-label="Apri la mappa">${mappa()}</a><div><h2 id="luogo">Via Morimondo, 26</h2><p>20143 Milano, vicino al Naviglio Grande.</p><a class="filo" href="${showroom.mappa}" target="_blank" rel="noopener">Apri la mappa</a></div><small>Mappa: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small></section>` },
 
   { file: 'team.html', voce: 'Team', titolo: `Il team: ristrutturazioni a Milano dal ${A.dal} | Emmebi`, desc: `Emmebi Ristrutturazioni, a Milano dal ${A.dal}: artigiani di fiducia, un solo referente e un preventivo chiaro, dal progetto alla consegna.`, immagine: 'scala-marmo',
     corpo: `<section class="testa"><h1>Il team</h1><p>Dal ${A.dal} trasformiamo progetti complessi in case da vivere, insieme ad artigiani che ci affiancano da anni.</p></section>

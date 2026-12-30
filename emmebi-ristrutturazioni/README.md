@@ -5,6 +5,8 @@ Sito statico, indipendente dal resto del repository. La cartella `sito/` è pron
 - Testi, contatti e progetti: `sorgenti/contenuti.mjs`, poi `node genera.mjs`
 - Nuova foto: `python3 prepara-foto.py originale.jpg nome-foto` (serve Pillow)
 - Immagini in apertura della home: lista `apertura` in `sorgenti/contenuti.mjs` (foto con luci che si accendono, oppure un video in `sito/video/`)
+- Foto dello showroom: `python3 prepara-foto.py originale.jpg showroom-1`, poi `['showroom-1', 'descrizione']` nella lista `foto` di `showroom` in `sorgenti/contenuti.mjs`. Finché la lista è vuota la pagina mostra le cornici «Foto in arrivo»: non andare online così
+- Mappa dello showroom: `sorgenti/mappa.json` (strade da OpenStreetMap, licenza ODbL: lasciare la citazione sotto la mappa)
 - Showroom, partner e ambienti da toccare: `showroom`, `partner` e `scene` in `sorgenti/contenuti.mjs`; i disegni sono in `sorgenti/ambienti.mjs`
 - Prima e dopo: aggiungere una voce a `primaDopo` in `sorgenti/contenuti.mjs` (due foto; se sono scattate dallo stesso punto usare `stessoPunto: true` con testi e colori)
 - Lingue: `sorgenti/lingue/xx.json` (italiano: traduzione). Se si cambia un testo italiano, `node genera.mjs` elenca le traduzioni mancanti; finché mancano resta l'italiano
