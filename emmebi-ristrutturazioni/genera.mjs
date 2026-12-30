@@ -1,7 +1,7 @@
 // Genera le pagine del sito: node genera.mjs   (il risultato è nella cartella sito/)
 // node genera.mjs --anteprima CARTELLA crea invece una versione in un solo file, per farla vedere.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs'
-import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, partner, scene, showroom, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
+import { azienda as A, apertura, progetti as tuttiProgetti, frase, parti, squadre, casoStudio, percorso, dalCantiere, partner, scene, showroom, primaDopo as confronti, servizi, motivi, team, domande } from './sorgenti/contenuti.mjs'
 import { news } from './sorgenti/news.mjs'
 import { costi, promesse } from './sorgenti/costi.mjs'
 import { stanze } from './sorgenti/stanza.mjs'
@@ -24,6 +24,7 @@ const paginaScheda = p => `<a href="${pagProgetto(p)}"><span class="cornice">${f
 const galleria = f => `<div class="galleria">${f.map(([n, a], k) => `<figure><button data-grande="img/${n}-${misure[n].l.at(-1)}.webp" aria-label="Ingrandisci la foto">${foto(n, a, '(max-width:760px) 100vw, 50vw', !k)}</button></figure>`).join('')}</div>`
 // cornici vuote, una stanza in prospettiva: spariscono appena ci sono le foto
 const attesa = `<div class="galleria attesa">${[[1600, 900], [900, 900], [900, 900]].map(([w, h]) => { const x = w * .3, y = h * .3; return `<figure><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="M0 0L${x} ${y}M${w} 0L${w - x} ${y}M0 ${h}L${x} ${h - y}M${w} ${h}L${w - x} ${h - y}M${x} ${y}H${w - x}V${h - y}H${x}Z"/></svg><figcaption>Foto in arrivo</figcaption></figure>` }).join('')}</div>`
+const storie = `<section class="cantiere" id="dal-cantiere" aria-labelledby="titolo-cantiere"><div class="testo"><h2 id="titolo-cantiere">Dal cantiere</h2><p>${E(dalCantiere.testo)}</p>${dalCantiere.instagram ? `<a class="filo" href="${dalCantiere.instagram}" target="_blank" rel="noopener">Seguici su Instagram</a>` : ''}</div><div class="storie" data-fonte="/dal-cantiere/">${dalCantiere.riserva.map(([n, a], i) => `<figure data-posto="${i}">${foto(n, a, '(max-width:860px) 70vw, 360px')}<figcaption>${E(a)}</figcaption></figure>`).join('')}<div class="barre" aria-hidden="true"></div><button class="indietro" aria-label="Storia precedente"></button><button class="avanti" aria-label="Storia successiva"></button><button class="pausa"></button><button class="audio" hidden>Audio</button></div></section>`
 const griglia = `<div class="griglia">${progetti.map(paginaScheda).join('')}</div>`
 const mezzo = (c, k, scuro) => `<article class="scena mezza${scuro ? ' scura' : ''}">${foto(c[k.toLowerCase()], c['alt' + k], '(max-width:860px) 100vw, 60vw')}<div><h2>${k}</h2><p>${E(c['testo' + k])}</p>${c['nota' + k] || c.nota ? `<small>${E(c['nota' + k] || c.nota)}</small>` : ''}</div></article>`
 
@@ -68,7 +69,8 @@ ${spazio}
 </div></section>
 <section class="percorso" aria-label="Le quattro fasi"><div class="riquadri due">${percorso.map(f => `<article class="fase" data-fase="${f.id}" data-stato="${f.parte}" data-parte="${f.parte}"><div class="testo"><h3>${E(f.nome)}</h3><p>${E(f.testo)}</p></div>${stanze[f.id]}<div class="tasti" role="group" aria-label="${E(f.nome)}">${f.tasti.map((t, k) => `<button data-stato="${k}" aria-pressed="${k === f.parte}">${E(t)}</button>`).join('')}</div><a class="filo" href="${f.vai[0]}">${E(f.vai[1])}</a></article>`).join('')}</div></section>
 <section class="insieme" aria-label="Lo showroom e i nostri partner"><div class="riquadri due">${carta('domotica', 'showroom-casa', 0, 'Lo showroom', '<a class="filo" href="showroom.html">Entra nello showroom</a>')}${carta('insieme', 'arredo-casa', 2, 'Con Peverelli Design', `<a class="filo" href="${partner.peverelli.sito}" target="_blank" rel="noopener">${E(partner.peverelli.invito)}</a>`)}</div></section>
-<section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>` },
+<section class="caso"><h2>Caso studio</h2><a href="${pagProgetto(caso)}"><span class="cornice">${foto('villa-lucernario', 'Lucernario ovale incorniciato dagli stucchi', '(max-width:860px) 100vw, 90vw')}</span></a><div><h3>${E(caso.nome)}</h3><p>${E(caso.breve)}</p><span><a class="filo" href="${pagProgetto(caso)}">Guarda il progetto</a><a class="filo" href="progetti.html">Tutti i progetti</a></span></div></section>
+${storie}` },
 
   { file: 'progetti.html', voce: 'Progetti', titolo: 'Progetti di ristrutturazione a Milano e non solo | Emmebi', desc: 'Le case ristrutturate da Emmebi: interni d’epoca, scale in marmo, pareti in pietra, bagni in piastrelle decorate. A Milano e non solo.', immagine: 'casa-larga',
     corpo: `<section class="testa"><h1>Progetti</h1></section><section class="blocco su">${griglia}</section>

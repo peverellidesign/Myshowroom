@@ -361,7 +361,61 @@ document.querySelectorAll('.riquadri article').forEach(a => vede.observe(a))
 // home: ogni blocco entra ed esce in dissolvenza, senza fermare lo scorrimento
 if (!calmo && porta) {
   const sfuma = new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('via', !x.isIntersecting)), { rootMargin: '-14% 0px -14% 0px' })
-  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.insieme article,.caso').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+  document.querySelectorAll('.perche,.fare>h2,.fare>p,.fare article,.percorso article,.insieme article,.caso,.cantiere').forEach(b => { b.classList.add('sfuma'); sfuma.observe(b) })
+}
+
+// dal cantiere: le storie scorrono da sole quando sono sullo schermo; la pagina resta libera
+const palco = $('.storie')
+if (palco) {
+  const barre = palco.querySelector('.barre'), pausa = palco.querySelector('.pausa'), audio = palco.querySelector('.audio'), DURATA = 5200
+  let carte = [], ora = 0, passato = 0, prima = 0, visto = false, fermo = calmo, giro = 0
+  const filmato = () => carte[ora]?.querySelector('video')
+  const segna = () => { pausa.setAttribute('aria-pressed', fermo); pausa.setAttribute('aria-label', t(fermo ? 'Fai scorrere le storie' : 'Ferma le storie')) }
+  const va = () => visto && !fermo && !document.hidden
+  const passo = adesso => {
+    giro = 0; if (!va()) { prima = 0; return }
+    const v = filmato(); let q
+    if (v && !v.error) { q = v.duration ? v.currentTime / v.duration : 0; if (v.ended) q = 1 } else { passato += prima ? Math.min(adesso - prima, 100) : 0; q = passato / DURATA }
+    prima = adesso; barre.children[ora]?.style.setProperty('--q', Math.min(q, 1))
+    if (q >= 1) mostra(ora + 1); else giro = requestAnimationFrame(passo)
+  }
+  const regola = () => { const v = filmato(); if (v) va() ? v.play().catch(() => {}) : v.pause(); if (va() && !giro) { prima = 0; giro = requestAnimationFrame(passo) } }
+  const mostra = n => {
+    const N = carte.length; ora = (n + N) % N; passato = 0
+    carte.forEach((c, i) => {
+      const d = (i - ora + N) % N, posto = d < 3 ? d : d === N - 1 ? -1 : 3, v = c.querySelector('video')
+      c.dataset.posto = posto; if (posto) c.setAttribute('aria-hidden', 'true'); else c.removeAttribute('aria-hidden')
+      if (v) { if (d < 2 && !v.src) v.src = v.dataset.src; if (posto) v.pause(); else v.currentTime = 0 }
+    });
+    [...barre.children].forEach((b, i) => b.style.setProperty('--q', i < ora ? 1 : 0))
+    audio.hidden = !filmato(); regola()
+  }
+  const monta = () => { carte = [...palco.querySelectorAll('figure')]; barre.replaceChildren(...carte.map(() => document.createElement('i'))); mostra(0) }
+  palco.querySelector('.avanti').onclick = () => mostra(ora + 1); palco.querySelector('.indietro').onclick = () => mostra(ora - 1)
+  pausa.onclick = () => { fermo = !fermo; segna(); regola() }
+  audio.onclick = () => { const muto = audio.getAttribute('aria-pressed') !== 'true'; audio.setAttribute('aria-pressed', muto); palco.querySelectorAll('video').forEach(v => { v.muted = !muto }); regola() }
+  let da = null; const verso = document.dir === 'rtl' ? -1 : 1
+  palco.addEventListener('pointerdown', e => { da = e.clientX })
+  palco.addEventListener('pointerup', e => { const d = da === null ? 0 : (e.clientX - da) * verso; da = null; if (Math.abs(d) > 36) { mostra(ora + (d < 0 ? 1 : -1)); palco.addEventListener('click', k => { k.stopPropagation(); k.preventDefault() }, { capture: true, once: true }); setTimeout(() => palco.dispatchEvent(new Event('click')), 0) } })
+  palco.addEventListener('pointercancel', () => { da = null })
+  document.addEventListener('visibilitychange', regola)
+  new IntersectionObserver(v => { visto = v.at(-1).intersectionRatio >= .5; regola() }, { threshold: [0, .5] }).observe(palco)
+  segna(); monta()
+  // le storie vere, appena il visitatore si avvicina
+  const carica = async () => {
+    const via = palco.dataset.fonte, r = await fetch(via + 'elenco.json'), { voci } = await r.json(), buono = f => /^[\w-]+\.(jpg|webp|png|mp4)$/.test(f)
+    const nuove = voci.filter(v => buono(v.file)); if (!nuove.length) return
+    const tempo = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: 'auto' })
+    const fa = q => { const o = (q - Date.now()) / 36e5; return o > -1 ? tempo.format(Math.min(-1, Math.round(o * 60)), 'minute') : o > -24 ? tempo.format(Math.round(o), 'hour') : tempo.format(Math.round(o / 24), 'day') }
+    carte.forEach(c => c.remove())
+    palco.prepend(...nuove.map((v, i) => {
+      const c = document.createElement('figure'), m = document.createElement(v.video ? 'video' : 'img'), f = document.createElement('figcaption'), q = document.createElement('time'); c.dataset.posto = Math.min(i, 3)
+      if (v.video) { m.muted = m.playsInline = true; m.preload = 'metadata'; m.dataset.src = via + 'media/' + v.file; if (buono(v.poster)) m.poster = via + 'media/' + v.poster } else { m.src = via + 'media/' + v.file; m.alt = v.testo || ''; if (i > 2) m.loading = 'lazy' }
+      q.dateTime = new Date(v.quando).toISOString(); q.textContent = fa(v.quando); if (Date.now() - v.quando < 864e5) q.className = 'oggi'
+      f.append(q, v.testo || ''); c.append(m, f); return c
+    })); monta()
+  }
+  if (palco.dataset.fonte && location.protocol.startsWith('http')) new IntersectionObserver((v, o) => { if (v.at(-1).isIntersecting) { o.disconnect(); carica().catch(() => {}) } }, { rootMargin: '900px' }).observe(palco)
 }
 
 // foto ingrandita: si sfoglia con le frecce, con la tastiera o col dito

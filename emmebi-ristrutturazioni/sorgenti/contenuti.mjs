@@ -132,6 +132,12 @@ export const squadre = [
 // Il progetto mostrato nella pagina iniziale
 export const casoStudio = 'villa-del-lucernario'
 
+// Dal cantiere: in home, le storie dell'account Instagram aziendale (le raccoglie cantiere.mjs). Queste foto si vedono finché l'account non è collegato
+export const dalCantiere = {
+  testo: 'I nostri lavori, mentre succedono.',
+  instagram: '', // indirizzo del profilo aziendale, es. https://www.instagram.com/nome/
+  riserva: [['cantiere-tetto', 'Un tetto nuovo: capriate in acciaio e legno a vista'], ['cantiere-corte', 'La corte interna, prima di togliere i ponteggi'], ['cantiere-travi', 'Il montaggio delle travi']]
+}
 // Le aziende con cui lavorate
 export const partner = {
   peverelli: { nome: 'Peverelli Design', sito: 'https://www.peverellidesign.com/', testo: 'Cucine, bagni, arredi di design e progettazione d’interni, con showroom a Milano, Como e Lugano.', invito: 'Scopri Peverelli Design' },

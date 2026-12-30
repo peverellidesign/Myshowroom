@@ -12,7 +12,17 @@
 	}
 	header /img/* Cache-Control "public, max-age=86400"
 	header /font/* Cache-Control "public, max-age=2592000"
-	file_server
+	handle /dal-cantiere/elenco.json {
+		reverse_proxy 127.0.0.1:9000
+	}
+	handle_path /dal-cantiere/media/* {
+		root * {$RAILWAY_VOLUME_MOUNT_PATH:/tmp/cantiere}/media
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+	handle {
+		file_server
+	}
 	handle_errors {
 		redir * / 302
 	}
