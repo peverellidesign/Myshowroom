@@ -1505,11 +1505,14 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await hint.getByText('Hai salvato 2 hotel').waitFor();
   await shot(page, '22-gather-hint');
   // The filters stay at hand while you scroll.
+  // (On a short screen: with three discoveries the page can fit a tall one, and nothing would scroll.)
+  const vp = page.viewportSize(); await page.setViewportSize({ width: vp.width, height: 480 });
   await page.locator('main').evaluate(m => m.scrollTo(0, 700));
   await page.waitForTimeout(300);
   const chipsTop = await page.locator('.chips.quick').evaluate(el => el.getBoundingClientRect().top - el.closest('main').getBoundingClientRect().top);
   assert.ok(Math.abs(chipsTop) < 2, `filters stuck at the top (${chipsTop})`);
   await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/22a-sticky.png` });
+  await page.setViewportSize(vp);
   await page.locator('main').evaluate(m => m.scrollTo(0, 0));
   await hint.getByRole('button', { name: 'Organizza' }).click();
   await toast(page, '2 scoperte spostate in «Hotel»');
@@ -1638,9 +1641,10 @@ test('Segnala e blocca: a message from a friend, reported and blocked in one go,
   await page.getByRole('button', { name: /^Apri le chat/ }).click();
   await page.locator('.chatRow', { hasText: 'Alice' }).waitFor();
   await page.waitForTimeout(700);
-  // New messages: the row stays like the others, with a ribbon and a count; no big card on top.
+  // New messages: the row stays like the others, with a darker line and a count; no big card on top.
   const fresh = page.locator('.chatRow.unread', { hasText: 'Alice' });
-  await fresh.locator('.rowRibbon').waitFor();
+  await fresh.locator('.unreadCount').waitFor();
+  assert.ok(await fresh.locator('.cPrev').evaluate(e => +getComputedStyle(e).fontWeight) >= 500, 'the new line stands out');
   assert.match(await fresh.locator('.unreadCount').innerText(), /^[1-9]/);
   assert.equal(await page.locator('.chHero').count(), 0, 'no big card for new messages');
   await shot(page, '13a-chat-home');
