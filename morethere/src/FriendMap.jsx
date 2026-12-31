@@ -332,8 +332,8 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       <svg className="fmSvg" width={size.w} height={size.h} aria-hidden="true">
         <defs>
           <radialGradient id={uid + 'halo'}><stop offset=".86" stopColor="var(--accent)" stopOpacity=".1" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
-          <radialGradient id={uid + 'sea'} cx=".38" cy=".32" r=".75"><stop offset="0" stopColor="#fbfcfe" /><stop offset="1" stopColor="#e2e7f1" /></radialGradient>
-          <radialGradient id={uid + 'shade'} cx=".42" cy=".38" r=".62"><stop offset=".55" stopColor="#1e3772" stopOpacity="0" /><stop offset="1" stopColor="#1e3772" stopOpacity=".1" /></radialGradient>
+          <radialGradient id={uid + 'sea'} cx=".38" cy=".32" r=".75"><stop offset="0" stopColor="#fcfcfd" /><stop offset="1" stopColor="#e6e8ed" /></radialGradient>
+          <radialGradient id={uid + 'shade'} cx=".42" cy=".38" r=".62"><stop offset=".55" stopColor="#111a2c" stopOpacity="0" /><stop offset="1" stopColor="#111a2c" stopOpacity=".1" /></radialGradient>
           <radialGradient id={uid + 'gloss'} cx=".32" cy=".24" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".6" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
           <radialGradient id={uid + 'glow'}><stop offset="0" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
           <radialGradient id={uid + 'lglow'}><stop offset="0" stopColor="var(--accent)" stopOpacity=".42" /><stop offset=".5" stopColor="var(--accent)" stopOpacity=".14" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>

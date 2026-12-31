@@ -367,6 +367,8 @@ test('newest first by default; drag and drop: your own order, kept on every devi
   await page.waitForTimeout(300);
   // …and the cards have finished sliding in.
   await page.waitForFunction(() => document.getAnimations().every(x => x.playState !== 'running' || x.effect?.getTiming().iterations === Infinity || !(x.timeline instanceof DocumentTimeline)));
+  // …and nothing above them is still arriving: the card stands still for half a second.
+  for (let k = 0, y = -1; k < 20; k++) { const now = (await cards.nth(1).boundingBox()).y; if (now === y) break; y = now; await page.waitForTimeout(500); }
   const from = await cards.nth(1).locator('.itembody').boundingBox();
   const to = await cards.nth(0).locator('.itembody').boundingBox();
   await page.mouse.move(from.x + 20, from.y + 10);
@@ -374,7 +376,7 @@ test('newest first by default; drag and drop: your own order, kept on every devi
   for (let k = 1; k <= 12; k++) await page.mouse.move(from.x + 20 + (to.x - from.x) * k / 12, from.y + 10);
   await page.mouse.up();
   const moved = [start[1], start[0], ...start.slice(2)];
-  await page.waitForFunction(t => document.querySelector('.shelf .item .itemtitle')?.innerText === t, moved[0]);
+  await page.waitForFunction(t => document.querySelector('.shelf .item .itemtitle')?.innerText === t, moved[0]).catch(async () => { await shot(page, '05z-drag-failed'); assert.fail(`the drag did not move the card: ${JSON.stringify([start, await titles(), from, await cards.nth(1).boundingBox()])}`); });
   assert.deepEqual(await titles(), moved);
 
   // A tap is still a tap: it opens the discovery, it does not move it.
