@@ -824,7 +824,8 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await shot(alice, '09c5b-map-focus');
   await map.getByRole('button', { name: 'Avvicina' }).click();
   await alice.waitForTimeout(600);
-  // Stop sharing: from the same sheet.
+  // Back to the whole world with one tap. Stop sharing: from the same sheet.
+  await map.getByRole('button', { name: 'Tutto il mondo' }).click();
   await map.locator('.fmMe').click();
   await ws.getByRole('button', { name: 'Non mostrare più dove sono' }).click();
   await map.getByRole('button', { name: 'Dove sei? Dove vai?' }).waitFor();
@@ -1617,6 +1618,7 @@ test('Map story: going to Kyoto, Bob sees what Alice saved there', async () => {
   await bob.waitForTimeout(2300);
   await map.locator('.fmPin.me.hasStory').click();
   const st = bob.getByRole('dialog', { name: 'I tuoi posti a Kyoto' });
+  await st.waitFor(); await shot(bob, '18-story-open');
   for (let k = 0; k < 6 && !(await st.getByText(/^Salvato da Alice/).count()); k++) await st.getByRole('button', { name: 'Posto successivo' }).click();
   await st.getByText(/^Salvato da Alice/).waitFor();
   await st.getByRole('button', { name: 'Chiedi ad Alice' }).waitFor();

@@ -10,13 +10,15 @@ import { countryOf } from './lib/world.js';
 const FAR = 5; // before this you are looking at the world, after it at an area
 
 /** A sheet with three heights. Dragged by its head; raised by scrolling the list; as a column where there is room. */
-function Sheet({ stops, stop, onStop, wide, town, head, children, ...rest }) {
+function Sheet({ stops, stop, onStop, wide, town, at, head, children, ...rest }) {
   const el = useRef(null); const grab = useRef(null); const quiet = useRef(0);
   const down = e => { if (wide || e.button > 0 || e.target.closest('button,a,input')) return; grab.current = { y: e.clientY, h: el.current.offsetHeight, t: performance.now(), moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId); };
   const move = e => { const g = grab.current; if (!g) return; const d = g.y - e.clientY; if (!g.moved && Math.abs(d) < 5) return; g.moved = true; el.current.classList.add('drag'); el.current.style.height = `${Math.max(stops.low - 20, Math.min(stops.up, g.h + d))}px`; g.v = (e.clientY - (g.last ?? g.y)) / Math.max(1, performance.now() - g.t); g.last = e.clientY; g.t = performance.now(); };
   const up = () => { const g = grab.current; grab.current = null; if (!g) return; const s = el.current; s.classList.remove('drag'); if (!g.moved) return onStop(stop === 'up' ? 'mid' : stop === 'low' ? 'mid' : 'up');
     const order = ['low', 'mid', 'up']; const h = s.offsetHeight; let to = order.reduce((a, b) => (Math.abs(stops[b] - h) < Math.abs(stops[a] - h) ? b : a)); if (Math.abs(g.v || 0) > 0.45) to = order[Math.max(0, Math.min(2, order.indexOf(stop) + (g.v < 0 ? 1 : -1)))]; s.style.height = `${stops[to]}px`; quiet.current = Date.now() + 400; return onStop(to); };
   useLayoutEffect(() => { if (el.current) el.current.style.height = wide ? '' : `${stops[stop]}px`; }, [stop, wide, stops.low, stops.mid, stops.up]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another distance, another list: from its top. Only a finger raises the sheet, never the list changing under it.
+  useLayoutEffect(() => { quiet.current = Date.now() + 400; if (el.current) el.current.scrollTop = 0; }, [at]);
   useEffect(() => { if (town) el.current?.focus({ preventScroll: true }); }, [town]); // whoever listens to the screen is told the page has changed
   return <div ref={el} tabIndex={town ? -1 : undefined} className={'placeSheet mapSheet ' + stop + (town ? ' town' : '')} onScroll={e => { if (!wide && stop !== 'up' && e.currentTarget.scrollTop > 60 && Date.now() > quiet.current && Date.now() > (rest['data-quiet'] || 0)) onStop('up'); }} {...rest}>
     <div className="msHead" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><div className="sheetGrab" aria-hidden="true" />{head}</div>
@@ -82,7 +84,7 @@ export default function MapPage({ inline, people, me, moves, towns, spots, open,
     {mode === 'world' && onWhere && <div className="wmMe"><button type="button" className={'fmMe' + (me ? ' on' : '')} onClick={onWhere}><Navigation size={15} aria-hidden="true" />{me ? (me.mode === 'going' ? `Stai andando a ${me.place}` : `Sei a ${me.place}`) : 'Dove sei? Dove vai?'}</button>{onPhoto && <button type="button" className="fmShot" aria-label={`Aggiungi una foto da ${me?.place || 'qui'}`} onClick={onPhoto}><Camera size={19} aria-hidden="true" /></button>}</div>}
     {view.z >= TILES_FROM && <p className="cmCredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></p>}
     {open ? <Sheet key="town" town stops={stops} stop={stop} onStop={setStop} wide={wide} data-quiet={quiet?.current || 0} role="dialog" aria-label={`${open.city}: cosa sapete`} head={townHead}>{townBody}</Sheet>
-      : <Sheet key="zone" stops={stops} stop={stop} onStop={setStop} wide={wide} role="group" aria-label="Cosa c’è qui" head={<div ref={peek}>{row}{out}</div>}>
+      : <Sheet key="zone" at={mode} stops={stops} stop={stop} onStop={setStop} wide={wide} role="group" aria-label="Cosa c’è qui" head={<div ref={peek}>{row}{out}</div>}>
         {zone({ ...view, far: mode === 'world', fly: (p, zoom) => hand.current?.fly(p, zoom) })}
       </Sheet>}
   </div>;
