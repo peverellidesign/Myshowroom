@@ -59,6 +59,7 @@ export function createLocalApi() {
       });
       persist();
     },
+    async setTried(id, { at = null, words = '' }) { items = items.map(i => (i.id === id ? { ...i, done_at: at, done_note: at ? words.trim().slice(0, 140) : '' } : i)); persist(); },
     async moveItem(id, position) { items = items.map(i => (i.id === id ? { ...i, position } : i)); persist(); },
     async deleteItem(item) { items = items.filter(i => i.id !== item.id); persist(); },
     async addCollection(name) {

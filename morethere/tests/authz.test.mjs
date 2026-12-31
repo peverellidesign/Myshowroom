@@ -419,6 +419,21 @@ test('Our little world: membership by consent, contributions, per-member AI cons
   assert.equal(ownerRm.length, 0);
 });
 
+test('«Provato»: the few words are read only by who sees the discovery, written only by its owner', async () => {
+  const [ada, leo, eve] = [await makeUser('triedada'), await makeUser('triedleo'), await makeUser('triedeve')];
+  ok(await admin.from('connections').insert({ requester_id: ada.id, addressee_id: leo.id, status: 'accepted', responded_at: new Date().toISOString() }).select());
+  const it = ok(await ada.client.from('items').insert({ title: 'Trattoria a Milano', category: 'Luoghi' }).select('id').single());
+  ok(await ada.client.from('items').update({ done_at: new Date().toISOString(), done_note: 'La cotoletta' }).eq('id', it.id).select());
+  const read = u => u.client.from('items').select('done_note').eq('id', it.id);
+  assert.equal(ok(await read(leo)).length, 0, 'a friend it is not shared with'); assert.equal(ok(await read(eve)).length, 0);
+  ok(await ada.client.from('world_shares').insert({ grantee_id: leo.id, scope: 'all', can_save: true }).select());
+  assert.deepEqual(ok(await read(leo)), [{ done_note: 'La cotoletta' }]); assert.equal(ok(await read(eve)).length, 0);
+  noEffect(await leo.client.from('items').update({ done_note: 'Pessima' }).eq('id', it.id).select());
+  denied(await ada.client.from('items').update({ done_note: 'x'.repeat(141) }).eq('id', it.id));
+  const copy = ok(await leo.client.rpc('save_shared_item', { p_item: it.id, p_collection: null })); assert.equal(ok(await leo.client.from('items').select('done_note').eq('id', copy).single()).done_note, '');
+  for (const u of [ada, leo, eve]) await admin.auth.admin.deleteUser(u.id);
+});
+
 test('realtime sync delivers only rows the subscriber may see', async () => {
   const { alice, carol } = users;
   const viaggi = await collectionId(alice, 'Viaggi');

@@ -428,12 +428,14 @@ Sul telefono, con regole fisse, quando si apre la mappa. Scenari: `tests/scenari
 
 ## La mappa come memoria condivisa (`src/lib/atlas.js`)
 
-Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `tests/scenarios/atlas.scenarios.test.mjs` (A01–A11).
+Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `tests/scenarios/atlas.scenarios.test.mjs` (A01–A12).
 
 - **Da dove vengono i luoghi**: le tue scoperte, quelle che gli amici ti aprono, foto/video/posti/viaggi delle tue chat, chi è o va in una città. Mai a caso: ogni riga dice da chi arriva. Le notizie su una città non sono un posto.
 - **Un posto, una riga**: lo stesso link (o lo stesso titolo) salvato da più persone è una riga sola con tutti i nomi. In alto i posti scelti e provati da più persone, poi i più recenti.
 - **Ordine delle città** (`buildAtlas`): dove sei o vai, dove sono o vanno gli amici, poi l'ultima toccata.
 - **Tanti luoghi**: sul globo le città vicine diventano un cerchio con il numero, che si apre avvicinandosi; l'elenco «Luoghi» le ha tutte, con ricerca per città o per amico.
 - **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. «Organizza con…» (`companyOf`: chi ci va, più l'amico con almeno 2 posti lì) apre uno spazio già compilato; «Chiedi agli amici» (`missingOf`: cosa manca, solo se ci vai o hai almeno 3 posti) prepara una domanda che si può correggere prima di mandarla.
+- **Provato, in due parole** (`spotLine`): un tocco sul cerchio segna il posto come provato e chiede «Com'era?» (facoltativo, 140 caratteri). La riga del posto mostra, in quest'ordine: le parole di un amico che ci è stato, le tue, chi l'ha provato, chi l'ha salvato. Le parole stanno sulla scoperta (`items.done_note`): le legge solo chi può vederla, e non passano nelle copie che gli altri salvano.
+- **I tuoi posti a chi parte** (`placesToGive`): dalla mappa, dalla pagina della città, dalla chat e dall'avviso di viaggio «Consiglia» apre i tuoi posti lì, già scelti, senza notizie e senza quelli già mandati a quella persona (al massimo 30). Chi li riceve ha un solo avviso, un solo messaggio e «Salva tutti» nella raccolta della città.
 - **Punti di partenza per un nuovo spazio** (`spaceIdeas`): un viaggio, una città con almeno 2 tue scoperte, una raccolta con almeno 3, un compleanno entro 30 giorni; uno per tipo, al massimo 3, mai uno che hai già.
 - **Rete**: le coordinate di 176 città e paesi sono nell'app; per le altre esce solo il nome della città.

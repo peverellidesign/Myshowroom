@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, cityOfItem, shortTitle } from '../../src/lib/atlas.js';
+import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, cityOfItem, shortTitle, spotLine } from '../../src/lib/atlas.js';
 
 const D = 864e5; const NOW = Date.UTC(2026, 11, 31);
 const marco = { id: 'm', first_name: 'Marco' }, sara = { id: 's', first_name: 'Sara' };
@@ -59,4 +59,12 @@ test('A10 news on a town is not a place', () => { assert.equal(cityOfItem({ titl
 test('A11 on its own page a place does not repeat the city', () => {
   assert.equal(shortTitle('Bar A Tabacaria, Lisbona', 'Lisbona'), 'Bar A Tabacaria'); assert.equal(shortTitle('Trattoria a Roma', 'Roma'), 'Trattoria');
   assert.equal(shortTitle('Lisbona in 3 giorni', 'Lisbona'), 'Lisbona in 3 giorni'); assert.equal(shortTitle('Museo di Roma', 'Roma'), 'Museo di Roma'); assert.equal(shortTitle('Ramiro, Sintra', 'Lisbona'), 'Ramiro, Sintra');
+});
+test('A12 the words of who tried it come before who saved it', () => {
+  const f = p => p.first_name; const line = s => spotLine(s, f); const url = 'https://ramiro.pt/'; const of = (mine, theirs) => buildAtlas({ items: mine, friends: [{ p: marco, items: theirs }] })[0].spots[0];
+  const done = { done_at: '2026-10-01' };
+  assert.equal(line(of([it('Bar a Roma', { url })], [it('Bar a Roma', { url, ...done, done_note: 'Il cornetto alle 8' })])), 'Marco: «Il cornetto alle 8»');
+  assert.equal(line(of([it('Bar a Roma', { url, ...done, done_note: 'Mio' })], [])), 'Tu: «Mio»'); assert.equal(line(of([it('Bar a Roma', { url, ...done })], [])), 'Provato');
+  assert.equal(line(of([it('Bar a Roma', { url })], [it('Bar a Roma', { url, ...done })])), 'Provato da Marco, salvato da te e Marco'); assert.equal(line(of([it('Bar a Roma')], [])), '');
+  assert.equal(line(of([it('Bar a Roma', { url })], [it('Bar a Roma', { url, done_note: 'non ancora' })])), 'Salvato da te e Marco', 'words count only once tried');
 });

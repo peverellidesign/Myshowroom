@@ -16,7 +16,7 @@ export function cityOfItem(i, known = []) {
 /**
  * @param items yours; memories from chatMemory.js; friends [{ p, items, share }]; where [{ p, place, mode, starts_on, me }]
  * @returns cities, first where someone is or is going (you before the others), then the last touched:
- *   { city, key, spots: [{ id, item?, mem?, by: [people], mine, tried, group, at }], media: [memories with a photo], trips, people, n, last }
+ *   { city, key, spots: [{ id, item?, mem?, by: [people], mine, done, tried: [people], said: [{ p?, text }], group, at }], media: [memories with a photo], trips, people, n, last }
  */
 export function buildAtlas({ items = [], memories = [], friends = [], where = [], known = [] } = {}) {
   const m = new Map();
@@ -24,13 +24,13 @@ export function buildAtlas({ items = [], memories = [], friends = [], where = []
   const add = (city, s) => { // the same place, saved by more people, is one line with all of them on it
     const e = at(city); e.last = Math.max(e.last, s.at || 0);
     const same = e.spots.find(x => x.ids.includes(s.id) || x.ids.includes(fold(s.title))); const ids = [s.id, fold(s.title)];
-    if (!same) { e.spots.push({ ...s, ids }); return; }
+    if (!same) { e.spots.push({ ...s, said: s.said || [], ids }); return; }
     same.ids.push(...ids); s.by.forEach(p => { if (!same.by.some(q => q.id === p.id)) same.by.push(p); });
-    s.tried.forEach(p => { if (!same.tried.some(q => q.id === p.id)) same.tried.push(p); });
+    s.tried.forEach(p => { if (!same.tried.some(q => q.id === p.id)) same.tried.push(p); }); same.said.push(...(s.said || []));
     if (!same.item && s.item) Object.assign(same, { item: s.item, share: s.share, owner: s.owner });
   };
-  for (const i of items) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: true, by: [], tried: [], group: groupOfPlace(i), at: i.created || 0 }); }
-  for (const f of friends) for (const i of f.items || []) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: false, owner: f.p, share: f.share || null, by: [f.p], tried: i.done_at ? [f.p] : [], group: groupOfPlace(i), at: i.created || 0 }); }
+  for (const i of items) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: true, done: !!i.done_at, by: [], tried: [], said: i.done_at && i.done_note ? [{ text: i.done_note }] : [], group: groupOfPlace(i), at: i.created || 0 }); }
+  for (const f of friends) for (const i of f.items || []) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: false, owner: f.p, share: f.share || null, by: [f.p], tried: i.done_at ? [f.p] : [], said: i.done_at && i.done_note ? [{ p: f.p, text: i.done_note }] : [], group: groupOfPlace(i), at: i.created || 0 }); }
   for (const x of memories) {
     const e = at(x.city); e.last = Math.max(e.last, x.at || 0);
     if (x.kind === 'spot') add(x.city, { id: `mem:${x.key}`, title: x.title, mem: x, mine: false, by: [], tried: [], group: groupOfPlace({ title: x.title }), at: x.at });
@@ -39,11 +39,19 @@ export function buildAtlas({ items = [], memories = [], friends = [], where = []
   for (const w of where) if (w?.place) at(w.place).people.push(w);
   const out = [...m.values()].map(e => ({ ...e, n: e.spots.length + e.media.length + e.trips.length,
     // What more people chose, and tried, comes first; then the newest.
-    spots: e.spots.map(({ ids, ...s }) => ({ ...s, weight: s.by.length + (s.mine ? 1 : 0) + s.tried.length })).sort((a, b) => b.weight - a.weight || b.at - a.at) }));
+    spots: e.spots.map(({ ids, ...s }) => ({ ...s, weight: s.by.length + (s.mine ? 1 : 0) + s.tried.length + (s.done ? 1 : 0) })).sort((a, b) => b.weight - a.weight || b.at - a.at) }));
   const rank = e => (e.people.some(p => p.me) ? 2 : e.people.length ? 1 : 0);
   return out.sort((a, b) => rank(b) - rank(a) || b.last - a.last || a.city.localeCompare(b.city));
 }
 
+/** What a line says of a place: first the words of who tried it, then who tried it, then who kept it. */
+export function spotLine(s, first = p => p.first_name || '', list = l => l.join(' e ')) {
+  const words = [...s.said].sort((a, b) => !!b.p - !!a.p)[0]; if (words) return `${words.p ? first(words.p) : 'Tu'}: «${words.text}»`;
+  const tried = [s.done && 'te', ...s.tried.map(first)].filter(Boolean); const kept = [s.mine && 'te', ...s.by.map(first)].filter(Boolean);
+  if (tried.length === 1 && s.done && kept.length < 2) return 'Provato';
+  if (tried.length) return `Provato da ${list(tried)}${kept.length > tried.length ? `, salvato da ${list(kept)}` : ''}`;
+  return kept.length > 1 || (kept.length && !s.mine) ? `Salvato da ${list(kept)}` : '';
+}
 const names = (l, first) => (l.length === 1 ? first(l[0]) : l.length === 2 ? `${first(l[0])} e ${first(l[1])}` : `${first(l[0])} e altri ${l.length - 1}`);
 /** Where it comes from, in words: «3 tue scoperte · 2 di Marco». Nobody should wonder why a city is on their map. */
 export function originLine(e, first = p => p.first_name || '') {

@@ -137,6 +137,7 @@ const toItem = (row, collectionsById) => ({
   memory_date: row.memory_date || null,
   wish: !!row.wish,
   done_at: row.done_at || null,
+  done_note: row.done_note || '',
   created: Date.parse(row.created_at),
   position: row.position ?? -Date.parse(row.created_at),
 });
@@ -150,15 +151,17 @@ let datesSupported = true;
 let orderSupported = true; // items.position arrives with the eighth migration
 let wishSupported = true; // "Lo vorrei in regalo" arrives with the gift-ideas migration
 let doneSupported = true; // «Provata» arrives with the items_done migration
-const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '');
+let saidSupported = true; // its few words arrive with items_done_note
+const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '') + (saidSupported ? ', done_note' : '');
 const missingColumn = (error, col) => error && error.code === '42703' && (error.message || '').includes(col);
 async function selectItems(build) {
   let res = await build(itemCols());
-  for (let k = 0; k < 5 && res.error?.code === '42703'; k++) {
+  for (let k = 0; k < 6 && res.error?.code === '42703'; k++) {
     if (missingColumn(res.error, 'image_path')) photosSupported = false;
     else if (missingColumn(res.error, 'memory_date')) datesSupported = false;
     else if (missingColumn(res.error, 'position')) orderSupported = false;
     else if (missingColumn(res.error, 'wish')) wishSupported = false;
+    else if (missingColumn(res.error, 'done_note')) saidSupported = false;
     else if (missingColumn(res.error, 'done_at')) doneSupported = false;
     else break;
     res = await build(itemCols());
@@ -248,6 +251,8 @@ function remoteApi(user) {
       if ('url' in row) row.url = row.url || null;
       must(await supabase.from('items').update(row).eq('id', id));
     },
+    // Tried, with a few words for who sees this discovery (checked like everything others will read).
+    async setTried(id, { at = null, words = '' }) { must(await supabase.from('items').update({ done_at: at, ...(saidSupported ? { done_note: at ? words.trim().slice(0, 140) : '' } : {}) }).eq('id', id)); },
     async deleteItem(item) {
       must(await supabase.from('items').delete().eq('id', item.id));
       if (item.image_path) await this.releasePhoto(item.image_path);

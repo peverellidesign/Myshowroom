@@ -1582,7 +1582,10 @@ test('Raccogli: two hotels into «Hotel» with one tap, a few picked into a new 
   await page.getByRole('heading', { name: 'example.org' }).waitFor();
   // «Provata», as on Pinterest.
   await page.getByRole('button', { name: 'Segna come provata' }).click();
+  const how = page.getByRole('dialog', { name: 'Com’era?' }); await how.getByRole('button', { name: 'Fatto' }).click();
   await toast(page, 'Segnata come provata');
+  await page.getByRole('button', { name: /^Provata/ }).click(); await how.getByLabel('Due parole per chi ci andrà').fill('Da rifare in primavera'); await how.getByRole('button', { name: 'Fatto' }).click();
+  await page.getByRole('button', { name: 'Cambia le tue parole' }).filter({ hasText: 'Da rifare in primavera' }).waitFor();
   await page.getByRole('button', { name: /^Provata/ }).waitFor();
   await shot(page, '22e-tried');
   await close(page);
@@ -1869,6 +1872,40 @@ test('The map as a shared memory: every city in one list, its page with what fri
   await ask.getByLabel('La tua domanda').fill('Vado a Lisbona: dove si sente il fado?'); await ask.getByRole('checkbox', { name: 'Leo Test' }).click(); await ask.getByRole('button', { name: 'Manda', exact: true }).click(); await toast(page, 'Mandata');
   const { data: q } = await admin.from('direct_messages').select('recipient_id, body, forwarded').eq('sender_id', ada.id); assert.deepEqual(q, [{ recipient_id: leo.id, body: 'Vado a Lisbona: dove si sente il fado?', forwarded: false }]);
   await context.close(); for (const u of [ada, leo, tom]) await admin.auth.admin.deleteUser(u.id);
+});
+test('Provato and all your places at once: two words for friends, one tap to give, one tap to keep', async () => {
+  const mk = async name => { const k = name.toLowerCase(); const email = `gv${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `gv${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
+  const [gio, rea] = [await mk('Gio'), await mk('Rea')]; const browser = people.alice.page.context().browser();
+  await admin.from('connections').insert({ requester_id: gio.id, addressee_id: rea.id, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('world_shares').upsert({ owner_id: gio.id, grantee_id: rea.id, scope: 'all', can_save: false }, { onConflict: 'owner_id,grantee_id' });
+  const put = async l => { const { error } = await admin.from('items').insert(l); assert.equal(error, null); };
+  await put(['Trattoria Masuelli, Milano', 'Fondazione Prada, Milano', 'Pasticceria Marchesi, Milano'].map(title => ({ owner_id: gio.id, title, category: 'Luoghi' }))); await put([{ owner_id: gio.id, title: 'Milano, sciopero dei treni', url: 'https://www.corriere.it/cronache/26_dicembre_30/sciopero.shtml', category: 'Pagine' }]);
+  await admin.from('whereabouts').upsert({ user_id: rea.id, place: 'Milano', mode: 'going', starts_on: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), expires_at: new Date(Date.now() + 9 * 864e5).toISOString() });
+  const enter = async u => { const context = await browser.newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage(); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); await page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 15000 }); return { context, page }; };
+  const city = async page => { await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await page.getByRole('button', { name: /^Cerca tra i vostri luoghi/ }).click(); await page.getByRole('dialog', { name: 'Tutti i luoghi' }).locator('.plCity', { hasText: 'Milano' }).click(); return page.getByRole('dialog', { name: 'Milano: cosa sapete' }); };
+  const g = await enter(gio); const pl = await city(g.page);
+  // Been there: a tap, and a few words that whoever sees the place will read. Threats and hate do not pass.
+  await pl.getByRole('button', { name: 'Segna come provato: Trattoria Masuelli' }).click(); const how = g.page.getByRole('dialog', { name: 'Com’era?' });
+  await how.getByLabel('Due parole per chi ci andrà').fill('Se vieni ti accoltello'); await how.getByRole('button', { name: 'Fatto' }).click(); await toast(g.page, 'Queste parole non sono ammesse'); assert.ok(await g.page.locator('.toast').evaluate(t => +getComputedStyle(t).zIndex > +getComputedStyle(document.querySelector('.triedOv')).zIndex), 'the notice is above the sheet');
+  await how.getByLabel('Due parole per chi ci andrà').fill('Prendi la cotoletta, prenota il venerdì'); await shot(g.page, '31a-tried'); await how.getByRole('button', { name: 'Fatto' }).click(); await toast(g.page, 'Lo leggerà chi vede questa scoperta'); await pl.getByText('Tu: «Prendi la cotoletta, prenota il venerdì»').waitFor();
+  const tried = async () => (await admin.from('items').select('done_at, done_note').eq('owner_id', gio.id).eq('title', 'Trattoria Masuelli, Milano').single()).data; let row = await tried(); assert.ok(row.done_at); assert.equal(row.done_note, 'Prendi la cotoletta, prenota il venerdì');
+  // Skipping the words is fine, and it can go back to «da provare».
+  await pl.getByRole('button', { name: 'Segna come provato: Fondazione Prada' }).click(); await how.getByRole('button', { name: 'Chiudi' }).click(); await pl.getByRole('button', { name: 'Provato: Fondazione Prada' }).click(); await how.getByRole('button', { name: 'Rimetti tra quelle da provare' }).click(); await toast(g.page, 'Di nuovo da provare'); await pl.getByRole('button', { name: 'Segna come provato: Fondazione Prada' }).waitFor(); await shot(g.page, '31b-place-tried');
+  // Rea is going to Milan: all the places, already ticked; not the piece of news.
+  await pl.getByRole('button', { name: 'Consiglia i tuoi posti a Rea' }).click(); const give = g.page.getByRole('dialog', { name: 'Consiglia a Rea' }); await give.getByText('«Prendi la cotoletta, prenota il venerdì»').waitFor(); assert.equal(await give.getByRole('checkbox', { checked: true }).filter({ hasText: /Masuelli|Prada|Marchesi/ }).count(), 3); assert.equal(await give.getByText(/sciopero/).count(), 0);
+  await give.getByLabel('Aggiungi due parole').fill('I miei preferiti'); await shot(g.page, '31c-give'); for (const w of [320, 820]) { await g.page.setViewportSize({ width: w, height: 852 }); assert.ok(await give.evaluate(e => e.scrollWidth <= e.clientWidth), `no sideways scroll at ${w}`); } await g.page.setViewportSize({ width: 393, height: 852 });
+  await give.getByRole('button', { name: 'Manda 3 posti a Rea' }).click(); await toast(g.page, '3 posti mandati a Rea');
+  const { data: sent } = await admin.from('thoughts').select('message, allow_save, allow_ai_export').eq('sender_id', gio.id); assert.equal(sent.length, 3); assert.ok(sent.every(t => t.message === 'I miei preferiti' && t.allow_save && !t.allow_ai_export));
+  // Already given: they are not offered again, and the chat says so.
+  await pl.getByRole('button', { name: 'Consiglia i tuoi posti a Rea' }).waitFor({ state: 'detached' });
+  await g.page.goto(APP); await g.page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 15000 }); await g.page.locator('.chatRow', { hasText: 'Rea' }).first().click(); await g.page.locator('.friendWhere', { hasText: 'Hai già mandato 3 posti' }).waitFor(); await g.page.getByRole('button', { name: 'Consiglia un posto' }).click(); const more = g.page.getByRole('dialog', { name: 'Manda le tue scoperte' }); assert.equal(await more.getByLabel('Cerca nelle tue scoperte').inputValue(), 'Milano', 'one more can always be given');
+  // Rea: one notice for the three, one message in the chat, one tap to keep them all in «Milano».
+  const r = await enter(rea); await r.page.getByRole('button', { name: /^Notifiche/ }).click(); await r.page.getByText('ti ha mandato 3 scoperte').waitFor(); await shot(r.page, '31d-notice'); await r.page.goto(APP); await r.page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 15000 });
+  await r.page.locator('.chatRow', { hasText: 'Gio' }).first().click(); await r.page.getByRole('button', { name: 'Salva tutti in «Milano»' }).click(); await toast(r.page, '3 posti in «Milano»'); assert.ok(await r.page.locator('.chatRail').evaluate(e => new Set([...e.children].map(c => Math.round(c.getBoundingClientRect().top))).size === 1 && document.documentElement.scrollWidth <= innerWidth), 'one line that scrolls sideways, inside the screen'); await r.page.locator('.takeAll').waitFor({ state: 'detached' }); await shot(r.page, '31e-taken');
+  const { data: col } = await admin.from('collections').select('id').eq('owner_id', rea.id).eq('name', 'Milano').single(); assert.equal((await admin.from('items').select('id, done_note').eq('collection_id', col.id)).data.filter(i => i.done_note === '').length, 3, 'copies do not carry the words of who gave them');
+  // On Rea's map the words are Gio's, next to the place.
+  await r.page.goto(APP); await r.page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 15000 }); const mi = await city(r.page); await mi.getByText('Gio: «Prendi la cotoletta, prenota il venerdì»').waitFor(); await shot(r.page, '31f-words');
+  for (const c of [g, r]) await c.context.close(); for (const u of [gio, rea]) await admin.auth.admin.deleteUser(u.id);
 });
 test('Per te: suggestions around what you save, saved or dismissed; Combina con plans collections in sequence', async () => {
   const email = `fy.${run}@e2e.morethere.local`;

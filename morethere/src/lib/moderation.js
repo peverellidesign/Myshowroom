@@ -30,7 +30,7 @@ export function isObjectionable(text) {
 // Everything that other people will read goes through here. Reports are left out on purpose:
 // whoever reports an insult must be able to quote it.
 export const CHECKED = ['sendDirectMessage', 'sendChatMedia', 'addPlacePhoto', 'sendSpaceMessage', 'forwardMessage', 'sendAskMessage', 'sendThought', 'createAsk', 'answerAsk',
-  'addSpaceProposal', 'addSpaceDate', 'addSpaceExpense', 'setSpacePlan', 'saveWorldTask', 'saveWorldDecision', 'createWorld', 'renameWorld', 'updateProfile'];
+  'addSpaceProposal', 'addSpaceDate', 'addSpaceExpense', 'setSpacePlan', 'saveWorldTask', 'saveWorldDecision', 'createWorld', 'renameWorld', 'updateProfile', 'setTried'];
 const texts = v => (typeof v === 'string' ? [v] : v && typeof v === 'object' && !Array.isArray(v) ? Object.values(v).filter(x => typeof x === 'string') : []);
 export function withFilter(api) {
   const out = { ...api };
