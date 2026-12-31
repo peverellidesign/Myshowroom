@@ -11,6 +11,7 @@
 
 import { composeCards } from './src/lib/foryou.js';
 import { newsIndex, newsWhole, robotsAllow, readable, headlineOf, sameNews, sameTelling, dayInUrl, hostOf } from './news.mjs';
+import { judgeTown, townsFromNominatim, townsFromPhoton } from './src/lib/towns.js';
 import { judge } from './src/lib/spots.js';
 import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
@@ -532,6 +533,32 @@ export async function searchPlaces(text, city = '') {
   placesCache.set(memo, out);
   return out;
 }
+// ---- Any town: GET /api/towns?q=Monticello -> { towns: [{ name, area, cc, kind, lat, lng }] } ----
+// While you type, Photon (built for it). When you ask for one town (`sure`), or Photon does not answer, Nominatim, one
+// question at a time and first in Italy. Only the name of the town goes out; the answer is kept for everybody.
+const townsCache = new Map();
+export async function findTowns(text, sure = false) {
+  const q = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (q.length < (sure ? 2 : 3)) return [];
+  const key = `${sure ? '!' : ''}${q.toLowerCase()}`; if (townsCache.has(key)) return townsCache.get(key);
+  const get = async url => { const r = await fetch(url, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(7000) }); if (!r.ok) throw new Error('geocoder'); return r.json(); };
+  const named = async extra => { await geocoderTurn(false); return townsFromNominatim(await get(`${SEARCHER}?format=jsonv2&limit=12&addressdetails=1&accept-language=it&featureType=settlement${extra}&q=${encodeURIComponent(q)}`)); };
+  let out;
+  if (sure) { out = await named('&countrycodes=it'); if (judgeTown(q, out).state !== 'sure') out = [...out, ...await named('')]; }
+  else out = townsFromPhoton(await get(`${PHOTON}?limit=12&lat=43.5&lon=11.5&zoom=6&location_bias_scale=0.4&osm_tag=place:city&osm_tag=place:town&osm_tag=place:village&osm_tag=place:hamlet&q=${encodeURIComponent(q)}`));
+  if (townsCache.size > 20000) townsCache.clear(); townsCache.set(key, out); return out;
+}
+export async function handleTowns(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now(); const list = (placesHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placesHits.set(userId, list);
+    if (list.length > 90) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams; const q = (sp.get('q') || '').trim();
+    if (q.length < 2 || q.length > 60) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { towns: await findTowns(q, sp.get('sure') === '1') });
+  } catch (e) { return json(res, e?.message === 'geocoder_busy' ? 503 : 502, { error: 'geocoder_unavailable' }); }
+}
+
 export async function handlePlaces(req, res) {
   try {
     const userId = await userFromRequest(req);

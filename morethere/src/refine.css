@@ -320,7 +320,7 @@ html body .plShot{position:relative;flex:none;width:112px;height:148px;padding:0
 .plShot svg{position:absolute;left:10px;bottom:10px;color:#fff;fill:#fff}
 .plSaid{border-top:1px solid var(--hair)!important}
 html body .overlay .plPeople .av{border-radius:50%;overflow:hidden;font-size:16px}
-html body .overlay .plActs .pill.primary{background:#223153!important;border-color:#223153!important;color:#fff!important;font-weight:600}
+html body .overlay .plActs .pill.primary,html body .fmap .plActs .pill.primary{background:#223153!important;border-color:#223153!important;color:#fff!important;font-weight:600}
 html body .overlay .placesSheet .search,html body .overlay .whereSheet .search{min-height:0!important;height:50px!important;padding-block:0!important;border-radius:16px!important}
 .plSec{padding:18px 0 2px}
 html body .plSec h3{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.012em;color:#1d1d1f}
@@ -375,13 +375,6 @@ html body .app .chatPage .chatRail .chatCard{flex:none;scroll-snap-align:start}
 html body .app .chatPage .msgBody:has(.chatCard:nth-child(3)){max-width:100%}
 html body .app .friendWhere .fwText strong{white-space:normal;text-wrap:balance}
 
-/* The city, on its streets: the sheet stays as it is, behind it the map instead of the blurred world. */
-html body .overlay.cityOv{--sheet:56dvh;background:#f6f6f8!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html body .overlay.cityOv.up{--sheet:86dvh}
-@supports (height:round(1px,1px)){html body .overlay.cityOv{--sheet:round(56dvh,2px)}html body .overlay.cityOv.up{--sheet:round(86dvh,2px)}} /* whole pixels: a sharp edge while the list scrolls */
-/* .995 on purpose: under a fully opaque rounded scroller Chrome believes the map above it is covered, and leaves it blank. */
-html body .overlay.cityOv>.placeSheet{background:rgba(255,255,255,.995)!important;position:absolute!important;left:0;right:0;bottom:0;z-index:2;width:min(100%,640px);margin:0 auto!important;height:var(--sheet)!important;max-height:none!important;transition:height .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px -18px rgba(23,36,61,.35)!important}
-.cityMap{position:absolute;inset:0;z-index:0;isolation:isolate;overflow:hidden;background:#f6f6f8}
 .cmCanvas{position:absolute!important;inset:0}
 .cmCanvas .maplibregl-canvas-container,.cmCanvas canvas{position:absolute;left:0;top:0}
 .cmCanvas .maplibregl-canvas-container{width:100%;height:100%;touch-action:none;cursor:grab}
@@ -402,9 +395,6 @@ html body .cmPin:focus-visible{outline:none}
 .cmName{position:absolute;top:43px;left:17px;transform:translateX(-50%);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600;color:#1d1d1f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
 .cmMe{position:absolute;left:0;top:0;width:0;height:0}
 .cmMe i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#3d6df0;border:3px solid #fff;box-shadow:0 0 0 8px rgba(61,109,240,.16),0 2px 6px rgba(23,36,61,.35)}
-html body .overlay.cityOv .cmNear{left:auto;right:14px;top:calc(env(safe-area-inset-top) + 14px);bottom:auto;z-index:1;background:#fff;color:#223153;box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35)}
-html body .overlay.cityOv .cmNear.on{background:#223153;color:#fff}
-html body .cmCredit{position:absolute;left:12px;bottom:calc(var(--sheet) + 7px);z-index:1;margin:0;font-size:10px;line-height:1;color:#77777e;text-shadow:0 0 2px #fff,0 0 2px #fff;transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
 html body .cmCredit a{color:inherit;text-decoration:none}
 /* The place you chose: where it is, how to get there. */
 .plWhere{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;margin:-6px 0 6px;padding-left:60px}
@@ -414,20 +404,13 @@ html body .plWhere a,html body .plWhere button{display:inline-flex;align-items:c
 html body .plWhere button.quiet{font-weight:400;color:#77777e}
 .plWhere+.plRow{border-top:1px solid var(--hair)}
 .plFar{font-weight:600;color:#223153}
-/* The name of the city and its × stay in sight while the list scrolls. */
-html body .overlay.cityOv>.placeSheet{padding-top:0!important}
-html body .overlay.cityOv .placeSheet .sheetGrab{margin:12px 0 0}
-html body .overlay.cityOv .placeSheet .sheetHead{position:sticky;top:-3px;z-index:3;margin:-3px -20px 0;padding:13px 20px 8px;background:linear-gradient(to bottom,#fff calc(100% - 8px),rgba(255,255,255,0));box-shadow:0 -10px 0 #fff!important}
-html body .overlay.cityOv .plRow{scroll-margin-top:50px}
 html body .overlay .plLost{margin-top:8px;color:#6e6e73!important;font-weight:400!important}
 html body .fmFind{flex:none;display:flex;align-items:center;margin:0 16px 10px;border-top:1px solid var(--hair)}
 html body .app .fmFind .fmPlaces,html body .fmap .fmFind .fmPlaces{flex:1;min-width:0;margin:0;border-top:0!important}
 html body .fmap .fmNear{flex:none;width:44px;height:44px;margin-right:-8px;padding:0;border:0;background:none;box-shadow:none;display:grid;place-items:center;color:#223153;cursor:pointer}
 html body .fmap .fmNear:disabled{opacity:.4}
 @media (min-width:760px){html body .fmap .fmFind{width:min(560px,calc(100% - 32px));margin-inline:auto}html body .fmap .fmFind .fmPlaces{width:auto}}
-/* On a tablet or a computer the sheet stands on the left, the streets keep the rest. */
-@media (min-width:760px){html body .overlay.cityOv>.placeSheet{left:16px;right:auto;top:16px;bottom:16px;width:420px;height:auto!important;border-radius:24px!important;box-shadow:0 18px 44px -26px rgba(23,36,61,.5)!important}html body .overlay.cityOv .sheetGrab{visibility:hidden}html body .cmCredit{left:452px;bottom:14px}}
-@media (prefers-reduced-motion:reduce){html body .overlay.cityOv>.placeSheet,html body .cmCredit,.cmDot{transition:none}}
+@media (prefers-reduced-motion:reduce){.cmDot{transition:none}}
 /* A discovery made of words only: «Provata» sits under them, never on them. */
 html body .app .discMedia:has(.noteTile) .triedBadge{top:auto;bottom:10px}
 
@@ -573,3 +556,90 @@ html body .app .giftsPage .giftItem .undoLink{justify-self:start!important;color
 html body .app .giftsPage .giftItem .giftBody .pill.claimed{width:auto!important;min-height:28px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#223153!important;font-size:15px!important;font-weight:600!important;justify-content:flex-start!important}
 html body .app .nRow .nIcon,html body .app .nRow .nEmoji{color:#223153}
 html body .app .giftsPage .matchCard .matchAct>span:not(.av){overflow:visible!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px;text-decoration-color:#a1adc6}
+
+/* ---- One map, from the world to the street ---- */
+html body .fmap.wmap{padding:0!important;display:block;background:#fff!important;overflow:hidden;--edge:14px}
+/* In the chats' tab it takes what the screen leaves free, down to the bar. */
+html body .app>main:has(.wmap.inline){display:flex;flex-direction:column;overflow:hidden;padding-bottom:0!important}
+html body .app>main:has(.wmap.inline) .circlePane.map{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0!important;margin-bottom:0!important}
+html body .app .fmap.wmap.inline{flex:1;min-height:380px;height:auto!important;margin-inline:-16px;overflow:hidden!important;border-radius:0}
+.worldMap{position:absolute;inset:0;isolation:isolate;overflow:hidden;opacity:0;transition:opacity .5s ease}
+.worldMap.ready{opacity:1}
+html body .worldMap .cmPins,html body .worldMap .wmRoutes{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;animation:none}
+/* The sphere: a breath of light behind it, a rounder edge over it. */
+.wmBall,.wmShade{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;will-change:transform}
+.wmBall{background:radial-gradient(closest-side,rgba(161,173,198,.4) 87%,rgba(161,173,198,.13) 92%,rgba(161,173,198,0) 100%)}
+.wmShade{background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.6) 0,rgba(255,255,255,0) 40%),linear-gradient(var(--sun,60deg),rgba(34,49,83,.1) calc(var(--dusk,20%) - 20%),rgba(34,49,83,0) calc(var(--dusk,20%) + 16%)),radial-gradient(closest-side,rgba(34,49,83,0) 78%,rgba(34,49,83,.10) 100%)}
+.wmAt{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;z-index:1}
+.wmAt.up{z-index:4}
+.wmAt>button{pointer-events:auto}
+html body .worldMap .fmSpot,html body .worldMap .fmCity{position:absolute;left:0;top:0;opacity:1;animation:none}
+html body .worldMap .fmPin,html body .worldMap .fmGroup{position:absolute;left:0;top:0}
+html body .worldMap .settled .fmPin,html body .worldMap .settled .fmGroup{animation:none}
+.wmAt:has(.fmPin),.wmAt:has(.fmGroup){z-index:3}
+/* What stands around the map: as little as possible. */
+.wmTools{position:absolute;z-index:3;right:var(--edge);top:calc(var(--edge) - 4px);display:flex;gap:8px}
+html body .fmap.wmap:not(.inline) .wmTools{top:calc(env(safe-area-inset-top) + 10px)}
+html body .fmap.wmap .fmRound{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:#223153;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body .fmap.wmap:not(.world) .fmRound{background:rgba(255,255,255,.94)!important;box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35)!important}
+.wmTop{position:absolute;z-index:3;left:var(--edge);top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:8px}
+html body .wmTop strong{font-size:17px;font-weight:600;color:#1d1d1f}
+html body .fmap.wmap .fmMe.cmNear{position:static;transform:none;left:auto;bottom:auto;margin:0;background:#fff;color:#223153;box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35)}
+html body .fmap.wmap .fmMe{max-width:none}
+html body .fmap.wmap .fmMe svg{flex:none;color:inherit}
+html body .worldMap .fsName.r{top:50%;left:42px;transform:translateY(-50%)}
+html body .worldMap .fsName.l{top:50%;left:auto;right:42px;transform:translateY(-50%)}
+html body .worldMap .fsName.t{top:auto;bottom:40px}
+html body .fmap .mapSheet>.plAsk,html body .placeSheet>.plAsk{display:block;margin:2px auto 0}
+html body .fmap.wmap .fmMe.cmNear.on{background:#223153;color:#fff}
+.wmZoom{display:none}
+@media (hover:hover) and (pointer:fine){.wmZoom{position:absolute;z-index:3;right:var(--edge);bottom:calc(var(--room) + 14px);display:grid;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.94);box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35)}
+html body .wmZoom button{width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#223153;cursor:pointer}
+html body .wmZoom button+button{border-top:1px solid var(--hair)}}
+.wmMe{position:absolute;z-index:3;left:0;right:0;bottom:calc(var(--room) + 16px);display:flex;justify-content:center;align-items:center;gap:8px;pointer-events:none}
+.wmMe>*{pointer-events:auto}
+html body .fmap.wmap .wmMe .fmMe{position:static;transform:none;translate:none;margin:0}
+html body .fmap.wmap .wmMe .fmShot{position:static;transform:none;translate:none;margin:0}
+html body .fmap.wmap .fmHint{position:absolute;z-index:2;left:50%;right:auto;bottom:calc(var(--room) + 74px);transform:translateX(-50%);margin:0}
+html body .cmCredit{position:absolute;left:12px;bottom:calc(var(--room) + 7px);z-index:1;margin:0 0 0 -5px;padding:3px 5px;border-radius:6px;background:rgba(255,255,255,.72);font-size:10px;line-height:1;color:#6e6e73}
+/* The sheet. .995 on purpose: under a fully opaque rounded scroller Chrome believes the map above it is covered, and leaves it blank. */
+html body .fmap .mapSheet{position:absolute;left:0;right:0;bottom:0;z-index:5;width:min(100%,640px);margin:0 auto;padding:0 20px;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:24px 24px 0 0;background:rgba(255,255,255,.995);box-shadow:0 -10px 30px -18px rgba(23,36,61,.35);transition:height .34s cubic-bezier(.2,.8,.2,1);scrollbar-width:none;text-align:left}
+html body .fmap .mapSheet::-webkit-scrollbar{display:none}
+html body .fmap .mapSheet:focus{outline:none}
+html body .fmap .mapSheet.drag{transition:none}
+html body .fmap .mapSheet.low{overflow:hidden}
+html body .fmap .mapSheet::after{content:"";display:block;height:calc(18px + env(safe-area-inset-bottom))}
+html body .fmap.inline .mapSheet::after{height:18px}
+.msHead{position:sticky;top:0;z-index:3;margin:0 -20px;padding:0 20px;background:linear-gradient(to bottom,#fff calc(100% - 8px),rgba(255,255,255,0));touch-action:none;cursor:grab}
+html body .msHead .sheetGrab{margin:10px auto 2px}
+html body .fmap .mapSheet .sheetHead{position:static;margin:0;padding:6px 0 8px;background:none;box-shadow:none}
+html body .fmap .mapSheet .sheetHead h2,html body .placeSheet .sheetHead h2{font-size:28px;font-weight:600;letter-spacing:-.022em}
+html body .placeSheet .sheetHead h2 small{font-size:16px;font-weight:400;letter-spacing:0;color:var(--quiet);white-space:nowrap}
+html body .fmap .mapSheet .plRow{scroll-margin-top:70px}
+html body .fmap.wmap .wmFind{display:flex;align-items:center;gap:4px}
+html body .fmap.wmap .wmFind .fmPlaces{flex:1;min-width:0;width:auto;margin:0;border-top:0!important}
+html body .fmap.wmap .mapSheet .fmCards{justify-content:flex-start;margin:0 -20px;padding:2px 20px 8px;scroll-padding-left:20px;border-top:1px solid var(--hair);touch-action:pan-x}
+.zone{padding-top:2px}
+.zoneHead{padding:8px 0 6px;border-top:1px solid var(--hair)}
+html body .zoneHead h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em;color:#1d1d1f}
+html body .zoneHead p{margin:2px 0 0;font-size:15px;color:#6e6e73}
+html body .zoneHead .plAsk{display:block;width:auto;margin:0;padding:0;text-align:left}
+.plCount{flex:none;font-size:15px;color:var(--quiet);font-variant-numeric:tabular-nums}
+html body .plDone{flex:none;color:#223153}
+html body .plNear{margin-top:14px}
+/* Which one, when more towns share the name: asked once. */
+.plWhich{padding:12px 0 6px}
+html body .plWhich strong{display:block;font-size:16px;font-weight:600;color:#1d1d1f}
+.plWhich>div{display:flex;flex-wrap:wrap;gap:0 22px}
+html body .plWhich button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-size:16px;font-weight:600;color:#223153;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:#a7b2c8;cursor:pointer}
+/* Where there is room, the sheet is a column on the left and the map keeps the rest. */
+html body .fmap.wide .mapSheet{left:16px;right:auto;top:16px;bottom:16px;width:404px;margin:0;height:auto!important;border-radius:24px;box-shadow:0 18px 44px -26px rgba(23,36,61,.5)}
+html body .fmap.wide:not(.inline) .mapSheet{top:calc(env(safe-area-inset-top) + 66px)}
+html body .fmap.wide .mapSheet .sheetGrab{visibility:hidden;margin:4px auto 0}
+html body .fmap.wide .msHead{cursor:default;touch-action:auto}
+html body .fmap.wide .cmCredit{left:436px}
+html body .fmap.wide .wmMe{left:436px}
+html body .fmap.wide .fmHint{left:calc(50% + 218px)}
+@media (min-width:760px){html body .app .fmap.wmap.inline{margin-inline:0}}
+@media (prefers-reduced-motion:reduce){html body .fmap .mapSheet,.worldMap{transition:none}}
+@media (max-width:359px){html body .fmap.wmap .fmPlaces small{display:none}}

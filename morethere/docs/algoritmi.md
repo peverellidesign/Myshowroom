@@ -309,8 +309,8 @@ Non facciamo scraping né scansioni automatiche. Ogni richiesta esterna parte da
 | Immagine di copertina | Insieme all'anteprima | 8 MB massimo; limite per persona |
 | GDELT Article List | Per «Per te» e «Aggiornamenti»: i file pubblici interi, nessun tema inviato | Dati aperti, ogni uso consentito con citazione |
 | Siti dei giornali | Una pagina per ogni articolo proposto, per verificare che si apra | `robots.txt` rispettato, 1 pagina al secondo per sito, esito tenuto un giorno |
-| OpenStreetMap: Nominatim | Nome di una città, posizione approssimata (~1 km), nome di un posto pubblico con la sua città quando si apre quella città sulla mappa | Una fila unica per tutta l'app (`geocoderTurn`): al massimo 1 richiesta ogni 1,1 s, chi guarda adesso passa avanti, oltre 40-60 in attesa si rifiuta; ogni risposta si conserva; niente ricerca mentre si scrive |
-| OpenFreeMap | Riquadri delle strade, solo quando si apre una città | Istanza pubblica, uso commerciale ammesso; attribuzione visibile sulla mappa; nessuno scaricamento in massa |
+| OpenStreetMap: Nominatim | Nome di una città, posizione approssimata (~1 km), nome di un posto pubblico con la sua città quando si apre quella città sulla mappa, nome di un paese da trovare (`findTowns`, prima in Italia) | Una fila unica per tutta l'app (`geocoderTurn`): al massimo 1 richiesta ogni 1,1 s, chi guarda adesso passa avanti, oltre 40-60 in attesa si rifiuta; ogni risposta si conserva; niente ricerca mentre si scrive |
+| OpenFreeMap | Riquadri della mappa, solo da vicino (zoom 4,6 in su); da lontano il mondo è nel telefono | Istanza pubblica, uso commerciale ammesso; attribuzione visibile sulla mappa; nessuno scaricamento in massa |
 | OpenStreetMap: Overpass | Posti di una città, per le storie | Una richiesta per città, cache 24 h |
 | Photon (komoot) | Ricerca con @ in chat e in «Dov'è?» | Pensato per la ricerca mentre si scrive: almeno 3 lettere, pausa di 650 ms, cache |
 | Openverse | Foto libere di un posto senza foto su Commons | API pubblica, solo licenze commerciali libere; cache 7 giorni |
@@ -437,7 +437,7 @@ Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `t
 - **Un posto, una riga**: lo stesso link (o lo stesso titolo) salvato da più persone è una riga sola con tutti i nomi. In alto i posti scelti e provati da più persone, poi i più recenti.
 - **Ordine delle città** (`buildAtlas`): dove sei o vai, dove sono o vanno gli amici, poi l'ultima toccata.
 - **Tanti luoghi**: sul globo le città vicine diventano un cerchio con il numero, che si apre avvicinandosi; l'elenco «Luoghi» le ha tutte, con ricerca per città o per amico.
-- **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. Si apre qualsiasi città, anche senza ricordi: dalla ricerca («Nel mondo», `citiesLike` in `src/lib/world.js`), toccando un nome sul globo, o da uno spazio che ha quella città.
+- **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. Si apre qualsiasi città, anche senza ricordi: dalla ricerca (le grandi città sono nel telefono, `citiesLike` in `src/lib/world.js`; i paesi arrivano da Photon con la provincia), toccando un nome sulla mappa, o da uno spazio che ha quella città.
   - **«Andiamoci insieme»** è un messaggio, non uno spazio. `companyOf` mette per prime le persone che ci vanno, che ci hanno salvato almeno 2 posti o con cui ne hai parlato. È un pulsante blu quando c'è almeno un posto salvato o un viaggio; altrimenti è una scritta.
   - **«Chiedi agli amici»** (`missingOf`: cosa manca, solo se ci vai o hai almeno 3 posti) prepara una domanda che si può correggere prima di mandarla.
   - **«Aggiungi un posto»**: per nome (la stessa ricerca dei posti con @) o nel punto che hai toccato sulle strade.
@@ -451,12 +451,28 @@ Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `t
 2. La risposta è un messaggio normale o una reazione: 👍 ❤️ 😮 valgono sì. Un «sì» da solo risponde solo all'ultima domanda fatta; una citazione risponde al messaggio citato.
 3. Dal sì, chi ha invitato trova «Crea lo spazio «Lisbona»» sotto il messaggio, in «Da fare» e sotto il globo. `seedSpots` prepara i tuoi posti, quelli degli amici invitati che permettono di salvarli e quelli nominati nella vostra chat (massimo 30). Lo spazio nasce solo quando premi «Crea».
 
+### Una mappa sola, dal mondo alla strada (`src/WorldMap.jsx`, `src/MapPage.jsx`, `src/lib/mapStyle.js`)
+
+Tre distanze, tre domande, senza cambiare schermata:
+
+| Distanza | Domanda | Foglio in basso |
+|---|---|---|
+| Mondo (zoom sotto 5) | Dove siamo? | chi è in viaggio e cosa potete fare insieme |
+| Zona | Dove abbiamo qualcosa? | «7 posti qui: 4 tuoi, 3 di Marco», di qualsiasi paese (`zoneOf`, `zoneLine` in `src/lib/zone.js`); oltre 12 posti, i paesi |
+| Paese o strada | Cosa c'è di nostro? | la pagina del luogo |
+
+- **Ogni nome si apre**, dalle città alle frazioni: i nomi arrivano dalla mappa. Quelli dove avete qualcosa sono i vostri segnaposti, gli altri restano grigi (`nameFilter`).
+- **Un paese vuoto** mostra «Nei dintorni»: i vostri posti entro 30 km, dal più vicino (`around`). Una zona vuota dice qual è il più vicino (`nearestTo`).
+- **Paesi con lo stesso nome** (`judgeTown` in `src/lib/towns.js`): se in Italia ce n'è uno solo è lui; se sono di più si chiede «Quale Monticello?» una volta, prima quelli vicini ai vostri luoghi. La risposta resta sul telefono (`mt.towns`), e i posti salvati lì portano paese e provincia (`items.spot_town`), così due paesi omonimi restano due (`buildAtlas`).
+- **Senza rete** il mondo si vede lo stesso; senza WebGL resta il globo semplice (`src/FriendMap.jsx`) con le stesse pagine.
+- **Scenari**: `tests/towns.test.mjs`, `tests/spot.test.mjs`, «Any village on the map» in `tests/e2e.test.mjs`.
+
 ### Il globo
 - **Paesi accesi** (`countryOf`, `src/lib/countries110m.json`, Natural Earth, pubblico dominio): blu pieno dove hai qualcosa tu, più chiaro dove l'hanno solo i tuoi amici. Il calcolo è sul telefono.
 - **Sotto il globo** (`nextMoves` in `src/lib/atlas.js`): prima chi è in viaggio, poi al massimo quattro proposte nate da dati vostri: un sì da trasformare in spazio, un posto che volete entrambi, una città di cui avete parlato, dove hai o hanno più posti. Mai suggerimenti presi da internet.
 - **Una strada toccata** diventa un punto: il nome della via si legge dalla mappa già scaricata, senza chiedere a nessuno. «Aggiungi» lo salva lì.
 
-### Le strade di una città (`src/CityMap.jsx`, `src/lib/spots.js`, `findSpot` in `preview.mjs`)
+### Le strade di una città (`src/lib/spots.js`, `findSpot` in `preview.mjs`)
 
 Scenari: `tests/scenarios/spots.scenarios.test.mjs` (P01–P10); server: `tests/spot.test.mjs`.
 
@@ -465,7 +481,6 @@ Scenari: `tests/scenarios/spots.scenarios.test.mjs` (P01–P10); server: `tests/
 - **Cosa può uscire** (`publicName`): il nome di un luogo pubblico e la città. Mai frasi, elenchi, note, chat, numeri, date, persone («cena da Anna», «casa di Giulia»).
 - **Quando è sicuro** (`judge`): tutte le parole del nome tornano (senza contare «ristorante», «museo», «di»), in un solo punto della città. Più sedi o un nome che somiglia: non si indovina, «Dov'è?» lo chiede a chi l'ha salvato, una volta. I tuoi punti restano sulla scoperta, così gli amici li trovano già.
 - **Vicino a me**: distanza in linea d'aria calcolata sul telefono; se la posizione è imprecisa (oltre 800 m) si dice «circa 1 km». La posizione non si invia, non si salva e si dimentica chiudendo la mappa.
-- **Senza rete o senza WebGL**: resta la pagina della città di prima.
 
 ### Il giro completo: arrivo, provo, lo dico, torno
 

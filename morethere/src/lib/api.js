@@ -139,6 +139,7 @@ const toItem = (row, collectionsById) => ({
   done_at: row.done_at || null,
   done_note: row.done_note || '',
   spot: row.spot_lat != null && row.spot_lng != null ? { lat: row.spot_lat, lng: row.spot_lng, address: row.spot_address || '' } : null,
+  town: row.spot_town || '',
   created: Date.parse(row.created_at),
   position: row.position ?? -Date.parse(row.created_at),
 });
@@ -154,15 +155,17 @@ let wishSupported = true; // "Lo vorrei in regalo" arrives with the gift-ideas m
 let doneSupported = true; // «Provata» arrives with the items_done migration
 let saidSupported = true; // its few words arrive with items_done_note
 let spotSupported = true; // where a place is arrives with items_spot
-const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '') + (saidSupported ? ', done_note' : '') + (spotSupported ? ', spot_lat, spot_lng, spot_address' : '');
+let townSupported = true; // and the town it is in with items_town
+const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '') + (saidSupported ? ', done_note' : '') + (spotSupported ? ', spot_lat, spot_lng, spot_address' : '') + (townSupported ? ', spot_town' : '');
 const missingColumn = (error, col) => error && error.code === '42703' && (error.message || '').includes(col);
 async function selectItems(build) {
   let res = await build(itemCols());
-  for (let k = 0; k < 7 && res.error?.code === '42703'; k++) {
+  for (let k = 0; k < 8 && res.error?.code === '42703'; k++) {
     if (missingColumn(res.error, 'image_path')) photosSupported = false;
     else if (missingColumn(res.error, 'memory_date')) datesSupported = false;
     else if (missingColumn(res.error, 'position')) orderSupported = false;
     else if (missingColumn(res.error, 'wish')) wishSupported = false;
+    else if (missingColumn(res.error, 'spot_town')) townSupported = false;
     else if (missingColumn(res.error, 'spot_')) spotSupported = false;
     else if (missingColumn(res.error, 'done_note')) saidSupported = false;
     else if (missingColumn(res.error, 'done_at')) doneSupported = false;
@@ -258,6 +261,7 @@ function remoteApi(user) {
     async setTried(id, { at = null, words = '' }) { must(await supabase.from('items').update({ done_at: at, ...(saidSupported ? { done_note: at ? words.trim().slice(0, 140) : '' } : {}) }).eq('id', id)); },
     // Where the place is (null: forget it). It changes nothing else of the discovery.
     async setSpot(id, spot) { if (!spotSupported) return; must(await supabase.from('items').update({ spot_lat: spot ? spot.lat : null, spot_lng: spot ? spot.lng : null, spot_address: spot ? String(spot.address || '').slice(0, 160) : '' }).eq('id', id)); },
+    async setTown(id, town) { if (!townSupported || !town) return; must(await supabase.from('items').update({ spot_town: String(town).slice(0, 120) }).eq('id', id)); },
     async findSpot(name, city) {
       const { data } = await supabase.auth.getSession();
       const res = await fetch(siteUrl(`/api/spot?name=${encodeURIComponent(name)}&city=${encodeURIComponent(city)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
@@ -719,6 +723,13 @@ function remoteApi(user) {
       const res = await fetch(siteUrl(`/api/places?q=${encodeURIComponent(q)}${city ? `&city=${encodeURIComponent(city)}` : ''}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) return [];
       return (await res.json()).places || [];
+    },
+    // Towns by name, down to the smallest: `sure` when you asked for that one, not while you are still typing.
+    async searchTowns(q, { sure = false } = {}) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(siteUrl(`/api/towns?q=${encodeURIComponent(q)}${sure ? '&sure=1' : ''}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) throw new Error('towns_unavailable');
+      return (await res.json()).towns || [];
     },
     // «Vicino a me»: the exact position, for this phone only. It is never sent and never kept.
     async myPosition() {

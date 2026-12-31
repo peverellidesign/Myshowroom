@@ -4,25 +4,34 @@
 import { fold } from './text.js';
 import { placeOf, groupOfPlace, GROUPS } from './crossings.js';
 import { canonicalUrl, isDatedNews } from './foryou.js';
+import { splitTown } from './towns.js';
 
 const short = place => String(place || '').split(',')[0].trim();
 const idOf = i => (i.url ? canonicalUrl(i.url) : fold(i.title || ''));
 /** The city a discovery belongs to, or '': a place, or something kept in the collection of a city. News on a town is no place. */
 export function cityOfItem(i, known = []) {
+  if (i.town) return splitTown(i.town).name; // said on the map
   const city = placeOf(i, known); if (!city) return '';
   return placeOf({ title: i.collection }, known) || i.category === 'Luoghi' || groupOfPlace(i) ? (isDatedNews(i) && !groupOfPlace(i) ? '' : city) : '';
 }
 
 /**
  * @param items yours; memories from chatMemory.js; friends [{ p, items, share }]; where [{ p, place, mode, starts_on, me }]
+ * `picks`: { town name: its province }, which one you mean when more towns share a name.
  * @returns cities, first where someone is or is going (you before the others), then the last touched:
- *   { city, key, spots: [{ id, item?, mem?, by: [people], mine, done, tried: [people], said: [{ p?, text }], group, at }], media: [memories with a photo], trips, people, n, last }
+ *   { city, area, key, spots: [{ id, item?, mem?, by: [people], mine, done, tried: [people], said: [{ p?, text }], group, at }], media: [memories with a photo], trips, people, n, last }
  */
-export function buildAtlas({ items = [], memories = [], friends = [], where = [], known = [] } = {}) {
+export function buildAtlas({ items = [], memories = [], friends = [], where = [], known = [], picks = {} } = {}) {
   const m = new Map();
-  const at = city => { const c = short(city); const key = fold(c); if (!m.has(key)) m.set(key, { city: c, key, spots: [], media: [], trips: [], people: [], last: 0 }); return m.get(key); };
+  // Two towns with the same name stay two: the one you mean when you say only the name comes first, the others carry their province.
+  const areas = new Map(); const tell = (name, area, n = 1) => { const k = fold(name); if (!areas.has(k)) areas.set(k, new Map()); const a = areas.get(k); a.set(fold(area), { area, n: (a.get(fold(area))?.n || 0) + n }); };
+  for (const i of [...items, ...friends.flatMap(f => f.items || [])]) if (i?.town) { const t = splitTown(i.town); if (t.area) tell(t.name, t.area); }
+  for (const [k, area] of Object.entries(picks)) if (area) tell(k, area, 1e6);
+  const main = k => [...(areas.get(k)?.values() || [])].sort((a, b) => b.n - a.n || a.area.localeCompare(b.area))[0]?.area || '';
+  const at = (city, area = '') => { const c = short(city); const k = fold(c); const first = main(k); const a = area || first; const key = fold(a) === fold(first) ? k : `${k}|${fold(a)}`; if (!m.has(key)) m.set(key, { city: c, area: a, key, spots: [], media: [], trips: [], people: [], last: 0 }); return m.get(key); };
+  const areaOfItem = i => (i.town ? splitTown(i.town).area : '');
   const add = (city, s) => { // the same place, saved by more people, is one line with all of them on it
-    const e = at(city); e.last = Math.max(e.last, s.at || 0);
+    const e = at(city, s.item ? areaOfItem(s.item) : ''); e.last = Math.max(e.last, s.at || 0);
     const same = e.spots.find(x => x.ids.includes(s.id) || x.ids.includes(fold(s.title))); const ids = [s.id, fold(s.title)];
     if (!same) { e.spots.push({ ...s, said: s.said || [], ids }); return; }
     same.ids.push(...ids); s.by.forEach(p => { if (!same.by.some(q => q.id === p.id)) same.by.push(p); });
@@ -101,7 +110,7 @@ export function spaceIdeas({ atlas = [], collections = [], birthdays = [], space
 }
 
 /** A city nobody has kept anything about yet: its page opens all the same. */
-export const blankCity = city => ({ city: short(city), key: fold(short(city)), spots: [], media: [], trips: [], people: [], last: 0, n: 0 });
+export const blankCity = (city, area = '') => ({ city: short(city), area, key: fold(short(city)), spots: [], media: [], trips: [], people: [], last: 0, n: 0 });
 
 /**
  * What the map suggests under the globe: crossings between what you kept, what your friends kept and what you said in
