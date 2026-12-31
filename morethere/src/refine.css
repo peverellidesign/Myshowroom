@@ -285,3 +285,67 @@ html body .reportReason{border:0!important;border-radius:0!important;box-shadow:
 html body .reportReason+.reportReason{border-top:1px solid var(--hair)!important}
 
 html body .overlay .peopleSheet .panel small .textlink.inlineLink{border:0!important;background:none!important;padding:0!important;min-height:0!important;display:inline!important;color:#223153!important;text-decoration:underline}
+
+/* The map: portraits, cities, one row to find them. However many the places, the screen stays the same. */
+html body .app .fmPlaces,html body .fmap .fmPlaces{flex:none;display:flex;align-items:center;gap:12px;width:auto;min-height:52px;margin:0 16px 10px;padding:0 4px;border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important;background:none!important;box-shadow:none!important;font:inherit;font-size:16px;color:#1d1d1f;text-align:left;cursor:pointer}
+html body .fmap .fmPlaces svg{flex:none;color:#223153}
+html body .fmap .fmPlaces span{flex:1;min-width:0}
+html body .fmap .fmPlaces small{flex:none;font-size:14px;color:var(--quiet)}
+html body .fmap .fsFace{background:#fff;color:#223153}
+html body .fmap .fmSpot.many .fsFace{background:#223153;color:#fff;font-size:14px}
+html body .fmap .fmSpot .fsFace .ini{width:100%;height:100%;display:grid;place-items:center;font-size:13px}
+@media (min-width:760px){html body .fmap .fmPlaces{width:min(560px,calc(100% - 32px));margin-inline:auto}}
+
+/* A city's page, the list of cities, where a new space can start from: one kind of row, no boxes. */
+html body .placeOv{z-index:440}
+html body .overlay .placeSheet{gap:0!important;padding-bottom:0!important;grid-template-columns:minmax(0,1fr)!important;align-content:start!important}
+html body .overlay .placeSheet .sheetHead h2{font-size:28px;font-weight:600;letter-spacing:-.022em}
+html body .placeSheet .plLine{margin:2px 0 14px;font-size:15px;color:#6e6e73}
+.plPeople{border-top:1px solid var(--hair)}
+.plRow{display:flex;align-items:center;gap:12px;min-height:64px}
+.plRow+.plRow{border-top:1px solid var(--hair)}
+.plPeople .av{width:40px;height:40px;flex:none}
+html body .plMain{flex:1;min-width:0;display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.plPic{flex:none;width:46px;height:46px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:#eff1f5;color:#223153;font-size:17px;font-weight:600}
+.plPic img{width:100%;height:100%;object-fit:cover}
+.plText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.plText strong{font-size:16px;font-weight:600;color:#1d1d1f;letter-spacing:-.008em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plText small{font-size:14px;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .plSave{flex:none;min-height:44px;padding:0 2px;border:0;background:none;box-shadow:none;font:inherit;font-size:15px;font-weight:600;color:#223153;cursor:pointer}
+.plSave:disabled{opacity:.45}
+.plShots{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:4px 20px 18px}
+.plShots::-webkit-scrollbar{display:none}
+html body .plShot{position:relative;flex:none;width:112px;height:148px;padding:0;border:0;border-radius:14px;overflow:hidden;background:#eff1f5;color:#223153;cursor:pointer}
+.plShot img{width:100%;height:100%;object-fit:cover;display:block}
+.plShot svg{position:absolute;left:10px;bottom:10px;color:#fff;fill:#fff}
+.plSaid{border-top:1px solid var(--hair)!important}
+html body .overlay .plPeople .av{border-radius:50%;overflow:hidden;font-size:16px}
+html body .overlay .plActs .pill.primary{background:#223153!important;border-color:#223153!important;color:#fff!important;font-weight:600}
+html body .overlay .placesSheet .search{min-height:0!important;height:50px!important;padding-block:0!important;border-radius:16px!important}
+.plSec{padding:18px 0 2px}
+html body .plSec h3{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.012em;color:#1d1d1f}
+.plSec h3 span{margin-left:4px;font-weight:400;color:var(--quiet)}
+html body .plAll{min-height:48px;width:100%;padding:0;border:0;border-top:1px solid var(--hair);background:none;font:inherit;font-size:15px;font-weight:500;color:#223153;text-align:left;cursor:pointer}
+.plActs{position:sticky;bottom:0;z-index:2;margin:14px -20px 0;padding:14px 20px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 18%)}
+html body .plActs .pill{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;font-size:16px}
+html body .plAsk{display:block;width:100%;min-height:46px;border:0;background:none;font:inherit;font-size:15px;font-weight:500;color:#223153;cursor:pointer}
+html body .overlay .placesSheet{height:86vh}
+.placesSheet .search{margin:10px 0 6px}
+.plList{padding-bottom:24px}
+.plCity+.plCity{border-top:1px solid var(--hair)!important}
+.plCity .memberStack{flex:none}
+.plCity>svg{flex:none;color:#c7c7cc}
+html body .overlay .fwAsk{display:block;width:100%;field-sizing:content;min-height:0;margin:0;padding:6px 0 14px!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;background:none!important;box-shadow:none!important;outline:0!important;font:inherit;font-size:17px;line-height:1.4;color:#1d1d1f;resize:none}
+html body .overlay .fwAsk:focus{border-bottom-color:#223153!important}
+.plNone{padding:24px 0;text-align:center}
+.plNone p{margin:0 auto 18px;max-width:300px;font-size:15px;line-height:1.45;color:#6e6e73}
+.smIdeas{margin-top:38px}
+html body .app .smIdeas h2{margin:0 0 4px;font-size:15px;font-weight:500;color:#6e6e73}
+.smIdeas .plCity{animation:plIn .36s cubic-bezier(.2,.8,.2,1) both}
+.smIdeas .plCity:nth-of-type(2){animation-delay:.04s}.smIdeas .plCity:nth-of-type(3){animation-delay:.08s}
+@keyframes plIn{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.smIdeas .plCity{animation:none}}
+/* Zoom in the free corner of the globe, never over a portrait; a friend's city is always read in full. */
+html body .fmap .fmZoom{top:12px!important;left:12px!important;right:auto!important;bottom:auto!important;transform:none!important;display:flex!important;flex-direction:row!important}
+html body .fmap .fmZoom button+button{border-top:0!important;border-left:1px solid var(--hair)!important}
+@media (max-width:374px){html body .fmap .fmPlaces{font-size:15px;gap:9px}html body .fmap .fmPlaces span{white-space:nowrap}html body .fmap .fmCard{gap:8px}html body .fmap .fmAv{width:38px;height:38px}html body .fmap .fmWho{gap:9px}html body .fmap .fmAdvise{padding:0 12px;font-size:13.5px}}

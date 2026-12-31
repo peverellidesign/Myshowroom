@@ -27,3 +27,14 @@ export const CITIES = [
   ['Malaga', 36.72, -4.42, 3], ['Bordeaux', 44.84, -0.58, 3], ['Tolosa', 43.6, 1.44, 3], ['Francoforte', 50.11, 8.68, 3], ['Amburgo', 53.55, 9.99, 3],
   ['Colonia', 50.94, 6.96, 3], ['Manchester', 53.48, -2.24, 3], ['Ibiza', 38.91, 1.43, 3], ['Palma', 39.57, 2.65, 3], ['Ajaccio', 41.92, 8.74, 3],
 ];
+// Towns and islands known by name: a place of yours there finds its spot without asking anyone. Never written as labels.
+export const TOWNS = [
+  ['Aprica', 46.15, 10.15], ['Livigno', 46.54, 10.14], ['Bormio', 46.47, 10.37], ['Cortina', 46.54, 12.14], ['Courmayeur', 45.79, 6.97], ['Cernobbio', 45.84, 9.08], ['Bellagio', 45.99, 9.26],
+  ['Varenna', 46.01, 9.28], ['Lecco', 45.86, 9.39], ['Varese', 45.82, 8.83], ['Monza', 45.58, 9.27], ['Siena', 43.32, 11.33], ['Lucca', 43.84, 10.5], ['Matera', 40.67, 16.6],
+  ['Ostuni', 40.73, 17.58], ['Alberobello', 40.78, 17.24], ['Polignano', 41, 17.22], ['Taormina', 37.85, 15.29], ['Siracusa', 37.08, 15.29], ['Cefalù', 38.04, 14.02], ['Trapani', 38.02, 12.51],
+  ['Olbia', 40.92, 9.5], ['Alghero', 40.56, 8.32], ['Sorrento', 40.63, 14.38], ['Positano', 40.63, 14.48], ['Amalfi', 40.63, 14.6], ['Capri', 40.55, 14.24], ['Ischia', 40.73, 13.91],
+  ['Procida', 40.76, 14.02], ['Portofino', 44.3, 9.21], ['Sanremo', 43.82, 7.78], ['Sirmione', 45.49, 10.61], ['Mantova', 45.16, 10.79], ['Ferrara', 44.84, 11.62], ['Ravenna', 44.42, 12.2],
+  ['Modena', 44.65, 10.93], ['Vicenza', 45.55, 11.55], ['Treviso', 45.67, 12.24], ['Udine', 46.06, 13.24], ['Assisi', 43.07, 12.62], ['Orvieto', 42.72, 12.11], ['Arezzo', 43.46, 11.88],
+  ['Cortona', 43.28, 11.99], ['Urbino', 43.73, 12.64], ['Sintra', 38.8, -9.38], ['Granada', 37.18, -3.6], ['Bilbao', 43.26, -2.93], ['Santorini', 36.39, 25.46], ['Mykonos', 37.45, 25.33],
+  ['Creta', 35.24, 24.81], ['Formentera', 38.7, 1.45], ['Minorca', 39.95, 4.11], ['Maiorca', 39.7, 3.02], ['Tenerife', 28.29, -16.63], ['Osaka', 34.69, 135.5], ['Hanoi', 21.03, 105.85],
+];

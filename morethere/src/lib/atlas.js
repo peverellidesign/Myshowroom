@@ -1,0 +1,93 @@
+// The map as your circle's memory: for every city, what you saved, what your friends share with you, what you said and
+// photographed together in the chats, and who is there or on the way. Fixed rules, no AI, no place taken from the
+// internet: worked out on the phone from what is already yours to see.
+import { fold } from './text.js';
+import { placeOf, groupOfPlace, GROUPS } from './crossings.js';
+import { canonicalUrl, isDatedNews } from './foryou.js';
+
+const short = place => String(place || '').split(',')[0].trim();
+const idOf = i => (i.url ? canonicalUrl(i.url) : fold(i.title || ''));
+/** The city a discovery belongs to, or '': a place, or something kept in the collection of a city. News on a town is no place. */
+export function cityOfItem(i, known = []) {
+  const city = placeOf(i, known); if (!city) return '';
+  return placeOf({ title: i.collection }, known) || i.category === 'Luoghi' || groupOfPlace(i) ? (isDatedNews(i) && !groupOfPlace(i) ? '' : city) : '';
+}
+
+/**
+ * @param items yours; memories from chatMemory.js; friends [{ p, items, share }]; where [{ p, place, mode, starts_on, me }]
+ * @returns cities, first where someone is or is going (you before the others), then the last touched:
+ *   { city, key, spots: [{ id, item?, mem?, by: [people], mine, tried, group, at }], media: [memories with a photo], trips, people, n, last }
+ */
+export function buildAtlas({ items = [], memories = [], friends = [], where = [], known = [] } = {}) {
+  const m = new Map();
+  const at = city => { const c = short(city); const key = fold(c); if (!m.has(key)) m.set(key, { city: c, key, spots: [], media: [], trips: [], people: [], last: 0 }); return m.get(key); };
+  const add = (city, s) => { // the same place, saved by more people, is one line with all of them on it
+    const e = at(city); e.last = Math.max(e.last, s.at || 0);
+    const same = e.spots.find(x => x.ids.includes(s.id) || x.ids.includes(fold(s.title))); const ids = [s.id, fold(s.title)];
+    if (!same) { e.spots.push({ ...s, ids }); return; }
+    same.ids.push(...ids); s.by.forEach(p => { if (!same.by.some(q => q.id === p.id)) same.by.push(p); });
+    s.tried.forEach(p => { if (!same.tried.some(q => q.id === p.id)) same.tried.push(p); });
+    if (!same.item && s.item) Object.assign(same, { item: s.item, share: s.share, owner: s.owner });
+  };
+  for (const i of items) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: true, by: [], tried: [], group: groupOfPlace(i), at: i.created || 0 }); }
+  for (const f of friends) for (const i of f.items || []) { const c = i?.title && cityOfItem(i, known); if (c) add(c, { id: idOf(i), title: i.title, item: i, mine: false, owner: f.p, share: f.share || null, by: [f.p], tried: i.done_at ? [f.p] : [], group: groupOfPlace(i), at: i.created || 0 }); }
+  for (const x of memories) {
+    const e = at(x.city); e.last = Math.max(e.last, x.at || 0);
+    if (x.kind === 'spot') add(x.city, { id: `mem:${x.key}`, title: x.title, mem: x, mine: false, by: [], tried: [], group: groupOfPlace({ title: x.title }), at: x.at });
+    else if (x.kind === 'trip') e.trips.push(x); else e.media.push(x);
+  }
+  for (const w of where) if (w?.place) at(w.place).people.push(w);
+  const out = [...m.values()].map(e => ({ ...e, n: e.spots.length + e.media.length + e.trips.length,
+    // What more people chose, and tried, comes first; then the newest.
+    spots: e.spots.map(({ ids, ...s }) => ({ ...s, weight: s.by.length + (s.mine ? 1 : 0) + s.tried.length })).sort((a, b) => b.weight - a.weight || b.at - a.at) }));
+  const rank = e => (e.people.some(p => p.me) ? 2 : e.people.length ? 1 : 0);
+  return out.sort((a, b) => rank(b) - rank(a) || b.last - a.last || a.city.localeCompare(b.city));
+}
+
+const names = (l, first) => (l.length === 1 ? first(l[0]) : l.length === 2 ? `${first(l[0])} e ${first(l[1])}` : `${first(l[0])} e altri ${l.length - 1}`);
+/** Where it comes from, in words: «3 tue scoperte · 2 di Marco». Nobody should wonder why a city is on their map. */
+export function originLine(e, first = p => p.first_name || '') {
+  const mine = e.spots.filter(s => s.mine).length; const theirs = e.spots.filter(s => !s.mine && s.by.length); const chat = e.n - mine - theirs.length;
+  const who = []; theirs.forEach(s => s.by.forEach(p => { if (!who.some(q => q.id === p.id)) who.push(p); }));
+  return [mine && (mine === 1 ? '1 tua scoperta' : `${mine} tue scoperte`), theirs.length && `${theirs.length} di ${names(who, first)}`, chat && `${chat} ${chat === 1 ? 'ricordo' : 'ricordi'} dalle chat`].filter(Boolean).slice(0, 2).join(' · ');
+}
+/** Its name on its own city's page: «Bar A Tabacaria, Lisbona» is «Bar A Tabacaria» there. */
+export function shortTitle(title, city) {
+  const t = String(title || '').trim(); const m = t.match(/^(.{3,}?)(?:\s*[,·–—-]\s*|\s+(?:a|ad|in)\s+)([^,·–—]+)$/iu);
+  return m && fold(m[2]) === fold(short(city)) ? m[1].trim() : t;
+}
+/** The parts of a city's page: where to eat, what to see, where to sleep, the rest. Empty parts are left out. */
+export const sectionsOf = e => [['eat', 'Dove mangiare'], ['see', 'Cosa vedere'], ['sleep', 'Dove dormire'], ['', 'Altre scoperte']].map(([group, title]) => ({ group, title, spots: e.spots.filter(s => s.group === group) })).filter(s => s.spots.length);
+/** What is still missing for somewhere you are truly planning: you are there or going, or kept three places or more. */
+export function missingOf(e) {
+  if (!e.people.some(p => p.me) && e.spots.filter(s => s.mine).length < 3) return '';
+  const g = ['sleep', 'eat', 'see'].find(k => !e.spots.some(s => s.group === k)); return g ? GROUPS[g] : '';
+}
+/** Who to plan it with: friends there or going, then the one who knows the place best. */
+export function companyOf(e) {
+  const out = e.people.filter(p => !p.me).map(p => p.p); const count = new Map();
+  e.spots.forEach(s => s.by.forEach(p => count.set(p.id, { p, n: (count.get(p.id)?.n || 0) + 1 })));
+  const best = [...count.values()].sort((a, b) => b.n - a.n)[0]; if (best && best.n >= 2 && !out.some(p => p.id === best.p.id)) out.push(best.p);
+  return out.slice(0, 5);
+}
+
+/**
+ * Where a new shared space can start from: a trip, a city or a collection you are already filling, a birthday near.
+ * Never one you already have a space for. At most `max`.
+ */
+export function spaceIdeas({ atlas = [], collections = [], birthdays = [], spaces = [], max = 3 } = {}) {
+  const have = spaces.map(s => fold(s.name || '')); const free = name => !have.some(h => h.includes(fold(name)));
+  const trips = [], cities = [], rows = [];
+  for (const e of atlas) {
+    const mine = e.spots.filter(s => s.mine && s.item).map(s => s.item); if (!free(e.city)) continue;
+    const idea = { key: `c:${e.key}`, name: e.city, city: e.city, ids: mine.map(i => i.id), people: companyOf(e), entry: e };
+    if (e.people.length) trips.push(idea); else if (mine.length >= 2) cities.push(idea);
+  }
+  const taken = new Set([...trips, ...cities].map(i => fold(i.name)));
+  for (const c of collections) if (c.items.length >= 3 && !/^(idee|viaggi|posti|luoghi|posti da provare)$/i.test(c.name.trim()) && free(c.name) && !taken.has(fold(c.name)) && !placeOf({ title: c.name })) rows.push({ key: `r:${c.id}`, name: c.name, ids: c.items.map(i => i.id), people: [], collection: true });
+  cities.sort((a, b) => b.ids.length - a.ids.length); rows.sort((a, b) => b.ids.length - a.ids.length);
+  const bdays = birthdays.filter(b => b.n <= 30 && free(`Regalo per ${b.first}`)).map(b => ({ key: `b:${b.id}`, name: `Regalo per ${b.first}`, ids: [], people: [], bday: b }));
+  // One of each kind first, then whatever is left.
+  const out = []; const lanes = [trips, cities, rows, bdays]; while (out.length < max && lanes.some(l => l.length)) for (const l of lanes) if (l.length && out.length < max) out.push(l.shift());
+  return out;
+}

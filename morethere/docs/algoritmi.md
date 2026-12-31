@@ -425,3 +425,15 @@ Sul telefono, con regole fisse, quando si apre la mappa. Scenari: `tests/scenari
 - **Controllo**: prima di inviare si vede la città, si cambia o si toglie; dopo, «Togli dalla mappa» (il messaggio resta in chat).
 - **Video**: al massimo 50 MB; prima dell’invio si cancella dal file dove è stato girato (`src/lib/cleanVideo.js`). Il fermo immagine si fa sul telefono.
 - **Rete**: esce solo il nome della città, per disegnarla sulla mappa, e solo se non è già tra quelle del telefono.
+
+## La mappa come memoria condivisa (`src/lib/atlas.js`)
+
+Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `tests/scenarios/atlas.scenarios.test.mjs` (A01–A11).
+
+- **Da dove vengono i luoghi**: le tue scoperte, quelle che gli amici ti aprono, foto/video/posti/viaggi delle tue chat, chi è o va in una città. Mai a caso: ogni riga dice da chi arriva. Le notizie su una città non sono un posto.
+- **Un posto, una riga**: lo stesso link (o lo stesso titolo) salvato da più persone è una riga sola con tutti i nomi. In alto i posti scelti e provati da più persone, poi i più recenti.
+- **Ordine delle città** (`buildAtlas`): dove sei o vai, dove sono o vanno gli amici, poi l'ultima toccata.
+- **Tanti luoghi**: sul globo le città vicine diventano un cerchio con il numero, che si apre avvicinandosi; l'elenco «Luoghi» le ha tutte, con ricerca per città o per amico.
+- **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. «Organizza con…» (`companyOf`: chi ci va, più l'amico con almeno 2 posti lì) apre uno spazio già compilato; «Chiedi agli amici» (`missingOf`: cosa manca, solo se ci vai o hai almeno 3 posti) prepara una domanda che si può correggere prima di mandarla.
+- **Punti di partenza per un nuovo spazio** (`spaceIdeas`): un viaggio, una città con almeno 2 tue scoperte, una raccolta con almeno 3, un compleanno entro 30 giorni; uno per tipo, al massimo 3, mai uno che hai già.
+- **Rete**: le coordinate di 176 città e paesi sono nell'app; per le altre esce solo il nome della città.

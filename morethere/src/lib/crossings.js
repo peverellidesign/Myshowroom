@@ -3,13 +3,11 @@
 //   gap   what you have for a place and what a friend can add («4 posti dove mangiare a Lisbona» + where to sleep)
 //   pair  you and a friend are both collecting the same place: make a space of it
 import { fold } from './text.js';
-import { CITIES } from './worldCities.js';
+import { CITIES, TOWNS } from './worldCities.js';
 import { TASTE } from './places.js';
 import { canonicalUrl, isDatedNews } from './foryou.js';
 
-const MORE = ['Aprica', 'Livigno', 'Bormio', 'Cortina', 'Courmayeur', 'Cernobbio', 'Bellagio', 'Varenna', 'Lecco', 'Varese', 'Monza', 'Siena', 'Lucca', 'Matera', 'Ostuni', 'Alberobello', 'Polignano', 'Taormina', 'Siracusa', 'Cefalù', 'Trapani',
-  'Olbia', 'Alghero', 'Sorrento', 'Positano', 'Amalfi', 'Capri', 'Ischia', 'Procida', 'Portofino', 'Sanremo', 'Sirmione', 'Mantova', 'Ferrara', 'Ravenna', 'Modena', 'Vicenza', 'Treviso', 'Udine', 'Assisi', 'Orvieto', 'Arezzo', 'Cortona', 'Urbino',
-  'Sintra', 'Granada', 'Bilbao', 'Santorini', 'Mykonos', 'Creta', 'Formentera', 'Minorca', 'Maiorca', 'Tenerife', 'Osaka', 'Hanoi'];
+const MORE = TOWNS.map(t => t[0]);
 // «Sofia» and «Santiago» are people too: never guessed from a title.
 const NAMES = [...CITIES.map(c => c[0]), ...MORE].filter(n => !/^(Sofia|Santiago)$/.test(n));
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

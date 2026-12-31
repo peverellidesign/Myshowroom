@@ -781,7 +781,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   // Chat has three tabs like Circle: Amici, Gruppi, Mappa. On the map Bob's portrait sits on Florence.
   await alice.route('**/api/place**', r => r.fulfill({ json: /kyoto/i.test(r.request().url()) ? { lat: 35.01, lon: 135.77 } : /milano/i.test(r.request().url()) ? { lat: 45.46, lon: 9.19 } : { lat: 43.77, lon: 11.25 } }));
   await alice.getByRole('tab', { name: /^Mappa degli amici/ }).click();
-  const map = alice.getByRole('region', { name: 'Amici nel mondo' });
+  const map = alice.getByRole('region', { name: 'La vostra mappa' });
   await map.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
   // Alice says where she's going, right from the map: «Dove sei? Dove vai?» → «Sto andando».
   await map.getByRole('button', { name: 'Dove sei? Dove vai?' }).click();
@@ -825,7 +825,7 @@ test('Chiedi consigli: Bob goes to Florence, Alice answers with her places', asy
   await alice.waitForTimeout(600);
   // Full screen, and back.
   await map.getByRole('button', { name: 'Ingrandisci la mappa' }).click();
-  const big = alice.getByRole('dialog', { name: 'Amici nel mondo' });
+  const big = alice.getByRole('dialog', { name: 'La vostra mappa' });
   await big.getByRole('button', { name: 'Bob è a Firenze', exact: true }).waitFor();
   await alice.waitForTimeout(900);
   await shot(alice, '09c5c-map-full');
@@ -1610,7 +1610,7 @@ test('Map story: going to Kyoto, Bob sees what Alice saved there', async () => {
   await bob.goto(APP);
   await bob.getByRole('button', { name: /^Apri le chat/ }).click();
   await bob.getByRole('tab', { name: /^Mappa degli amici/ }).click();
-  const map = bob.getByRole('region', { name: 'Amici nel mondo' });
+  const map = bob.getByRole('region', { name: 'La vostra mappa' });
   await map.locator('.fmMe').click();
   const ws = bob.getByRole('dialog', { name: 'Dove sei o dove vai' });
   await ws.getByRole('button', { name: 'Sto andando' }).click();
@@ -1705,7 +1705,7 @@ test('Map story: who is in a place adds photos, friends see them with what is sa
   await admin.from('connections').insert({ requester_id: nora.id, addressee_id: ugo.id, status: 'accepted', responded_at: new Date().toISOString() });
   await admin.from('world_shares').upsert({ owner_id: nora.id, grantee_id: ugo.id, scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' });
   const enter = async u => { const context = await browser.newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage(); await page.route('**/api/place**', r => r.fulfill({ json: { lat: 38.72, lon: -9.14 } })); await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); return { context, page }; };
-  const toMap = async page => { await page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 12000 }).catch(async e => { await shot(page, '18z-stuck'); throw e; }); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); return page.getByRole('region', { name: 'Amici nel mondo' }); };
+  const toMap = async page => { await page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 12000 }).catch(async e => { await shot(page, '18z-stuck'); throw e; }); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); return page.getByRole('region', { name: 'La vostra mappa' }); };
   const n = await enter(nora); const map = await toMap(n.page);
   assert.equal(await map.getByRole('button', { name: /^Aggiungi una foto/ }).count(), 0, 'no photos before you say where you are');
   await map.locator('.fmMe').click(); const ws = n.page.getByRole('dialog', { name: 'Dove sei o dove vai' });
@@ -1716,7 +1716,7 @@ test('Map story: who is in a place adds photos, friends see them with what is sa
   await sheet.getByRole('button', { name: 'Aggiungi alla storia' }).click(); await toast(n.page, 'È nella tua storia');
   // Saved while she is there: the title names no city, and it is in the story all the same. A place elsewhere is not.
   await admin.from('items').insert([{ owner_id: nora.id, title: 'Cervejaria Ramiro', url: 'https://ramiro.example/', category: 'Luoghi' }, { owner_id: nora.id, title: 'Trattoria a Roma', url: 'https://roma.example/', category: 'Luoghi' }]);
-  const u = await enter(ugo); const umap = await toMap(u.page); await umap.locator('.fmCard', { hasText: 'Nora' }).getByText('2 nella storia').waitFor({ timeout: 15000 }); await u.page.waitForTimeout(1500);
+  const u = await enter(ugo); const umap = await toMap(u.page); await umap.getByRole('button', { name: /2 nella storia$/ }).waitFor({ timeout: 15000 }); await u.page.waitForTimeout(1500);
   await umap.locator('.fmCard', { hasText: 'Nora' }).locator('.fmWho').click();
   const st = u.page.getByRole('dialog', { name: 'I posti di Nora a Lisbona' }); await st.getByRole('heading', { name: 'Tramonto dal miradouro' }).waitFor(); await st.locator('.stSlide.photo img').waitFor(); await shot(u.page, '18d-story-friend');
   await st.getByRole('button', { name: 'Segnala' }).waitFor(); await st.getByRole('button', { name: 'Posto successivo' }).click(); await st.getByRole('heading', { name: 'Cervejaria Ramiro' }).waitFor(); await st.getByText('Salvato lì').waitFor(); await st.getByRole('button', { name: 'Salva' }).waitFor();
@@ -1787,14 +1787,18 @@ test('Chat memory: a photo or a video with its words in one message, and what yo
   const say = async (page, t) => { const b = page.locator('.chatBar textarea'); await b.fill(t); await b.press('Enter'); await page.locator('.msg.me.sending').waitFor({ state: 'detached', timeout: 10000 }); };
   await say(l.page, 'Ieri cena all’Osteria del Lupo, buonissima'); await say(l.page, 'Sabato andiamo al rifugio Cristina?'); await i.page.getByText('Sabato andiamo al rifugio Cristina?').waitFor(); await say(i.page, 'Sì!'); await toast(i.page, '«Rifugio Cristina» è in «Aprica»');
   // On his map: Aprica, with the photo, the video, the restaurant, the hut; the secret one is not there.
-  await i.page.goto(APP); await i.page.getByRole('button', { name: /^Apri le chat/ }).click(); await i.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); const map = i.page.getByRole('region', { name: 'Amici nel mondo' });
-  await map.getByRole('button', { name: 'Aprica, 4 ricordi' }).waitFor({ timeout: 15000 }); await i.page.waitForTimeout(2500); await shot(i.page, '18l-memory-map'); await map.locator('.fmMine .fmWho', { hasText: 'Aprica' }).click();
-  const st = i.page.getByRole('dialog', { name: /^I tuoi posti a/ }); const seen = [];
-  for (let k = 0; k < 9 && await st.count(); k++) { seen.push(await st.locator('h2').innerText()); if (/Osteria/.test(seen.at(-1))) { await shot(i.page, '18m-memory-spot'); await st.getByRole('button', { name: 'Salva' }).click(); await toast(i.page, '«Osteria del Lupo» è in «Aprica»'); } if (/Primo giorno/.test(seen.at(-1))) { await st.locator('.stSlide.photo img').waitFor(); await st.getByText('Tu e Lea').waitFor(); await shot(i.page, '18n-memory-photo'); } await st.getByRole('button', { name: 'Posto successivo' }).click(); await i.page.waitForTimeout(150); }
-  for (const w of ['Primo giorno', 'La pista', 'Osteria del Lupo', 'Rifugio Cristina']) assert.ok(seen.some(t => t.includes(w)), `${w} in ${seen.join(' | ')}`); assert.ok(!seen.some(t => t.includes('Segreto'))); assert.equal(seen.filter(t => t.includes('Rifugio Cristina')).length, 1);
+  await i.page.goto(APP); await i.page.getByRole('button', { name: /^Apri le chat/ }).click(); await i.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); const map = i.page.getByRole('region', { name: 'La vostra mappa' });
+  await map.getByRole('button', { name: 'Aprica, 1 tua scoperta · 3 ricordi dalle chat' }).waitFor({ timeout: 15000 }); await i.page.waitForTimeout(2500); await shot(i.page, '18l-memory-map'); await map.getByRole('button', { name: /^Aprica, 1 tua/ }).click();
+  // The city's page: the hut once, the restaurant named in the chat, the photo and the video; the secret is not there.
+  const pl = i.page.getByRole('dialog', { name: 'Aprica: cosa sapete' }); await pl.locator('.plRow', { hasText: 'Osteria del Lupo' }).getByText('Dalla chat con Lea').waitFor(); assert.equal(await pl.locator('.plRow', { hasText: /Rifugio Cristina/i }).count(), 1);
+  await pl.getByRole('button', { name: /^Video: La pista da Aprica/ }).waitFor(); assert.equal(await pl.locator('.plShot').count(), 2); await shot(i.page, '18m-place-page');
+  await pl.getByRole('button', { name: 'Salva Osteria del Lupo' }).click(); await toast(i.page, '«Osteria del Lupo» è in «Aprica»'); await pl.getByRole('button', { name: 'Salva Osteria del Lupo' }).waitFor({ state: 'detached' });
+  // A photo opens full screen, right there, and says whose it is and who can see it.
+  await pl.getByRole('button', { name: /^Foto: Primo giorno ad Aprica/ }).click(); const st = i.page.getByRole('dialog', { name: /^I tuoi posti a/ }); await st.getByRole('heading', { name: /Primo giorno/ }).waitFor(); await st.locator('.stSlide.photo img').waitFor(); await st.getByText('Tu e Lea').waitFor(); await st.getByText(/solo per voi due/).waitFor(); await shot(i.page, '18n-memory-photo'); await st.getByRole('button', { name: 'Chiudi' }).click();
+  await pl.getByRole('button', { name: 'Chiudi' }).click();
   const { data: col } = await admin.from('collections').select('id').eq('owner_id', ivo.id).eq('name', 'Aprica').single(); assert.deepEqual((await admin.from('items').select('title').eq('collection_id', col.id)).data.map(x => x.title).sort(), ['Osteria del Lupo', 'Rifugio Cristina']);
   // A friend of hers who is not in that chat: nothing.
-  const z = await enter(zoe, 320); await z.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await z.page.waitForTimeout(2500); assert.equal(await z.page.getByRole('button', { name: /^Aprica/ }).count(), 0); assert.equal(await z.page.locator('.fmMine').count(), 0);
+  const z = await enter(zoe, 320); await z.page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await z.page.waitForTimeout(2500); assert.equal(await z.page.getByRole('button', { name: /^Aprica/ }).count(), 0); assert.equal(await z.page.locator('.fmPlaces, .fmSpot').count(), 0);
   // Three stills and one video, nothing else, in their private folder.
   const files = async () => (await admin.storage.from('chat').list(`${lea.id}/${ivo.id}`)).data.length; assert.equal(await files(), 4);
   for (const c of [l, i, z]) await c.context.close(); for (const x of [lea, ivo, zoe]) await admin.auth.admin.deleteUser(x.id);
@@ -1832,6 +1836,39 @@ test('Per te: what you miss and a friend has, a space for two, a friend on a tri
   await page.getByRole('button', { name: 'Crea e invita Elio' }).click(); await toast(page, /Lo spazio è pronto/);
   const { data: w } = await admin.from('worlds').select('id, name').eq('owner_id', lia.id).single(); const { data: inside } = await admin.from('world_items').select('title').eq('world_id', w.id); assert.ok(inside.length >= 3, 'your places are in it: ' + inside.length);
   await context.close(); for (const u of [lia, elio]) await admin.auth.admin.deleteUser(u.id);
+});
+test('The map as a shared memory: every city in one list, its page with what friends know, a space made from it', async () => {
+  const mk = async name => { const k = name.toLowerCase(); const email = `at${k}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Fy-pass-12345', email_confirm: true }); await admin.from('profiles').upsert({ id: data.user.id, handle: `at${k}${run}`, display_name: `${name} Test`, first_name: name, last_name: 'Test', gender: 'altro' }); return { id: data.user.id, email }; };
+  const [ada, leo, tom] = [await mk('Ada'), await mk('Leo'), await mk('Tom')]; const context = await people.alice.page.context().browser().newContext({ viewport: { width: 393, height: 852 } }); const page = await context.newPage();
+  await admin.from('connections').insert([leo, tom].map(x => ({ requester_id: x.id, addressee_id: ada.id, status: 'accepted', responded_at: new Date().toISOString() })));
+  await admin.from('world_shares').upsert({ owner_id: leo.id, grantee_id: ada.id, scope: 'all', can_save: true }, { onConflict: 'owner_id,grantee_id' }); // Tom shares nothing
+  const cities = ['Roma', 'Napoli', 'Firenze', 'Torino', 'Bologna', 'Venezia', 'Parigi', 'Londra', 'Madrid', 'Berlino', 'Vienna', 'Praga'];
+  const place = (o, title, extra = {}) => ({ owner_id: o.id, title, category: 'Luoghi', ...extra }); const url = 'https://ramiro.example/';
+  const put = async l => { const { error } = await admin.from('items').insert(l); assert.equal(error, null); };
+  await put([...cities.map(c => place(ada, `Trattoria del centro, ${c}`)), place(ada, 'Cervejaria Ramiro, Lisbona', { url }), place(ada, 'Museo del fado, Lisbona', { url: null })]);
+  await put([place(leo, 'Ramiro a Lisbona', { url }), place(leo, 'Taberna das Flores, Lisbona', { url: 'https://taberna.example/' }), place(leo, 'Hotel Memmo, Lisbona', { url: null })]); await put([place(tom, 'Bar segreto a Lisbona')]);
+  await admin.from('whereabouts').upsert({ user_id: ada.id, place: 'Lisbona', mode: 'going', starts_on: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), expires_at: new Date(Date.now() + 40 * 864e5).toISOString() });
+  await page.route('**/api/place**', r => r.fulfill({ json: { lat: 38.72, lon: -9.14 } })); await page.goto(APP); await page.getByLabel('EMAIL').fill(ada.email); await page.getByLabel('PASSWORD').fill('Fy-pass-12345'); await page.locator('form.authForm button[type=submit]').click();
+  await page.getByRole('button', { name: /^Apri le chat/ }).click({ timeout: 15000 }); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); const map = page.getByRole('region', { name: 'La vostra mappa' });
+  // Near cities stand together with their number, and one row leads to all of them.
+  await map.locator('.fmSpot.many').first().waitFor({ timeout: 15000 }); await map.getByRole('button', { name: /^Cerca tra i vostri luoghi 13 città$/ }).click();
+  const list = page.getByRole('dialog', { name: 'Tutti i luoghi' }); await list.locator('.plCity').nth(12).waitFor(); assert.match(await list.locator('.plCity').first().innerText(), /^Lisbona\nCi vai dal/); await shot(page, '30a-places');
+  await list.getByLabel('Cerca una città o un amico').fill('leo'); assert.equal(await list.locator('.plCity').count(), 1);
+  await list.getByLabel('Cerca una città o un amico').fill('Oslo'); await list.getByText('Ancora niente per «Oslo», né da te né dai tuoi amici.').waitFor(); await list.getByRole('button', { name: 'Chiedi agli amici' }).waitFor();
+  await list.getByLabel('Cerca una città o un amico').fill('lisb'); await list.locator('.plCity').click();
+  // One city: the same place once with both on it, what a friend adds, nothing from who does not share.
+  const pl = page.getByRole('dialog', { name: 'Lisbona: cosa sapete' }); await pl.getByText('Salvato da te e Leo').waitFor(); assert.equal(await pl.locator('.plRow', { hasText: 'Ramiro' }).count(), 1); await pl.getByRole('heading', { name: 'Dove dormire 1' }).waitFor(); assert.equal(await pl.getByText('Bar segreto').count(), 0);
+  await page.waitForTimeout(900); await shot(page, '30b-place'); for (const w of [320, 820]) { await page.setViewportSize({ width: w, height: 852 }); assert.ok(await pl.evaluate(e => e.scrollWidth <= e.clientWidth), `no sideways scroll at ${w}`); } await page.setViewportSize({ width: 393, height: 852 });
+  await pl.getByRole('button', { name: 'Salva Taberna das Flores, Lisbona' }).click(); await toast(page, /Taberna das Flores/); await pl.locator('.plRow', { hasText: 'Taberna das Flores' }).getByText('Salvato da te e Leo').waitFor();
+  // From the page to a space already filled: nothing is made before the button.
+  await pl.getByRole('button', { name: 'Organizza con Leo' }).click(); await page.getByText('Dentro, i tuoi 3 posti a Lisbona').waitFor(); assert.equal(await page.getByLabel('Nome dello spazio').inputValue(), 'Lisbona'); assert.equal((await admin.from('worlds').select('id').eq('owner_id', ada.id)).data.length, 0);
+  await page.getByRole('button', { name: 'Crea e invita Leo' }).click(); await toast(page, /Lo spazio è pronto/); const { data: w } = await admin.from('worlds').select('id').eq('owner_id', ada.id).single(); assert.equal((await admin.from('world_items').select('id').eq('world_id', w.id)).data.length, 3);
+  // A new one: Lisbon has its space now, so it is no longer among the ideas; the friends' question starts from the city.
+  await page.getByRole('button', { name: 'Crea uno spazio condiviso' }).click(); await page.getByRole('heading', { name: 'Nuovo spazio' }).waitFor(); await page.waitForTimeout(600); assert.equal(await page.locator('.smIdeas .plCity', { hasText: 'Lisbona' }).count(), 0); await shot(page, '30c-new-space');
+  await page.getByRole('button', { name: /^Apri le chat/ }).click(); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); await page.getByRole('button', { name: /^Cerca tra i vostri luoghi/ }).click(); await list.locator('.plCity').first().click(); await pl.getByRole('button', { name: 'Apri «Lisbona»' }).waitFor(); await pl.getByRole('button', { name: /chiedi agli amici$/i }).click(); const ask = page.getByRole('dialog', { name: 'Chiedi a' }); assert.match(await ask.getByLabel('La tua domanda').inputValue(), /^Vado a Lisbona: mi consigli .+\?$/); await shot(page, '30d-ask');
+  await ask.getByLabel('La tua domanda').fill('Vado a Lisbona: dove si sente il fado?'); await ask.getByRole('checkbox', { name: 'Leo Test' }).click(); await ask.getByRole('button', { name: 'Manda', exact: true }).click(); await toast(page, 'Mandata');
+  const { data: q } = await admin.from('direct_messages').select('recipient_id, body, forwarded').eq('sender_id', ada.id); assert.deepEqual(q, [{ recipient_id: leo.id, body: 'Vado a Lisbona: dove si sente il fado?', forwarded: false }]);
+  await context.close(); for (const u of [ada, leo, tom]) await admin.auth.admin.deleteUser(u.id);
 });
 test('Per te: suggestions around what you save, saved or dismissed; Combina con plans collections in sequence', async () => {
   const email = `fy.${run}@e2e.morethere.local`;

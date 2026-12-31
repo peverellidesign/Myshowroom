@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation, Maximize2, Camera } from 'lucide-react';
+import { X, Search, Globe, MapPin, Plane, LocateFixed, Plus, Minus, Navigation, Maximize2, Camera } from 'lucide-react';
 import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate, geoCircle } from 'd3-geo';
-import { CITIES } from './lib/worldCities.js';
+import { CITIES, TOWNS } from './lib/worldCities.js';
 
 // Amici nel mondo: a globe you turn with a finger, a portrait on each city where a friend
 // is (or is going), and one card per friend underneath. Only cities, never a position:
@@ -10,6 +10,7 @@ import { CITIES } from './lib/worldCities.js';
 
 const D = 180 / Math.PI;
 const CITY_LL = CITIES.map(([name, lat, lon, rank]) => ({ name, ll: [lon, lat], rank }));
+const KNOWN_LL = new Map([...CITIES, ...TOWNS].map(([name, lat, lon]) => [name, { ll: [lon, lat] }]));
 const GRAT = geoGraticule10();
 const SPHERE = { type: 'Sphere' };
 // Where it is night right now: the point under the sun from the clock, then a circle
@@ -31,7 +32,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clampLat = l => Math.max(-72, Math.min(78, l));
 const wrapLon = l => ((l + 540) % 360) - 180;
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory, places = [], onPlace }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory, places = [], onPlace, goTo = '', onSearch, total = 0 }) {
   const uid = useId().replace(/:/g, '');
   const frame = useRef(null);
   const cards = useRef(null);
@@ -62,7 +63,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const placeKey = places.map(p => p.city).join('|');
   useEffect(() => {
     let on = true;
-    (async () => { for (const { city } of places) { if (!on) return; const known = CITY_LL.find(c => c.name === city); const c = known ? { lon: known.ll[0], lat: known.ll[1] } : await coordsOf(city).catch(() => null); if (on && c) setCoords(m => (m[city.toLowerCase()] ? m : { ...m, [city.toLowerCase()]: c })); } })();
+    (async () => { for (const { city } of places) { if (!on) return; const known = KNOWN_LL.get(city); const c = known ? { lon: known.ll[0], lat: known.ll[1] } : await coordsOf(city).catch(() => null); if (on && c) setCoords(m => (m[city.toLowerCase()] ? m : { ...m, [city.toLowerCase()]: c })); } })();
     return () => { on = false; };
   }, [placeKey, coordsOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -261,9 +262,18 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     return out.map((g, _, all) => ({ ...g, room: !all.some(o => o !== g && Math.abs(o.left - g.left) < 150 && o.top - g.top > -30 && o.top - g.top < 90) }));
   }, [pins, proj]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A small round photo on each of your places, where no portrait is in the way.
-  const dots = useMemo(() => { const out = []; for (const p of spots) { if (!facing(p.ll)) continue; const s2 = toScreen(p.ll);
-    if (groups.some(g => Math.abs(g.left - s2.left) < 44 && s2.top - g.top > -74 && s2.top - g.top < 24) || out.some(o => Math.hypot(o.left - s2.left, o.top - s2.top) < 40)) continue; out.push({ ...p, ...s2 }); } return out; }, [spots, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A small round photo on every city you know something about. Close together they become one, with how many they are:
+  // nothing disappears and nothing piles up. Under a portrait they give way: the list still has them.
+  const dots = useMemo(() => { const out = [];
+    for (const p of spots) { if (!facing(p.ll)) continue; const s2 = toScreen(p.ll);
+      if (s2.left < -60 || s2.top < -60 || s2.left > size.w + 60 || s2.top > size.h + 60 || groups.some(g => Math.abs(g.left - s2.left) < 44 && s2.top - g.top > -74 && s2.top - g.top < 24)) continue;
+      const near = out.find(o => Math.hypot(o.left - s2.left, o.top - s2.top) < 46); if (near) near.members.push(p); else out.push({ ...p, ...s2, members: [p] }); }
+    const boxes = [...out.map(o => [o.left - 18, o.top - 18, o.left + 18, o.top + 18]), ...groups.map(g => [g.left - 34, g.top - 70, g.left + 34, g.top + 12])];
+    if (viewRef.current.s / base > 3.2) out.forEach(o => { if (o.members.length > 1) return; const w = o.city.length * 3.7 + 4; const b = [o.left - w, o.top + 19, o.left + w, o.top + 35]; if (boxes.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) return; o.named = true; boxes.push(b); });
+    return Object.assign(out, { boxes }); }, [spots, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openDot = d => { if (d.members.length === 1) return onPlace?.(d); const t = frameOn(d.members); if (t.s > viewRef.current.s * 1.15) fly(t, 800); else onSearch?.(); };
+  // A city opened from the list: the globe turns there behind its page.
+  useEffect(() => { const p = goTo && spots.find(x => x.key === goTo); if (p) { setSel(null); fly(frameOn([p]), 900); } }, [goTo]); // eslint-disable-line react-hooks/exhaustive-deps
   const focus = p => {
     if (sel && sel.length === 1 && sel[0] === p.id) { setSel(null); fly(allBox(), 800); return; }
     setSel([p.id]);
@@ -303,10 +313,11 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const cities = useMemo(() => {
     const max = z > 9 ? 3 : z > 4.5 ? 2 : z > 1.9 ? 1 : 0;
     if (!max) return [];
-    const taken = groups.map(g => [g.left - 34, g.top - 70, g.left + 34, g.top + 36]);
+    const taken = [...groups.map(g => [g.left - 34, g.top - 70, g.left + 34, g.top + 36]), ...dots.boxes, [0, size.h - 80, 230, size.h], [size.w - 260, size.h - 34, size.w, size.h]];
+    const mine = new Set(dots.flatMap(d => d.members.map(p => p.city)));
     const out = [];
     for (const r of [1, 2, 3]) for (const c of CITY_LL) {
-      if (c.rank !== r || c.rank > max || !facing(c.ll)) continue;
+      if (c.rank !== r || c.rank > max || mine.has(c.name) || !facing(c.ll)) continue;
       const [sx, sy] = proj(c.ll);
       if (sx < -10 || sy < -10 || sx > size.w + 10 || sy > size.h + 10) continue;
       const box = [sx - 4, sy - 8, sx + 8 + c.name.length * 6.1, sy + 8];
@@ -314,17 +325,17 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       taken.push(box); out.push({ ...c, x: sx, y: sy });
     }
     return out;
-  }, [groups, proj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groups, dots, proj]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendsOut = people.length;
   const sub = friendsOut ? `${friendsOut} ${friendsOut === 1 ? 'amico in giro' : 'amici in giro'}` : 'Nessun amico in giro, per ora';
   const scale = Math.min(1.2, Math.max(0.85, 0.8 + z * 0.05));
   const farOut = z < 1.4;
   const glowR = Math.min(70, 24 + z * 8);
 
-  const ui = <div className={'fmap' + (inline ? ' inline' : '')} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : 'true'} aria-label="Amici nel mondo">
+  const ui = <div className={'fmap' + (inline ? ' inline' : '')} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : 'true'} aria-label="La vostra mappa">
     <div className="fmTop">
       {!inline && <button type="button" className="fmRound" aria-label="Chiudi la mappa" onClick={onClose}><X size={20} /></button>}
-      {!inline && <div className="fmTitle"><strong>Amici nel mondo</strong><small>{sub}</small></div>}
+      {!inline && <div className="fmTitle"><strong>La vostra mappa</strong><small>{sub}</small></div>}
       {inline && onExpand && <button type="button" className="fmRound fmExpand" aria-label="Ingrandisci la mappa" onClick={onExpand}><Maximize2 size={18} /></button>}
       <button type="button" className="fmRound" aria-label={farOut ? 'Vai sui tuoi amici' : 'Tutto il mondo'} onClick={() => (farOut ? fly(allBox()) : fly({ ...viewRef.current, s: base }))}>{farOut ? <LocateFixed size={19} /> : <Globe size={19} />}</button>
     </div>
@@ -362,7 +373,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         {selPin && (() => { const [x, y] = proj(selPin.ll); return <circle key={'rip' + sel.join()} className="fmRipple" cx={x} cy={y} r={60} />; })()}
       </svg>
       <div className={'fmPins' + (settled ? ' settled' : '')}>
-      {dots.map(p => <button key={'s' + p.city} type="button" className={'fmSpot' + (sel ? ' dim' : '')} style={{ left: p.left, top: p.top }} aria-label={`${p.city}, ${p.n} ${p.n === 1 ? 'ricordo' : 'ricordi'}`} onClick={() => onPlace?.(p)}><span className="fsFace" aria-hidden="true">{p.img ? <img src={p.img} alt="" /> : p.n}</span>{z > 3.2 && <span className="fsName" aria-hidden="true">{p.city}</span>}</button>)}
+      {dots.map(d => { const many = d.members.length; return <button key={'s' + d.city} type="button" className={'fmSpot' + (many > 1 ? ' many' : '') + (sel ? ' dim' : '')} style={{ left: d.left, top: d.top }} aria-label={many > 1 ? `${many} città vicine: ${d.members.slice(0, 3).map(p => p.city).join(', ')}` : `${d.city}, ${d.line}`} onClick={() => openDot(d)}><span className="fsFace" aria-hidden="true">{many > 1 ? many : d.img ? <img src={d.img} alt="" /> : d.face || <MapPin size={15} />}</span>{d.named && <span className="fsName" aria-hidden="true">{d.city}</span>}</button>; })}
       {groups.map(g => {
         const p = g.members[0]; const many = g.members.length > 1;
         const on = g.members.some(m => isSel(m.id));
@@ -398,17 +409,16 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       {onPhoto && <button type="button" className="fmShot" aria-label={`Aggiungi una foto da ${me?.place || 'qui'}`} onClick={onPhoto}><Camera size={19} aria-hidden="true" /></button>}
       <p className="fmNote">Solo la città, mai la posizione esatta</p>
     </div>
-    <div className="fmCards" ref={cards}>
-      {people.length || places.length ? <>{people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
-        <button type="button" className="fmWho" onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) tapPin(pin); else onOpen(p); }}>
+    {people.length > 0 && <div className="fmCards" ref={cards}>
+      {people.filter(p => !sel || sel.length < 2 || sel.includes(p.id)).map(p => <div key={p.id} data-id={p.id} className={'fmCard' + (sel && sel.length === 1 && sel[0] === p.id ? ' on' : '')}>
+        <button type="button" className="fmWho" aria-label={nStory(p) ? `${p.first}, ${p.place}: ${nStory(p)} nella storia` : undefined} onClick={() => { const pin = pins.find(x => x.id === p.id); if (pin) tapPin(pin); else onOpen(p); }}>
           <span className={'fmAv' + (nStory(p) ? ' hasStory' : '')} aria-hidden="true">{p.face}</span>
-          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}{nStory(p) > 0 && <b className="fmStoryN"> · {nStory(p)} nella storia</b>}</small></span>
+          <span className="fmText"><strong>{p.first}</strong><small>{p.mode === 'going' ? <Plane size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}{p.mode === 'going' ? (p.from ? `${p.from} → ${p.place}${p.when}` : `Va a ${p.place}${p.when}`) : `È a ${p.place}`}</small></span>
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
-      </div>)}
-        {(!sel || sel.length < 2) && places.slice(0, 12).map(p => <div key={'c' + p.city} className="fmCard fmMine"><button type="button" className="fmWho" onClick={() => onPlace?.(p)}><span className="fmAv" aria-hidden="true">{p.img ? <img src={p.img} alt="" /> : <MapPin size={18} />}</span><span className="fmText"><strong>{p.city}</strong><small>{p.n} {p.n === 1 ? 'tuo ricordo' : 'tuoi ricordi'}</small></span></button></div>)}</>
-        : <div className="fmEmpty"><strong>Ancora nessun amico in giro</strong><small>Di' dove sei o dove vai: i tuoi amici ti vedranno qui.</small></div>}
-    </div>
+      </div>)}</div>}
+    {total > 0 ? <button type="button" className="fmPlaces" onClick={onSearch}><Search size={19} aria-hidden="true" /><span>Cerca tra i vostri luoghi</span><small>{total} città</small></button>
+      : !people.length && <div className="fmCards"><div className="fmEmpty"><strong>La vostra mappa inizia da qui</strong><small>Salva un posto o di' dove vai: comparirà sul mondo, per te e per i tuoi amici.</small></div></div>}
   </div>;
   return inline ? ui : createPortal(ui, document.body);
 }

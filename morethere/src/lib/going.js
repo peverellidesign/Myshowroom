@@ -23,15 +23,15 @@ export function pinsOf(body) {
   return links.filter(l => l.q && [...text.matchAll(PIN)].some(p => fold(p[1]).startsWith(fold(l.q.split(',')[0])))).map(l => { const [name, ...rest] = l.q.split(','); return { name: name.trim(), address: rest.join(',').trim(), url: l.url }; });
 }
 
-const KIND = 'osteria|trattoria|ristorante|pizzeria|enoteca|birreria|bistrot|locanda|agriturismo|rifugio|malga|baita|hotel|albergo|ostello|resort|pasticceria|gelateria|panificio|caffetteria|caffe|bar|pub|museo|galleria|pinacoteca|fondazione|teatro|castello|villa|palazzo|basilica|duomo|chiesa|santuario|abbazia|parco|giardino|giardini|lago|cascata|cascate|spiaggia|cala|passo|monte|terme|mercato|libreria|stadio|torre|ponte|miradouro';
-const SPOT = new RegExp(`(^|[^\\p{L}])((?:${KIND.replace('caffe|', 'caff[eè]|')})(?:\\s+(?:d[aei]|d[aei]l|d[aei]lla|d[aei]lle|dello|dallo|degli|dei|di|al|alla|ai|il|la|lo|le|san|santa|e|&))*(?:\\s+(?:d[’']|dell[’']|all[’']|l[’'])?\\p{Lu}[\\p{L}\\p{N}’'-]*)+)`, 'giu');
+const KIND = 'osteria|trattoria|taverna|taberna|cervejaria|brasserie|ristorante|pizzeria|enoteca|birreria|bistrot|locanda|agriturismo|rifugio|malga|baita|hotel|albergo|ostello|resort|pasticceria|gelateria|panificio|caffetteria|caffe|bar|pub|museo|galleria|pinacoteca|fondazione|teatro|castello|villa|palazzo|basilica|duomo|chiesa|santuario|abbazia|parco|giardino|giardini|lago|cascata|cascate|spiaggia|cala|passo|monte|terme|mercato|libreria|stadio|torre|ponte|miradouro';
+const SPOT = new RegExp(`(^|[^\\p{L}])((?:${KIND.replace('caffe|', 'caff[eè]|')})(?:\\s+(?:d[aei]|d[aei]l|d[aei]lla|d[aei]lle|dello|dallo|degli|dei|di|al|alla|ai|il|la|lo|le|de|do|dos|das|du|des|el|los|san|santa|e|&))*(?:\\s+(?:d[’']|dell[’']|all[’']|l[’'])?\\p{Lu}[\\p{L}\\p{N}’'-]*)+)`, 'giu');
 /** The places named in a sentence: a kind and its own name («il rifugio Cristina», «Osteria del Lupo»). «Un bar» is no place. */
 export function spotsOf(text) {
   const out = [];
   const src = String(text || '').replace(/https?:\S+/g, ' '); const re = new RegExp(SPOT.source, SPOT.flags); let m;
   while ((m = re.exec(src))) {
     // The flag that ignores capitals would take any word: the name needs a real one after its kind.
-    const words = m[2].split(/\s+/); let end = 0; for (let k = 1; k < words.length; k++) { if (/^(?:\p{Ll}+[’'])?\p{Lu}/u.test(words[k])) end = k; else if (!/^(d[aei]l?l?[aeo]?|degli|dei|di|al|alla|ai|il|la|lo|le|san|santa|e|&)$/i.test(words[k])) break; }
+    const words = m[2].split(/\s+/); let end = 0; for (let k = 1; k < words.length; k++) { if (/^(?:\p{Ll}+[’'])?\p{Lu}/u.test(words[k])) end = k; else if (!/^(d[aei]l?l?[aeo]?|degli|dei|di|al|alla|ai|il|la|lo|le|de|do|dos|das|du|des|el|los|san|santa|e|&)$/i.test(words[k])) break; }
     const name = words.slice(0, end + 1).join(' '); re.lastIndex = m.index + m[1].length + name.length; if (!end) continue; // the next place may be in the same breath
     const nice = name[0].toUpperCase() + name.slice(1);
     if (!out.some(o => fold(o) === fold(nice))) out.push(nice);
