@@ -476,6 +476,10 @@ export const latestPlan = (timeline, now = Date.now(), days = 4, opts = {}) => {
 /** What you promised and have not done yet, as its timeline element. */
 export const openPromise = (timeline, me, now = Date.now(), days = 3, opts = {}) => analyzeChat(timeline, me, { now, promiseDays: days, ...opts }).promises[0]?.msg || null;
 
+// How long «Da fare» remembers what has no date of its own. A dated plan stays until its day is over; the rest until
+// it is done, ticked, or this old: a promise is still a promise after a weekend.
+export const KEEP = { promiseDays: 14, planDays: 10, searchDays: 400, rowDays: 30 };
+
 // ---------------------------------------------------------------------------------------------------------
 // The rows
 

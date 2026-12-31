@@ -99,3 +99,29 @@ export function spaceIdeas({ atlas = [], collections = [], birthdays = [], space
   const out = []; const lanes = [trips, cities, rows, bdays]; while (out.length < max && lanes.some(l => l.length)) for (const l of lanes) if (l.length && out.length < max) out.push(l.shift());
   return out;
 }
+
+/** A city nobody has kept anything about yet: its page opens all the same. */
+export const blankCity = city => ({ city: short(city), key: fold(short(city)), spots: [], media: [], trips: [], people: [], last: 0, n: 0 });
+
+/**
+ * What the map suggests under the globe: crossings between what you kept, what your friends kept and what you said in
+ * your chats, each with its reason in words and one thing to do. At most `max`, the closest to becoming real first.
+ * A city where a friend is right now already has its own card.
+ */
+export function nextMoves(atlas, { spaces = [], first = p => p.first_name || '', now = Date.now(), max = 3 } = {}) {
+  const has = city => spaces.some(s => fold(s.name || '').includes(fold(city))); const out = [];
+  for (const e of atlas) {
+    if (e.people.some(p => !p.me)) continue;
+    const me = e.people.find(p => p.me); const mine = e.spots.filter(s => s.mine); const theirs = e.spots.filter(s => !s.mine && s.by.length); const space = has(e.city);
+    const both = mine.filter(s => s.by.length).sort((a, b) => b.by.length - a.by.length)[0];
+    const talk = e.trips.filter(t => t.withP && now - t.at < 45 * 864e5).sort((a, b) => b.at - a.at)[0];
+    const whose = () => { const m = new Map(); theirs.forEach(s => s.by.forEach(p => m.set(p.id, { p, n: (m.get(p.id)?.n || 0) + 1 }))); return [...m.values()].sort((a, b) => b.n - a.n)[0]; };
+    const base = { key: e.key, city: e.city, entry: e };
+    if (me) { const w = whose(); out.push({ ...base, kind: 'me', pri: 100, act: 'see', line: w ? `${first(w.p)} ha ${w.n === 1 ? 'un posto' : `${w.n} posti`} per te` : mine.length ? (mine.length === 1 ? 'Un posto ti aspetta' : `${mine.length} posti ti aspettano`) : 'Chiedi ai tuoi amici dove andare' }); }
+    else if (both && !space) out.push({ ...base, kind: 'both', pri: 80 + both.by.length, act: 'go', to: both.by.map(p => p.id), p: both.by[0], line: `«${shortTitle(both.title, e.city)}» piace a te e a ${first(both.by[0])}` });
+    else if (talk && !space) out.push({ ...base, kind: 'talk', pri: 70, act: 'go', to: [talk.withP.id], p: talk.withP, line: `Ne avete parlato tu e ${first(talk.withP)}` });
+    else if (mine.length >= 3 && !mine.every(s => s.done)) out.push({ ...base, kind: 'mine', pri: 30 + Math.min(mine.length, 15), act: space ? 'see' : 'go', to: companyOf(e).map(p => p.id), line: `${mine.length} posti che vuoi provare` });
+    else if (theirs.length >= 3) { const w = whose(); out.push({ ...base, kind: 'theirs', pri: 25 + Math.min(w.n, 15), act: 'see', p: w.p, line: `${first(w.p)} ha ${w.n} posti da farti vedere` }); }
+  }
+  return out.sort((a, b) => b.pri - a.pri || b.entry.last - a.entry.last || a.city.localeCompare(b.city)).slice(0, max);
+}

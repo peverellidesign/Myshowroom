@@ -4,7 +4,7 @@ import {
   UsersRound, Camera, Search, ArrowLeft, Plus, KeyRound, ListChecks, Trash2, ExternalLink, Copy,
   FolderHeart, Send, Check, MessageCircle, Sparkles, ArrowUpRight, ArrowDownAZ, Bookmark, PenLine, X, Link2, UserRoundPlus, ChevronRight, Eye, SquarePen, RefreshCw,
   ShieldCheck, Download, LogOut, Settings, ChevronDown, Share, Compass, Signpost, MapPin, SlidersHorizontal, MessageSquareShare, UserRoundCheck, ImagePlus, Pencil, UserRound, ArrowRight, ChevronLeft, LayoutGrid, ArrowUp, Gift, Sparkle, FileText, Library,
-  FolderPlus, Forward, Reply,
+  FolderPlus, Forward, Reply, Map as MapIcon, HeartHandshake,
   Layers, CircleCheck,
   Flag, EyeOff, Ban, Bell, Ellipsis, UserMinus, Share2, TrendingUp, Cpu, Trophy, Armchair, Plane, UtensilsCrossed, Palette, Shirt, Globe, Clock, CalendarDays, StickyNote, Image as ImageIcon,
   Mic, Play, Pause, LocateFixed, Lightbulb, Wallet, CalendarCheck, ThumbsUp, ThumbsDown, Briefcase,
@@ -19,7 +19,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
 import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel, canonicalUrl, isDatedNews } from './lib/foryou.js';
-import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, shortTitle, spotLine } from './lib/atlas.js';
+import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, shortTitle, spotLine, blankCity, nextMoves } from './lib/atlas.js';
+import { inviteText, invitesIn } from './lib/together.js';
+import { citiesLike } from './lib/world.js';
 import { publicName, pointInUrl, metresBetween, distanceLabel, byDistance, cityNear } from './lib/spots.js';
 import { noteTrip, endedTrips } from './lib/trips.js';
 import { CITIES, TOWNS } from './lib/worldCities.js';
@@ -70,6 +72,9 @@ const STICKERS = [['adoro', '😍', 'Lo adoro', 'Adoro'], ['mah', '🤔', 'Mah',
 // Fixed or computed each year. "gift": a present for each friend; "plan": something to do together.
 const nthWeekday = (y, m, wd, n) => { const d = new Date(y, m, 1); d.setDate(1 + ((wd - d.getDay() + 7) % 7) + (n - 1) * 7); return d; };
 const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31); return new Date(y, mo - 1, ((h + l - 7 * m + 114) % 31) + 1); };
+const THEME_ICON = { economy: TrendingUp, tech: Cpu, sport: Trophy, design: Armchair, travel: Plane, food: UtensilsCrossed, art: Palette, fashion: Shirt, world: Globe };
+// Notices carry a line icon; only a friend's own reaction keeps its emoji.
+const NOTE_ICON = { '👋': UserRoundPlus, '🗺️': UsersRound, '🧭': Compass, '💬': MessageCircle, '👥': UsersRound, '🔗': Link2, '🤝': UserRoundCheck, '✈️': Plane, '📍': MapPin, '🧳': Plane, '📅': CalendarDays, '📌': Clock, '🎂': Gift };
 const HOLIDAYS = [
   { key: 'valentine', at: y => new Date(y, 1, 14), name: 'San Valentino', emoji: '💌', kind: 'gift', window: 21, line: 'Un pensiero per le persone a cui tieni' },
   { key: 'easter', at: easter, name: 'Pasqua', emoji: '🐣', kind: 'plan', window: 14, line: 'Una gita o un pranzo insieme' },
@@ -114,7 +119,7 @@ import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './li
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
 import Rail from './Rail.jsx';
-import { isQuestion, sinceMyLast, groupTodos as groupTodosPure, makeChatMemo, todoRows } from './lib/todo.js';
+import { isQuestion, sinceMyLast, groupTodos as groupTodosPure, makeChatMemo, todoRows, KEEP } from './lib/todo.js';
 
 // @ in chat: «@Firuz Milano» at the end of what you're writing.
 const mentionOf = t => { const m = /(?:^|\s)@([^@\n]{1,60})$/.exec(t || ''); return m ? m[1].replace(/^\s+/, '') : null; };
@@ -707,7 +712,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   ].sort((x, y) => new Date(x.at) - new Date(y.at));
   // One analysis per chat, recomputed only when that chat changes or the minute moves on (src/lib/todo.js).
   const chatMemo = useRef(null); if (!chatMemo.current) chatMemo.current = makeChatMemo();
-  const chatAnalysis = (id, tl, now) => chatMemo.current(id, tl, api.me, now);
+  const chatAnalysis = (id, tl, now) => chatMemo.current(id, tl, api.me, now, KEEP);
   const chatUnread = id => { const r = chats.readAt[id]; return chats.messages.filter(m => m.sender_id === id && m.recipient_id === api.me && (!r || m.created_at > r)).length + thoughts.received.filter(t => t.sender_id === id && t.ask_id && !t.read_at).length + asks.incoming.filter(a => a.owner_id === id && !answeredBy(a.id).length && (!r || a.created_at > r)).length; };
   const msgsNew = chats.messages.filter(m => m.recipient_id === api.me && (!chats.readAt[m.sender_id] || m.created_at > chats.readAt[m.sender_id])).length;
   // The cronoprogramma of the space you're in, when you look at it.
@@ -734,13 +739,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const friends = accepted.map(c => c.other);
     asksToAnswer.forEach(a => { const p = friends.find(f => f.id === (a.owner_id || a.owner?.id)); if (p) out.push({ key: 'ask' + a.id, kind: 'ask', p, title: `${firstName(p)} ti chiede un consiglio`, sub: a.title, act: 'Consiglia', pri: 5, at: a.created_at, keep: true, go: () => openChat(p) }); });
     friends.forEach(p => out.push(...chatTodosOf(p, now)));
+    friends.forEach(p => (invites.get(p.id) || []).filter(v => v.state === 'yes' && v.from === api.me && now - v.at < 30 * 864e5 && !tripSpace(v.city, p.id)).forEach(v => out.push({ key: 'tg' + v.id, kind: 'plan', p, title: `${firstName(p)} ci sta: ${v.city}`, sub: 'Create lo spazio del viaggio', act: 'Crea spazio', pri: 4.4, at: new Date(v.at).toISOString(), sig: v.id, keep: true, go: () => fromYes(v.city, p) })));
     activeSpaces.forEach(w => { const last = spaceChats.last[w.id]; if (!last || last.sender_id === api.me || !(spaceChats.unread[w.id] > 0)) return;
       const who = firstName(w.others?.find(o => o.user_id === last.sender_id)?.profile || personById(last.sender_id)) || 'Qualcuno';
       out.push({ key: 'w' + w.id, kind: isQuestion(last.body) ? 'reply' : 'new', space: w, title: w.name, sub: `${who}: «${clip(last.body)}»`, act: isQuestion(last.body) ? 'Rispondi' : 'Leggi', pri: isQuestion(last.body) ? 3.8 : 2.5, at: last.created_at, go: () => openWorld(w, { sec: 'chat' }) }); });
     return groupTodos(out);
   };
+  // Nothing waiting for you: «Da fare» stays where it is, says what it is for and shows the next dates of your people.
+  const calmChat = () => { const soon = accepted.map(c => c.other).filter(p => p.birthday && daysUntil(p.birthday) <= 21).sort((a, b) => daysUntil(a.birthday) - daysUntil(b.birthday)).slice(0, 2);
+    const w = whereOf(api.me); const trip = w?.mode === 'going' ? w : null;
+    return { icon: <Check size={17} strokeWidth={2} />, note: 'Niente in sospeso. Domande senza risposta, promesse e appuntamenti delle tue chat compaiono qui da soli.',
+      rows: [...(trip ? [{ key: 'my-trip', kind: 'trip', title: `Vai ${atPlace(String(trip.place).split(',')[0])}`, act: 'Prepara', go: () => openCity(trip.place) }] : []),
+        ...soon.map(p => ({ key: 'bd' + p.id, kind: 'bday', p, title: `Compleanno di ${firstName(p)}, ${whenLabel(daysUntil(p.birthday)).toLowerCase()}`, act: 'Idee', go: () => openGift(p) }))] }; };
   // Drop what you ticked or what went stale; one row per person or space, the most urgent leads, the rest ride along as «+N».
-  const groupTodos = (out, maxDays = 10) => groupTodosPure(out, todoDone, Date.now(), maxDays);
+  const groupTodos = (out, maxDays = KEEP.rowDays) => groupTodosPure(out, todoDone, Date.now(), maxDays);
   const DASH_ICON = { ask: Lightbulb, reply: MessageCircle, new: MessageCircle, date: CalendarClock, promise: Send, trip: Plane, req: UserRoundPlus, disc: Link2, bday: Gift, invite: UsersRound, gift: Gift, holiday: CalendarDays, plan: CalendarDays };
   // One dashboard box for any section: tick or swipe to clear, undo, a ring of progress.
   const dashBox = (box, list, title, idle) => { const all = todoAll === box; const folded = !!dashFold[box]; const shown = all ? list : list.slice(0, 3); const ICON = DASH_ICON;
@@ -752,6 +764,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         return <section className={'cDash idle' + (folded ? ' folded' : '')} aria-label={title}>
           <header className="cdHead"><button type="button" className="cdToggle" aria-expanded={!folded} aria-label={`${idle.title || title}: ${folded ? 'mostra' : 'nascondi'}`} onClick={() => toggleFold(box)}><span className="cdRing calm" aria-hidden="true">{idle.icon}</span>
             <span className="cdHeadText"><strong>{idle.title || title}</strong></span><span className="cdMore" aria-hidden="true"><ChevronDown size={17} className="cdChev" /></span></button></header>
+          {!folded && idle.note && <p className="cdNote">{idle.note}</p>}
           {!folded && idle.rows?.length > 0 && <ul className="cdList">{idle.rows.map((t, i) => { const Ic = ICON[t.kind] || ArrowRight; return <li key={t.key} className="cdItem" style={{ '--i': i }}><div className="cdFace">
             <button type="button" className={'cdRow ' + (t.kind || '')} onClick={t.go}>
             <span className="cdAv" aria-hidden="true">{t.p ? face(t.p) : t.space ? <span className={'av gAv ' + (t.space.purpose === 'lavoro' ? 'gWork' : hueFor(t.space.name))}>{[...t.space.name.trim()][0]?.toUpperCase()}</span> : <span className="av cdEmoji">{t.emoji || <Ic size={18} />}</span>}{(t.p || t.space) && <i className="cdBadge"><Ic size={11} /></i>}</span>
@@ -1394,7 +1407,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
               <strong className="wishTitle">{item.title}</strong><small className="matchWhy">{why}</small>
               {own ? <button className="matchAct" onClick={() => startMoreForYou({ item, personId: friend.id })}><span className="av tiny" aria-hidden="true">{face(friend)}</span><span aria-hidden="true">Proponi</span><span className="sr">Proponi a {first}</span><Send size={14} className="maGo" aria-hidden="true" /></button>
                 : safeUrl(item.url || '') ? <a className="matchAct" href={item.url} target="_blank" rel="noopener noreferrer"><span>Apri</span><ExternalLink size={14} className="maGo" aria-hidden="true" /></a> : null}
-            </div>)}</div> : (max ? <p className="quietEmpty">Niente in comune, per ora. Quando salvate la stessa cosa, o mettete 😍 a una scoperta dell'altro, compare qui.</p> : fanEmpty(['😍', '✈️', '🤤'], 'Ancora nessun match', `Reagite con gli sticker alle scoperte che vi mandate: quando volete la stessa cosa, compare qui.`))}
+            </div>)}</div> : (max ? <p className="quietEmpty">Niente in comune, per ora. Quando salvate la stessa cosa, o mettete 😍 a una scoperta dell'altro, compare qui.</p> : blank(HeartHandshake, 'Ancora nessun match', `Reagite con gli sticker alle scoperte che vi mandate: quando volete la stessa cosa, compare qui.`))}
           </section>);};
   const matchOpinions = friend => { const theirOnMine = reactions.filter(r => r.user_id === friend.id && myIds.has(r.item_id)); return <>{theirOnMine.length > 0 && <section className="block"><div className="blockHead"><h2>Cosa pensa delle tue scoperte</h2><span className="count">{theirOnMine.length}</span></div>
             <div className="opinionList">{theirOnMine.slice(0, 12).map(r => { const it = items.find(i => i.id === r.item_id); return <button key={`${r.item_id}-${r.kind}`} className="opinion" onClick={() => { if (it) { setSelected(it); setEdit(null); setScreen('detail'); } }}><span className="opEmoji" aria-hidden="true">{STICKER[r.kind]?.e}</span><span className="frText"><strong>{STICKER[r.kind]?.l}</strong><small>{it?.title}</small></span></button>; })}</div></section>}</>; };
@@ -1529,10 +1542,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const createWorld = async () => {
     if (making) return; if (!worldName.trim()) return toast('Dai un nome al vostro spazio');
     if (!social) return toast('Accedi per creare uno spazio condiviso');
-    setMaking(true); let w; let lost = null;
+    setMaking(true); let w; let lost = null; const seeds = seedSpots(spaceSeeds); const seedCity = spaceSeeds?.name || '';
     try { w = await run(() => api.createWorld(worldName.trim(), worldPurpose));
       // Invites and discoveries leave together: the space opens already full.
-      if (w) { const done = await Promise.allSettled([...spaceMembers.map(id => api.inviteToWorld(w.id, id)), ...(spaceSeeds?.name ? spaceSeeds.ids : []).map(id => api.addItemToWorld(w.id, id))]); lost = done.find(x => x.status === 'rejected')?.reason || null; }
+      if (w) { const ids = []; for (const q of seeds) { const id = q.mine ? q.item.id : await fileInPlace(q.mem ? { pin: { name: q.title, address: q.mem.address || seedCity, url: q.mem.url || mapsUrl({ name: q.title, address: seedCity }) }, city: seedCity, quiet: true } : { item: q.item, city: seedCity, canSave: true, quiet: true }).catch(e => { console.error(e); return null; }); if (id) ids.push(id); }
+        if (seeds.some(q => !q.mine)) refreshArchive().catch(() => {});
+        const done = await Promise.allSettled([...spaceMembers.map(id => api.inviteToWorld(w.id, id)), ...[...new Set(ids)].map(id => api.addItemToWorld(w.id, id))]); lost = done.find(x => x.status === 'rejected')?.reason || null; }
     } finally { setMaking(false); }
     if (!w) return;
     setSpaceSeeds(null);
@@ -1571,6 +1586,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     ...worlds.flatMap(w => memoriesOf({ world: w.id }).map(x => ({ ...x, inW: w }))),
   ]).filter(x => !memOff.includes(x.key))), [social, mapShown, chats.messages, spaceChats, circle.connections, worlds, whereabouts, memOff]); // eslint-disable-line react-hooks/exhaustive-deps
   // Everything you and your friends know, city by city (src/lib/atlas.js): the map, its pages and the ideas for a new space.
+  const [placeName, setPlaceName] = useState(''); const [placeAdd, setPlaceAdd] = useState(null); /* { city, q, hits, at } */ const [drop, setDrop] = useState(null); // the point you touched on the streets
   const [placeOpen, setPlaceOpen] = useState(''); const [placesOpen, setPlacesOpen] = useState(false); const [placesQ, setPlacesQ] = useState(''); const [placeMore, setPlaceMore] = useState([]);
   // The streets of the open city: where each place is, which one is chosen, how far you are.
   const [cityAt, setCityAt] = useState({}); const [placeSel, setPlaceSel] = useState(''); const [sheetUp, setSheetUp] = useState(false); const [noStreets, setNoStreets] = useState(false);
@@ -1584,8 +1600,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const pointOf = q => { const i = q.item; const p = i?.spot || (i && spotOf[i.id]?.off ? null : pointInUrl(i?.url || q.mem?.url || '')) || (i && spotOf[i.id]?.state === 'sure' ? spotOf[i.id].spot : null); return p; };
   const knownCity = city => { const c = LL.get(city); if (c) return c; try { const k = JSON.parse(localStorage.getItem('mt_pl_' + city.trim().toLowerCase()) || 'null'); return k ? { lat: k.lat, lng: k.lon } : null; } catch { return null; } };
   const atlasOn = mapShown || screen === 'spaces';
-  const atlas = useMemo(() => (!atlasOn ? [] : buildAtlas({ items, memories, known: knownPlaces, friends: accepted.map(c => ({ p: c.other, ...(mapWorlds[c.other.id] || {}) })),
-    where: [{ id: api.me, p: { ...profile, id: api.me }, me: true }, ...accepted.map(c => ({ id: c.other.id, p: c.other }))].map(x => { const w = whereOf(x.id); return w && { ...x, place: w.place, mode: w.mode, starts_on: w.starts_on }; }).filter(Boolean) })), [atlasOn, items, memories, knownPlaces, mapWorlds, circle.connections, whereabouts, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const atlas = useMemo(() => (!atlasOn ? [] : buildAtlas({ items, memories, known: knownPlaces, friends: [...accepted.map(c => ({ p: c.other, ...(mapWorlds[c.other.id] || {}) })), ...accepted.map(c => ({ p: c.other, items: (worldData?.items || []).filter(i => i.added_by === c.other.id), share: null }))],
+    where: [{ id: api.me, p: { ...profile, id: api.me }, me: true }, ...accepted.map(c => ({ id: c.other.id, p: c.other }))].map(x => { const w = whereOf(x.id); return w && { ...x, place: w.place, mode: w.mode, starts_on: w.starts_on }; }).filter(Boolean) })), [atlasOn, items, memories, knownPlaces, mapWorlds, worldData, circle.connections, whereabouts, profile]); // eslint-disable-line react-hooks/exhaustive-deps
   const coverOf = e => { const x = e.media.find(m => m.m?.media_path); return x ? mediaUrls[x.m.media_path] || '' : photoUrls[e.spots.find(q => q.item?.image_path && photoUrls[q.item.image_path])?.item.image_path] || ''; };
   useEffect(() => { const want = atlas.flatMap(e => e.media.slice(0, e.key === placeOpen ? 12 : 1).map(x => x.m?.media_path)).filter(c => c && !mediaUrls[c]).slice(0, 60); if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {}); }, [atlas, placeOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const want = (story?.list || []).map(i => i.mem?.m?.media_path).filter(c => c && !mediaUrls[c]); if (want.length) api.chatMediaUrls([...new Set(want)]).then(u => setMediaUrls(v => ({ ...v, ...u }))).catch(() => {}); }, [story?.list]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1682,12 +1698,25 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     if (await run(() => api.deleteMessage(m, group).then(() => true), 'Messaggio eliminato')) { if (replyTo?.m.id === m.id) setReplyTo(null); refreshMsgs(group).catch(() => {}); } };
   const copyMsg = async m => { setMsgMenu(null); try { await navigator.clipboard.writeText(m.body); toast('Copiato'); } catch { toast('Non riesco a copiare da qui'); } };
   const answerMsg = (m, group, who) => { setMsgMenu(null); setChatAsk(false); setReplyTo({ m, group, name: m.sender_id === api.me ? 'te' : firstName(who) || 'un membro' }); setTimeout(() => document.querySelector('.chatBar textarea')?.focus(), 60); };
-  const forwardMsg = m => { setMsgMenu(null); setFwdTo([]); setFwdQ(''); setFwd(m); };
+  const forwardMsg = m => { setMsgMenu(null); setFwdTo((m.pick || []).map(id => 'p:' + id)); setFwdQ(''); setFwd(m); };
   const sendForward = async () => { const left = []; let n = 0;
     await run(async () => { for (const key of fwdTo) { try { await api.forwardMessage(fwd, key.startsWith('w:') ? { world: key.slice(2) } : { to: key.slice(2) }); n += 1; } catch (e) { if (e?.message === 'objectionable') throw e; console.error(e); left.push(key); } } });
     if (n) refreshMsgs(true).catch(() => {});
     if (left.length) { setFwdTo(left); return toast(n ? 'A qualcuno non è arrivato: riprova con chi è rimasto scelto' : 'Non inoltrato: riprova'); }
-    if (n) { const sent = fwd.fresh ? 'Mandata' : 'Inoltrato'; setFwd(null); toast(n === 1 ? sent : `${sent} in ${n} chat`); } };
+    if (n) { const sent = fwd.fresh ? 'Mandata' : 'Inoltrato'; const invited = !!fwd.trip; setFwd(null); toast(invited ? 'Invito mandato: al primo sì create lo spazio' : n === 1 ? sent : `${sent} in ${n} chat`); } };
+  // «Andiamoci insieme»: first the question, in a chat you already have. The shared space is born from a yes.
+  const goTogether = (city, ids = []) => { const pick = [...new Set(ids)].filter(id => accepted.some(c => c.other.id === id)); leaveMap(); forwardMsg({ body: inviteText(city), fresh: true, ask: true, trip: city, first: pick, pick: pick.length === 1 ? pick : [] }); };
+  const invites = useMemo(() => new Map(accepted.map(c => [c.other.id, invitesIn(chatTimeline(c.other.id), { known: knownPlaces, reacts: chats.reacts || [] })])), [circle.connections, chats, thoughts, asks, knownPlaces]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tripSpace = (city, pid) => activeSpaces.find(w => fold(w.name).includes(fold(city)) && (!pid || w.others.some(o => o.user_id === pid)));
+  const planTogether = (city, ids) => { leaveMap(); setWorldName(city); setSpaceMembers(ids); setWorldPurpose('svago'); setSpaceSeeds({ name: city, with: ids }); setScreen('spaces'); };
+  const answerInvite = (v, p, yes) => run(async () => { await api.sendDirectMessage(p.id, yes ? 'Ci sto!' : 'Questa volta non posso', { reply: v.id }); await refreshMsgs(); return true; });
+  // Under an invitation: two ways to answer it. Under the yes: the space, one tap away.
+  const inviteActs = (id, p) => { const v = (invites.get(p.id) || []).find(x => x.state !== 'no' && (x.state === 'yes' ? x.anchor : x.id) === id); if (!v) return null; const w = tripSpace(v.city, p.id);
+    if (v.state === 'open') return v.from === api.me ? null : <div className="invActs"><button type="button" className="cta" disabled={busy} onClick={() => answerInvite(v, p, true)}>Ci sto</button><button type="button" className="cta quiet" disabled={busy} onClick={() => answerInvite(v, p, false)}>Non posso</button></div>;
+    if (w) return <div className="invActs"><button type="button" className="cta" onClick={() => openWorld(w)}>Apri «{w.name}»</button></div>;
+    if (v.from !== api.me) return null; const mineToo = tripSpace(v.city); const own = mineToo && mineToo.owner_id === api.me ? mineToo : null;
+    return <div className="invActs">{own && <button type="button" className="cta" disabled={busy} onClick={() => run(async () => { await api.inviteToWorld(own.id, p.id); await refreshWorlds(); return true; }, `Invito in «${own.name}» mandato`)}>Invita in «{own.name}»</button>}<button type="button" className={'cta' + (own ? ' quiet' : '')} onClick={() => planTogether(v.city, [p.id])}>{own ? 'Crea un altro spazio' : `Crea lo spazio «${v.city}»`}</button></div>; };
+  const fromYes = (city, p) => (tripSpace(city)?.owner_id === api.me ? (leaveMap(), openChat(p)) : planTogether(city, [p.id]));
   // What sits around a bubble: who it answers, «Inoltrato», the reactions.
   const msgTop = (m, list, nameFor) => <>
     {m.forwarded && <small className="fwdTag"><Forward size={12} aria-hidden="true" /> Inoltrato</small>}
@@ -2189,7 +2218,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // the map reads that collection. What a friend did not allow to copy stays theirs: the story shows it from them.
   const goingQueue = useRef(Promise.resolve());
   const putInPlace = c => { goingQueue.current = goingQueue.current.then(() => fileInPlace(c)).catch(err => console.error(err)); return goingQueue.current; };
-  const fileInPlace = async ({ item, thought, pin, text = '', when = null, city = '', canSave = false }) => {
+  const fileInPlace = async ({ item, thought, pin, text = '', when = null, city = '', canSave = false, quiet = false }) => {
     if (!social) return;
     const src = pin ? { title: pin.name, url: pin.url, category: 'Luoghi', address: pin.address } : item || thought?.item || { title: thought?.item_title, url: thought?.item_url, note: thought?.item_note, category: thought?.item_category };
     if (!src?.title) return;
@@ -2199,8 +2228,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     if (!place) return;
     const a = await api.loadArchive();
     const own = a.items.find(i => i.id === src.id) || a.items.find(i => (src.url && i.url ? canonicalUrl(i.url) === canonicalUrl(src.url) : fold(i.title) === fold(src.title)));
-    let col = collectionFor(a.collections, place); if (own && col && own.collection_id === col.id) return;
-    if (own?.collection_id && !LOOSE.includes(fold(own.collection || ''))) return; // you had put it somewhere yourself
+    let col = collectionFor(a.collections, place); if (own && col && own.collection_id === col.id) return own.id;
+    if (own?.collection_id && !LOOSE.includes(fold(own.collection || ''))) return own.id; // you had put it somewhere yourself
     const share = canSave || !!mapWorlds[src.owner_id]?.share?.can_save || (friend?.id === src.owner_id && !!friendData?.share?.can_save);
     if (!own && !pin && !thought?.allow_save && !share) return;
     const made = !col; const c = when?.civil; const due = c ? `${c.y}-${String(c.m).padStart(2, '0')}-${String(c.d).padStart(2, '0')}` : null;
@@ -2210,6 +2239,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     else if (pin) id = (await api.addItem({ title: pin.name, url: pin.url, note: pin.address || '', category: 'Luoghi', collection_id: col.id })).id;
     else if (thought?.allow_save) { id = await api.saveThought(thought); await api.updateItem(id, { collection_id: col.id }); }
     else id = await api.saveSharedItem(src, col.id);
+    if (pin?.at) await api.setSpot(id, pin.at).catch(e => console.error(e));
+    if (quiet) return id;
     await refreshArchive(); if (thought) refreshThoughts();
     const short = src.title.length > 34 ? src.title.slice(0, 32).trimEnd() + '…' : src.title;
     toast(`«${short}» è in «${col.name}»`, { label: 'Annulla', go: async () => {
@@ -2321,10 +2352,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // that open like a hand of cards when they appear and spread when touched or chosen.
   const tintOf = t => ' tint' + ([...(t || '')].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 3);
   const fan = (tiles, cls = '') => { const a = tiles.slice(0, 3); return <span className={'fan ' + cls} aria-hidden="true">{a.map((t, k) => { const pos = a.length === 1 ? 't2' : a.length === 2 ? ['t1', 't3'][k] : 't' + (k + 1); return <span key={t.key || k} className={'fanTile ' + pos + (t.img ? '' : t.emoji ? ' emo' : tintOf(t.label)) + (a.length === 2 && k === 1 ? ' front' : '')}>{t.img ? <img src={t.img} alt="" loading="lazy" /> : t.emoji ? t.emoji : <b>{(t.label || '?').trim()[0]?.toUpperCase()}</b>}</span>; })}</span>; };
-  const emojiTiles = list => list.map(e => ({ key: e, emoji: e }));
-  const FAN_IDEAS = ['✈️', '🍝', '📐'];
   const spaceTiles = w => { const photos = (w.cover_path ? [w.cover_path] : w.covers || []).map(x => photoUrls[x]).filter(Boolean); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: w.id, label: w.name }]; };
-  const spaceFan = (list, big) => fan(list.length ? list.slice(0, 3).map(w => { const c = photoUrls[w.cover_path || w.covers?.[0]]; return c ? { key: w.id, img: c } : { key: w.id, label: w.name }; }) : emojiTiles(FAN_IDEAS), big ? 'big' : '');
   const collectionTiles = c => { const photos = items.filter(i => i.collection_id === c.id && photoUrls[i.image_path]).map(i => photoUrls[i.image_path]); return photos.length ? photos.slice(0, 3).map(u => ({ key: u, img: u })) : [{ key: c.id, label: c.name }]; };
   // Friends on the world map: full screen from a chat, or right inside the Mappa tab of Chat.
   // The story of a place, told by who is there: their photos, what they are saving there, then what they had saved before.
@@ -2406,7 +2434,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // Opening a city puts its places on the streets, one at a time: first what a link already says, then the name of the
   // place and the city, asked by our server. Never the chats, never your words, never who you are.
   useEffect(() => {
-    const e = placeOpen && mapShown && social ? atlas.find(x => x.key === placeOpen) : null; if (!e) return undefined;
+    const e = placeOpen && mapShown && social ? entryOf(placeOpen) : null; if (!e) return undefined;
     let on = true; let fails = 0, asked = 0;
     (async () => {
       const c = knownCity(e.city) || await Promise.resolve(api.coordsOf?.(e.city)).then(x => (x ? { lat: x.lat, lng: x.lon } : null)).catch(() => null); if (!on) return; setCityAt(m => ({ ...m, [e.key]: c }));
@@ -2432,19 +2460,38 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       else { const c = cityNear(me, atlas.filter(x => x.spots.length).map(x => ({ key: x.key, ...(knownCity(x.city) || { lat: 0, lng: 0 }) }))); if (c) { openPlace(c.key); setNear(me); } else toast('Qui vicino non avete ancora posti salvati'); }
     } catch (x) { setGeoTarget('near'); setGeoHelp(x?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setNearBusy(false); } };
   const settling = useRef(0); // the list moving by itself to the chosen place is not you raising the sheet
-  const pickSpot = id => { setPlaceSel(id); setSheetUp(false); settling.current = Date.now() + 900; const e = atlas.find(x => x.key === placeOpen); const q = e?.spots.find(x => x.id === id); if (q) setPlaceMore(v => (v.includes(q.group) ? v : [...v, q.group])); setTimeout(() => document.getElementById(`pl-${id}`)?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
-  const openPlace = key => { setNoStreets(false); setPlaceMore([]); setPlaceSel(''); setSheetUp(false); setPlaceOpen(key); };
-  const openCity = city => { const key = fold(String(city).split(',')[0].trim()); setMapOpen(true); openPlace(key); };
-  const leaveMap = () => { setPlaceOpen(''); setPlacesOpen(false); setMapOpen(false); };
+  const pickSpot = id => { setDrop(null); setPlaceSel(id); setSheetUp(false); settling.current = Date.now() + 900; const e = atlas.find(x => x.key === placeOpen); const q = e?.spots.find(x => x.id === id); if (q) setPlaceMore(v => (v.includes(q.group) ? v : [...v, q.group])); setTimeout(() => document.getElementById(`pl-${id}`)?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
+  const openPlace = (key, name = '') => { setPlaceName(name); setDrop(null); setNoStreets(false); setPlaceMore([]); setPlaceSel(''); setSheetUp(false); setPlaceOpen(key); };
+  // Any city of the world has its page, even before anyone has kept something there.
+  const cityPage = city => { const name = String(city).split(',')[0].trim(); openPlace(fold(name), name); };
+  // Opened from a chat or a space, the page of a city closes back to where you were.
+  const soloCity = useRef(false);
+  const openCity = city => { soloCity.current = true; setMapOpen(true); cityPage(city); };
+  const entryOf = key => atlas.find(x => x.key === key) || (placeName && fold(placeName) === key ? blankCity(placeName) : null);
+  const leaveMap = () => { soloCity.current = false; setPlaceOpen(''); setPlacesOpen(false); setMapOpen(false); };
   const placeWho = w => (w.mode === 'here' ? (w.me ? 'Sei qui' : `${firstName(w.p)} è qui`) : `${w.me ? 'Ci vai' : `${firstName(w.p)} ci va`}${w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''}`);
   const listNames = l => (l.length < 3 ? l.join(' e ') : `${l.slice(0, 2).join(', ')} e ${l.length === 3 ? l[2] : `altri ${l.length - 2}`}`);
+  // What goes into a space born from a city: your places there, those a friend lets you keep, those you two named in the chat.
+  const seedSpots = s => !s ? [] : s.ids ? s.ids.map(id => ({ mine: true, item: { id } })) : (atlas.find(e => e.key === fold(s.name))?.spots || []).filter(q => (q.mine ? q.item : q.item ? q.share?.can_save && q.by.some(p => s.with.includes(p.id)) : q.mem?.withP && s.with.includes(q.mem.withP.id))).slice(0, 30);
+  const seedLine = s => { const l = seedSpots(s); if (!l.length) return ''; const mine = l.filter(q => q.mine).length, chat = l.filter(q => !q.item).length, theirs = l.length - mine - chat;
+    if (s.collection) return `Dentro, le tue ${l.length} scoperte`; if (mine === l.length) return `Dentro, ${mine === 1 ? 'il tuo posto' : `i tuoi ${mine} posti`} ${atPlace(s.name)}`;
+    const who = [...new Set(l.filter(q => !q.mine && q.item).flatMap(q => q.by.filter(p => s.with.includes(p.id)).map(firstName)))];
+    return `Dentro, ${l.length === 1 ? 'un posto' : `${l.length} posti`}: ${listNames([mine && (mine === 1 ? '1 tuo' : `${mine} tuoi`), theirs && `${theirs} di ${listNames(who)}`, chat && `${chat} dalla chat`].filter(Boolean))}`; };
   const planCity = e => { const people = companyOf(e); const ids = e.spots.filter(q => q.mine && q.item).map(q => q.item.id).slice(0, 30); leaveMap(); setWorldName(e.city); setSpaceMembers(people.map(p => p.id)); setWorldPurpose('svago'); setSpaceSeeds(ids.length ? { name: e.city, ids } : null); setScreen('spaces'); };
+  // Under the globe: who is out, then what your places, your friends' and your chats make possible together.
+  const mapMoves = () => { if (!social) return []; const asked = accepted.flatMap(c => (invites.get(c.other.id) || []).filter(v => v.from === api.me && v.state !== 'no').map(v => ({ ...v, p: c.other })));
+    const yes = asked.filter(v => v.state === 'yes' && !tripSpace(v.city, v.p.id)).map(v => ({ key: fold(v.city), city: v.city, p: v.p, line: `${firstName(v.p)} ci sta: create lo spazio`, act: 'space', to: [v.p.id] }));
+    const list = [...yes, ...nextMoves(atlas.filter(e => !asked.some(v => fold(v.city) === e.key)), { spaces: activeSpaces, first: firstName })].slice(0, 4);
+    return list.map(m => { const e = atlas.find(x => x.key === m.key); return { ...m, act: m.act === 'go' && !accepted.length ? 'see' : m.act, at: atPlace(m.city), img: e ? coverOf(e) : null, face: m.p ? face(m.p) : null }; }); };
   // One city: what you, your friends and your chats know about it, and what to do with it.
-  const placeView = () => { const e = atlas.find(x => x.key === placeOpen); if (!e) return null; const close = () => { setPlaceOpen(''); setNear(null); setPlaceSel(''); };
+  const placeView = () => { const e = entryOf(placeOpen); if (!e) return null; const close = () => { setPlaceOpen(''); setNear(null); setPlaceSel(''); if (soloCity.current) { soloCity.current = false; setMapOpen(false); } };
     const center = e.key in cityAt ? cityAt[e.key] : knownCity(e.city); const streets = social && center && !noStreets; const words = q => shortTitle(q.title, e.city);
     const lost = streets ? e.spots.filter(q => q.mine && q.item && !pointOf(q) && ['maybe', 'none'].includes(spotOf[q.item.id]?.state) && publicName(q.item, e.city)) : [];
     const meP = profile ? { ...profile, id: api.me } : { id: api.me }; const mine = e.spots.filter(q => q.mine).length;
     const space = activeSpaces.find(w => placeOf({ title: w.name }, [e.city]) === e.city); const missing = missingOf(e); const going = e.people.some(p => p.me && p.mode !== 'here');
+    // Real enough for the blue button: a place someone kept, or someone there. A sentence in a chat stays a sentence.
+    const real = e.spots.some(q => q.item) || e.people.length > 0; const mates = [...new Map([...companyOf(e), ...e.trips.map(t => t.withP), ...e.spots.map(q => q.mem?.withP)].filter(Boolean).map(p => [p.id, p])).values()].slice(0, 2);
+    const ask = accepted.flatMap(c => (invites.get(c.other.id) || []).filter(v => v.state !== 'no' && fold(v.city) === e.key).map(v => ({ ...v, p: c.other }))).sort((a, b) => (b.state === 'yes') - (a.state === 'yes') || b.at - a.at)[0];
     const by = q => spotLine(q, firstName, listNames) || (q.mem ? (q.mem.inW ? `Dalla chat di «${q.mem.inW.name}»` : `Dalla chat con ${firstName(q.mem.withP)}`) : q.item?.collection && q.item.collection !== 'Idee' && fold(q.item.collection) !== fold(e.city) ? `In «${q.item.collection}»` : '');
     const row = q => { const img = photoUrls[q.item?.image_path]; const url = safeUrl(q.item?.url || q.mem?.url || '');
       const inside = <><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : [...String(q.title).trim()][0]?.toUpperCase()}</span><span className="plText"><strong>{shortTitle(q.title, e.city)}</strong>{(q.m < Infinity || by(q)) && <small className={q.said.length ? 'plWords' : undefined}>{q.m < Infinity && <b className="plFar">{distanceLabel(q.m, near?.rough)}{by(q) ? ' · ' : ''}</b>}{by(q)}</small>}</span></>;
@@ -2456,20 +2503,24 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         {on && at && <div className="plWhere">{at.address && <span>{at.address.replace(new RegExp(`, ${e.city}$`, 'i'), '')}</span>}<a href={wayTo(at)} target="_blank" rel="noopener noreferrer">Indicazioni</a><button type="button" onClick={go}>{q.mine ? 'Apri' : q.mem ? 'Vai alla chat' : `Chiedi a ${firstName(q.owner)}`}</button>{q.mine && <button type="button" className="quiet" onClick={() => setWhereIs({ ids: [q.item.id], k: 0, q: '', hits: null, city: e.city, fix: true })}>Non è qui</button>}</div>}</React.Fragment>; };
     const pins = streets ? e.spots.map(q => { const at = pointOf(q); if (!at) return null; const line = by(q); return { id: q.id, lat: at.lat, lng: at.lng, title: words(q), label: `${words(q)}${line ? `, ${line}` : ''}`, group: q.group, tried: q.done || q.tried.length > 0, face: !q.mine && q.by[0] ? face(q.by[0]) : null }; }).filter(Boolean) : [];
     return (<div className={'overlay placeOv' + (streets ? ' cityOv' : '') + (sheetUp ? ' up' : '')} role="dialog" aria-modal="true" aria-label={`${e.city}: cosa sapete`} onClick={streets ? undefined : close} onKeyDown={ev => { if (ev.key === 'Escape') { ev.stopPropagation(); if (placeSel) setPlaceSel(''); else close(); } }}>
-      {streets && <><React.Suspense fallback={<div className="cityMap" />}><CityMap key={e.key} city={e.city} center={center} pins={pins} sel={placeSel} onPick={pickSpot} me={near} room={Math.round(window.innerHeight * .56)} onTouch={() => { settling.current = Date.now() + 500; setSheetUp(false); }} onLeave={close} onFail={() => setNoStreets(true)} /></React.Suspense>
+      {streets && <><React.Suspense fallback={<div className="cityMap" />}><CityMap key={e.key} city={e.city} center={center} pins={pins} sel={placeSel} onPick={pickSpot} me={near} room={Math.round(window.innerHeight * .56)} onTouch={() => { settling.current = Date.now() + 500; setSheetUp(false); }} onLeave={() => { soloCity.current = false; close(); }} onFail={() => setNoStreets(true)} drop={drop} onDrop={at => { setDrop(at); if (at) setPlaceSel(''); }} onAdd={() => setPlaceAdd({ city: e.city, q: '', hits: null, at: drop })} /></React.Suspense>
         {pins.length > 0 && <button type="button" className={'fmMe cmNear' + (near ? ' on' : '')} aria-pressed={!!near} disabled={nearBusy} onClick={() => goNear(e)}><LocateFixed size={15} aria-hidden="true" />Vicino a me</button>}
         <p className="cmCredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></p></>}
       <div className="modal sheet tall placeSheet" onClick={ev => ev.stopPropagation()} onScroll={streets ? ev => { if (!sheetUp && ev.currentTarget.scrollTop > 60 && Date.now() > settling.current) setSheetUp(true); } : undefined}>
       <div className="sheetGrab" aria-hidden="true" onClick={streets ? () => setSheetUp(v => !v) : undefined} /><div className="sheetHead"><h2>{e.city}</h2><button className="close" aria-label="Chiudi" autoFocus onClick={close}><X /></button></div>
-      <p className="plLine">{originLine(e, firstName) || 'Ancora nessuna scoperta'}</p>
+      <p className="plLine">{originLine(e, firstName) || (e.people.length ? 'Ancora nessun posto salvato' : 'Ancora niente qui, né tuo né dei tuoi amici')}</p>
       {e.people.length > 0 && <div className="plPeople">{e.people.map(w => <div key={w.id} className="plRow"><span className="av" aria-hidden="true">{face(w.p)}</span><span className="plText"><strong>{placeWho(w)}</strong></span>{!w.me && (placesToGive(w.p, e.city).length > 0 ? <button type="button" className="plSave" aria-label={`Consiglia i tuoi posti a ${firstName(w.p)}`} onClick={() => adviseTo(w.p, e.city)}>Consiglia</button> : <button type="button" className="plSave" aria-label={`Scrivi a ${firstName(w.p)}`} onClick={() => { leaveMap(); openChat(w.p); }}>Scrivi</button>)}</div>)}</div>}
       {e.trips.slice(0, 2).map(x => <button key={x.key} type="button" className="plMain plSaid" onClick={() => { leaveMap(); if (x.inW) openWorld(x.inW, { sec: 'chat' }); else openChat(x.withP); }}><span className="plText"><strong>«{x.title}»</strong><small>{x.from === api.me ? 'Tu' : firstName(personById(x.from)) || 'Un membro'}, {agoLabel(x.at)} · dalla chat</small></span></button>)}
       {e.media.length > 0 && <div className="plShots" role="group" aria-label="I vostri ricordi">{e.media.slice(0, 12).map(x => { const u = mediaUrls[x.m?.media_path]; return <button key={x.key} type="button" className="plShot" aria-label={`${x.kind === 'video' ? 'Video' : 'Foto'}${x.title ? `: ${x.title}` : ''}, dalla chat ${x.inW ? `di ${x.inW.name}` : `con ${firstName(x.withP)}`}`} onClick={() => openStory({ id: 'me', p: meP, place: e.city, first: firstName(meP), face: face(meP) }, `mem-${x.key}`)}>{u && <img src={u} alt="" />}{x.kind === 'video' && <Play size={18} aria-hidden="true" />}</button>; })}</div>}
       {sectionsOf(near ? { ...e, spots: byDistance(e.spots.map(q => ({ ...q, at2: pointOf(q) })), near) } : e).map(sec => { const all = placeMore.includes(sec.group) || sec.spots.length <= 5; return <section key={sec.group || 'more'} className="plSec"><h3>{sec.title} <span>{sec.spots.length}</span></h3>{(all ? sec.spots : sec.spots.slice(0, 4)).map(row)}{!all && <button type="button" className="plAll" onClick={() => setPlaceMore(v => [...v, sec.group])}>Vedi altri {sec.spots.length - 4}</button>}</section>; })}
       {lost.length > 0 && <button type="button" className="plAll plLost" onClick={() => setWhereIs({ ids: lost.map(q => q.item.id), k: 0, q: '', hits: null, city: e.city })}>{lost.length === 1 ? 'Un posto non è ancora sulla mappa' : `${lost.length} posti non sono ancora sulla mappa`}</button>}
-      <div className="plActs">
+      <button type="button" className="plMain plAdd" onClick={() => setPlaceAdd({ city: e.city, q: '', hits: null, at: drop })}><span className="plPic" aria-hidden="true"><Plus size={18} /></span><span className="plText"><strong>Aggiungi un posto</strong></span></button>
+      <div className={'plActs' + (space || real || ask?.state === 'yes' ? '' : ' light')}>
         {space ? <button type="button" className="pill primary wide" onClick={() => { leaveMap(); openWorld(space); }}><MoreOfUsIcon size={19} /> Apri «{space.name}»</button>
-          : <button type="button" className="pill primary wide" onClick={() => planCity(e)}><NewSpaceIcon size={19} /> {companyOf(e).length ? `Organizza con ${listNames(companyOf(e).map(firstName))}` : accepted.length ? 'Organizza insieme' : 'Crea uno spazio'}</button>}
+          : ask?.state === 'yes' && ask.from === api.me ? <button type="button" className="pill primary wide" onClick={() => planTogether(e.city, [ask.p.id])}><NewSpaceIcon size={19} /> Crea lo spazio con {firstName(ask.p)}</button>
+          : ask ? <button type="button" className="plAsk" onClick={() => { leaveMap(); openChat(ask.p); }}>{ask.from === api.me ? `Hai chiesto a ${firstName(ask.p)} di andarci: apri la chat` : `${firstName(ask.p)} ti chiede di andarci: rispondi`}</button>
+          : accepted.length > 0 ? <button type="button" className={real ? 'pill primary wide' : 'plAsk'} onClick={() => goTogether(e.city, mates.map(p => p.id))}>{real && <NewSpaceIcon size={19} />} {mates.length ? `Andiamoci con ${listNames(mates.map(firstName))}` : 'Andiamoci insieme'}</button>
+          : mine > 0 && <button type="button" className="pill primary wide" onClick={() => planCity(e)}><NewSpaceIcon size={19} /> Crea uno spazio</button>}
         {accepted.length > 0 && <button type="button" className="plAsk" onClick={() => { leaveMap(); forwardMsg({ body: `${going ? 'Vado' : e.people.some(p => p.me) ? 'Sono' : 'Vorrei andare'} ${atPlace(e.city)}: mi consigli ${missing || (mine ? 'altri posti' : 'qualche posto')}?`, fresh: true, ask: true, first: [...new Set(e.spots.flatMap(q => q.by.map(p => p.id)))] }); }}>{missing ? `Vi manca ${missing}: chiedi agli amici` : 'Chiedi agli amici'}</button>}
       </div>
     </div></div>); };
@@ -2487,15 +2538,28 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       {q.trim().length >= 3 && hits && !hits.length && <p className="plLine">Non lo trovo {atPlace(city)}. Prova con la via.</p>}
       {fix ? <button type="button" className="plAsk" disabled={busy} onClick={async () => { if (await run(async () => { await keepSpot(it.id, null); rememberSpot(it.id, { state: 'none', off: true }); return true; }, 'Tolto dalla mappa')) { setPlaceSel(''); close(); } }}>Togli dalla mappa</button> : k + 1 < ids.length && <button type="button" className="plAsk" onClick={next}>Salta</button>}
     </div></div>; };
-  // All the cities, however many: found by name, or by who is behind them.
+  useEffect(() => { const t = placeAdd && !placeAdd.at ? placeAdd.q.trim() : ''; if (t.length < 3) return undefined; let live = true;
+    const h = setTimeout(() => { api.searchPlaces(t, placeAdd.city).then(l => l.filter(x => x.lat != null)).catch(() => []).then(hits => { if (live) setPlaceAdd(v => v && { ...v, hits }); }); }, 600); return () => { live = false; clearTimeout(h); }; }, [placeAdd?.q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A place you add yourself: by its name, or right where you touched the map.
+  const addSheet = () => { const { city, q, hits, at } = placeAdd; const close = () => setPlaceAdd(null); const name = q.trim().replace(/\s+/g, ' ');
+    const save = (title, address, point) => { close(); setDrop(null); putInPlace({ pin: { name: title, address: address || city, url: mapsUrl({ name: title, address: address || city }), at: point ? { lat: point.lat, lng: point.lng, address: address || '' } : null }, city }); };
+    const line = (key, title, sub, go) => <button key={key} type="button" className="plMain" disabled={busy} onClick={go}><span className="plPic" aria-hidden="true"><MapPin size={18} /></span><span className="plText"><strong>{title}</strong>{sub && <small>{sub}</small>}</span></button>;
+    return <div className="overlay triedOv" role="presentation" onClick={close}><div className="modal sheet tall placeSheet whereSheet" role="dialog" aria-modal="true" aria-label="Aggiungi un posto" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Aggiungi un posto</h2><button type="button" className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+      <p className="plLine">{at?.street ? `${at.street}, ${city}` : city}</p>
+      <form onSubmit={e => { e.preventDefault(); if (name.length > 1) save(name, at?.street, at); }}><div className="search"><MapPin size={19} aria-hidden="true" /><input autoFocus aria-label="Nome del posto" placeholder="Come si chiama?" autoComplete="off" autoCapitalize="words" enterKeyHint="done" maxLength={80} value={q} onChange={e => setPlaceAdd(v => ({ ...v, q: e.target.value, hits: null }))} /></div></form>
+      <div className="plList">{!at && (hits || []).map((h, j) => line(j, h.name, h.address, () => save(h.name, h.address, h)))}{name.length > 1 && line('own', `Salva «${name}»`, at ? (at.street ? '' : 'Nel punto che hai toccato') : 'Così come l’hai scritto', () => save(name, at?.street, at))}</div>
+    </div></div>; };
+  // All the cities, however many: found by name, or by who is behind them. Then the rest of the world.
   const placesView = () => { const close = () => setPlacesOpen(false); const q = fold(placesQ.trim()); const asked = placesQ.trim().replace(/\s+/g, ' ').slice(0, 40);
     const whoOf = e => { const m = new Map(); e.people.filter(p => !p.me).forEach(p => m.set(p.p.id, p.p)); e.spots.forEach(x => x.by.forEach(p => m.set(p.id, p))); return [...m.values()]; };
-    const list = atlas.filter(e => !q || fold(e.city).includes(q) || whoOf(e).some(p => fold(nameOf(p)).startsWith(q)));
+    const list = atlas.filter(e => !q || fold(e.city).includes(q) || whoOf(e).some(p => fold(nameOf(p)).startsWith(q))); const world = q ? citiesLike(q, { not: atlas.map(e => e.city) }) : [];
     return (<div className="overlay placeOv" role="presentation" onClick={close}><div className="modal sheet tall placeSheet placesSheet" role="dialog" aria-modal="true" aria-label="Tutti i luoghi" onClick={ev => ev.stopPropagation()} onKeyDown={ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }}>
       <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Luoghi</h2><button className="close" aria-label="Chiudi" autoFocus onClick={close}><X /></button></div>
-      <div className="search"><Search size={19} aria-hidden="true" /><input type="search" aria-label="Cerca una città o un amico" placeholder="Una città o un amico" autoComplete="off" enterKeyHint="search" value={placesQ} onChange={ev => setPlacesQ(ev.target.value)} /></div>
+      <div className="search"><Search size={19} aria-hidden="true" /><input type="search" aria-label="Cerca una città o un amico" placeholder="Qualsiasi città, o un amico" autoComplete="off" enterKeyHint="search" value={placesQ} onChange={ev => setPlacesQ(ev.target.value)} /></div>
       <div className="plList">{list.slice(0, 200).map(e => { const img = coverOf(e); const who = whoOf(e); return <button key={e.key} type="button" className="plMain plCity" onClick={() => openPlace(e.key)}><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : <MapPin size={18} />}</span><span className="plText"><strong>{e.city}</strong><small>{e.people[0] ? placeWho(e.people[0]) : originLine(e, firstName)}</small></span>{who.length > 0 && memberStack(who, 3)}</button>; })}</div>
-      {!list.length && <div className="plNone"><p>{q ? `Ancora niente per «${asked}», né da te né dai tuoi amici.` : 'Quando salvi un posto, o ne parlate in chat, la sua città compare qui.'}</p>{q && accepted.length > 0 && <button type="button" className="pill primary" onClick={() => { leaveMap(); forwardMsg({ body: `Vorrei andare ${atPlace(asked[0].toUpperCase() + asked.slice(1))}: mi consigli qualche posto?`, fresh: true, ask: true }); }}>Chiedi agli amici</button>}</div>}
+      {world.length > 0 && <div className="plList plWorld">{list.length > 0 && <h3>Nel mondo</h3>}{world.map(n => <button key={n} type="button" className="plMain plCity" onClick={() => cityPage(n)}><span className="plPic" aria-hidden="true"><Globe size={18} /></span><span className="plText"><strong>{n}</strong></span></button>)}</div>}
+      {!list.length && !world.length && <div className="plNone">{q ? q.length > 2 && <button type="button" className="plAsk" disabled={busy} onClick={async () => { const c = knownCity(asked) || await run(() => Promise.resolve(api.coordsOf?.(asked)).then(x => x || false)); if (c) cityPage(asked[0].toUpperCase() + asked.slice(1)); else if (c === false) toast(`Non trovo «${asked}» sulla mappa`); }}>Cerca «{asked}» sulla mappa</button> : <p>Quando salvi un posto, o ne parlate in chat, la sua città compare qui. Intanto cercane una qualsiasi.</p>}</div>}
     </div></div>); };
   const [adviseFor, setAdviseFor] = useState(null); // { p, city, ids, words, save }
   const placesToGive = (p, place) => { const city = String(place || '').split(',')[0].trim(); const sent = new Set(thoughts.sent.filter(t => t.recipient_id === p.id).map(t => t.source_item_id)); return placesIn(items, city).filter(i => !sent.has(i.id) && !(isDatedNews(i) && !groupOfPlace(i))); };
@@ -2530,10 +2594,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} onNear={social && api.myPosition ? () => goNear() : undefined} nearBusy={nearBusy} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, mine: e.spots.some(q => q.mine) || e.media.length > 0 || e.trips.length > 0, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} onNear={social && api.myPosition ? () => goNear() : undefined} nearBusy={nearBusy} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onCity={cityPage} moves={mapMoves()} onMoveCard={m => (m.act === 'go' ? goTogether(m.city, m.to) : m.act === 'space' ? fromYes(m.city, m.p) : openPlace(m.key))} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => adviseTo(x.p, whereOf(x.id)?.place || x.place)} /></React.Suspense>; };
-  const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
+  const blank = (Ic, title, text, action) => <div className="spacesEmpty blankPage"><Ic size={34} strokeWidth={1.3} aria-hidden="true" /><strong>{title}</strong><small>{text}</small>{action}</div>;
   const memberStack = (profiles, max = 4) => <span className="memberStack" aria-hidden="true">{profiles.slice(0, max).map((p, k) => <span key={k} className="mav">{face(p)}</span>)}{profiles.length > max && <span className="mav more">+{profiles.length - max}</span>}</span>;
   const spaceRow = w => { const others = w.others.filter(m => m.status === 'active'); const waiting = w.others.filter(m => m.status === 'invited'); return <button key={w.id} className="spaceCard" onClick={() => openWorld(w)}><span className="scArt">{fan(spaceTiles(w))}</span><span className="scBody"><strong>{w.name}</strong><small>{w.purpose === 'lavoro' && <em className="kindTag">Lavoro</em>}{others.length ? 'Con ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{waiting.length ? ` · ${waiting.length} ${waiting.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</small><span className="scMeta">{memberStack([profile, ...others.map(m => m.profile)].filter(Boolean))}<span>{w.count} {w.count === 1 ? 'scoperta' : 'scoperte'}</span></span></span><ChevronRight size={18} /></button>; };
   const title = { notifications: 'Notifiche', home: 'morethere', circle: 'Your Circle', spaces: 'Nuovo spazio', friend: firstName(friend), worlds: 'Nuovo spazio', memories: 'Scoperte scambiate', world: 'Spazio condiviso', thought: 'More for you', detail: 'La tua scoperta', settings: 'More of me', export: 'Trasferisci a AI', profile: 'Il mio profilo', askNew: 'Chiedi consigli', chat: nameOf(chatWith),  ai: 'Trasferisci a AI', gifts: 'Occasioni e regali', occasion: 'Occasione', match: `Tu e ${firstName(friend)}`, insight: `I gusti di ${firstName(friend)}`, gift: `Regali per ${firstName(friend)}`, advice: 'Chat', wishes: 'I miei desideri', friends: 'I tuoi amici' }[screen] || 'morethere';
@@ -2569,7 +2633,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const matchN = Object.fromEntries(groups.map(g => [g.p.id, g.m.length]));
     const wishN = p => (wishesOf[p.id] || []).length;
     const ideaN = Object.fromEntries(friends.map(p => [p.id, giftIdeas(p).length]));
-    const giftBits = p => [wishN(p) ? `🎁 ${wishN(p)} ${wishN(p) === 1 ? 'desiderio' : 'desideri'}` : '', ideaN[p.id] ? `💡 ${ideaN[p.id]} ${ideaN[p.id] === 1 ? 'idea' : 'idee'}` : ''].filter(Boolean);
+    const giftBits = p => [wishN(p) ? `${wishN(p)} ${wishN(p) === 1 ? 'desiderio' : 'desideri'}` : '', ideaN[p.id] ? `${ideaN[p.id]} ${ideaN[p.id] === 1 ? 'idea' : 'idee'}` : ''].filter(Boolean);
     const byGifts = list => [...list].sort((a, b) => (wishN(b) + ideaN[b.id]) - (wishN(a) + ideaN[a.id]));
     const byMatch = list => [...list].sort((a, b) => (matchN[b.id] || 0) - (matchN[a.id] || 0));
     const occasions = [
@@ -2580,7 +2644,14 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const others = byGifts(friends.filter(p => !inCalendar.has(p.id) && (wishN(p) || ideaN[p.id])));
     return { friends, groups, matchN, giftBits, occasions, others };
   };
-  const dateTile = o => { const d = new Date(2000, Number(o.date.slice(5, 7)) - 1, Number(o.date.slice(8, 10))); return <span className="occDate" aria-hidden="true"><b>{d.getDate()}</b><small>{d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span>; };
+  // A date set as on an invitation: the day large, the month beside it. Then the same thing small, for the list.
+  const occDay = o => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + o.n); return d; };
+  const bigDate = o => { const d = occDay(o); return <span className="ocBig" aria-hidden="true"><b>{d.getDate()}</b><span>{d.toLocaleDateString('it-IT', { month: 'long' })}<small>{d.toLocaleDateString('it-IT', { weekday: 'long' })}</small></span></span>; };
+  const dateTile = o => { const d = occDay(o); return <span className="ocDay" aria-hidden="true"><b>{d.getDate()}</b><small>{d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</small></span>; };
+  const ocRow = ({ key, aria, lead, title, sub, end, go }) => <button key={key} type="button" className="ocRow" aria-label={aria} onClick={go}>{lead}<span className="ocText"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>{end}</button>;
+  const giftIcon = x => { const of = f => (f.startsWith('cuisine:') ? UtensilsCrossed : f.startsWith('place:') ? Plane : THEME_ICON[f.replace('theme:', '')]); const Ic = (x.needs || []).map(of).find(Boolean) || Gift; return <Ic size={30} strokeWidth={1.3} aria-hidden="true" />; };
+  const ocFace = p => <span className="av" aria-hidden="true">{face(p)}</span>;
+  const noteIcon = (e, size) => { const Ic = NOTE_ICON[e] || (HOLIDAYS.some(h => h.emoji === e) ? CalendarDays : null); return Ic ? <Ic size={size} strokeWidth={size > 16 ? 1.5 : 2} aria-hidden="true" /> : e; };
   const openOccasion = key => { setOccKey(key); setScreen('occasion'); };
 
   const isRoot = ROOTS.includes(screen);
@@ -2662,7 +2733,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       L.push({ key: `grp-${w.id}`, todo: true, at: last?.created_at || '', who: who || null, icon: '👥', text: <>{n > 1 ? `${n} messaggi nuovi` : 'Un messaggio nuovo'} in <b>«{w.name}»</b></>, sub: last ? `${firstName(who) || 'Qualcuno'}: ${last.body.slice(0, 90)}` : '', open: () => openWorld(w, { sec: 'chat' }), acts: [['Rispondi', () => openWorld(w, { sec: 'chat' }), true]] }); });
     { const got = new Map(); thoughts.received.filter(t => !t.ask_id && !t.read_at && !accepted.some(c => c.other.id === t.sender_id && chatUnread(t.sender_id))).forEach(t => { const k = [...got.values()].find(l => l[0].sender_id === t.sender_id && (l[0].message || '') === (t.message || '') && Math.abs(Date.parse(l.at(-1).created_at) - Date.parse(t.created_at)) < 120000); if (k) k.push(t); else got.set(t.id, [t]); });
       got.forEach(l => { const t = l[0]; const p = personById(t.sender_id); L.push({ key: `th-${t.id}`, todo: true, at: t.created_at, who: p, icon: '🔗', text: l.length > 1 ? <>{nm(p)} ti ha mandato {l.length} scoperte</> : <>{nm(p)} ti ha mandato «{t.item?.title || t.item_title || 'una scoperta'}»</>, sub: t.message ? `«${t.message.slice(0, 90)}»` : l.length > 1 ? l.slice(0, 3).map(x => x.item?.title || x.item_title).filter(Boolean).join(', ').slice(0, 90) : '', open: () => openChat(p), acts: [['Apri', () => openChat(p), true]] }); }); }
-    reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.now() - Date.parse(r.created_at) < 14 * 864e5).forEach(r => { const p = personById(r.user_id); const it = items.find(i => i.id === r.item_id); L.push({ key: `re-${r.user_id}-${r.item_id}-${r.kind}`, at: r.created_at, who: p, icon: STICKER[r.kind]?.e || '✨', text: <>{nm(p)} ha reagito {STICKER[r.kind]?.e} a «{it?.title || 'una tua scoperta'}»</>, open: it ? () => { setSelected(it); setEdit(null); setScreen('detail'); } : null }); });
+    reactions.filter(r => r.user_id !== api.me && myIds.has(r.item_id) && Date.now() - Date.parse(r.created_at) < 14 * 864e5).forEach(r => { const p = personById(r.user_id); const it = items.find(i => i.id === r.item_id); L.push({ key: `re-${r.user_id}-${r.item_id}-${r.kind}`, at: r.created_at, who: p, icon: <>{STICKER[r.kind]?.e || ''}</>, text: <>{nm(p)} ha reagito {STICKER[r.kind]?.e} a «{it?.title || 'una tua scoperta'}»</>, open: it ? () => { setSelected(it); setEdit(null); setScreen('detail'); } : null }); });
     accepted.filter(c => !c.incoming && c.responded_at && Date.now() - Date.parse(c.responded_at) < 14 * 864e5).forEach(c => L.push({ key: `ok-${c.id}`, at: c.responded_at, who: c.other, icon: '🤝', text: <>{nm(c.other)} ha accettato la tua richiesta</>, open: () => openFriend(c.other) }));
     accepted.map(c => c.other).forEach(p => { const w = whereOf(p.id); if (!w || Date.now() - Date.parse(w.updated_at) > 3 * 864e5) return; // Your saved places there: the notification says how many, and Consiglia opens the chat on them, ready to send.
       const city = String(w.place || '').split(',')[0].trim(); const mine = placesToGive(p, city).length;
@@ -2726,7 +2797,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           })}
           {outgoing.filter(c => friendMatch(c.other)).map(c => <button key={c.id} className="friendRow pending" aria-label={`${nameOf(c.other)}, richiesta in attesa`} onClick={async () => { if (!window.confirm(`Annullare la richiesta a ${nameOf(c.other)}?`)) return; await run(() => api.removeConnection(c.other.id), 'Richiesta annullata'); refreshCircle(); }}><span className="av" aria-hidden="true">{face(c.other)}</span><span className="frText"><strong>{nameOf(c.other)}</strong><small>Invito in attesa · tocca per annullare</small></span></button>)}
         </div>
-          : fanEmpty(['👋', '🫶', '🥂'], 'Ancora nessun amico', 'Tocca «Aggiungi» qui sopra: lo cerchi per nome o gli mandi un invito.')}
+          : blank(UsersRound, 'Ancora nessun amico', 'Tocca «Aggiungi» qui sopra: lo cerchi per nome o gli mandi un invito.')}
       {friendSearch.trim() && ![...accepted, ...outgoing].some(c => friendMatch(c.other)) && <div className="empty compact">Nessun amico con questo nome. Per aggiungerne uno nuovo tocca «Aggiungi» qui sopra.</div>}
       </>}
       </section>
@@ -2737,7 +2808,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       {social && <>{worldInvites.length > 0 && <><h2>Ti hanno invitato</h2><div className="people">{worldInvites.map(w => <div key={w.id} className="person inviteCard"><span className="av inviteFace" aria-hidden="true">{face(w.owner)}<span className="inviteBadge"><MoreOfUsIcon size={12} /></span></span><span><strong>{w.name}</strong><small>{firstName(w.owner)} ti invita nel vostro spazio</small></span><button className="pill dark small" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, true), 'Ecco il vostro spazio'); refreshWorlds(); }}>Entra</button><button className="iconbtn" aria-label="Rifiuta" disabled={busy} onClick={async () => { await run(() => api.respondWorldInvite(w.id, false)); refreshWorlds(); }}><X size={18} /></button></div>)}</div></>}
       {(() => {
         // Spaces, the way Scoperte works: a bar that follows you down (Filtri), covers in a row.
-        if (!activeSpaces.length) return fanEmpty(FAN_IDEAS, 'Nessuno spazio, per ora', 'Una raccolta da riempire insieme: un viaggio, una cena, un progetto.', <button type="button" className="pill dark" onClick={() => goTab('spaces')}>Crea uno spazio</button>);
+        if (!activeSpaces.length) return blank(MoreOfUsIcon, 'Nessuno spazio, per ora', 'Una raccolta da riempire insieme: un viaggio, una cena, un progetto.', <button type="button" className="pill dark" onClick={() => goTab('spaces')}>Crea uno spazio</button>);
         const lastOf = w => [spaceChats.last[w.id]?.created_at, w.updated_at, w.created_at].filter(Boolean).sort().pop() || '';
         const peopleIn = {}; activeSpaces.forEach(w => w.others.filter(m => m.status === 'active' && m.profile).forEach(m => { (peopleIn[m.profile.id] ||= { p: m.profile, n: 0 }).n += 1; }));
         const people = Object.values(peopleIn).sort((a, b) => b.n - a.n || nameOf(a.p).localeCompare(nameOf(b.p)));
@@ -2793,16 +2864,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const chosen = spaceMembers.map(id => accepted.find(c => c.other.id === id)?.other).filter(Boolean);
     const names = chosen.length < 3 ? chosen.map(firstName).join(' e ') : `${chosen.slice(0, 2).map(firstName).join(', ')} e ${chosen.length === 3 ? firstName(chosen[2]) : `altri ${chosen.length - 2}`}`;
     return <form className="spaceMaker" onSubmit={e => { e.preventDefault(); if (name && !busy && !making) createWorld(); }}>
-      <textarea className="smName" rows={1} maxLength={60} enterKeyHint="done" aria-label="Nome dello spazio" placeholder={worldPurpose === 'lavoro' ? 'Il nome del progetto' : 'Dagli un nome'} value={worldName}
-        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={e => setWorldName(e.target.value.replace(/\n/g, ' '))} />
-      <div className="smKind" role="radiogroup" aria-label="Per cosa">{[['svago', 'Amici', MoreOfUsIcon], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={18} strokeWidth={1.8} aria-hidden="true" />{t}</button>)}</div>
-      <button type="button" className={'smWho' + (n ? ' on' : '')} aria-haspopup="dialog" aria-label={n ? `Chi inviti: ${chosen.map(nameOf).join(', ')}. Modifica` : 'Chi inviti?'} onClick={() => { if (!accepted.length) return setShowAddPerson(true); setSpacePickQ(''); setSpacePickOpen(true); }}>
-        {n > 0 && memberStack(chosen, 3)}<span className="smWhoText">{n ? names : 'Chi inviti?'}</span>{n ? <ChevronRight size={20} aria-hidden="true" /> : <Plus size={22} strokeWidth={1.8} aria-hidden="true" />}</button>
-      {spaceSeeds && <p className="smSeeds"><span>{spaceSeeds.collection ? `Dentro, le tue ${spaceSeeds.ids.length} scoperte` : `Dentro, ${spaceSeeds.ids.length === 1 ? 'il tuo posto' : `i tuoi ${spaceSeeds.ids.length} posti`} ${atPlace(spaceSeeds.name)}`}</span><button type="button" aria-label="Non metterli nello spazio" onClick={() => setSpaceSeeds(null)}><X size={18} aria-hidden="true" /></button></p>}
+      <button type="button" className="smPeople" aria-haspopup="dialog" aria-label={n ? `Chi inviti: ${chosen.map(nameOf).join(', ')}. Modifica` : 'Chi inviti?'} onClick={() => { if (!accepted.length) return setShowAddPerson(true); setSpacePickQ(''); setSpacePickOpen(true); }}>
+        <span className="smRings" aria-hidden="true"><span className="smRing"><i>{face(profile)}</i></span>{chosen.slice(0, 3).map(p => <span key={p.id} className="smRing in"><i>{face(p)}</i></span>)}{n > 3 && <span className="smRing in"><i className="more">+{n - 3}</i></span>}{!n && <span className="smRing add"><i><Plus size={22} strokeWidth={1.5} /></i></span>}</span>
+        <span className="cta">{n ? `Con ${names}` : 'Chi inviti?'}</span></button>
+      <input className="smName" type="text" maxLength={60} enterKeyHint="done" autoComplete="off" aria-label="Nome dello spazio" placeholder={worldPurpose === 'lavoro' ? 'Nome del progetto' : 'Nome dello spazio'} value={worldName}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={e => setWorldName(e.target.value)} />
+      <div className="smKind" role="radiogroup" aria-label="Per cosa">{[['svago', 'Amici', MoreOfUsIcon], ['lavoro', 'Lavoro', Briefcase]].map(([k, t, Ic]) => <button key={k} type="button" role="radio" aria-checked={worldPurpose === k} className={worldPurpose === k ? 'on' : ''} onClick={() => setWorldPurpose(k)}><Ic size={17} strokeWidth={1.7} aria-hidden="true" />{t}</button>)}</div>
+      {seedLine(spaceSeeds) && <p className="smSeeds"><span>{seedLine(spaceSeeds)}</span><button type="button" aria-label="Non metterli nello spazio" onClick={() => setSpaceSeeds(null)}><X size={16} aria-hidden="true" /></button></p>}
       <button type="submit" className="pill primary smGo" disabled={!name || busy || making}>{making ? 'Creo lo spazio…' : n ? `Crea e invita ${n === 1 ? firstName(chosen[0]) || '1 amico' : `${n} amici`}` : 'Crea lo spazio'}</button>
-      {!name && !n && !spaceSeeds && ideas.length > 0 && <section className="smIdeas" aria-label="Punti di partenza"><h2>Oppure parti da qui</h2>{ideas.map(x => { const img = x.entry ? coverOf(x.entry) : photoUrls[items.find(i => x.ids.includes(i.id) && photoUrls[i.image_path])?.image_path]; const w = x.entry?.people[0];
+      {!name && !n && !spaceSeeds && ideas.length > 0 && <section className="smIdeas" aria-label="Punti di partenza"><h2>Oppure parti da</h2>{ideas.map(x => { const img = x.entry ? coverOf(x.entry) : photoUrls[items.find(i => x.ids.includes(i.id) && photoUrls[i.image_path])?.image_path]; const w = x.entry?.people[0];
         const line = [x.bday && whenLabel(x.bday.n), w && placeWho(w), x.ids.length > 0 && `${x.ids.length} ${x.ids.length === 1 ? 'tua scoperta' : 'tue scoperte'}`, !w && x.people.length > 0 && `con ${listNames(x.people.map(firstName))}`].filter(Boolean).slice(0, 2).join(' · ');
-        return <button key={x.key} type="button" className="plMain plCity" onClick={() => { setWorldName(x.name); setSpaceMembers(x.people.map(p => p.id)); setWorldPurpose('svago'); setSpaceSeeds(x.ids.length ? { name: x.name, ids: x.ids.slice(0, 30), collection: x.collection } : null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : x.bday ? <Gift size={18} /> : x.entry ? <MapPin size={18} /> : [...x.name.trim()][0]?.toUpperCase()}</span><span className="plText"><strong>{x.name}</strong><small>{line}</small></span><ChevronRight size={18} aria-hidden="true" /></button>; })}</section>}
+        return <button key={x.key} type="button" className="plMain plCity" onClick={() => { setWorldName(x.name); setSpaceMembers(x.people.map(p => p.id)); setWorldPurpose('svago'); setSpaceSeeds(x.entry && x.people.length ? { name: x.name, with: x.people.map(p => p.id) } : x.ids.length ? { name: x.name, ids: x.ids.slice(0, 30), collection: x.collection } : null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : x.bday ? <Gift size={18} /> : x.entry ? <MapPin size={18} /> : [...x.name.trim()][0]?.toUpperCase()}</span><span className="plText"><strong>{x.name}</strong><small>{line}</small></span><ChevronRight size={18} aria-hidden="true" /></button>; })}</section>}
     </form>; };
   // What waits for you in the shared spaces, on top of their list.
   const spacesDash = () => { const out = []; let idle;
@@ -2814,47 +2886,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
                   rows: [recent && { key: 'last', kind: 'plan', space: recent, title: `Riprendi «${recent.name}»`, sub: `${recent.count || 0} ${recent.count === 1 ? 'scoperta' : 'scoperte'} · attivo ${agoText(lastAt2(recent))}`, act: 'Apri', go: () => openWorld(recent) }].filter(Boolean) };
       }
       return dashBox('worlds', groupTodos(out, 30), 'Negli spazi', idle); };
-  const giftsBody = () => <>
-      {(() => {
-        const { friends, occasions, groups, others, giftBits } = discoverData();
-        const hero = occasions[0]?.n <= 30 ? occasions[0] : null;
-        const rest = occasions.filter(o => o !== hero);
-        const openOcc = o => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key));
-        const occLine = o => (o.kind === 'bday' ? [whenLabel(o.n), ...giftBits(o.people[0])].join(' · ') : `${whenLabel(o.n)} · ${o.line}`);
-        if (!friends.length) return fanEmpty(['🎂', '🎁', '🎄'], 'Le occasioni arrivano con gli amici', 'Aggiungi i tuoi amici: qui troverai i loro compleanni, le feste in arrivo, i regali giusti e le cose che volete fare insieme.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>);
-        return <>
-          {hero && <section className="block">
-            <button type="button" className="occHero" aria-label={`${hero.kind === 'bday' ? `Compleanno di ${nameOf(hero.people[0])}` : hero.title}, ${whenLabel(hero.n).toLowerCase()}`} onClick={() => openOcc(hero)}>
-              <span className="occTop">{dateTile(hero)}<span className="occWhen">{whenLabel(hero.n)}</span></span>
-              {hero.kind === 'bday' ? <span className="occFace" aria-hidden="true">{face(hero.people[0])}<i>{hero.emoji}</i></span> : <span className="occEmoji" aria-hidden="true">{hero.emoji}</span>}
-              <strong className="occTitle">{hero.title}</strong>
-              <small className="occMeta">{hero.kind === 'bday' ? giftBits(hero.people[0]).join(' · ') || 'Scopri cosa ama' : hero.line}</small>
-              {hero.kind !== 'bday' && memberStack(hero.people, 5)}
-              <span className="occCta">{hero.kind === 'bday' ? 'Scegli il regalo' : hero.plan ? 'Organizza' : 'Scegli i regali'}<ChevronRight size={16} aria-hidden="true" /></span>
-            </button>
-          </section>}
-          <section className="block"><div className="blockHead"><h2>In calendario</h2>{rest.length > 0 && <span className="count">{rest.length}</span>}</div>
-            {rest.length ? <div className="occList occGroup">{rest.map(o => <button key={o.key} type="button" className="occRow" aria-label={`${o.kind === 'bday' ? `Compleanno di ${nameOf(o.people[0])}` : o.title}, ${whenLabel(o.n).toLowerCase()}`} onClick={() => openOcc(o)}>
-              {dateTile(o)}<span className="frText"><strong>{o.title}</strong><small><span className={'occWhen' + (o.n <= 7 ? ' soon' : '')}>{whenLabel(o.n)}</span>{(o.kind === 'bday' ? giftBits(o.people[0]) : [o.line]).filter(Boolean).map((x, k) => <React.Fragment key={k}> · {x}</React.Fragment>)}</small></span>
-              {o.kind === 'bday' ? <span className="av" aria-hidden="true">{face(o.people[0])}</span> : memberStack(o.people, 3)}
-              <ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
-              : <p className="blockEmpty">{hero ? 'Nient\'altro nei prossimi mesi.' : 'Nessuna data in vista. Quando i tuoi amici aggiungono il compleanno nel Profilo, compare qui.'}</p>}
-          </section>
-          <section className="block"><div className="blockHead"><h2>Match</h2>{groups.length > 0 && <span className="count">{groups.reduce((a, g) => a + g.m.length, 0)}</span>}</div>
-            <p className="blockSub">Le cose che tu e un amico volete entrambi.</p>
-            {groups.length ? <div className="occList occGroup">{groups.map(({ p, m }) => <button key={p.id} type="button" className="occRow" aria-label={`Tu e ${nameOf(p)}: ${m.length} ${m.length === 1 ? 'cosa' : 'cose'} in comune`} onClick={() => openMatch(p)}>
-              <span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>Tu e {firstName(p)}</strong><small>{m.slice(0, 2).map(x => x.item.title).join(' · ')}{m.length > 2 ? ` e altre ${m.length - 2}` : ''}</small></span>
-              <span className="occCount">{m.length}</span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
-              : <p className="blockEmpty">Reagite con gli sticker alle scoperte che vi mandate: quando una cosa piace a entrambi, compare qui.</p>}
-          </section>
-          {others.length > 0 && <section className="block"><div className="blockHead"><h2>Idee regalo</h2><span className="count">{others.length}</span></div>
-            <p className="blockSub">Per gli amici senza una data in calendario.</p>
-            <div className="occList">{others.map(p => <button key={p.id} type="button" className="occRow" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}>
-              <span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{giftBits(p).join(' · ')}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
-          </section>}
-        </>;
-      })()}
-    </>;
+  const giftsBody = () => { const { friends, occasions, groups, others, giftBits } = discoverData();
+    if (!friends.length) return blank(CalendarDays, 'Le occasioni arrivano con gli amici', 'Compleanni, feste e regali giusti, al momento giusto.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>);
+    const next = occasions[0]?.n <= 30 ? occasions[0] : null; const rest = occasions.filter(o => o !== next); const bday = o => o.kind === 'bday';
+    const open = o => (bday(o) ? openGift(o.people[0]) : openOccasion(o.key)); const aria = o => `${bday(o) ? `Compleanno di ${nameOf(o.people[0])}` : o.title}, ${whenLabel(o.n).toLowerCase()}`; const bits = o => (bday(o) ? giftBits(o.people[0]).join(', ') : '');
+    return <div className="ocPage">
+      {next && <button type="button" className="ocNext" aria-label={aria(next)} onClick={() => open(next)}>
+        <span className="ocTop">{bigDate(next)}{bday(next) ? ocFace(next.people[0]) : memberStack(next.people, 3)}</span>
+        <strong>{next.title}</strong><small>{[whenLabel(next.n), bits(next)].filter(Boolean).join('. ')}</small>
+        <span className="cta">{bday(next) ? 'Scegli il regalo' : next.plan ? 'Organizza' : 'Scegli i regali'}</span></button>}
+      {rest.length > 0 && <section className="ocBlock"><h2>{next ? 'Più avanti' : 'In calendario'}</h2>{rest.map(o => ocRow({ key: o.key, aria: aria(o), lead: dateTile(o), title: o.title, sub: [whenLabel(o.n), bits(o)].filter(Boolean).join('. '), end: bday(o) ? ocFace(o.people[0]) : null, go: () => open(o) }))}</section>}
+      {!occasions.length && <p className="ocNone">Nessuna data in vista. I compleanni dei tuoi amici compaiono qui.</p>}
+      {groups.length > 0 && <section className="ocBlock"><h2>Volete entrambi</h2>{groups.map(({ p, m }) => ocRow({ key: p.id, aria: `Tu e ${nameOf(p)}: ${m.length} ${m.length === 1 ? 'cosa' : 'cose'} in comune`, lead: ocFace(p), title: `Tu e ${firstName(p)}`, sub: m.slice(0, 2).map(x => x.item.title).join(', '), end: <span className="ocN">{m.length}</span>, go: () => openMatch(p) }))}</section>}
+      {others.length > 0 && <section className="ocBlock"><h2>Idee regalo</h2>{others.map(p => ocRow({ key: p.id, aria: `Regali per ${nameOf(p)}`, lead: ocFace(p), title: nameOf(p), sub: giftBits(p).join(', '), go: () => openGift(p) }))}</section>}
+    </div>; };
   return <div ref={appRef} className={'app' + (FLOWS.includes(screen) ? ' inFlow' : '') + (typing ? ' typing' : '') + (isRoot ? '' : ' push')}><header className={isRoot ? 'rootHead' : 'pushHead'}>{isRoot
     ? <div className="headTitle"><h1 className={'brand' + (screen === 'home' ? ' wordmark' : '')}>{screen === 'home' ? 'morethere' : title}</h1></div>
     : <><button className="backBtn" aria-label={`Indietro · ${backLabel}`} onClick={stepBack}><ChevronLeft size={26} strokeWidth={1.8} />{screen !== 'chat' && <span className="backLabel">{backLabel}</span>}</button>{screen === 'chat' && chatWith ? <button type="button" className="pushTitle pushWho" aria-label={`Apri il profilo di ${nameOf(chatWith)}`} onClick={() => openFriend(chatWith)}><span className="av" aria-hidden="true">{face(chatWith)}</span><span className="pwName">{nameOf(chatWith)}</span><ChevronRight size={15} aria-hidden="true" /></button> : <span className="pushTitle" aria-hidden="true">{title}</span>}</>}{isRoot && social && <button type="button" className={'headBell' + (notifNew ? ' on' : '')} aria-label={notifNew ? `Notifiche, ${notifNew} nuove` : 'Notifiche'} onClick={openNotifs}><Bell size={22} strokeWidth={1.7} />{notifNew > 0 && <span className="bellBadge" aria-hidden="true">{notifNew > 9 ? '9+' : notifNew}</span>}</button>}{(screen === 'chat' && chatWith || screen === 'friend' && friend) && <button type="button" className="headMore" aria-label={`Altre azioni per ${nameOf(screen === 'chat' ? chatWith : friend)}`} onClick={() => setPersonMenu(screen === 'chat' ? chatWith : friend)}><Ellipsis size={22} /></button>}{screen === 'advice' && accepted.length > 0 && <button type="button" className="headMore" aria-label="Nuova chat" onClick={() => openNewChat()}><SquarePen size={21} /></button>}{FLOWS.includes(screen) && <button className="headClose" aria-label="Chiudi procedura" onClick={leaveFlow}><X size={20} /></button>}</header>
@@ -2933,20 +2978,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
             </div>
           </div>}
         </div>; })()}{gatherHint && filter === 'Tutti' && !picking && !entry.trim() && <section className="gatherHint" aria-label="Suggerimento"><div className="ghTiles" aria-hidden="true">{gatherHint.items.slice(0, 3).map(i => <span key={i.id} className={'ghTile ' + hueFor(i.title)}>{photoUrls[i.image_path] ? <img src={photoUrls[i.image_path]} alt="" /> : (i.title[0] || '?').toUpperCase()}</span>)}</div><div className="ghText"><strong>Hai salvato {gatherHint.phrase}</strong><small>{collections.some(c => c.toLowerCase() === gatherHint.name.toLowerCase()) ? `Spostali nella raccolta «${gatherHint.name}».` : `Organizzali in una raccolta «${gatherHint.name}».`}</small></div><div className="ghActions"><button className="pill dark" disabled={busy} onClick={() => gatherInto(gatherHint.name, gatherHint.items.map(i => i.id))}>Organizza</button><button className="ghLater" aria-label="Non ora" onClick={() => dismissGather(gatherHint.name)}><X size={16} /></button></div></section>}<div className={'sectionRow' + (!picking && !activeChips.length ? ' plain' : '')}><div className="sectionTop"><div className="sectionLabel">{picking ? 'Scegli le scoperte' : activeChips.length === 1 ? activeChips[0].label : activeChips.length > 1 ? activeChips.map(c => c.label).join(onlyCols ? ' → ' : ' · ') : 'La tua raccolta'}{!picking && activeChips.length > 0 && <small className="filterNote">{activeChips.length > 1 ? (onlyCols ? `${activeChips.length} raccolte in sequenza` : `${activeChips.length} filtri`) : filter.startsWith('tema:') ? 'Tema' : filter.startsWith('fonte:') ? 'Fonte' : 'Raccolta'} · {filtered.length} {filtered.length === 1 ? 'scoperta' : 'scoperte'}</small>}</div>{activeCollection && !picking && <button type="button" className="colMenuBtn" aria-haspopup="dialog" aria-label={`Gestisci la raccolta ${activeCollection.name}`} onClick={() => setColMenu(true)}><Ellipsis size={20} /></button>}</div>
-        </div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className={'shelf' + (sh.id && sh.id === focusCol ? ' focus' : '') + (freshCol === sh.name ? ' fresh' : '') + (!sh.items.length ? ' bare' : '')}><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}${dueLabel(sh.due) ? ', ' + dueLabel(sh.due).toLowerCase() : ''}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span>{dueLabel(sh.due) && <span className="shelfDue">{dueLabel(sh.due)}</span>}{sh.items.length > 0 && <span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span>}</button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{!sh.items.length ? startTiles(sh.name) : groupBy === 'collection' && order === 'mine' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</Rail></SortableContext> : <Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => renderCard(i))}</Rail>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' && order === 'mine' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && activeCollection && !search && filters.length === 1 && startTiles(activeCollection.name)}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && !(activeCollection && !search && filters.length === 1) && !(search && collectionHits(collections, search).length) && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && fanEmpty(['🔗', '📍', '📷'], 'Salva la tua prima scoperta', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
+        </div>{!loaded && <div className="cards" aria-busy="true" aria-label="Caricamento">{[0, 1, 2, 3].map(k => <div key={k} className="skelCard"><div className="preview" /><div className="itembody"><i /><i /><i /></div></div>)}</div>}{loaded && <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={() => { dragging.current = true; clearTimeout(pressTimer.current); }} onDragCancel={() => { dragging.current = false; }} onDragEnd={onDragEnd}>{shelves.map(sh => <section key={sh.key} className={'shelf' + (sh.id && sh.id === focusCol ? ' focus' : '') + (freshCol === sh.name ? ' fresh' : '') + (!sh.items.length ? ' bare' : '')}><div className="shelfHead">{sh.link ? <button className="shelfTitle" onClick={() => setFilter(sh.link)} aria-label={`${sh.name}, ${sh.items.length} ${sh.items.length === 1 ? 'scoperta' : 'scoperte'}${dueLabel(sh.due) ? ', ' + dueLabel(sh.due).toLowerCase() : ''}`}><h3>{sh.name}</h3><span className="count">{sh.items.length}</span>{dueLabel(sh.due) && <span className="shelfDue">{dueLabel(sh.due)}</span>}{sh.items.length > 0 && <span className="shelfMore">Vedi tutto <ChevronRight size={15} /></span>}</button> : <div className="shelfTitle"><h3>{sh.name}</h3><span className="count">{sh.items.length}</span></div>}</div>{!sh.items.length ? startTiles(sh.name) : groupBy === 'collection' && order === 'mine' && !picking ? <SortableContext items={sh.items.map(i => i.id)} strategy={horizontalListSortingStrategy}><Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => <Sortable key={i.id} id={i.id}>{d => renderCard(i, d)}</Sortable>)}</Rail></SortableContext> : <Rail className="shelfRow cards" label={sh.name}>{sh.items.map(i => renderCard(i))}</Rail>}</section>)}</DndContext>}{!picking && sorted.length > 1 && <p className="hint dragHint">{groupBy === 'collection' && order === 'mine' ? 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre; trascinala per cambiarne l\'ordine.' : 'Tieni premuta una scoperta per sceglierla e raccoglierla con altre.'}</p>}{loaded && !filtered.length && activeCollection && !search && filters.length === 1 && startTiles(activeCollection.name)}{loaded && !filtered.length && items.length + (search ? 1 : 0) > 0 && !(activeCollection && !search && filters.length === 1) && !(search && collectionHits(collections, search).length) && <div className="empty">{search ? <>Nessuna scoperta per “{search}”.<br />Puoi salvarla come nota qui sopra.</> : items.length ? 'Nessuna scoperta con questo filtro.' : null}</div>}{loaded && !items.length && !search && blank(Bookmark, 'Salva la tua prima scoperta', 'Incolla un link qui sopra, scrivi una nota o scatta una foto: ogni scoperta trova il suo posto.')}</main>}
 
     {screen === 'notifications' && <main className="notifPage">
       {(() => { const todo = notifs.filter(n => n.todo); const soon = notifs.filter(n => n.soon).sort((x, y) => x.n - y.n); const done = notifs.filter(n => !n.todo && !n.soon);
         const day = d => { const t = new Date(d); const now = new Date(); const diff = Math.floor((new Date(now.toDateString()) - new Date(t.toDateString())) / 864e5); return diff <= 0 ? 'Oggi' : diff === 1 ? 'Ieri' : diff < 7 ? 'Questa settimana' : 'Prima'; };
         const row = (n, k) => <article key={n.key} className={'nRow' + (n.todo ? ' todo' : '') + (!n.todo && !n.soon && Date.parse(n.at) > notifSeen ? ' fresh' : '')} style={{ '--k': k }}>
           <button type="button" className="nMain" disabled={!n.open} onClick={() => n.open?.()}>
-            <span className="nFace" aria-hidden="true">{n.who ? <span className="av">{face(n.who)}</span> : <span className="nEmoji">{n.icon}</span>}{n.who && <i className="nIcon">{n.icon}</i>}</span>
+            <span className="nFace" aria-hidden="true">{n.who ? <span className="av">{face(n.who)}</span> : <span className="nEmoji">{noteIcon(n.icon, 21)}</span>}{n.who && <i className="nIcon">{noteIcon(n.icon, 12)}</i>}</span>
             <span className="nText"><span className="nLine">{n.text}</span>{n.sub && <small className="nSub">{n.sub}</small>}{!n.soon && <small className="nWhen">{fmtAgo(n.at)}</small>}</span>
           </button>
           {n.acts && <span className="nActs">{n.acts.map(([label, fn, primary]) => <button key={label} type="button" className={'pill small ' + (primary ? 'dark' : 'outline')} disabled={busy} onClick={fn}>{label}</button>)}</span>}
         </article>;
         const groups = []; done.forEach(n => { const g = day(n.at); const last = groups[groups.length - 1]; if (last && last.g === g) last.list.push(n); else groups.push({ g, list: [n] }); });
-        if (!notifs.length) return fanEmpty(['🔔', '💬', '🎁'], 'Nessuna notifica', 'Qui arrivano richieste, messaggi, consigli, reazioni, inviti e le occasioni in arrivo.');
+        if (!notifs.length) return blank(Bell, 'Nessuna notifica', 'Qui arrivano richieste, messaggi, consigli, reazioni, inviti e le occasioni in arrivo.');
         return <>
           {todo.length > 0 && <section className="nSec"><div className="nHead"><h2>Da fare</h2><span className="nCount">{todo.length}</span></div><div className="nList">{todo.map(row)}</div></section>}
           {soon.length > 0 && <section className="nSec"><div className="nHead"><h2>In arrivo</h2></div><div className="nList">{soon.map(row)}</div></section>}
@@ -2966,41 +3011,20 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           ['gifts', 'Occasioni', `Occasioni e regali: ${occ.length} in arrivo`, occ.length, soon, 'hueOchre'],
         ];
         const hueNow = parts.find(x => x[0] === circleTab)?.[5] || 'hueTerra';
-        const next = occ[0];
-        // Plain, concrete lines: real names and dates, not slogans.
-        const listOf = (xs, unit) => xs.length === 0 ? '' : xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]} e ${xs[1]}` : `${xs[0]}, ${xs[1]} e altri ${xs.length - 2}`;
-        const freshOne = accepted.find(c => thoughts.received.some(t => t.sender_id === c.other.id && !t.read_at));
-        const lastAt = w => [spaceChats.last[w.id]?.created_at, w.updated_at, w.created_at].filter(Boolean).sort().pop() || '';
-        const spacesByLast = [...activeSpaces].sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
-        const nWork = activeSpaces.filter(w => w.purpose === 'lavoro').length;
-        const banner = circleTab === 'friends' ? { eyebrow: 'More of me',
-            title: !accepted.length ? 'Comincia da una persona' : freshOne ? `${firstName(freshOne.other)} ti ha mandato qualcosa` : listOf(accepted.map(c => firstName(c.other))),
-            line: accepted.length ? `${accepted.length} ${accepted.length === 1 ? 'amico' : 'amici'}${outgoing.length ? ` · ${outgoing.length} ${outgoing.length === 1 ? 'richiesta' : 'richieste'} in attesa` : ''}` : 'Cercalo per nome o mandagli un invito',
-            art: <span className="faceStack">{accepted.slice(0, 3).map(c => <span key={c.id} className="av">{face(c.other)}</span>)}{accepted.length > 3 && <span className="av more">+{accepted.length - 3}</span>}{!accepted.length && <span className="av"><UsersRound size={20} /></span>}</span> }
-          : circleTab === 'worlds' ? { eyebrow: 'More of us',
-            title: worldInvites.length ? `${worldInvites.length === 1 ? 'Un invito' : worldInvites.length + ' inviti'} da aprire` : activeSpaces.length ? listOf(spacesByLast.map(w => w.name)) : 'Nessuno spazio, per ora',
-            line: activeSpaces.length ? `${activeSpaces.length} ${activeSpaces.length === 1 ? 'spazio' : 'spazi'}${nWork ? ` · ${nWork} di lavoro` : ''}` : 'Un viaggio, una cena, un progetto: si crea da «Spazi»',
-            art: spaceFan(activeSpaces) }
-          : { eyebrow: 'For them',
-            title: next ? `${next.title}, ${whenLabel(next.n).replace('!', '').toLowerCase()}` : 'Niente in calendario',
-            line: next ? `${occ.length} ${occ.length === 1 ? 'occasione' : 'occasioni'} in arrivo` : 'Aggiungi i compleanni dei tuoi amici',
-            art: fan(emojiTiles(next ? [next.emoji, '🎁', next.kind === 'bday' ? '🎉' : '🎂'] : ['🎂', '🎁', '🎄']), '') };
         const pick = id => { setCircleTab(id); try { localStorage.setItem('mt-circle-tab', id); } catch { /* private mode */ } };
         return <>
           <nav className={'circleSeg ' + hueNow} role="tablist" aria-label="Il tuo Circle" style={{ '--i': parts.findIndex(x => x[0] === circleTab) }}>
             <span className="csThumb" aria-hidden="true" />
             {parts.map(([id, label, aria, n, badge, hue]) => <button key={id} type="button" role="tab" aria-selected={circleTab === id} aria-label={aria} className={(circleTab === id ? 'on ' : '') + hue} onClick={() => pick(id)}><span className="csLabel">{label}</span>{n > 0 && <span className="csN">{n}</span>}{badge > 0 && <i className="csDot" aria-hidden="true" />}</button>)}
           </nav>
-          <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage discoverPage' : '')} role="tabpanel">
-            {circleTab === 'worlds' ? activeSpaces.length > 0 && spacesDash() : (() => { const yr = new Date().getFullYear(); const out = [];
+          <div key={circleTab} className={'circlePane ' + hueNow + (circleTab === 'gifts' ? ' giftsPage' : '')} role="tabpanel">
+            {circleTab === 'worlds' ? activeSpaces.length > 0 && spacesDash() : circleTab === 'gifts' ? null : (() => { const yr = new Date().getFullYear(); const out = [];
               const openO = o => (o.kind === 'bday' ? openGift(o.people[0]) : openOccasion(o.key));
               if (circleTab === 'friends') {
                 incoming.forEach(c => out.push({ key: 'req' + c.id, kind: 'req', p: c.other, title: `${firstName(c.other)} vuole aggiungerti`, sub: 'Al tuo Circle', act: 'Accetta', pri: 6, at: c.created_at, go: () => respond(c.id, true) }));
                 accepted.forEach(c => { const p = c.other; const ts = thoughts.received.filter(t => !t.ask_id && !t.read_at && t.sender_id === p.id); if (!ts.length) return; const t = ts[ts.length - 1];
                   out.push({ key: 'disc' + p.id, kind: 'disc', p, title: ts.length > 1 ? `${firstName(p)} ti ha mandato ${ts.length} scoperte` : `${firstName(p)} ti ha mandato una scoperta`, sub: `«${t.item?.title || t.item_title || 'una scoperta'}»`, act: 'Vedi', pri: 5, at: t.created_at, go: () => openChat(p) }); });
                 occ.filter(o => o.kind === 'bday' && o.n <= 7).forEach(o => out.push({ key: `bday-${o.people[0].id}-${yr}`, kind: 'bday', p: o.people[0], title: `Compleanno di ${firstName(o.people[0])}`, sub: o.n === 0 ? 'È oggi: fai gli auguri' : `${whenLabel(o.n)}: pensa al regalo`, act: 'Regalo', pri: 4 + (7 - o.n) / 10, at: '', go: () => openO(o) }));
-              } else {
-                occ.slice(1).filter(o => o.n <= 14).forEach(o => out.push({ key: `occ-${o.key}-${yr}`, kind: o.kind === 'bday' ? 'bday' : o.plan ? 'plan' : 'holiday', p: o.kind === 'bday' ? o.people[0] : undefined, emoji: o.emoji, title: o.title, sub: whenLabel(o.n).replace('!', ''), act: o.kind === 'bday' ? 'Regalo' : o.plan ? 'Organizza' : 'Regali', pri: 5 - o.n / 10, at: '', go: () => openO(o) }));
               }
               let idle;
               if (circleTab === 'friends' && accepted.length) { const lastWith = accepted.map(c => c.other).map(p => { const tl = chatTimeline(p.id); return { p, at: tl[tl.length - 1]?.at || '' }; }).filter(x => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
@@ -3008,7 +3032,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
                   rows: [lastWith && { key: 'last', kind: 'new', p: lastWith.p, title: `Riprendi con ${firstName(lastWith.p)}`, sub: `Ultimo messaggio: ${agoText(lastWith.at)}`, act: 'Scrivi', go: () => openChat(lastWith.p) },
                     social && { key: 'inv', kind: 'req', emoji: <UserRoundPlus size={18} />, title: accepted.length ? 'Porta qualcun altro' : 'Invita il primo amico', sub: 'Mandi un link, si entra con un tocco', act: 'Invita', go: copyInvite }].filter(Boolean) };
               }
-              return dashBox(circleTab, groupTodos(out, 30), circleTab === 'friends' ? 'Dai tuoi amici' : 'Da non perdere', idle); })()}
+              return dashBox(circleTab, groupTodos(out, 30), 'Dai tuoi amici', idle); })()}
             {circleTab === 'friends' ? friendsBody() : circleTab === 'worlds' ? worldsBody() : giftsBody()}
           </div>
         </>;
@@ -3041,7 +3065,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           const unread = got.filter(t => !t.read_at).length;
           const tiles = [...got, ...sent].map(t => photoUrls[t.item?.image_path || t.item_image_path]).filter(Boolean);
           return <section className="block"><button className="friendsEntry door hueTerra" aria-label={`Scoperte che vi siete mandati: ${got.length + sent.length}`} onClick={() => { setMemTab(got.length ? 'got' : 'sent'); setScreen('memories'); }}>
-            <span className="doorArt" aria-hidden="true">{fan(tiles.length ? [...new Set(tiles)].slice(0, 3).map(u => ({ key: u, img: u })) : emojiTiles(['💌', '📍', '✨']))}</span>
+            <span className="doorArt" aria-hidden="true">{tiles.length ? fan([...new Set(tiles)].slice(0, 3).map(u => ({ key: u, img: u }))) : <Send size={24} strokeWidth={1.4} />}</span>
             <span className="frText"><strong>Scoperte scambiate</strong><small>{[got.length && `${got.length} da ${firstName(friend)}`, sent.length && `${sent.length} da te`].filter(Boolean).join(' · ')}</small></span>
             {unread > 0 && <span className="frNew countNew" aria-hidden="true">{unread}</span>}
             <ChevronRight size={18} className="frGo" aria-hidden="true" />
@@ -3055,9 +3079,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const sent = thoughts.sent.filter(n => n.recipient_id === friend.id);
       return <main>
         <div className="viewToggle tabs memSeg" role="tablist"><button role="tab" aria-selected={memTab === 'got'} className={memTab === 'got' ? 'on' : ''} onClick={() => setMemTab('got')}>Da {firstName(friend)} · {got.length}</button><button role="tab" aria-selected={memTab === 'sent'} className={memTab === 'sent' ? 'on' : ''} onClick={() => setMemTab('sent')}>Da te · {sent.length}</button></div>
-        {memTab === 'got' ? (got.length ? <div className="memList">{got.map(t => receivedCard(t, { compact: true }))}</div> : fanEmpty(['💌', '📍', '✨'], 'Ancora nessun ricordo', `Quando ${firstName(friend)} ti apre una scoperta, la trovi qui.`))
+        {memTab === 'got' ? (got.length ? <div className="memList">{got.map(t => receivedCard(t, { compact: true }))}</div> : blank(Send, 'Ancora nessun ricordo', `Quando ${firstName(friend)} ti apre una scoperta, la trovi qui.`))
           : sent.length ? <div className="memList">{sent.map(n => { const img = photoUrls[n.item?.image_path || n.item_image_path]; return <div className="memSent" key={n.id}><span className="memThumb">{img ? <img src={img} alt="" /> : <Send size={18} />}</span><span className="memText"><strong>{n.item?.title || n.item_title}</strong>{n.message && <span className="memMsg">“{n.message}”</span>}<small>{n.read_at ? 'Visto' : 'Non ancora visto'} · {fmtDate(n.created_at)} · {n.allow_save ? 'può salvarlo' : 'solo guardare'}{n.allow_ai_export ? ' · AI' : ''}</small></span><button className="textlink danger memOff" onClick={async () => { if (!window.confirm(`Togliere a ${nameOf(n.recipient)} l'accesso a questo ricordo?`)) return; await run(() => api.deleteThought(n.id), 'Accesso tolto'); refreshThoughts(); }}>Togli</button></div>; })}</div>
-          : fanEmpty(['💌', '📍', '✨'], `Non hai ancora mandato nulla a ${firstName(friend)}`, 'Apri una tua scoperta e tocca «More for you» per mandarla.')}
+          : blank(Send, `Non hai ancora mandato nulla a ${firstName(friend)}`, 'Apri una tua scoperta e tocca «More for you» per mandarla.')}
       </main>;
     })()}
     {(screen === 'spaces' || screen === 'worlds') && <main className="makerPage">{social ? spaceMaker() : signInHint}</main>}
@@ -3069,13 +3093,15 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         const invited = worldData.members.filter(m => m.status === 'invited');
         const custom = worldData.world.cover_path && photoUrls[worldData.world.cover_path] ? [worldData.world.cover_path] : null;
         const heroPaths = custom || worldData.items.map(i => i.image_path).filter(x => photoUrls[x]).slice(0, 4);
+        // The city this space is about: in its name, or where most of its discoveries are.
+        const spaceCity = placeOf({ title: worldData.world.name }, knownPlaces) || (() => { const m = {}; worldData.items.forEach(i => { const c = placeOf(i, knownPlaces); if (c) m[c] = (m[c] || 0) + 1; }); const [c, k] = Object.entries(m).sort((x, y) => y[1] - x[1])[0] || []; return k >= 2 && k >= worldData.items.length / 2 ? c : ''; })();
         const eligible = accepted.filter(c => !memberIds.has(c.other.id));
         const q = spaceSearch.trim().toLowerCase();
         const pickable = items.filter(i => !q || [i.title, i.note, i.url].join(' ').toLowerCase().includes(q));
         return <>
           <div className={'spaceHero' + (heroPaths.length ? ' withPhotos' : '')}>
             {heroPaths.length > 0 && cover(heroPaths, 'heroMosaic')}
-            {myMembership?.status === 'active' && <div className="coverTools">{isWorldOwner && <button type="button" className="coverBtn iconOnly" aria-label="Condividi con un link" onClick={() => setSpaceLinkOpen(true)}><Link2 size={17} /></button>}<button className="coverBtn" disabled={busy} aria-label={worldData.world.cover_path ? 'Cambia copertina' : 'Aggiungi una copertina'} onClick={() => coverInput.current?.click()}><Camera size={17} /></button>{worldData.world.cover_path && <button className="coverBtn iconOnly" disabled={busy} aria-label="Togli la copertina" onClick={async () => { if (!window.confirm('Togliere la copertina? Tornerà il mosaico con le foto dello spazio.')) return; const ok = await run(() => api.removeWorldCover(selected.id, worldData.world.cover_path), 'Copertina tolta'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }}><X size={16} /></button>}<input ref={coverInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="cover-input" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; const ok = await run(() => api.setWorldCover(selected.id, file, worldData.world.cover_path), 'Copertina aggiornata'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }} /></div>}
+            {myMembership?.status === 'active' && <div className="coverTools">{spaceCity && <button type="button" className="coverBtn iconOnly" aria-label={`Vedi ${spaceCity} sulla mappa`} onClick={() => openCity(spaceCity)}><MapIcon size={17} /></button>}{isWorldOwner && <button type="button" className="coverBtn iconOnly" aria-label="Condividi con un link" onClick={() => setSpaceLinkOpen(true)}><Link2 size={17} /></button>}<button className="coverBtn" disabled={busy} aria-label={worldData.world.cover_path ? 'Cambia copertina' : 'Aggiungi una copertina'} onClick={() => coverInput.current?.click()}><Camera size={17} /></button>{worldData.world.cover_path && <button className="coverBtn iconOnly" disabled={busy} aria-label="Togli la copertina" onClick={async () => { if (!window.confirm('Togliere la copertina? Tornerà il mosaico con le foto dello spazio.')) return; const ok = await run(() => api.removeWorldCover(selected.id, worldData.world.cover_path), 'Copertina tolta'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }}><X size={16} /></button>}<input ref={coverInput} type="file" accept="image/*" hidden aria-hidden="true" data-testid="cover-input" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; const ok = await run(() => api.setWorldCover(selected.id, file, worldData.world.cover_path), 'Copertina aggiornata'); if (ok !== undefined) { reloadWorld(selected.id); refreshWorlds(); } }} /></div>}
             <div className="spaceHeroText"><span className="heroEyebrow">Spazio condiviso</span>
               {worldData.world.purpose === 'lavoro' && <span className="heroKind"><Briefcase size={13} aria-hidden="true" /> Lavoro</span>}<div className="heroTitle"><h1>{worldData.world.name}</h1>{isWorldOwner && <button className="iconbtn onDark" aria-label="Rinomina lo spazio" onClick={() => setRenameSpace(worldData.world.name)}><Pencil size={16} /></button>}</div>
               <div className="heroMembers" role="button" tabIndex={0} aria-label={`Persone dello spazio: ${active.length}${invited.length ? `, ${invited.length} in attesa` : ''}`} onClick={() => setSpaceTab('people')} onKeyDown={e => { if (e.key === 'Enter') setSpaceTab('people'); }}>{memberStack(active.map(m => m.profile).filter(Boolean), 5)}<span>{others.length ? 'Tu e ' + others.map(m => nameOf(m.profile)).join(', ') : 'Solo tu, per ora'}{invited.length ? ` · ${invited.length} ${invited.length === 1 ? 'invito' : 'inviti'} in attesa` : ''}</span></div></div>
@@ -3116,7 +3142,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
                 : <div className="cards">{(myMembership?.status === 'active' ? <article key="__add" className="item addItem"><button type="button" className="preview addTile" aria-label="Aggiungi" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><span className="atPlus" aria-hidden="true"><Plus size={24} strokeWidth={2.2} /></span></button><div className="itembody"><div className="eyebrow">Nuovo</div><strong className="itemtitle atTitle">Aggiungi</strong><small className="atSub">Link, foto, file o una tua scoperta</small></div></article> : null)}{ordered.map(spaceCard)}</div>}
             </>;
           })()
-            : <div className="spaceEmpty fanEmpty">{fan(emojiTiles(['📍', '🔗', '📷']), 'big')}<strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button></div>)}
+            : <div className="spaceEmpty blankPage"><FolderPlus size={34} strokeWidth={1.3} aria-hidden="true" /><strong>Lo spazio è ancora vuoto</strong><small>Aggiungete la prima scoperta: un posto, un link, una foto, un'idea.</small><button className="pill dark" onClick={() => { setSpaceSearch(''); setShowSpaceAdd(true); }}><Plus size={18} /> Aggiungi</button></div>)}
 
           {spaceSec === 'chat' && (() => {
             const sc = spaceChat?.id === selected.id ? spaceChat : null;
@@ -3473,7 +3499,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           const cls = 'msg ' + (me ? 'me' : 'them') + (cont ? ' cont' : '') + (more ? ' more' : '') + (r.tmp ? (r.tmp.failed ? ' failed' : ' sending') : '') + (k === all.length - 1 && Date.now() - new Date(r.at) < 15000 ? ' arrive' : '');
           if (r.kind === 'msg') return [sep, <div key={r.key} id={`m-${r.m.id}`} className={cls}><div className="msgBody">{msgTop(r.m, chats.messages, id => (id === api.me ? 'Tu' : first))}{r.m.media_kind === 'photo' ? photoBubble(r, me, first, r.tmp ? {} : holdPress(r.m, p, false))
               : r.m.media_kind === 'audio' ? <div className="bubble audioBubble" {...(r.tmp ? {} : holdPress(r.m, p, false))}><AudioNote url={r.tmp?.preview || mediaUrls[r.m.media_path]} ms={r.m.media_ms} seed={r.m.media_path || r.m.id} /></div>
-              : <div className="bubble" {...(r.tmp ? {} : holdPress(r.m, p, false))}>{linkify(r.m.body)}</div>}{!r.tmp && msgReacts(r.m, false, p)}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
+              : <div className="bubble" {...(r.tmp ? {} : holdPress(r.m, p, false))}>{linkify(r.m.body)}</div>}{!r.tmp && msgReacts(r.m, false, p)}{!r.tmp && inviteActs(r.m.id, p)}{r.tmp?.failed ? <small className="msgWho msgErr">Non inviato · <button type="button" className="retry" onClick={() => deliver(r.tmp)}>Riprova</button></small> : r.tmp ? <small className="msgWho">Invio…</small> : !more && <small className="msgWho">{when}</small>}</div></div>];
           if (r.kind === 'ask') return [sep, <div key={r.key} className={cls}><div className="msgBody"><small className="msgWho askNote"><Lightbulb size={12} className="inline" /> {me ? (r.a.recipients.length > 1 ? `Hai chiesto a ${r.a.recipients.map(firstName).join(', ')}` : 'Hai chiesto un consiglio') : `${first} ti chiede un consiglio`}</small><div className="bubble askBubble"><strong>{r.a.title}</strong>{r.a.note && <span>{r.a.note}</span>}{r.a.place && <small><MapPin size={12} className="inline" /> {me ? 'Eri' : `${first} è`} a {r.a.place}</small>}</div>
             {!me && !answeredBy(r.a.id).length && <button type="button" className="pill small outline answerAsk" onClick={() => { setReplyAsk(r.a.id); setAttachCol(null); setAnsSearch(''); setAttachOpen(true); }}><Plus size={14} /> Rispondi con le tue scoperte</button>}
             <small className="msgWho">{when}</small></div></div>];
@@ -3626,9 +3652,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       </button>
       {setsOpen && <div className="setsBody">
       <div className="setGroup"><div className="setHead">Preferenze</div>
-        <div className="setRow"><span className="setLabel withIcon"><i className="setIco hueOchre" aria-hidden="true">🎂</i><span>Compleanno<small>Lo vedono i tuoi amici</small></span></span><input id="pb" type="date" aria-label="COMPLEANNO" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div>
-        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true">🎁</span>} label="Idee regalo" hint="Gli amici vedono cosa ti piacerebbe ricevere" /></div>
-        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true">🔔</span>} label="Suoni" hint="Un piccolo suono per amicizie e inviti" /></div>
+        <div className="setRow"><span className="setLabel withIcon"><i className="setIco hueOchre" aria-hidden="true"><CalendarDays size={18} strokeWidth={1.6} /></i><span>Compleanno<small>Lo vedono i tuoi amici</small></span></span><input id="pb" type="date" aria-label="COMPLEANNO" value={profile?.birthday || ''} onChange={e => saveBirthday(e.target.value)} /></div>
+        <div className="setRow toggleRow"><Toggle checked={!!profile?.share_wishes} onChange={async v => { const p = await run(() => api.setShareWishes(v), v ? 'I tuoi amici ora vedono i tuoi desideri' : 'Desideri nascosti agli amici'); if (p) setProfile(p); }} icon={<span className="setIco hueTerra" aria-hidden="true"><Gift size={18} strokeWidth={1.6} /></span>} label="Idee regalo" hint="Gli amici vedono cosa ti piacerebbe ricevere" /></div>
+        <div className="setRow toggleRow"><Toggle checked={soundOn} onChange={v => { setSoundOn(v); try { localStorage.setItem('mt-sound', v ? 'on' : 'off'); } catch { /* private mode */ } if (v) play('joined'); }} icon={<span className="setIco hueSky" aria-hidden="true"><Bell size={18} strokeWidth={1.6} /></span>} label="Suoni" hint="Un piccolo suono per amicizie e inviti" /></div>
       </div>
       <div className="setGroup"><div className="setHead">Privacy e sicurezza</div>
         <button type="button" className="setRow" onClick={() => startMoreOfMe()}><span className="setLabel withIcon"><i className="setIco hueSky" aria-hidden="true"><Eye size={17} /></i><span>Cosa vedono di te<small>Raccolte e permessi per ogni amico</small></span></span><ChevronRight size={18} className="frGo" /></button>
@@ -3707,49 +3733,35 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
                     <span className="gsCount">{list.length}</span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></header>
                   {!dashFold['ch-' + (isW ? 'work' : 'fun')] && <div className="chatList groupList">{list.map((w, k) => gRow(w, k, isW))}</div>}</section>;
                 return <div className="gSecs">{sec(fun, false)}{sec(work, true)}</div>; })()
-                : fanEmpty(['🧭', '🍝', '🎟️'], 'Nessun gruppo, per ora', 'Scrivetevi in più persone e organizzate tutto lì.', <button type="button" className="pill dark" onClick={() => openNewChat('group')}><Plus size={16} /> Nuovo gruppo</button>)}
+                : blank(UsersRound, 'Nessun gruppo, per ora', 'Scrivetevi in più persone e organizzate tutto lì.', <button type="button" className="pill dark" onClick={() => openNewChat('group')}><Plus size={16} /> Nuovo gruppo</button>)}
             </>; })() : <>
           {/* No row of faces on top: the same people are in the list right below, and the pencil starts a new chat. */}
-          {dashBox('chat', todos(), 'Da fare')}
+          {dashBox('chat', todos(), 'Da fare', rows.length > 0 ? calmChat() : null)}
           {rows.length > 3 && <div className="search chatSearch"><Search size={18} /><input type="search" aria-label="Cerca nelle chat" placeholder="Cerca" value={chatQ} onChange={e => setChatQ(e.target.value)} /></div>}
           <section className={'block chatBlock' + (dashFold['ch-list'] ? ' folded' : '')}>
           {rows.length > 0 && <div className="gsHead frHead convHead"><button type="button" className="gsToggle" aria-expanded={!dashFold['ch-list']} onClick={() => toggleFold('ch-list')}><span className="gsText"><strong>Conversazioni</strong></span><span className="cdMore gsChev" aria-hidden="true"><ChevronDown size={17} /></span></button></div>}
           {rest.length > 0 && !dashFold['ch-list'] && <div className="chatList">{rest.map(rowEl)}</div>}
           {rows.length > 0 && cq && !shown.length && <div className="empty compact">Nessuna chat parla di questo.</div>}
-          {!friends.length && fanEmpty(['💬', '🗺️', '☕'], 'Nessuna chat, per ora', 'Aggiungi qualcuno: potrete scrivervi e scambiarvi le scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
+          {!friends.length && blank(MessageCircle, 'Nessuna chat, per ora', 'Aggiungi qualcuno: potrete scrivervi e scambiarvi le scoperte.', <button type="button" className="pill dark" onClick={() => setShowAddPerson(true)}><UserRoundPlus size={16} /> Aggiungi un amico</button>)}
           </section></>}
           </div>
         </>;
       })()}
     </main>}
 
-    {screen === 'gifts' && <main className="giftsPage discoverPage">{giftsBody()}</main>}
+    {screen === 'gifts' && <main className="giftsPage">{giftsBody()}</main>}
 
-    {screen === 'occasion' && <main className="giftsPage discoverPage">
-      {(() => {
-        const { occasions, matchN, giftBits } = discoverData();
-        const o = occasions.find(x => x.key === occKey);
-        if (!o) return fanEmpty(['🎁', '🎉', '🫶'], 'Questa festa è passata', 'Torna a Occasioni e regali per vedere le prossime.');
-        return <>
-          <div className="occHero static">
-            <span className="occTop">{dateTile(o)}<span className="occWhen">{whenLabel(o.n)}</span></span>
-            <span className="occEmoji" aria-hidden="true">{o.emoji}</span>
-            <h1 className="occTitle">{o.title}</h1>
-            <small className="occMeta">{o.line}</small>
-          </div>
-          <section className="block"><div className="blockHead"><h2>{o.plan ? 'Con chi' : 'Per chi'}</h2><span className="count">{o.people.length}</span></div>
-            <p className="blockSub">{o.plan ? 'Parti dalle cose che volete entrambi, o scrivi per proporre qualcosa.' : 'Ognuno con i suoi desideri e le idee pensate per lui o per lei.'}</p>
-            <div className="occList">{o.people.map(p => o.plan
-              ? <button key={p.id} type="button" className="occRow" aria-label={`${matchN[p.id] ? 'Cose in comune con' : 'Scrivi a'} ${nameOf(p)}`} onClick={() => (matchN[p.id] ? openMatch(p) : openChat(p))}><span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{matchN[p.id] ? `✨ ${matchN[p.id]} ${matchN[p.id] === 1 ? 'cosa in comune' : 'cose in comune'}` : '💬 Proponi qualcosa'}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>
-              : <button key={p.id} type="button" className="occRow" aria-label={`Regali per ${nameOf(p)}`} onClick={() => openGift(p)}><span className="av lg" aria-hidden="true">{face(p)}</span><span className="frText"><strong>{nameOf(p)}</strong><small>{giftBits(p).join(' · ') || 'Scopri cosa ama'}</small></span><ChevronRight size={18} className="frGo" aria-hidden="true" /></button>)}</div>
-          </section>
-        </>;
-      })()}
-    </main>}
+    {screen === 'occasion' && <main className="giftsPage">{(() => { const { occasions, matchN, giftBits } = discoverData(); const o = occasions.find(x => x.key === occKey);
+      if (!o) return blank(CalendarDays, 'Questa festa è passata', 'In Occasioni trovi le prossime.');
+      return <div className="ocPage"><div className="ocNext"><span className="ocTop">{bigDate(o)}</span><h1>{o.title}</h1><small>{whenLabel(o.n)}. {o.line}</small></div>
+        <section className="ocBlock"><h2>{o.plan ? 'Con chi' : 'Per chi'}</h2>{o.people.map(p => ocRow(o.plan
+          ? { key: p.id, aria: `${matchN[p.id] ? 'Cose in comune con' : 'Scrivi a'} ${nameOf(p)}`, lead: ocFace(p), title: nameOf(p), sub: matchN[p.id] ? `${matchN[p.id]} ${matchN[p.id] === 1 ? 'cosa' : 'cose'} in comune` : '', go: () => (matchN[p.id] ? openMatch(p) : openChat(p)) }
+          : { key: p.id, aria: `Regali per ${nameOf(p)}`, lead: ocFace(p), title: nameOf(p), sub: giftBits(p).join(', '), go: () => openGift(p) }))}</section>
+        {o.plan && <button type="button" className="pill primary wide ocAll" onClick={() => forwardMsg({ body: `${o.title}: lo passiamo insieme?`, fresh: true })}>Proponi agli amici</button>}</div>; })()}</main>}
 
     {screen === 'match' && friend && <main className="giftsPage">
       {(() => { const first = firstName(friend); return <>
-          <div className="matchHero"><span className="faceStack" aria-hidden="true"><span className="av">{face(profile)}</span><span className="av">{face(friend)}</span></span><h1>Tu e {first}</h1><p className="muted">Le cose che volete entrambi e cosa pensa delle tue scoperte.</p></div>
+          <div className="matchHero"><span className="faceStack" aria-hidden="true"><span className="av">{face(profile)}</span><span className="av">{face(friend)}</span></span><h1>Tu e {first}</h1></div>
         {matchBoth(friend)}{matchOpinions(friend)}
       </>; })()}
     </main>}
@@ -3764,22 +3776,22 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         const claimOf = id => claims.find(c => c.item_id === id);
         return <>
           <div className="personHero centered">{<span className="av big" aria-hidden="true">{face(friend)}</span>}<h1>{nameOf(friend)}</h1>
-            {(() => { const hol = HOLIDAYS.filter(h => h.kind === 'gift').map(h => ({ h, k: nextHoliday(h).n })).filter(x => x.k <= x.h.window); const bits = [friend.birthday ? `🎂 Compie gli anni il ${fmtDay(friend.birthday)} · ${whenLabel(n).toLowerCase()}` : '', ...hol.map(x => `${x.h.emoji} ${x.h.name} ${whenLabel(x.k).toLowerCase()}`)].filter(Boolean); return <p className="muted">{bits.length ? bits.join(' · ') : `@${friend.handle}`}</p>; })()}
-            {ftop.length > 0 && <div className="relTags">{ftop.slice(0, 4).map(([k]) => <span key={k} className={'relTag' + (myTastes[k] ? ' shared' : '')}>{myTastes[k] ? '✓ ' : ''}Ama {themeLabel(k).toLowerCase()}</span>)}</div>}</div>
+            {(() => { const hol = HOLIDAYS.filter(h => h.kind === 'gift').map(h => ({ h, k: nextHoliday(h).n })).filter(x => x.k <= x.h.window)[0]; const soon = friend.birthday && (!hol || n <= hol.k); return <p className="muted">{soon ? `Compie gli anni il ${fmtDay(friend.birthday)}, ${whenLabel(n).toLowerCase()}` : hol ? `${hol.h.name}, ${whenLabel(hol.k).toLowerCase()}` : `@${friend.handle}`}</p>; })()}
+            {ftop.length > 0 && <p className="ocLoves">Ama {ftop.slice(0, 3).map(([k]) => themeLabel(k).toLowerCase()).join(', ')}</p>}</div>
           {screen === 'insight' && matchBoth(friend)}
           <section className="block"><div className="blockHead"><h2>Idee regalo per {first}</h2>{(ideas.length + (friendWishes?.length || 0)) > 0 && <span className="count">{ideas.length + (friendWishes?.length || 0)}</span>}</div>
             {friendWishes === null ? <div className="empty compact">Caricamento…</div> : (friendWishes.length || ideas.length) ? <><Rail className="matchRail">{friendWishes.map(w => { const c = claimOf(w.id); const mineC = c?.claimer_id === api.me; const img = photoUrls[w.image_path];
-              return <div key={w.id} className={'matchCard ideaCard giftItem' + (c && !mineC ? ' taken' : '')}><span className={'wishImg' + (img ? '' : ' ideaArt' + tintOf(w.title))}>{img ? <Photo url={img} /> : <b aria-hidden="true">🎁</b>}</span><span className="ideaTag wishTag">🎁 Lo desidera</span><strong className="wishTitle">{w.title}</strong>{safeUrl(w.url || '') && <a className="textlink seeLink" href={w.url} target="_blank" rel="noopener noreferrer">Vedi <ExternalLink size={12} /></a>}<div className="giftBody">
+              return <div key={w.id} className={'matchCard ideaCard giftItem' + (c && !mineC ? ' taken' : '')}><span className={'wishImg' + (img ? '' : ' ideaArt')}>{img ? <Photo url={img} /> : <Gift size={30} strokeWidth={1.3} aria-hidden="true" />}</span><span className="ideaTag wishTag">Lo desidera</span><strong className="wishTitle">{w.title}</strong>{safeUrl(w.url || '') && <a className="textlink seeLink" href={w.url} target="_blank" rel="noopener noreferrer">Vedi <ExternalLink size={12} /></a>}<div className="giftBody">
                 {(() => { const js = joins.filter(j => j.item_id === w.id); const inIt = js.some(j => j.user_id === api.me); const names = js.filter(j => j.user_id !== api.me).map(j => firstName(personById(j.user_id)) || 'un amico');
                   return mineC ? <><span className="pill small claimed"><Check size={15} /> Lo regali tu</span><button className="textlink undoLink" disabled={busy} onClick={() => claim(w, false)}>Annulla</button>{names.length > 0 && <small className="joinNote">Regalo di gruppo con {names.join(', ')}</small>}</>
                     : c ? <><span className="takenNote">Già preso da un amico{js.length ? ` · ${js.length + 1} partecipano` : ''}</span><button className={'pill small ' + (inIt ? 'claimed' : 'outline')} disabled={busy} onClick={() => joinGift(w, !inIt)}>{inIt ? <><Check size={15} /> Partecipi · annulla</> : <><UsersRound size={15} /> Partecipo anch'io</>}</button></>
                     : <button className="pill dark small" disabled={busy} onClick={() => claim(w, true)}><Gift size={15} /> Lo regalo io</button>; })()}</div></div>; })}{ideas.map(x => { const img = x.item && photoUrls[x.item.image_path]; return <div key={x.key} className="matchCard ideaCard">
-              <span className={'wishImg' + (img ? '' : ' ideaArt' + tintOf(x.title))}>{img ? <Photo url={img} /> : <b aria-hidden="true">{x.emoji || '🎁'}</b>}</span>
-              {x.surprise && <span className="ideaTag">✨ Due cose che ama</span>}<strong className="wishTitle">{x.title}</strong><small className="ideaWhy">{x.why.replace(/^./, c => c.toUpperCase())}</small>
+              <span className={'wishImg' + (img ? '' : ' ideaArt')}>{img ? <Photo url={img} /> : giftIcon(x)}</span>
+              {x.surprise && <span className="ideaTag">Due cose che ama</span>}<strong className="wishTitle">{x.title}</strong><small className="ideaWhy">{x.why.replace(/^./, c => c.toUpperCase())}</small>
               {x.item ? <button className="matchAct" onClick={() => startMoreForYou({ item: items.find(i => i.id === x.item.id), personId: friend.id })}><span className="av tiny" aria-hidden="true">{face(friend)}</span><span aria-hidden="true">Proponi</span><span className="sr">Proponi a {first}</span><Send size={14} className="maGo" aria-hidden="true" /></button> : null}
             </div>; })}</Rail>
               <p className="hint">{first} non vede chi ha prenotato cosa: la sorpresa resta.</p></>
-              : fanEmpty(['🎁', '🎀', '✨'], 'Ancora nessuna idea', `${first} non ha ancora desideri visibili. Le idee arrivano da quello che ti chiede, dalle sue reazioni alle tue scoperte e da quello che ti condivide.`)}
+              : blank(Gift, 'Ancora nessuna idea', `Arrivano da quello che ${first} desidera, ti chiede e ti condivide.`)}
           </section>
           {screen === 'insight' && matchOpinions(friend)}
         </>;
@@ -3913,6 +3925,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     {mapOpen && mapView(false)}
     {placesOpen && mapShown && placesView()}
     {placeOpen && mapShown && placeView()}
+    {placeAdd && addSheet()}
     {triedFor && triedSheet()}
     {adviseFor && adviseSheet()}
     {whereIs && whereSheet()}
@@ -3962,7 +3975,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
           </>}</ol>
         </> : <p className="muted">Il segnale non basta o ci vuole troppo. Riprova all'aperto{forMap ? '.' : ', oppure scrivi la città.'}</p>}
         {!forMap && <form className="geoManual" onSubmit={e => { e.preventDefault(); usePlace(); }}><label htmlFor="geoCity">Oppure scrivi la città</label><div className="geoRow"><input id="geoCity" placeholder="Es. Firenze" autoCapitalize="words" value={placeDraft} onChange={e => setPlaceDraft(e.target.value)} /><button type="submit" className="pill dark" disabled={!placeDraft.trim()}>Usa</button></div></form>}
-        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (forMap) goNear(atlas.find(x => x.key === placeOpen) || null); else if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
+        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (forMap) goNear(entryOf(placeOpen)); else if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
         <p className="hint">{forMap ? 'La posizione resta su questo telefono: non la inviamo e non la salviamo.' : 'I tuoi amici vedono solo il nome della città, mai la posizione precisa.'}</p>
       </div></div>; })()}
     {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(null)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
@@ -4004,7 +4017,6 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       <div className="fList">{combinable.map(c => { const n = items.filter(i => i.collection === c.name).length; return <button key={c.name} type="button" className="fRow" aria-label={`Combina con ${c.name}`} onClick={() => { toggleFilter(c.name); setCombineOpen(false); toast(`«${c.name}» aggiunta in sequenza`); }}><span className={'fCov ' + hueFor(c.name)} aria-hidden="true">{[...c.name.trim()][0]?.toUpperCase()}</span><span className="fName">{c.name}<small>{n} {n === 1 ? 'scoperta' : 'scoperte'}</small></span><Plus size={18} aria-hidden="true" className="fGo" /></button>; })}</div>
     </div></div>}
     {showFilters && (() => {
-      const THEME_ICON = { economy: TrendingUp, tech: Cpu, sport: Trophy, design: Armchair, travel: Plane, food: UtensilsCrossed, art: Palette, fashion: Shirt, world: Globe };
       const SOURCE_ICON = { photo: ImageIcon, note: StickyNote };
       const iconOf = c => { const id = c.key.split(':')[1]; if (c.state) { const S = id === 'done' ? CircleCheck : Clock; return <S size={18} />; } const I = c.source ? (SOURCE_ICON[id] || Link2) : (THEME_ICON[id] || Sparkle); return <I size={18} />; };
       const groupsF = [['Temi', 'Di cosa parlano', chips.filter(c => c.key.startsWith('tema:'))], ['Fonti', 'Da dove arrivano', chips.filter(c => c.source)], ['Stato', 'Da provare o già provate', chips.filter(c => c.state)]];
@@ -4077,12 +4089,12 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const rows = [...accepted.map(c => c.other).map(p => ({ key: 'p:' + p.id, name: nameOf(p), at: at(p), av: <span className="av" aria-hidden="true">{face(p)}</span> })),
         ...activeSpaces.map(w => ({ key: 'w:' + w.id, name: w.name, sub: 'Gruppo', at: spaceChats.last[w.id]?.created_at || '', av: <span className={'av gAv ' + (w.purpose === 'lavoro' ? 'gWork' : hueFor(w.name))} aria-hidden="true">{[...w.name.trim()][0]?.toUpperCase()}</span> }))]
         .filter(r => !q || fold(r.name).includes(q)).sort((x, y) => (fwd.first?.includes(y.key.slice(2)) || 0) - (fwd.first?.includes(x.key.slice(2)) || 0) || String(y.at).localeCompare(String(x.at)));
-      return <div className="overlay" role="presentation" onClick={() => setFwd(null)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label={fwd.ask ? 'Chiedi a' : fwd.fresh ? 'Manda a' : 'Inoltra a'} onClick={e => e.stopPropagation()}>
-        <div className="sheetHead"><h2>{fwd.ask ? 'Chiedi a' : fwd.fresh ? 'Manda a' : 'Inoltra a'}</h2><button className="close" aria-label="Chiudi" onClick={() => setFwd(null)}><X /></button></div>
-        {fwd.ask && <textarea className="fwAsk" rows={2} maxLength={500} aria-label="La tua domanda" value={fwd.body} onChange={e => setFwd(v => ({ ...v, body: e.target.value }))} />}
+      return <div className="overlay" role="presentation" onClick={() => setFwd(null)}><div className="modal sheet tall newChatSheet" role="dialog" aria-modal="true" aria-label={fwd.trip ? 'Con chi?' : fwd.ask ? 'Chiedi a' : fwd.fresh ? 'Manda a' : 'Inoltra a'} onClick={e => e.stopPropagation()}>
+        <div className="sheetHead"><h2>{fwd.trip ? 'Con chi?' : fwd.ask ? 'Chiedi a' : fwd.fresh ? 'Manda a' : 'Inoltra a'}</h2><button className="close" aria-label="Chiudi" onClick={() => setFwd(null)}><X /></button></div>
+        {fwd.ask && <textarea className="fwAsk" rows={2} maxLength={500} aria-label={fwd.trip ? 'Il tuo invito' : 'La tua domanda'} value={fwd.body} onChange={e => setFwd(v => ({ ...v, body: e.target.value }))} />}
         {accepted.length + activeSpaces.length > 6 && <div className="search"><Search size={19} /><input aria-label="Cerca una chat" placeholder="Cerca" value={fwdQ} onChange={e => setFwdQ(e.target.value)} /></div>}
         <div className="friendList ncList">{rows.map(r => { const on = fwdTo.includes(r.key); return <button key={r.key} type="button" role="checkbox" aria-checked={on} className={'friendRow' + (on ? ' on' : '')} aria-label={r.sub ? `${r.sub} ${r.name}` : r.name} onClick={() => setFwdTo(v => (on ? v.filter(x => x !== r.key) : [...v, r.key]))}>{r.av}<span className="frText"><strong>{r.name}</strong>{r.sub && <small>{r.sub}</small>}</span><span className={'ncCheck' + (on ? ' on' : '')} aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}</div>
-        <button type="button" className="pill primary wide" disabled={busy || !fwdTo.length || (fwd.ask && !fwd.body.trim())} onClick={sendForward}>{fwd.fresh ? 'Manda' : 'Inoltra'}{fwdTo.length > 1 ? ` in ${fwdTo.length} chat` : ''}</button>
+        <button type="button" className="pill primary wide" disabled={busy || !fwdTo.length || (fwd.ask && !fwd.body.trim())} onClick={sendForward}>{fwd.trip ? 'Manda l’invito' : fwd.fresh ? 'Manda' : 'Inoltra'}{fwdTo.length > 1 ? ` in ${fwdTo.length} chat` : ''}</button>
       </div></div>; })()}
     {sendItem && (() => {
       const it = sendItem; const kw = keyWords(`${it.title} ${it.note || ''}`);
@@ -4094,7 +4106,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       return <div className="overlay" role="presentation" onClick={() => setSendItem(null)}><div className="modal sheet sendSheet" role="dialog" aria-modal="true" aria-label={`Manda «${it.title}»`} onClick={e => e.stopPropagation()}>
         <div className="sendHead"><span className="sendThumb">{photoUrls[it.image_path] ? <Photo url={photoUrls[it.image_path]} /> : (it.url ? <Link2 size={18} /> : <PenLine size={18} />)}</span><span className="frText"><strong>{it.title}</strong><small>{it.url ? hostOf(it.url).replace(/^www\./, '') : 'Una tua scoperta'}</small></span><button className="close" aria-label="Chiudi" onClick={() => setSendItem(null)}><X /></button></div>
         {social && accepted.length ? <div className="pickRow sendPeople" role="group" aria-label="A chi">
-          {people.map(({ p, f }) => { const on = sendTo.includes(p.id); return <button key={p.id} type="button" className={'pick' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => setSendTo(v => (on ? v.filter(x => x !== p.id) : [...v, p.id]))}><span className="av" aria-hidden="true">{face(p)}{on && <span className="avCheck"><Check size={13} /></span>}</span><span className="pn">{firstName(p)}</span>{f > 0 && <span className="knows" aria-hidden="true">✨ fa per lui/lei</span>}</button>; })}
+          {people.map(({ p, f }) => { const on = sendTo.includes(p.id); return <button key={p.id} type="button" className={'pick' + (on ? ' on' : '')} aria-label={nameOf(p)} aria-pressed={on} onClick={() => setSendTo(v => (on ? v.filter(x => x !== p.id) : [...v, p.id]))}><span className="av" aria-hidden="true">{face(p)}{on && <span className="avCheck"><Check size={13} /></span>}</span><span className="pn">{firstName(p)}</span>{f > 0 && <span className="knows" aria-hidden="true">nei suoi gusti</span>}</button>; })}
           <button type="button" className="pick" aria-label="Fuori app" onClick={shareOut}><span className="av" aria-hidden="true"><Share size={17} /></span><span className="pn">Altre app</span></button>
         </div> : <p className="hint">Non hai ancora amici su morethere: puoi mandarlo con un'altra app.</p>}
         {social && accepted.length > 0 && <>

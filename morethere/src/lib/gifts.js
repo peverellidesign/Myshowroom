@@ -230,7 +230,7 @@ function concepts(profile) {
 // Why, in the friend's terms: the strongest signal behind each facet, in words.
 function because(s) {
   if (s.kind === 'ask') return s.place ? `ti ha chiesto consigli per ${canonPlace(s.place)}` : `ti ha chiesto «${s.title}»`;
-  if (s.kind === 'react') return `ha messo ${s.emoji || ''} a «${s.title}»`.replace('  ', ' ');
+  if (s.kind === 'react') return `${{ adoro: 'adora', andare: 'ci vuole andare:', fame: 'ne ha voglia:', provare: 'vuole provare' }[s.react] || 'ha guardato'} «${s.title}»`;
   if (s.kind === 'wish') return `desidera «${s.title}»`;
   if (s.kind === 'shared') return `ha salvato «${s.title}»`;
   return `si descrive così: ${s.text}`;

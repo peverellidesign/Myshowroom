@@ -34,7 +34,7 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 - Non sono promesse: negazioni («Non ti mando niente»), passato («Ti ho già mandato tutto»), condizionali («Se riesco forse…»), offerte con «?» («Ti giro il link?»), frasi citate («Luca ha scritto “ti mando il file”»).
 - Gli **oggetti** contano uno per uno: «il contratto e il listino» → contratto.pdf chiude il contratto e resta «manca: listino». Con un solo oggetto aperto basta la categoria giusta (una foto chiude «le foto», un PDF no).
 - Il «ricevuto» dell'amico chiude; «grazie in anticipo» no. Il vecchio comportamento (un «grazie» chiudeva) resta disponibile con l'opzione `legacyThanks: true`.
-- Durata: 3 giorni.
+- Durata: 14 giorni (una promessa resta una promessa anche dopo un fine settimana).
 
 **Appuntamenti:**
 - proposta → accettazione (sì / forse) → modifica («Facciamo alle 21 invece» cambia solo l'ora) → annullamento;
@@ -50,18 +50,20 @@ Scheda tecnica di tutti gli algoritmi dell'app: per spiegarli a un altro assiste
 - un'ora senza giorno è la prossima volta che arriva;
 - 29 marzo alle 9 è giusto anche il giorno del cambio dell'ora.
 
-**Scadenze (invariate):**
+**Scadenze** (`KEEP` in `src/lib/todo.js`; tra parentesi il valore di prima):
 
 | Finestra | Valore |
 |---|---|
 | Appuntamento «presto» (priorità 4,2) | entro 36 ore (≤) |
 | Dopo un appuntamento con ora | 3 ore |
 | Appuntamento con data senza ora | fine della giornata |
-| Ricerca dei piani | 30 giorni |
-| Piano senza data | 4 giorni |
-| Promessa | 3 giorni |
-| Righe senza `keep` | 10 giorni |
+| Ricerca dei piani | 400 giorni: un appuntamento con una data resta fino al suo giorno (30) |
+| Piano senza data | 10 giorni (4) |
+| Promessa | 14 giorni (3) |
+| Righe senza `keep` | 30 giorni (10) |
 | Viaggi di amici | 14 giorni |
+
+Quando non c’è niente in sospeso il riquadro «Da fare» **resta**, dice a cosa serve e mostra le prossime date (il tuo viaggio, i compleanni entro 21 giorni). Prima spariva, e sembrava tolto.
 
 **Righe** (`todoRows`) e priorità (invariate): consiglio 5, domanda 4 (+0,5 se non letta), appuntamento presto 4,2, promessa 3,6, appuntamento 3,5, scoperte 3,2, messaggio nuovo 3, viaggio 2.
 - Chiavi per impegno: spuntare una domanda non nasconde l'altra. Le spunte salvate con le vecchie chiavi (`q`/`n`/`d`/`pr` + id) restano valide.
@@ -435,11 +437,24 @@ Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `t
 - **Un posto, una riga**: lo stesso link (o lo stesso titolo) salvato da più persone è una riga sola con tutti i nomi. In alto i posti scelti e provati da più persone, poi i più recenti.
 - **Ordine delle città** (`buildAtlas`): dove sei o vai, dove sono o vanno gli amici, poi l'ultima toccata.
 - **Tanti luoghi**: sul globo le città vicine diventano un cerchio con il numero, che si apre avvicinandosi; l'elenco «Luoghi» le ha tutte, con ricerca per città o per amico.
-- **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. «Organizza con…» (`companyOf`: chi ci va, più l'amico con almeno 2 posti lì) apre uno spazio già compilato; «Chiedi agli amici» (`missingOf`: cosa manca, solo se ci vai o hai almeno 3 posti) prepara una domanda che si può correggere prima di mandarla.
+- **La pagina di una città**: chi c'è, le parole e le foto delle chat, dove mangiare, cosa vedere, dove dormire. Si apre qualsiasi città, anche senza ricordi: dalla ricerca («Nel mondo», `citiesLike` in `src/lib/world.js`), toccando un nome sul globo, o da uno spazio che ha quella città.
+  - **«Andiamoci insieme»** è un messaggio, non uno spazio. `companyOf` mette per prime le persone che ci vanno, che ci hanno salvato almeno 2 posti o con cui ne hai parlato. È un pulsante blu quando c'è almeno un posto salvato o un viaggio; altrimenti è una scritta.
+  - **«Chiedi agli amici»** (`missingOf`: cosa manca, solo se ci vai o hai almeno 3 posti) prepara una domanda che si può correggere prima di mandarla.
+  - **«Aggiungi un posto»**: per nome (la stessa ricerca dei posti con @) o nel punto che hai toccato sulle strade.
 - **Provato, in due parole** (`spotLine`): un tocco sul cerchio segna il posto come provato e chiede «Com'era?» (facoltativo, 140 caratteri). La riga del posto mostra, in quest'ordine: le parole di un amico che ci è stato, le tue, chi l'ha provato, chi l'ha salvato. Le parole stanno sulla scoperta (`items.done_note`): le legge solo chi può vederla, e non passano nelle copie che gli altri salvano.
 - **I tuoi posti a chi parte** (`placesToGive`): dalla mappa, dalla pagina della città, dalla chat e dall'avviso di viaggio «Consiglia» apre i tuoi posti lì, già scelti, senza notizie e senza quelli già mandati a quella persona (al massimo 30). Chi li riceve ha un solo avviso, un solo messaggio e «Salva tutti» nella raccolta della città.
 - **Punti di partenza per un nuovo spazio** (`spaceIdeas`): un viaggio, una città con almeno 2 tue scoperte, una raccolta con almeno 3, un compleanno entro 30 giorni; uno per tipo, al massimo 3, mai uno che hai già.
 - **Rete**: le coordinate di 176 città e paesi sono nell'app; per le altre esce solo il nome della città.
+
+### Dall'invito allo spazio (`src/lib/together.js`)
+1. «Andiamo a Lisbona insieme?» parte in chat, con parole che puoi cambiare. `invitesIn` riconosce l'invito dal testo (vale 14 giorni) e chi lo riceve trova «Ci sto» e «Non posso».
+2. La risposta è un messaggio normale o una reazione: 👍 ❤️ 😮 valgono sì. Un «sì» da solo risponde solo all'ultima domanda fatta; una citazione risponde al messaggio citato.
+3. Dal sì, chi ha invitato trova «Crea lo spazio «Lisbona»» sotto il messaggio, in «Da fare» e sotto il globo. `seedSpots` prepara i tuoi posti, quelli degli amici invitati che permettono di salvarli e quelli nominati nella vostra chat (massimo 30). Lo spazio nasce solo quando premi «Crea».
+
+### Il globo
+- **Paesi accesi** (`countryOf`, `src/lib/countries110m.json`, Natural Earth, pubblico dominio): blu pieno dove hai qualcosa tu, più chiaro dove l'hanno solo i tuoi amici. Il calcolo è sul telefono.
+- **Sotto il globo** (`nextMoves` in `src/lib/atlas.js`): prima chi è in viaggio, poi al massimo quattro proposte nate da dati vostri: un sì da trasformare in spazio, un posto che volete entrambi, una città di cui avete parlato, dove hai o hanno più posti. Mai suggerimenti presi da internet.
+- **Una strada toccata** diventa un punto: il nome della via si legge dalla mappa già scaricata, senza chiedere a nessuno. «Aggiungi» lo salva lì.
 
 ### Le strade di una città (`src/CityMap.jsx`, `src/lib/spots.js`, `findSpot` in `preview.mjs`)
 

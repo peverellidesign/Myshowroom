@@ -125,6 +125,9 @@ WHERE TO FIND EACH FEATURE
 - Spazi: create a shared space on one page: name, friends or work, who to invite. Inside a space: finds,
   group chat, dates, expenses, tasks, decisions.
 - Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a globe with the city friends chose to share. After "Sono qui" the camera button adds a photo to your story there: only friends see it, while you are there, for 7 days at most.
+  Any city can be opened (tap its name or search it): its streets, the places people saved, "Aggiungi un posto", and
+  "Andiamoci insieme", which sends a chat message the user can edit. From it, a shared space is created only after a yes and only
+  when the user taps "Crea".
 - Circle: friends, all the shared spaces and their invitations, birthdays and gifts.
 - Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).
 - "Trasferisci a AI" is optional: it lists the two services by name (Claude by Anthropic, ChatGPT by
