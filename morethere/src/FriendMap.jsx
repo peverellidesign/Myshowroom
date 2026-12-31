@@ -32,7 +32,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clampLat = l => Math.max(-72, Math.min(78, l));
 const wrapLon = l => ((l + 540) % 360) - 180;
 
-export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory, places = [], onPlace, goTo = '', onSearch, total = 0 }) {
+export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onClose, onWhere, inline, onExpand, onPhoto, storyCount = () => 0, onStory, places = [], onPlace, goTo = '', onSearch, total = 0, onNear, nearBusy = false }) {
   const uid = useId().replace(/:/g, '');
   const frame = useRef(null);
   const cards = useRef(null);
@@ -202,6 +202,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
     if (pts.current.size === 2 && gest.current.pinch) {
       const [a, b] = [...pts.current.values()];
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (viewRef.current.s >= S_MAX * 0.985) gest.current.pinch.in = (gest.current.pinch.in || 1) * (d / gest.current.pinch.d); // still opening, at the end of the zoom
       zoomAt(d / gest.current.pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       gest.current.pinch.d = d; gest.current.moved = true; return;
     }
@@ -216,7 +217,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   const onUp = e => {
     const p = pts.current.get(e.pointerId);
     pts.current.delete(e.pointerId);
-    if (pts.current.size < 2) gest.current.pinch = null;
+    if (pts.current.size < 2) { if (gest.current.pinch?.in > 1.25) { gest.current.pinch = null; pts.current.clear(); moving(false); if (goIn()) return; } gest.current.pinch = null; }
     if (pts.current.size > 0) return;
     const moved = gest.current.moved;
     if (moved && !reduce) {
@@ -243,6 +244,11 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
   };
   const onWheel = e => { e.preventDefault(); cancelAnimationFrame(anim.current); const [px, py] = local(e); zoomAt(Math.exp(-e.deltaY * 0.0022), px, py); };
   useEffect(() => { const el = frame.current; if (!el) return undefined; el.addEventListener('wheel', onWheel, { passive: false }); return () => el.removeEventListener('wheel', onWheel); });
+  // As close as the world goes: one more step in and you are on the streets of the city under your eyes.
+  const underEyes = max => { const mid = [size.w / 2, size.h / 2]; return dots.flatMap(d => d.members).map(d => { const c = coords[d.city.toLowerCase()]; const q = c && proj([c.lon, c.lat]); return { d, c, far: q ? Math.hypot(q[0] - mid[0], q[1] - mid[1]) : 1e9 }; }).filter(x => x.far <= max).sort((a, b) => a.far - b.far)[0]; };
+  const goIn = () => { const one = viewRef.current.s < S_MAX * 0.985 ? null : underEyes(150); if (one) onPlace?.(one.d); return !!one; };
+  // «+» comes closer to the city of yours near the middle of the screen, so that it does not slip away on the way in.
+  const comeCloser = () => { if (goIn()) return; const v = viewRef.current; const to = underEyes(130)?.c; fly({ ...v, ...(to ? { lon: to.lon, lat: to.lat } : {}), s: v.s * 2 }, 420); };
   const swallowClick = e => { if (gest.current.moved) { e.stopPropagation(); e.preventDefault(); gest.current.moved = false; } };
   const [hint, setHint] = useState(() => { try { return !localStorage.getItem('mt_globe_hint'); } catch { return true; } });
   useEffect(() => { if (!hint) return undefined; const t = setTimeout(() => { setHint(false); try { localStorage.setItem('mt_globe_hint', '1'); } catch { /* ok */ } }, 4200); return () => clearTimeout(t); }, [hint]);
@@ -401,7 +407,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
       })}
       </div>
       <div className="fmZoom" role="group" aria-label="Zoom">
-        <button type="button" aria-label="Avvicina" onClick={() => fly({ ...viewRef.current, s: viewRef.current.s * 2 }, 420)}><Plus size={18} /></button>
+        <button type="button" aria-label="Avvicina" onClick={comeCloser}><Plus size={18} /></button>
         <button type="button" aria-label="Allontana" onClick={() => fly({ ...viewRef.current, s: viewRef.current.s / 2 }, 420)}><Minus size={18} /></button>
       </div>
       {hint && <p className="fmHint" aria-hidden="true">Trascina per girare, due dita per lo zoom</p>}
@@ -417,7 +423,7 @@ export default function FriendMap({ people, me, coordsOf, onAdvise, onOpen, onCl
         </button>
         <button type="button" className="fmAdvise" aria-label={`Consiglia un posto a ${p.first}`} onClick={() => onAdvise(p)}>Consiglia</button>
       </div>)}</div>}
-    {total > 0 ? <button type="button" className="fmPlaces" onClick={onSearch}><Search size={19} aria-hidden="true" /><span>Cerca tra i vostri luoghi</span><small>{total} città</small></button>
+    {total > 0 ? <div className="fmFind"><button type="button" className="fmPlaces" onClick={onSearch}><Search size={19} aria-hidden="true" /><span>Cerca tra i vostri luoghi</span><small>{total} città</small></button>{onNear && <button type="button" className="fmNear" aria-label="Vicino a me" title="Vicino a me" disabled={nearBusy} onClick={onNear}><LocateFixed size={19} aria-hidden="true" /></button>}</div>
       : !people.length && <div className="fmCards"><div className="fmEmpty"><strong>La vostra mappa inizia da qui</strong><small>Salva un posto o di' dove vai: comparirà sul mondo, per te e per i tuoi amici.</small></div></div>}
   </div>;
   return inline ? ui : createPortal(ui, document.body);

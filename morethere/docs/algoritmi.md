@@ -307,9 +307,10 @@ Non facciamo scraping né scansioni automatiche. Ogni richiesta esterna parte da
 | Immagine di copertina | Insieme all'anteprima | 8 MB massimo; limite per persona |
 | GDELT Article List | Per «Per te» e «Aggiornamenti»: i file pubblici interi, nessun tema inviato | Dati aperti, ogni uso consentito con citazione |
 | Siti dei giornali | Una pagina per ogni articolo proposto, per verificare che si apra | `robots.txt` rispettato, 1 pagina al secondo per sito, esito tenuto un giorno |
-| OpenStreetMap: Nominatim | Nome di una città o posizione approssimata (~1 km) | Al massimo 1 richiesta al secondo, cache; niente ricerca mentre si scrive |
+| OpenStreetMap: Nominatim | Nome di una città, posizione approssimata (~1 km), nome di un posto pubblico con la sua città quando si apre quella città sulla mappa | Una fila unica per tutta l'app (`geocoderTurn`): al massimo 1 richiesta ogni 1,1 s, chi guarda adesso passa avanti, oltre 40-60 in attesa si rifiuta; ogni risposta si conserva; niente ricerca mentre si scrive |
+| OpenFreeMap | Riquadri delle strade, solo quando si apre una città | Istanza pubblica, uso commerciale ammesso; attribuzione visibile sulla mappa; nessuno scaricamento in massa |
 | OpenStreetMap: Overpass | Posti di una città, per le storie | Una richiesta per città, cache 24 h |
-| Photon (komoot) | Ricerca con @ in chat | Pensato per la ricerca mentre si scrive: almeno 3 lettere, pausa di 650 ms, cache |
+| Photon (komoot) | Ricerca con @ in chat e in «Dov'è?» | Pensato per la ricerca mentre si scrive: almeno 3 lettere, pausa di 650 ms, cache |
 | Openverse | Foto libere di un posto senza foto su Commons | API pubblica, solo licenze commerciali libere; cache 7 giorni |
 | Wikipedia, Wikidata, Wikimedia Commons | Contesto di un tema; foto dei posti | API ufficiali, cache 24 h |
 
@@ -439,3 +440,20 @@ Tutto sul telefono, con regole fisse, senza posti presi da internet. Scenari: `t
 - **I tuoi posti a chi parte** (`placesToGive`): dalla mappa, dalla pagina della città, dalla chat e dall'avviso di viaggio «Consiglia» apre i tuoi posti lì, già scelti, senza notizie e senza quelli già mandati a quella persona (al massimo 30). Chi li riceve ha un solo avviso, un solo messaggio e «Salva tutti» nella raccolta della città.
 - **Punti di partenza per un nuovo spazio** (`spaceIdeas`): un viaggio, una città con almeno 2 tue scoperte, una raccolta con almeno 3, un compleanno entro 30 giorni; uno per tipo, al massimo 3, mai uno che hai già.
 - **Rete**: le coordinate di 176 città e paesi sono nell'app; per le altre esce solo il nome della città.
+
+### Le strade di una città (`src/CityMap.jsx`, `src/lib/spots.js`, `findSpot` in `preview.mjs`)
+
+Scenari: `tests/scenarios/spots.scenarios.test.mjs` (P01–P10); server: `tests/spot.test.mjs`.
+
+- **Cosa si vede**: solo i posti tuoi e dei tuoi amici. Nessun negozio o insegna della mappa: strade, acqua, parchi, quartieri. Il segnaposto è il volto di chi ha salvato, o l'icona del tipo di posto se è tuo; la spunta dice «provato».
+- **Dov'è un posto**, in ordine: il punto già salvato sulla scoperta; quello scritto nel link di una mappa (`pointInUrl`, nessuna richiesta); la ricerca per nome (`publicName`), entro circa 30 km dal centro della città.
+- **Cosa può uscire** (`publicName`): il nome di un luogo pubblico e la città. Mai frasi, elenchi, note, chat, numeri, date, persone («cena da Anna», «casa di Giulia»).
+- **Quando è sicuro** (`judge`): tutte le parole del nome tornano (senza contare «ristorante», «museo», «di»), in un solo punto della città. Più sedi o un nome che somiglia: non si indovina, «Dov'è?» lo chiede a chi l'ha salvato, una volta. I tuoi punti restano sulla scoperta, così gli amici li trovano già.
+- **Vicino a me**: distanza in linea d'aria calcolata sul telefono; se la posizione è imprecisa (oltre 800 m) si dice «circa 1 km». La posizione non si invia, non si salva e si dimentica chiudendo la mappa.
+- **Senza rete o senza WebGL**: resta la pagina della città di prima.
+
+### Il giro completo: arrivo, provo, lo dico, torno
+
+- **Arrivi** («Sono qui») e hai posti salvati lì: l'avviso li apre con un tocco.
+- **Provi** un posto che ti aveva mandato un amico: «Dillo a…» apre la chat con la frase già scritta. Non parte nulla da solo.
+- **Torni** (`src/lib/trips.js`): quando il viaggio finisce, «Com'è andata a…?» appare una volta tra le notifiche, per 14 giorni, solo se restano posti da segnare. L'elenco dei viaggi sta sul telefono; un viaggio annullato prima di partire non conta.

@@ -6,7 +6,8 @@ function previewApi() {
   return {
     name: 'morethere-preview-api',
     async configureServer(server) {
-      const { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handleForYou, handleUpdates, handlePlacePhoto } = await import('./preview.mjs');
+      const { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handleForYou, handleUpdates, handlePlacePhoto, handleSpot } = await import('./preview.mjs');
+      server.middlewares.use('/api/spot', (req, res) => handleSpot(req, res));
       server.middlewares.use('/api/placephoto', (req, res) => handlePlacePhoto(req, res));
       server.middlewares.use('/api/foryou', (req, res) => handleForYou(req, res));
       server.middlewares.use('/api/updates', (req, res) => handleUpdates(req, res));
@@ -41,6 +42,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), previewApi(), preconnectSupabase()],
     server: { host: '0.0.0.0', port: 5173 },
+    optimizeDeps: { include: ['maplibre-gl/dist/maplibre-gl-csp'] }, // the streets, ready before the first city is opened
     preview: { host: '0.0.0.0', port: 4173 },
   };
 });

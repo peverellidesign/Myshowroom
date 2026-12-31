@@ -6,7 +6,7 @@
 |---|---|
 | Consenso alla registrazione | Spunta obbligatoria: «Ho almeno 14 anni, accetto i Termini e ho letto l'Informativa». Senza la spunta non parte nessun dato. Con l'account salviamo la data e la versione accettata (`terms_accepted_at`, `terms_version`): serve come prova del consenso (art. 7 GDPR). |
 | Minimizzazione | Tolto il campo «Sesso» dalla registrazione e dal profilo: l'app non lo usava. |
-| Posizione | Si legge solo dopo un gesto («Sono qui», «Aggiungi dove sei»). Prima Consigli chiedeva la posizione da solo all'apertura; ora lo fa solo se il permesso era già stato dato. |
+| Posizione | Si legge solo dopo un gesto («Sono qui», «Aggiungi dove sei», «Vicino a me»: quest'ultima resta sul telefono). Prima Consigli chiedeva la posizione da solo all'apertura; ora lo fa solo se il permesso era già stato dato. |
 | Rubrica | Si legge solo quando tocchi «Cerca nella rubrica». Testi onesti: «impronta (hash)», non più «nessuno può leggerlo». C'è il nuovo pulsante «Togli il numero». |
 | Posti da internet | Nessuno: le storie mostrano solo ciò che salvano l'utente e i suoi amici. «Per te» mostra solo notizie, e al server arriva solo il nome del tema. |
 | Font e tracciamento | Nessun font o script di Google; tolti dalla CSP. Nessuna statistica, pubblicità o tracker. |

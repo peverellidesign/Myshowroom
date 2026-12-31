@@ -19,7 +19,8 @@ const require = createRequire(import.meta.url);
 let keepFind = false;
 function quietFind(b) {
   const make = b.newContext.bind(b);
-  b.newContext = async (...a) => { const c = await make(...a); c.on('page', p => p.addLocatorHandler(p.getByRole('dialog', { name: 'Trova i tuoi amici' }), async d => { if (!keepFind) await d.getByRole('button', { name: /^(Più tardi|Fatto)$/ }).click({ timeout: 2500 }).catch(() => {}); }, { noWaitAfter: true })); return c; };
+  // The streets and the address search are never the real ones: tests must not weigh on services others share.
+  b.newContext = async (...a) => { const c = await make(...a); await c.route('https://tiles.openfreemap.org/**', r => (r.request().url().endsWith('/planet') ? r.fulfill({ json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 } }) : r.fulfill({ status: 204, body: '' }))); await c.route('**/api/spot?**', r => r.fulfill({ json: { state: 'none' } })); c.on('page', p => p.addLocatorHandler(p.getByRole('dialog', { name: 'Trova i tuoi amici' }), async d => { if (!keepFind) await d.getByRole('button', { name: /^(Più tardi|Fatto)$/ }).click({ timeout: 2500 }).catch(() => {}); }, { noWaitAfter: true })); return c; };
 }
 
 let playwright;
@@ -2206,4 +2207,63 @@ test('A space shared with a link: seen without an account, joined by signing up,
   const [c3, late] = await newPage(); await late.goto(link); await late.getByRole('heading', { name: 'Link non più attivo' }).waitFor();
   assert.equal(await late.getByText('Casa sul lago').count(), 0);
   for (const c of [c1, c2, c3]) await c.close();
+});
+
+test('Into the city: your places and your friends’ on its streets, what is near you, and which one it is when unsure', async () => {
+  const mk = async (first, last) => { const email = `${first.toLowerCase()}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'St-pass-12345', email_confirm: true }); const id = data.user.id; await admin.from('profiles').upsert({ id, handle: `${first.toLowerCase()}${run}`, display_name: `${first} ${last}`, first_name: first, last_name: last, gender: 'altro' }); return { id, email }; };
+  const nora = await mk('Noemi', 'Vela'), ugo = await mk('Tancredi', 'Riva');
+  await admin.from('connections').insert({ requester_id: ugo.id, addressee_id: nora.id, status: 'accepted', responded_at: new Date().toISOString() });
+  await admin.from('world_shares').upsert([{ owner_id: ugo.id, grantee_id: nora.id, scope: 'all', can_save: true }, { owner_id: nora.id, grantee_id: ugo.id, scope: 'all', can_save: true }], { onConflict: 'owner_id,grantee_id' });
+  const put = (o, l) => admin.from('items').insert(l.map((x, k) => ({ owner_id: o.id, category: 'Luoghi', created_at: new Date(Date.now() - k * 36e5).toISOString(), url: null, note: '', ...x })));
+  assert.ok(!(await put(nora, [{ title: 'Cervejaria Ramiro, Lisbona', note: 'Per il compleanno di Ugo, sorpresa' }, { title: 'Ristorante Ponto Final, Lisbona' }, { title: 'Museo del Azulejo, Lisbona', url: 'https://www.google.com/maps/place/Museu/@38.7,-9.1,17z/data=!3m1!8m2!3d38.7248!4d-9.1137' }, { title: 'Ristorante, cena da Marta, Lisbona' }])).error);
+  assert.ok(!(await put(ugo, [{ title: 'Taberna da Rua das Flores, Lisbona' }])).error);
+  const SPOTS = { 'Cervejaria Ramiro': { state: 'sure', spot: { lat: 38.7202, lng: -9.1357, name: 'Cervejaria Ramiro', address: 'Avenida Almirante Reis 1, Lisbona' } }, 'Taberna da Rua das Flores': { state: 'sure', spot: { lat: 38.7101, lng: -9.1436, name: 'Taberna da Rua das Flores', address: 'Rua das Flores 103, Lisbona' } }, 'Ristorante Ponto Final': { state: 'maybe', options: [{ lat: 38.6853, lng: -9.1597, name: 'Ponto Final', address: 'Rua do Ginjal 72, Almada' }, { lat: 38.7072, lng: -9.1573, name: 'Ponto Final', address: 'Travessa da Cruz, Lisbona' }] } };
+  const enter = async u => { const context = await browser.newContext({ viewport: { width: 393, height: 852 }, geolocation: { latitude: 38.71234, longitude: -9.14321, accuracy: 15 }, permissions: ['geolocation'] }); const page = await context.newPage(); page.setDefaultTimeout(15000); const asked = [], out = [];
+    page.on('request', r => out.push(`${r.url()} ${r.postData() || ''}`)); await page.route('**/api/spot?**', r => { const q = new URL(r.request().url()).searchParams; asked.push(`${q.get('name')} / ${q.get('city')}`); return r.fulfill({ json: SPOTS[q.get('name')] || { state: 'none' } }); });
+    await page.goto(APP); await page.getByLabel('EMAIL').fill(u.email); await page.getByLabel('PASSWORD').fill('St-pass-12345'); await page.locator('form.authForm button[type=submit]').click(); await page.getByRole('button', { name: /^Apri le chat/ }).click(); await page.getByRole('tab', { name: /^Mappa degli amici/ }).click(); return { context, page, asked, out }; };
+  const n = await enter(nora); const p = n.page; await p.getByRole('button', { name: /^Cerca tra i vostri luoghi/ }).click(); await p.locator('.plCity', { hasText: 'Lisbona' }).click();
+  const city = p.getByRole('dialog', { name: 'Lisbona: cosa sapete' }); await city.getByRole('button', { name: /^Taberna da Rua das Flores, / }).waitFor(); await city.locator('.cmPin', { has: p.locator('svg') }).nth(1).waitFor();
+  // What left the phone: public names and the city. Not her words, not the dinner at Marta's, not the place whose link already said where it is.
+  assert.deepEqual([...new Set(n.asked)].sort(), ['Cervejaria Ramiro / Lisbona', 'Ristorante Ponto Final / Lisbona', 'Taberna da Rua das Flores / Lisbona']);
+  const at = async t => (await admin.from('items').select('spot_lat, spot_lng, spot_address').eq('owner_id', nora.id).like('title', t).single()).data;
+  assert.deepEqual(await at('Cervejaria%'), { spot_lat: 38.7202, spot_lng: -9.1357, spot_address: 'Avenida Almirante Reis 1, Lisbona' }); assert.equal((await at('Museo%')).spot_lat, 38.7248); assert.equal((await at('%Marta%')).spot_lat, null);
+  // A pin: its row, the address and the way there.
+  await city.getByRole('button', { name: /^Cervejaria Ramiro/ }).first().click(); await city.getByText('Avenida Almirante Reis 1', { exact: true }).waitFor(); assert.match(await city.getByRole('link', { name: 'Indicazioni' }).getAttribute('href'), /38\.7202,-9\.1357/); await shot(p, '50-streets');
+  // «Vicino a me»: nearest first, and the position goes nowhere.
+  const before = n.out.length; await city.getByRole('button', { name: 'Vicino a me' }).click(); await city.locator('.plRow', { hasText: 'Taberna da Rua das Flores' }).getByText('250 m').waitFor(); await city.locator('.plRow', { hasText: 'Cervejaria Ramiro' }).getByText('1,1 km').waitFor();
+  const eat = await city.locator('.plSec', { hasText: 'Dove mangiare' }).locator('.plText strong').allInnerTexts(); assert.deepEqual(eat.slice(0, 2), ['Taberna da Rua das Flores', 'Cervejaria Ramiro']); await shot(p, '51-near'); await p.waitForTimeout(1500);
+  assert.ok(!n.out.some(u => /38\.71234|9\.14321|38\.712|9\.143\b/.test(u)), 'the position never leaves the phone'); assert.ok(!n.out.slice(before).some(u => /\/api\/(where|place)/.test(u)));
+  // Two with that name: she says which.
+  await city.getByRole('button', { name: 'Un posto non è ancora sulla mappa' }).click(); const which = p.getByRole('dialog', { name: 'Dov’è?' }); await which.getByText('Travessa da Cruz, Lisbona').waitFor(); await shot(p, '52-which'); await which.getByRole('button', { name: /Rua do Ginjal/ }).click(); await toast(p, 'Ora è sulla mappa'); await which.waitFor({ state: 'detached' });
+  assert.deepEqual(await at('%Ponto Final%'), { spot_lat: 38.6853, spot_lng: -9.1597, spot_address: 'Rua do Ginjal 72, Almada' });
+  // Not there: taken off the streets, still in the list.
+  await city.locator('.plRow', { hasText: 'Cervejaria Ramiro' }).locator('.plMain').click(); await city.getByRole('button', { name: 'Non è qui' }).click(); await which.getByRole('button', { name: 'Togli dalla mappa' }).click(); await toast(p, 'Tolto dalla mappa'); assert.equal((await at('Cervejaria%')).spot_lat, null); await city.locator('.plRow', { hasText: 'Cervejaria Ramiro' }).waitFor();
+  for (const [w, h] of [[320, 568], [820, 1180]]) { await p.setViewportSize({ width: w, height: h }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no overflow at ${w}`); await shot(p, `53-streets-${w}`); }
+  // Ugo finds her places already on the map: nobody asks twice.
+  const u = await enter(ugo); await u.page.getByRole('button', { name: 'Vicino a me' }).click(); const his = u.page.getByRole('dialog', { name: 'Lisbona: cosa sapete' }); await his.locator('.plRow', { hasText: 'Ponto Final' }).getByText(/ km/).waitFor(); assert.ok(!u.asked.some(x => /Ponto Final|Azulejo/.test(x)), 'already known'); assert.equal(await his.getByRole('button', { name: 'Non è qui' }).count(), 0);
+  // From the world, coming closer and closer: past the last step he is on the streets, without touching any pin.
+  await his.getByRole('button', { name: 'Chiudi' }).click(); await his.waitFor({ state: 'detached' }); const closer = u.page.getByRole('button', { name: 'Avvicina' }); for (let k = 0; k < 12 && !(await his.count()); k++) { await closer.click({ timeout: 2000 }).catch(() => {}); await u.page.waitForTimeout(550); } await his.locator('.cityMap').waitFor(); await shot(u.page, '53b-from-the-world');
+  // No streets (no signal, an old phone): the page is there all the same.
+  await n.context.close(); await u.context.route('https://tiles.openfreemap.org/**', r => r.abort()); await his.getByRole('button', { name: 'Chiudi' }).click(); await u.page.getByRole('button', { name: /^Cerca tra i vostri luoghi/ }).click(); await u.page.locator('.plCity', { hasText: 'Lisbona' }).click(); await his.locator('.cityMap').waitFor({ state: 'detached', timeout: 20000 }); await his.locator('.plRow', { hasText: 'Ponto Final' }).waitFor(); await u.context.close();
+});
+
+test('The loop: you arrive and find your places, you try one and tell who suggested it, you come back and are asked how it went', async () => {
+  const mk = async (first, last) => { const email = `${first.toLowerCase()}.${run}@e2e.morethere.local`; const { data } = await admin.auth.admin.createUser({ email, password: 'Lo-pass-12345', email_confirm: true }); const id = data.user.id; await admin.from('profiles').upsert({ id, handle: `${first.toLowerCase()}${run}`, display_name: `${first} ${last}`, first_name: first, last_name: last, gender: 'altro' }); return { id, email }; };
+  const lia = await mk('Lia', 'Sole'), gio = await mk('Gio', 'Nardi');
+  await admin.from('connections').insert({ requester_id: gio.id, addressee_id: lia.id, status: 'accepted', responded_at: new Date().toISOString() });
+  assert.ok(!(await admin.from('items').insert([{ owner_id: lia.id, title: 'Taberna da Rua das Flores, Lisbona', category: 'Luoghi' }, { owner_id: lia.id, title: 'Bar Pensão Amor, Lisbona', category: 'Luoghi' }])).error);
+  assert.ok(!(await admin.from('thoughts').insert({ sender_id: gio.id, recipient_id: lia.id, item_title: 'Taberna da Rua das Flores, Lisbona', item_category: 'Luoghi', message: 'Vacci!', created_at: new Date(Date.now() - 864e5).toISOString() })).error);
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } }); const p = await context.newPage(); p.setDefaultTimeout(15000); await p.route('**/api/place?**', r => r.fulfill({ json: { lat: 38.72, lon: -9.14 } }));
+  await p.goto(APP); await p.getByLabel('EMAIL').fill(lia.email); await p.getByLabel('PASSWORD').fill('Lo-pass-12345'); await p.locator('form.authForm button[type=submit]').click(); await p.getByRole('button', { name: /^Apri le chat/ }).click(); await p.getByRole('tab', { name: /^Mappa degli amici/ }).click();
+  // She arrives.
+  await p.getByRole('button', { name: 'Dove sei? Dove vai?' }).click(); const go = p.getByRole('dialog', { name: 'Dove sei o dove vai' }); await go.getByRole('button', { name: 'Sono qui' }).click(); await go.locator('input').first().fill('Lisbona'); await go.locator('input').first().press('Enter');
+  await p.getByRole('button', { name: 'I tuoi 2 posti qui' }).click(); const city = p.getByRole('dialog', { name: 'Lisbona: cosa sapete' }); await city.waitFor(); await shot(p, '54-arrived');
+  // She tries what Gio suggested, and tells them with one tap: the words are ready, she sends them.
+  await city.getByRole('button', { name: 'Segna come provato: Taberna da Rua das Flores' }).click(); const how = p.getByRole('dialog', { name: 'Com’era?' }); await how.getByLabel('Due parole per chi ci andrà').fill('Il polpo!'); await how.getByRole('button', { name: 'Fatto' }).click();
+  await p.getByRole('button', { name: 'Dillo a Gio' }).click(); await p.locator('.chatBar textarea').waitFor(); await p.waitForFunction(() => document.querySelector('.chatBar textarea')?.value === 'Ho provato «Taberna da Rua das Flores»: Il polpo!'); await shot(p, '55-tell');
+  assert.equal((await admin.from('direct_messages').select('id').eq('sender_id', lia.id)).data.length, 0, 'nothing is sent by itself');
+  // She comes back: asked once, and only about what she has not tried.
+  await admin.from('whereabouts').update({ expires_at: new Date(Date.now() - 6e4).toISOString() }).eq('user_id', lia.id); await p.goto(APP); await p.getByLabel('Cerca o incolla un link').waitFor(); await p.getByRole('button', { name: /^Notifiche/ }).click();
+  await p.getByText('Com’è andata a Lisbona?').waitFor(); await shot(p, '56-how-was-it'); await p.getByText('Com’è andata a Lisbona?').click(); await city.waitFor(); await city.getByRole('button', { name: 'Segna come provato: Bar Pensão Amor' }).waitFor();
+  await context.close();
 });

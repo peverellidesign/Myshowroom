@@ -11,6 +11,7 @@
 
 import { composeCards } from './src/lib/foryou.js';
 import { newsIndex, newsWhole, robotsAllow, readable, headlineOf, sameNews, sameTelling, dayInUrl, hostOf } from './news.mjs';
+import { judge } from './src/lib/spots.js';
 import { stripPromo, isBlockText, titleFromUrl, fold as foldText } from './src/lib/text.js';
 import dns from 'node:dns/promises';
 import net from 'node:net';
@@ -382,14 +383,22 @@ function whereLimited(userId) {
   whereHits.set(userId, list);
   return list.length > 20;
 }
-let lastGeocode = 0; // the public geocoder allows one request per second
+// The public geocoder allows one request per second for the whole app: everyone waits in one line. What a person is
+// looking at now (`soon`) goes before the places being put on a map; a line too long is refused, never sent in a burst.
+let lastGeocode = 0; const geoLine = []; let geoWorking = false; const GEO_GAP = Number(process.env.GEOCODER_GAP_MS) || 1100;
+export function geocoderTurn(soon = true) {
+  if (geoLine.length >= (soon ? 60 : 40)) return Promise.reject(new Error('geocoder_busy'));
+  return new Promise(go => {
+    const k = soon ? geoLine.findIndex(x => !x.soon) : -1; if (k >= 0) geoLine.splice(k, 0, { go, soon }); else geoLine.push({ go, soon });
+    if (geoWorking) return; geoWorking = true;
+    (async () => { while (geoLine.length) { const wait = lastGeocode + GEO_GAP - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); lastGeocode = Date.now(); geoLine.shift().go(); } geoWorking = false; })();
+  });
+}
 export async function placeFrom(lat, lon) {
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const hit = whereCache.get(key);
   if (hit) return hit;
-  const wait = lastGeocode + 1100 - Date.now();
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastGeocode = Date.now();
+  await geocoderTurn();
   const q = `?format=jsonv2&zoom=10&accept-language=it&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
   const res = await fetch(GEOCODER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
@@ -427,9 +436,7 @@ export async function coordsOf(name) {
   const key = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
   if (!key) return null;
   if (placeCache.has(key)) return placeCache.get(key);
-  const wait = lastGeocode + 1100 - Date.now();
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastGeocode = Date.now();
+  await geocoderTurn();
   const q = `?format=jsonv2&limit=1&accept-language=it&q=${encodeURIComponent(key)}`;
   const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
@@ -456,6 +463,43 @@ export async function handlePlace(req, res) {
   }
 }
 
+// ---- The street map: GET /api/spot?name=Trattoria Masuelli&city=Milano -> sure | maybe | none ----
+// Where a saved place is. Only its public name and the city go out, from our server, one at a time; the answer is
+// public information (OpenStreetMap, ODbL) and is kept here so that nobody asks for it twice.
+const spotCache = new Map(); const spotHits = new Map(); const spotBusy = new Map();
+export async function findSpot(name, city) {
+  const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 60); const key = `${n.toLowerCase()}|${String(city).trim().toLowerCase()}`;
+  const hit = spotCache.get(key); if (hit && (hit.out.state !== 'none' || Date.now() - hit.at < 7 * 864e5)) return hit.out;
+  if (spotBusy.has(key)) return spotBusy.get(key);
+  const work = (async () => {
+    const c = await coordsOf(city); if (!c) return { state: 'none' };
+    const ask = async q => {
+      await geocoderTurn(false);
+      const box = [c.lon - .35, c.lat + .27, c.lon + .35, c.lat - .27].map(x => x.toFixed(2)).join(',');
+      const res = await fetch(`${SEARCHER}?format=jsonv2&limit=6&addressdetails=1&accept-language=it&bounded=1&viewbox=${box}&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error('geocoder'); return judge(n, await res.json());
+    };
+    let out = await ask(n);
+    // «Tempio Kinkaku-ji» is written there without «Tempio»: once more, without the first word.
+    const rest = n.split(' ').slice(1).join(' '); if (out.state === 'none' && rest.length > 4) out = await ask(rest);
+    if (spotCache.size > 20000) spotCache.clear(); spotCache.set(key, { at: Date.now(), out }); return out;
+  })().finally(() => spotBusy.delete(key));
+  spotBusy.set(key, work); return work;
+}
+export async function handleSpot(req, res) {
+  try {
+    const userId = await userFromRequest(req);
+    if (!userId) return json(res, 401, { error: 'unauthorized' });
+    const now = Date.now(); const list = (spotHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); spotHits.set(userId, list);
+    if (list.length > 80) return json(res, 429, { error: 'rate_limited' });
+    const sp = new URL(req.url, 'http://x').searchParams; const name = (sp.get('name') || '').trim(), city = (sp.get('city') || '').trim();
+    if (name.length < 3 || name.length > 60 || city.length < 2 || city.length > 80) return json(res, 400, { error: 'bad_place' });
+    return json(res, 200, await findSpot(name, city));
+  } catch (e) {
+    return json(res, e?.message === 'geocoder_busy' ? 503 : 502, { error: 'geocoder_unavailable' });
+  }
+}
+
 // ---- @ in chat: GET /api/places?q=Firuz Milano -> [{ name, address, kind }] ----
 // What you type after @ becomes a search for real places (OpenStreetMap). Only the
 // words you typed go out, from our server; nothing about you, nothing stored here.
@@ -471,18 +515,21 @@ export function photonPlaces(geo) {
     const a = f.properties || {};
     const street = [a.street, a.housenumber].filter(Boolean).join(' ');
     const address = [street, a.city || a.town || a.village || a.district].filter(Boolean).join(', ') || [a.state, a.country].filter(Boolean).join(', ');
-    return { name: String(a.name || '').trim().slice(0, 80), address: address.slice(0, 120), kind: PHOTON_KINDS[a.osm_key] ? KINDS[a.osm_value] || '' : '' };
+    const [lon, lat] = f.geometry?.coordinates || []; const at = Number.isFinite(lat) && Number.isFinite(lon) ? { lat: +lat.toFixed(5), lng: +lon.toFixed(5) } : {};
+    return { name: String(a.name || '').trim().slice(0, 80), address: address.slice(0, 120), kind: PHOTON_KINDS[a.osm_key] ? KINDS[a.osm_value] || '' : '', ...at };
   }).filter((p, i, all) => p.name && all.findIndex(o => o.name === p.name && o.address === p.address) === i);
 }
-export async function searchPlaces(text) {
+// With a city (public, never where you are) only what is in and around it.
+export async function searchPlaces(text, city = '') {
   const key = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
   if (key.length < 3) return [];
-  if (placesCache.has(key)) return placesCache.get(key);
-  const res = await fetch(`${PHOTON}?limit=6&q=${encodeURIComponent(key)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  const c = city ? await coordsOf(city) : null; const near = c ? `&lat=${c.lat}&lon=${c.lon}&bbox=${[c.lon - .35, c.lat - .27, c.lon + .35, c.lat + .27].map(x => x.toFixed(2)).join(',')}` : '';
+  const memo = key + near; if (placesCache.has(memo)) return placesCache.get(memo);
+  const res = await fetch(`${PHOTON}?limit=6${near}&q=${encodeURIComponent(key)}`, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error('geocoder');
   const out = photonPlaces(await res.json());
   if (placesCache.size > 3000) placesCache.clear();
-  placesCache.set(key, out);
+  placesCache.set(memo, out);
   return out;
 }
 export async function handlePlaces(req, res) {
@@ -492,9 +539,9 @@ export async function handlePlaces(req, res) {
     const now = Date.now();
     const list = (placesHits.get(userId) || []).filter(t => t > now - 600_000); list.push(now); placesHits.set(userId, list);
     if (list.length > 90) return json(res, 429, { error: 'rate_limited' });
-    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
-    if (q.trim().length < 3 || q.length > 80) return json(res, 400, { error: 'bad_query' });
-    return json(res, 200, { places: await searchPlaces(q) });
+    const sp = new URL(req.url, 'http://x').searchParams; const q = sp.get('q') || '', city = (sp.get('city') || '').trim();
+    if (q.trim().length < 3 || q.length > 80 || city.length > 80) return json(res, 400, { error: 'bad_query' });
+    return json(res, 200, { places: await searchPlaces(q, city) });
   } catch {
     return json(res, 502, { error: 'geocoder_unavailable' });
   }
@@ -636,9 +683,7 @@ async function overpassFor(center, kinds, radius) {
 async function nominatimFor(city, kinds) {
   const out = [];
   for (const k of kinds) {
-    const wait = lastGeocode + 1100 - Date.now();
-    if (wait > 0) await new Promise(r => setTimeout(r, wait));
-    lastGeocode = Date.now();
+    await geocoderTurn();
     const q = `?format=jsonv2&limit=8&extratags=1&addressdetails=1&accept-language=it&q=${encodeURIComponent(`${SUGGEST_KINDS[k].phrase} in ${city}`)}`;
     const res = await fetch(SEARCHER + q, { headers: { 'User-Agent': BOT_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) continue;

@@ -20,6 +20,9 @@ import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
 import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel, canonicalUrl, isDatedNews } from './lib/foryou.js';
 import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, shortTitle, spotLine } from './lib/atlas.js';
+import { publicName, pointInUrl, metresBetween, distanceLabel, byDistance, cityNear } from './lib/spots.js';
+import { noteTrip, endedTrips } from './lib/trips.js';
+import { CITIES, TOWNS } from './lib/worldCities.js';
 import { crossCards, atPlace, haveLine, GROUPS, savedThere, placeOf, groupOfPlace } from './lib/crossings.js';
 import { chosenIn, cityOf, collectionFor, LOOSE } from './lib/going.js';
 import { memoriesIn, tidy, captionOf, cityOfPhoto, tripIn } from './lib/chatMemory.js';
@@ -29,6 +32,11 @@ import { spaceLinkUrl } from './lib/spaceLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 const FriendMap = React.lazy(() => import('./FriendMap.jsx'));
+const NoMap = ({ onFail }) => { useEffect(() => { onFail(); }, []); return null; }; // eslint-disable-line react-hooks/exhaustive-deps
+const CityMap = React.lazy(() => import('./CityMap.jsx').catch(() => ({ default: NoMap })));
+const LL = new Map([...CITIES, ...TOWNS].map(([name, lat, lng]) => [name, { lat, lng }]));
+// «Indicazioni» opens the maps app of the phone, already on the way there.
+const wayTo = p => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${p.lat},${p.lng}` : `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
 import { judge } from './lib/judge.js';
 import { play } from './lib/sound.js';
 import { suggestGroup, nameFor, groupOf } from './lib/groups.js';
@@ -1022,8 +1030,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const url = edit.url.trim() ? safeUrl(edit.url.trim()) : '';
     if (edit.url.trim() && !url) return toast('Il link deve iniziare con http:// o https://');
     const patch = { title: title.slice(0, 300), note: edit.note.slice(0, 10000), url: url || '', memory_date: edit.memory_date || null };
-    const ok = await run(() => api.updateItem(selected.id, patch), 'Modifiche salvate');
-    if (ok !== undefined) { setSelected({ ...selected, ...patch }); setEdit(null); refreshArchive(); }
+    const moved = selected.spot && (patch.title !== selected.title || patch.url !== (selected.url || '')); // another name or link: it is looked up again
+    const ok = await run(async () => { const o = await api.updateItem(selected.id, patch); if (moved) await api.setSpot?.(selected.id, null); return o ?? true; }, 'Modifiche salvate');
+    if (ok !== undefined) { if (moved) forgetSpot(selected.id); setSelected({ ...selected, ...patch, ...(moved ? { spot: null } : {}) }); setEdit(null); refreshArchive(); }
   };
   const activeCollection = collectionRows.find(c => c.name === filter);
   const stopPicking = () => { setPicking(false); setPicked([]); };
@@ -1049,8 +1058,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     const old = [it.done_at || null, it.done_note || '']; show(at, words.trim());
     try { const go = triedQueue.current.then(() => api.setTried(it.id, { at, words })); triedQueue.current = go.catch(() => {}); await go; return true; } catch (e) { console.error(e); show(...old); toast(e?.message === 'objectionable' ? friendlyError(e) : 'Non sono riuscito a salvarlo. Riprova.'); return false; } };
   const markTried = async it => { setTriedFor({ id: it.id, title: it.title, words: it.done_note || '', edit: !!it.done_at }); if (!it.done_at) await setTried(it, new Date().toISOString()); };
+  const adviserOf = it => { const t = thoughts.received.find(x => { const src = x.item || { title: x.item_title, url: x.item_url }; return src.url && it.url ? canonicalUrl(src.url) === canonicalUrl(it.url) : fold(src.title || '') === fold(it.title); }); return t ? accepted.find(c => c.other.id === t.sender_id)?.other || null : null; };
   const triedSheet = () => { const it = items.find(i => i.id === triedFor.id); if (!it) return null; const close = () => setTriedFor(null); const words = triedFor.words.trim();
-    const save = async () => { if (words !== (it.done_note || '') && !(await setTried(it, it.done_at || new Date().toISOString(), words))) return; close(); toast(words ? 'Lo leggerà chi vede questa scoperta' : 'Segnata come provata'); };
+    const save = async () => { const said = words !== (it.done_note || ''); if (said && !(await setTried(it, it.done_at || new Date().toISOString(), words))) return; close();
+      const p = said || !triedFor.edit ? adviserOf(it) : null; const name = shortTitle(it.title, placeOf(it, knownPlaces) || ''); // whoever suggested it would love to know
+      toast(words ? 'Lo leggerà chi vede questa scoperta' : 'Segnata come provata', p ? { label: `Dillo a ${firstName(p)}`, go: () => { leaveMap(); openChat(p); setAnsDraft(words ? `Ho provato «${name}»: ${words}` : `Ho provato «${name}»: grazie del consiglio!`); } } : null); };
     return <div className="overlay triedOv" role="presentation" onClick={close}><form className="modal sheet triedSheet" role="dialog" aria-modal="true" aria-label="Com’era?" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }} onSubmit={e => { e.preventDefault(); save(); }}>
       <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Com’era?</h2><button type="button" className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
       <p className="plLine">{isBlockText(it.title) ? titleFromUrl(it.url) || it.title : it.title}</p>
@@ -1560,6 +1572,17 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   ]).filter(x => !memOff.includes(x.key))), [social, mapShown, chats.messages, spaceChats, circle.connections, worlds, whereabouts, memOff]); // eslint-disable-line react-hooks/exhaustive-deps
   // Everything you and your friends know, city by city (src/lib/atlas.js): the map, its pages and the ideas for a new space.
   const [placeOpen, setPlaceOpen] = useState(''); const [placesOpen, setPlacesOpen] = useState(false); const [placesQ, setPlacesQ] = useState(''); const [placeMore, setPlaceMore] = useState([]);
+  // The streets of the open city: where each place is, which one is chosen, how far you are.
+  const [cityAt, setCityAt] = useState({}); const [placeSel, setPlaceSel] = useState(''); const [sheetUp, setSheetUp] = useState(false); const [noStreets, setNoStreets] = useState(false);
+  const [near, setNear] = useState(null); const [nearBusy, setNearBusy] = useState(false); const [whereIs, setWhereIs] = useState(null); // { ids, k, q, hits }
+  const [spotOf, setSpotOf] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.spots.' + (api.me || '')) || '{}') || {}; } catch { return {}; } });
+  const spotRef = useRef(spotOf); spotRef.current = spotOf;
+  const rememberSpot = (id, v) => { const all = Object.entries({ ...spotRef.current, [id]: { ...v, at: Date.now() } }).slice(-600); const next = Object.fromEntries(all); spotRef.current = next; setSpotOf(next); try { localStorage.setItem('mt.spots.' + (api.me || ''), JSON.stringify(next)); } catch { /* private mode */ } };
+  const forgetSpot = id => { const { [id]: _gone, ...next } = spotRef.current; spotRef.current = next; setSpotOf(next); try { localStorage.setItem('mt.spots.' + (api.me || ''), JSON.stringify(next)); } catch { /* private mode */ } };
+  // Yours stays on the discovery, so your friends find it already in place.
+  const keepSpot = async (id, spot) => { await api.setSpot(id, spot); setItems(v => v.map(i => (i.id === id ? { ...i, spot } : i))); setSelected(v => (v && v.id === id ? { ...v, spot } : v)); };
+  const pointOf = q => { const i = q.item; const p = i?.spot || (i && spotOf[i.id]?.off ? null : pointInUrl(i?.url || q.mem?.url || '')) || (i && spotOf[i.id]?.state === 'sure' ? spotOf[i.id].spot : null); return p; };
+  const knownCity = city => { const c = LL.get(city); if (c) return c; try { const k = JSON.parse(localStorage.getItem('mt_pl_' + city.trim().toLowerCase()) || 'null'); return k ? { lat: k.lat, lng: k.lon } : null; } catch { return null; } };
   const atlasOn = mapShown || screen === 'spaces';
   const atlas = useMemo(() => (!atlasOn ? [] : buildAtlas({ items, memories, known: knownPlaces, friends: accepted.map(c => ({ p: c.other, ...(mapWorlds[c.other.id] || {}) })),
     where: [{ id: api.me, p: { ...profile, id: api.me }, me: true }, ...accepted.map(c => ({ id: c.other.id, p: c.other }))].map(x => { const w = whereOf(x.id); return w && { ...x, place: w.place, mode: w.mode, starts_on: w.starts_on }; }).filter(Boolean) })), [atlasOn, items, memories, knownPlaces, mapWorlds, circle.connections, whereabouts, profile]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1580,7 +1603,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   }, [atlasOn, social, whereabouts, circle.connections]); // eslint-disable-line react-hooks/exhaustive-deps
   const shortDay = d => new Date(`${d}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
   const whereText = (w, who) => { if (!w) return ''; if (w.mode === 'here') return who ? `${who} è a ${w.place}` : `Sei a ${w.place}`; const when = w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''; return who ? `${who} va a ${w.place}${when}` : `Vai a ${w.place}${when}`; };
-  const saveWhere = async (place, mode, startsOn = null, from = '') => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const f = String(from || '').trim().replace(/\s+/g, ' '); const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null, from: mode === 'going' && f ? f[0].toUpperCase() + f.slice(1) : null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') setAskPlace(row.place); } };
+  const saveWhere = async (place, mode, startsOn = null, from = '') => { const v = place.trim().replace(/\s+/g, ' '); if (!v) return; const f = String(from || '').trim().replace(/\s+/g, ' '); const row = await run(() => api.setWhereabouts({ place: v[0].toUpperCase() + v.slice(1), mode, startsOn: startsOn || null, from: mode === 'going' && f ? f[0].toUpperCase() + f.slice(1) : null }), mode === 'here' ? 'I tuoi amici sanno dove sei' : 'I tuoi amici sanno dove vai'); if (row) { setWhereabouts(m => ({ ...m, [api.me]: row })); if (mode === 'here') { setAskPlace(row.place); const n = placesIn(items, String(row.place).split(',')[0].trim()).filter(i => !isDatedNews(i) || groupOfPlace(i)).length; if (n) toast('I tuoi amici sanno dove sei', { label: n === 1 ? 'Il tuo posto qui' : `I tuoi ${n} posti qui`, go: () => openCity(row.place) }); } } };
   const clearWhere = async () => { await run(() => api.clearWhereabouts(), 'Posizione tolta'); setWhereabouts(m => { const n = { ...m }; delete n[api.me]; return n; }); };
   const imHere = async () => { setHereBusy(true); try { const w = await api.whereAmI(); await saveWhere(w.place, 'here'); } catch (e) { setGeoTarget('status'); setPlaceDraft(''); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setHereBusy(false); } };
   const locateMe = async ({ quiet = false } = {}) => {
@@ -1819,6 +1842,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // A chat opens at the last message.
   const threadLen = screen === 'chat' && chatWith ? chatTimeline(chatWith.id).length + pending.filter(x => x.to === chatWith.id).length : 0;
   const threadSeen = useRef(null);
+  // Words prepared by the app («Dillo a…», a question) show whole, as if you had typed them.
+  useEffect(() => { const t = screen === 'chat' && document.querySelector('.chatBar textarea'); if (!t || document.activeElement === t) return; t.style.height = 'auto'; if (ansDraft) t.style.height = `${Math.min(t.scrollHeight, 132)}px`; else t.style.height = ''; }, [ansDraft, screen]);
   useEffect(() => { if (screen !== 'chat') { threadSeen.current = null; return; } const m = document.querySelector('.app>main'); if (!m) return; const first = threadSeen.current !== chatWith?.id; threadSeen.current = chatWith?.id; requestAnimationFrame(() => m.scrollTo({ top: m.scrollHeight, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); }, [screen, chatWith, threadLen]);
   const agoText = d => { const t = fmtAgo(d); return t === 'ora' ? 'adesso' : /(min| h| g)$/.test(t) ? `${t} fa` : t; };
   const fmtAgo = d => { const m = (Date.now() - new Date(d)) / 60000; if (m < 1) return 'ora'; if (m < 60) return `${Math.round(m)} min`; const h = m / 60; if (h < 24) return `${Math.round(h)} h`; const dd = Math.round(h / 24); if (dd < 7) return dd === 1 ? 'ieri' : `${dd} g`; return new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
@@ -2378,36 +2403,90 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       </footer>
     </div>, document.body);
   };
-  const openPlace = key => { setPlaceMore([]); setPlaceOpen(key); };
+  // Opening a city puts its places on the streets, one at a time: first what a link already says, then the name of the
+  // place and the city, asked by our server. Never the chats, never your words, never who you are.
+  useEffect(() => {
+    const e = placeOpen && mapShown && social ? atlas.find(x => x.key === placeOpen) : null; if (!e) return undefined;
+    let on = true; let fails = 0, asked = 0;
+    (async () => {
+      const c = knownCity(e.city) || await Promise.resolve(api.coordsOf?.(e.city)).then(x => (x ? { lat: x.lat, lng: x.lon } : null)).catch(() => null); if (!on) return; setCityAt(m => ({ ...m, [e.key]: c }));
+      const todo = e.spots.filter(x => x.item && !x.item.spot);
+      for (let q = todo.shift(); q; q = todo.shift()) {
+        if (!on || fails > 2 || asked >= 40) return; const { id } = q.item; const link = pointInUrl(q.item.url);
+        try {
+          if (link && !spotRef.current[id]?.off) { if (q.mine) await keepSpot(id, { ...link, address: '' }); continue; }
+          const had = spotRef.current[id]; if (had && (had.state === 'sure' || Date.now() - had.at < 30 * 864e5)) continue;
+          const name = publicName(q.item, e.city); if (!name) continue;
+          asked += 1; const got = await api.findSpot(name, e.city); if (!on) return;
+          if (got.state === 'sure' && q.mine) await keepSpot(id, got.spot); else rememberSpot(id, got);
+        } catch (x) { fails += 1; todo.push(q); await new Promise(done => setTimeout(done, 1500 * fails)); } // no signal for a moment: the others first, then again
+      }
+    })();
+    return () => { on = false; };
+  }, [placeOpen, mapShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!mapShown) { setNear(null); setPlaceSel(''); } }, [mapShown]);
+  // «Vicino a me»: the position is read now, used here and forgotten when the map closes.
+  const goNear = async (e = null) => { if (nearBusy) return; if (e && near) { setNear(null); return; } setNearBusy(true);
+    try { const me = await api.myPosition();
+      if (e) { const c = cityAt[e.key] || knownCity(e.city); const m = c ? metresBetween(me, c) : 0; if (m > 60000) toast(`${e.city} è a ${distanceLabel(m)} da qui: riprova quando ci sei`); else { setPlaceSel(''); setNear(me); } }
+      else { const c = cityNear(me, atlas.filter(x => x.spots.length).map(x => ({ key: x.key, ...(knownCity(x.city) || { lat: 0, lng: 0 }) }))); if (c) { openPlace(c.key); setNear(me); } else toast('Qui vicino non avete ancora posti salvati'); }
+    } catch (x) { setGeoTarget('near'); setGeoHelp(x?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setNearBusy(false); } };
+  const settling = useRef(0); // the list moving by itself to the chosen place is not you raising the sheet
+  const pickSpot = id => { setPlaceSel(id); setSheetUp(false); settling.current = Date.now() + 900; const e = atlas.find(x => x.key === placeOpen); const q = e?.spots.find(x => x.id === id); if (q) setPlaceMore(v => (v.includes(q.group) ? v : [...v, q.group])); setTimeout(() => document.getElementById(`pl-${id}`)?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
+  const openPlace = key => { setNoStreets(false); setPlaceMore([]); setPlaceSel(''); setSheetUp(false); setPlaceOpen(key); };
+  const openCity = city => { const key = fold(String(city).split(',')[0].trim()); setMapOpen(true); openPlace(key); };
   const leaveMap = () => { setPlaceOpen(''); setPlacesOpen(false); setMapOpen(false); };
   const placeWho = w => (w.mode === 'here' ? (w.me ? 'Sei qui' : `${firstName(w.p)} è qui`) : `${w.me ? 'Ci vai' : `${firstName(w.p)} ci va`}${w.starts_on ? (w.starts_on <= new Date().toISOString().slice(0, 10) ? ' adesso' : ` dal ${shortDay(w.starts_on)}`) : ''}`);
   const listNames = l => (l.length < 3 ? l.join(' e ') : `${l.slice(0, 2).join(', ')} e ${l.length === 3 ? l[2] : `altri ${l.length - 2}`}`);
   const planCity = e => { const people = companyOf(e); const ids = e.spots.filter(q => q.mine && q.item).map(q => q.item.id).slice(0, 30); leaveMap(); setWorldName(e.city); setSpaceMembers(people.map(p => p.id)); setWorldPurpose('svago'); setSpaceSeeds(ids.length ? { name: e.city, ids } : null); setScreen('spaces'); };
   // One city: what you, your friends and your chats know about it, and what to do with it.
-  const placeView = () => { const e = atlas.find(x => x.key === placeOpen); if (!e) return null; const close = () => setPlaceOpen('');
+  const placeView = () => { const e = atlas.find(x => x.key === placeOpen); if (!e) return null; const close = () => { setPlaceOpen(''); setNear(null); setPlaceSel(''); };
+    const center = e.key in cityAt ? cityAt[e.key] : knownCity(e.city); const streets = social && center && !noStreets; const words = q => shortTitle(q.title, e.city);
+    const lost = streets ? e.spots.filter(q => q.mine && q.item && !pointOf(q) && ['maybe', 'none'].includes(spotOf[q.item.id]?.state) && publicName(q.item, e.city)) : [];
     const meP = profile ? { ...profile, id: api.me } : { id: api.me }; const mine = e.spots.filter(q => q.mine).length;
     const space = activeSpaces.find(w => placeOf({ title: w.name }, [e.city]) === e.city); const missing = missingOf(e); const going = e.people.some(p => p.me && p.mode !== 'here');
     const by = q => spotLine(q, firstName, listNames) || (q.mem ? (q.mem.inW ? `Dalla chat di «${q.mem.inW.name}»` : `Dalla chat con ${firstName(q.mem.withP)}`) : q.item?.collection && q.item.collection !== 'Idee' && fold(q.item.collection) !== fold(e.city) ? `In «${q.item.collection}»` : '');
     const row = q => { const img = photoUrls[q.item?.image_path]; const url = safeUrl(q.item?.url || q.mem?.url || '');
-      const inside = <><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : [...String(q.title).trim()][0]?.toUpperCase()}</span><span className="plText"><strong>{shortTitle(q.title, e.city)}</strong>{by(q) && <small className={q.said.length ? 'plWords' : undefined}>{by(q)}</small>}</span></>;
+      const inside = <><span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : [...String(q.title).trim()][0]?.toUpperCase()}</span><span className="plText"><strong>{shortTitle(q.title, e.city)}</strong>{(q.m < Infinity || by(q)) && <small className={q.said.length ? 'plWords' : undefined}>{q.m < Infinity && <b className="plFar">{distanceLabel(q.m, near?.rough)}{by(q) ? ' · ' : ''}</b>}{by(q)}</small>}</span></>;
       const go = () => { if (q.mine) { leaveMap(); setSelected(items.find(i => i.id === q.item.id) || q.item); setEdit(null); setScreen('detail'); } else if (q.mem) { leaveMap(); if (q.mem.inW) openWorld(q.mem.inW, { sec: 'chat' }); else openChat(q.mem.withP); } else { leaveMap(); openChat(q.owner); setAnsDraft(`Su «${q.title}»: `); } };
-      const own = q.mine && (items.find(i => i.id === q.item.id) || q.item);
-      return <div key={q.id} className="plRow">{!q.mine && !q.mem && url ? <a className="plMain" href={url} target="_blank" rel="noopener noreferrer">{inside}</a> : <button type="button" className="plMain" onClick={go}>{inside}</button>}
+      const own = q.mine && (items.find(i => i.id === q.item.id) || q.item); const at = streets ? pointOf(q) : null; const on = placeSel === q.id;
+      return <React.Fragment key={q.id}><div id={`pl-${q.id}`} className={'plRow' + (on ? ' on' : '')}>{at && !on ? <button type="button" className="plMain" onClick={() => pickSpot(q.id)}>{inside}</button> : !q.mine && !q.mem && url ? <a className="plMain" href={url} target="_blank" rel="noopener noreferrer">{inside}</a> : <button type="button" className="plMain" onClick={go}>{inside}</button>}
         {own && <button type="button" className={'plTry' + (own.done_at ? ' on' : '')} aria-pressed={!!own.done_at} aria-label={`${own.done_at ? 'Provato' : 'Segna come provato'}: ${shortTitle(q.title, e.city)}`} onClick={() => markTried(own)}><span aria-hidden="true">{own.done_at && <Check size={14} strokeWidth={3} />}</span></button>}
-        {!q.mine && (q.mem || q.share?.can_save) && <button type="button" className="plSave" aria-label={`Salva ${q.title}`} disabled={busy} onClick={() => (q.mem ? putInPlace({ pin: { name: q.title, address: q.mem.address || e.city, url: q.mem.url || mapsUrl({ name: q.title, address: e.city }) }, city: e.city }) : putInPlace({ item: q.item, city: e.city, canSave: true }))}>Salva</button>}</div>; };
-    return (<div className="overlay placeOv" role="presentation" onClick={close}><div className="modal sheet tall placeSheet" role="dialog" aria-modal="true" aria-label={`${e.city}: cosa sapete`} onClick={ev => ev.stopPropagation()} onKeyDown={ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }}>
-      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{e.city}</h2><button className="close" aria-label="Chiudi" autoFocus onClick={close}><X /></button></div>
+        {!q.mine && (q.mem || q.share?.can_save) && <button type="button" className="plSave" aria-label={`Salva ${q.title}`} disabled={busy} onClick={() => (q.mem ? putInPlace({ pin: { name: q.title, address: q.mem.address || e.city, url: q.mem.url || mapsUrl({ name: q.title, address: e.city }) }, city: e.city }) : putInPlace({ item: q.item, city: e.city, canSave: true }))}>Salva</button>}</div>
+        {on && at && <div className="plWhere">{at.address && <span>{at.address.replace(new RegExp(`, ${e.city}$`, 'i'), '')}</span>}<a href={wayTo(at)} target="_blank" rel="noopener noreferrer">Indicazioni</a><button type="button" onClick={go}>{q.mine ? 'Apri' : q.mem ? 'Vai alla chat' : `Chiedi a ${firstName(q.owner)}`}</button>{q.mine && <button type="button" className="quiet" onClick={() => setWhereIs({ ids: [q.item.id], k: 0, q: '', hits: null, city: e.city, fix: true })}>Non è qui</button>}</div>}</React.Fragment>; };
+    const pins = streets ? e.spots.map(q => { const at = pointOf(q); if (!at) return null; const line = by(q); return { id: q.id, lat: at.lat, lng: at.lng, title: words(q), label: `${words(q)}${line ? `, ${line}` : ''}`, group: q.group, tried: q.done || q.tried.length > 0, face: !q.mine && q.by[0] ? face(q.by[0]) : null }; }).filter(Boolean) : [];
+    return (<div className={'overlay placeOv' + (streets ? ' cityOv' : '') + (sheetUp ? ' up' : '')} role="dialog" aria-modal="true" aria-label={`${e.city}: cosa sapete`} onClick={streets ? undefined : close} onKeyDown={ev => { if (ev.key === 'Escape') { ev.stopPropagation(); if (placeSel) setPlaceSel(''); else close(); } }}>
+      {streets && <><React.Suspense fallback={<div className="cityMap" />}><CityMap key={e.key} city={e.city} center={center} pins={pins} sel={placeSel} onPick={pickSpot} me={near} room={Math.round(window.innerHeight * .56)} onTouch={() => { settling.current = Date.now() + 500; setSheetUp(false); }} onLeave={close} onFail={() => setNoStreets(true)} /></React.Suspense>
+        {pins.length > 0 && <button type="button" className={'fmMe cmNear' + (near ? ' on' : '')} aria-pressed={!!near} disabled={nearBusy} onClick={() => goNear(e)}><LocateFixed size={15} aria-hidden="true" />Vicino a me</button>}
+        <p className="cmCredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></p></>}
+      <div className="modal sheet tall placeSheet" onClick={ev => ev.stopPropagation()} onScroll={streets ? ev => { if (!sheetUp && ev.currentTarget.scrollTop > 60 && Date.now() > settling.current) setSheetUp(true); } : undefined}>
+      <div className="sheetGrab" aria-hidden="true" onClick={streets ? () => setSheetUp(v => !v) : undefined} /><div className="sheetHead"><h2>{e.city}</h2><button className="close" aria-label="Chiudi" autoFocus onClick={close}><X /></button></div>
       <p className="plLine">{originLine(e, firstName) || 'Ancora nessuna scoperta'}</p>
       {e.people.length > 0 && <div className="plPeople">{e.people.map(w => <div key={w.id} className="plRow"><span className="av" aria-hidden="true">{face(w.p)}</span><span className="plText"><strong>{placeWho(w)}</strong></span>{!w.me && (placesToGive(w.p, e.city).length > 0 ? <button type="button" className="plSave" aria-label={`Consiglia i tuoi posti a ${firstName(w.p)}`} onClick={() => adviseTo(w.p, e.city)}>Consiglia</button> : <button type="button" className="plSave" aria-label={`Scrivi a ${firstName(w.p)}`} onClick={() => { leaveMap(); openChat(w.p); }}>Scrivi</button>)}</div>)}</div>}
       {e.trips.slice(0, 2).map(x => <button key={x.key} type="button" className="plMain plSaid" onClick={() => { leaveMap(); if (x.inW) openWorld(x.inW, { sec: 'chat' }); else openChat(x.withP); }}><span className="plText"><strong>«{x.title}»</strong><small>{x.from === api.me ? 'Tu' : firstName(personById(x.from)) || 'Un membro'}, {agoLabel(x.at)} · dalla chat</small></span></button>)}
       {e.media.length > 0 && <div className="plShots" role="group" aria-label="I vostri ricordi">{e.media.slice(0, 12).map(x => { const u = mediaUrls[x.m?.media_path]; return <button key={x.key} type="button" className="plShot" aria-label={`${x.kind === 'video' ? 'Video' : 'Foto'}${x.title ? `: ${x.title}` : ''}, dalla chat ${x.inW ? `di ${x.inW.name}` : `con ${firstName(x.withP)}`}`} onClick={() => openStory({ id: 'me', p: meP, place: e.city, first: firstName(meP), face: face(meP) }, `mem-${x.key}`)}>{u && <img src={u} alt="" />}{x.kind === 'video' && <Play size={18} aria-hidden="true" />}</button>; })}</div>}
-      {sectionsOf(e).map(sec => { const all = placeMore.includes(sec.group) || sec.spots.length <= 5; return <section key={sec.group || 'more'} className="plSec"><h3>{sec.title} <span>{sec.spots.length}</span></h3>{(all ? sec.spots : sec.spots.slice(0, 4)).map(row)}{!all && <button type="button" className="plAll" onClick={() => setPlaceMore(v => [...v, sec.group])}>Vedi altri {sec.spots.length - 4}</button>}</section>; })}
+      {sectionsOf(near ? { ...e, spots: byDistance(e.spots.map(q => ({ ...q, at2: pointOf(q) })), near) } : e).map(sec => { const all = placeMore.includes(sec.group) || sec.spots.length <= 5; return <section key={sec.group || 'more'} className="plSec"><h3>{sec.title} <span>{sec.spots.length}</span></h3>{(all ? sec.spots : sec.spots.slice(0, 4)).map(row)}{!all && <button type="button" className="plAll" onClick={() => setPlaceMore(v => [...v, sec.group])}>Vedi altri {sec.spots.length - 4}</button>}</section>; })}
+      {lost.length > 0 && <button type="button" className="plAll plLost" onClick={() => setWhereIs({ ids: lost.map(q => q.item.id), k: 0, q: '', hits: null, city: e.city })}>{lost.length === 1 ? 'Un posto non è ancora sulla mappa' : `${lost.length} posti non sono ancora sulla mappa`}</button>}
       <div className="plActs">
         {space ? <button type="button" className="pill primary wide" onClick={() => { leaveMap(); openWorld(space); }}><MoreOfUsIcon size={19} /> Apri «{space.name}»</button>
           : <button type="button" className="pill primary wide" onClick={() => planCity(e)}><NewSpaceIcon size={19} /> {companyOf(e).length ? `Organizza con ${listNames(companyOf(e).map(firstName))}` : accepted.length ? 'Organizza insieme' : 'Crea uno spazio'}</button>}
         {accepted.length > 0 && <button type="button" className="plAsk" onClick={() => { leaveMap(); forwardMsg({ body: `${going ? 'Vado' : e.people.some(p => p.me) ? 'Sono' : 'Vorrei andare'} ${atPlace(e.city)}: mi consigli ${missing || (mine ? 'altri posti' : 'qualche posto')}?`, fresh: true, ask: true, first: [...new Set(e.spots.flatMap(q => q.by.map(p => p.id)))] }); }}>{missing ? `Vi manca ${missing}: chiedi agli amici` : 'Chiedi agli amici'}</button>}
       </div>
     </div></div>); };
+  // A place the map could not find by itself: whoever saved it says where it is, once.
+  useEffect(() => { const t = whereIs?.q?.trim() || ''; if (t.length < 3) return undefined; let live = true;
+    const h = setTimeout(() => { api.searchPlaces(t, whereIs.city).then(l => l.filter(x => x.lat != null)).catch(() => []).then(hits => { if (live) setWhereIs(v => v && { ...v, hits }); }); }, 600); return () => { live = false; clearTimeout(h); }; }, [whereIs?.q, whereIs?.k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const whereSheet = () => { const { ids, k, q, hits, city, fix } = whereIs; const it = items.find(i => i.id === ids[k]); if (!it) return null; const close = () => setWhereIs(null); const next = () => (k + 1 < ids.length ? setWhereIs(v => ({ ...v, k: k + 1, q: '', hits: null })) : close());
+    const list = q.trim().length >= 3 ? hits : fix ? null : spotOf[it.id]?.options || null;
+    const choose = async h => { const ok = await run(async () => { await keepSpot(it.id, { lat: h.lat, lng: h.lng, address: h.address || '' }); return true; }); if (!ok) return; next(); toast('Ora è sulla mappa'); };
+    return <div className="overlay triedOv" role="presentation" onClick={close}><div className="modal sheet tall placeSheet whereSheet" role="dialog" aria-modal="true" aria-label="Dov’è?" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Dov’è?</h2><button type="button" className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+      <p className="plLine">{shortTitle(it.title, city)}</p>
+      <div className="search"><Search size={19} aria-hidden="true" /><input type="search" aria-label="Cerca il nome o la via" placeholder="Il nome o la via" autoComplete="off" enterKeyHint="search" maxLength={60} value={q} onChange={e => setWhereIs(v => ({ ...v, q: e.target.value, hits: null }))} /></div>
+      <div className="plList">{(list || []).map((h, j) => <button key={j} type="button" className="plMain" disabled={busy} onClick={() => choose(h)}><span className="plPic" aria-hidden="true"><MapPin size={18} /></span><span className="plText"><strong>{h.name}</strong><small>{h.address}</small></span></button>)}</div>
+      {q.trim().length >= 3 && hits && !hits.length && <p className="plLine">Non lo trovo {atPlace(city)}. Prova con la via.</p>}
+      {fix ? <button type="button" className="plAsk" disabled={busy} onClick={async () => { if (await run(async () => { await keepSpot(it.id, null); rememberSpot(it.id, { state: 'none', off: true }); return true; }, 'Tolto dalla mappa')) { setPlaceSel(''); close(); } }}>Togli dalla mappa</button> : k + 1 < ids.length && <button type="button" className="plAsk" onClick={next}>Salta</button>}
+    </div></div>; };
   // All the cities, however many: found by name, or by who is behind them.
   const placesView = () => { const close = () => setPlacesOpen(false); const q = fold(placesQ.trim()); const asked = placesQ.trim().replace(/\s+/g, ' ').slice(0, 40);
     const whoOf = e => { const m = new Map(); e.people.filter(p => !p.me).forEach(p => m.set(p.p.id, p.p)); e.spots.forEach(x => x.by.forEach(p => m.set(p.id, p))); return [...m.values()]; };
@@ -2451,7 +2530,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const people = fr.map(p => ({ p, w: whereOf(p.id) })).filter(x => x.w).map(x => pick(x.p, x.w));
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
-      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} onNear={social && api.myPosition ? () => goNear() : undefined} nearBusy={nearBusy} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => adviseTo(x.p, whereOf(x.id)?.place || x.place)} /></React.Suspense>; };
   const fanEmpty = (emojis, title, text, action) => <div className="spacesEmpty fanEmpty">{fan(emojiTiles(emojis), 'big')}<strong>{title}</strong><small>{text}</small>{action}</div>;
@@ -2561,6 +2640,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     setTrail([]); screenRef.current = t; setScreenRaw(t); document.querySelector('.app > main')?.scrollTo(0, 0);
   };
   const news = attention + (newReacts.length ? 1 : 0);
+  const [trips, setTrips] = useState(() => { try { return JSON.parse(localStorage.getItem('mt.trips.' + (api.me || '')) || '[]'); } catch { return []; } });
+  const myWhere = whereOf(api.me); const myWhereKey = myWhere ? `${myWhere.place}|${myWhere.mode}|${myWhere.starts_on || ''}|${myWhere.expires_at || ''}` : '';
+  useEffect(() => { if (social && loaded && chatsReady) setTrips(l => noteTrip(l, myWhere)); }, [myWhereKey, loaded, chatsReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { try { localStorage.setItem('mt.trips.' + (api.me || ''), JSON.stringify(trips)); } catch { /* private mode */ } }, [trips]);
+  const ended = endedTrips(trips);
   // Notifiche: everything that happens in the app, in one place. «Da fare» waits for you;
   // «Attività» is what happened; «In arrivo» what is coming.
   const notifs = (() => {
@@ -2584,6 +2668,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const city = String(w.place || '').split(',')[0].trim(); const mine = placesToGive(p, city).length;
       const advise = () => adviseTo(p, city);
       L.push({ key: `wh-${p.id}-${w.updated_at}`, todo: mine > 0, at: w.updated_at, who: p, icon: w.mode === 'going' ? '✈️' : '📍', text: <>{nm(p)} {w.mode === 'going' ? `va a ${w.place}` : `è a ${w.place}`}</>, sub: givenLine(p, city), ...(givenLine(p, city).startsWith('Hai già') ? { open: () => openChat(p) } : { open: advise, acts: [['Consiglia', advise, true]] }) }); });
+    ended.forEach(t => { const n = placesIn(items, t.city).filter(i => !i.done_at && (!isDatedNews(i) || groupOfPlace(i))).length; if (!n) return; const go = () => { setTrips(l => l.map(x => (x.key === t.key && x.ended === t.ended ? { ...x, asked: true } : x))); openCity(t.city); };
+      L.push({ key: `trip-${t.key}-${t.ended}`, todo: !t.asked, at: new Date(t.ended).toISOString(), who: null, icon: '🧳', text: <>Com’è andata {atPlace(t.city)}?</>, sub: 'Segna i posti provati: li leggerà chi ci va dopo di te', open: go, acts: [['Racconta', go, true]] }); });
     { const dIn = d => Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5);
       const wById = id => worlds.find(w => w.id === id && w.myStatus === 'active');
       spaceUpcoming.plans.forEach(pl => { const w = wById(pl.world_id); if (!w) return; const n = dIn(pl.starts_on);
@@ -3829,6 +3915,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     {placeOpen && mapShown && placeView()}
     {triedFor && triedSheet()}
     {adviseFor && adviseSheet()}
+    {whereIs && whereSheet()}
     {story && storyView()}
     {mapShown && <input ref={shotInput} type="file" accept="image/*" hidden aria-label="Foto per la tua storia" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setStory(null); setShotDraft({ file: f, url: URL.createObjectURL(f), caption: '' }); }} />}
     {shotDraft && (() => { const w = whereOf(api.me); const close = () => { URL.revokeObjectURL(shotDraft.url); setShotDraft(null); };
@@ -3854,7 +3941,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         </form>
       </div></div>; })()}
     {geoHelp && (() => { const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document); const chromeIos = /CriOS/.test(ua); const close = () => setGeoHelp(null);
-      const usePlace = () => { const v = placeDraft.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return; if (geoTarget === 'status') saveWhere(v, 'here'); else setAskPlace(v[0].toUpperCase() + v.slice(1)); close(); };
+      const forMap = geoTarget === 'near'; const usePlace = () => { const v = placeDraft.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return; if (geoTarget === 'status') saveWhere(v, 'here'); else setAskPlace(v[0].toUpperCase() + v.slice(1)); close(); };
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet geoSheet" role="dialog" aria-modal="true" aria-label="Dove sei" onClick={e => e.stopPropagation()}>
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>{geoHelp === 'denied' ? 'La posizione è spenta per morethere' : 'Non riesco a capire dove sei'}</h2><button className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
         {geoHelp === 'denied' ? <>
@@ -3867,16 +3954,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
             <li>Apri <b>Impostazioni</b> › <b>Privacy e sicurezza</b> › <b>Localizzazione</b>: deve essere attiva.</li>
             <li>Nello stesso elenco tocca <b>{chromeIos ? 'Chrome' : 'Siti web di Safari'}</b> e scegli <b>Mentre usi l'app</b>.</li>
             {!chromeIos && <li>In Safari, su questa pagina: tocca <b>aA</b> nella barra › <b>Impostazioni sito web</b> › <b>Posizione</b> › <b>Consenti</b>.</li>}
-            <li>Torna qui e tocca di nuovo <b>Aggiungi dove sei</b>.</li>
+            <li>Torna qui e tocca di nuovo <b>{forMap ? 'Vicino a me' : 'Aggiungi dove sei'}</b>.</li>
           </> : <>
             <li>Tocca il lucchetto accanto all'indirizzo › <b>Autorizzazioni</b> › <b>Posizione</b> › <b>Consenti</b>.</li>
             <li>Controlla che la <b>posizione</b> del telefono sia accesa.</li>
-            <li>Torna qui e tocca di nuovo <b>Aggiungi dove sei</b>.</li>
+            <li>Torna qui e tocca di nuovo <b>{forMap ? 'Vicino a me' : 'Aggiungi dove sei'}</b>.</li>
           </>}</ol>
-        </> : <p className="muted">Il segnale non basta o ci vuole troppo. Riprova all'aperto, oppure scrivi la città.</p>}
-        <form className="geoManual" onSubmit={e => { e.preventDefault(); usePlace(); }}><label htmlFor="geoCity">Oppure scrivi la città</label><div className="geoRow"><input id="geoCity" placeholder="Es. Firenze" autoCapitalize="words" value={placeDraft} onChange={e => setPlaceDraft(e.target.value)} /><button type="submit" className="pill dark" disabled={!placeDraft.trim()}>Usa</button></div></form>
-        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
-        <p className="hint">I tuoi amici vedono solo il nome della città, mai la posizione precisa.</p>
+        </> : <p className="muted">Il segnale non basta o ci vuole troppo. Riprova all'aperto{forMap ? '.' : ', oppure scrivi la città.'}</p>}
+        {!forMap && <form className="geoManual" onSubmit={e => { e.preventDefault(); usePlace(); }}><label htmlFor="geoCity">Oppure scrivi la città</label><div className="geoRow"><input id="geoCity" placeholder="Es. Firenze" autoCapitalize="words" value={placeDraft} onChange={e => setPlaceDraft(e.target.value)} /><button type="submit" className="pill dark" disabled={!placeDraft.trim()}>Usa</button></div></form>}
+        <div className="geoActs"><button type="button" className="pill outline" disabled={hereBusy} onClick={() => { close(); if (forMap) goNear(atlas.find(x => x.key === placeOpen) || null); else if (geoTarget === 'status') imHere(); else locateMe(); }}>Riprova</button></div>
+        <p className="hint">{forMap ? 'La posizione resta su questo telefono: non la inviamo e non la salviamo.' : 'I tuoi amici vedono solo il nome della città, mai la posizione precisa.'}</p>
       </div></div>; })()}
     {photoMenu && createPortal(<div className="app photoLayer"><div className="overlay" role="presentation" onClick={() => setPhotoMenu(null)}><div className="modal sheet actionSheet photoSheet" role="dialog" aria-modal="true" aria-label="Manda una foto" onClick={e => e.stopPropagation()}>
       <div className="sheetGrab" aria-hidden="true" />

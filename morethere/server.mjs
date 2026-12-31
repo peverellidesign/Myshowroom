@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
-import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
+import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleSuggest, handlePlacePhoto, handleSpot, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
 import { startNews } from './news.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
@@ -26,7 +26,7 @@ try { inline = [...readFileSync(join(root, 'index.html'), 'utf8').matchAll(/<scr
 const headers = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    `connect-src 'self' ${supabase} ${wss}`.trim(),
+    `connect-src 'self' ${supabase} ${wss} https://tiles.openfreemap.org`.trim(), // the streets of the map
     `script-src 'self' ${inline.join(' ')}`.trim(),
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
@@ -86,6 +86,7 @@ createServer(async (req, res) => {
     if (path === '/api/preview-image' && req.method === 'GET') return await handlePreviewImage(req, res);
     if (path === '/api/where' && req.method === 'GET') return await handleWhere(req, res);
     if (path === '/api/place' && req.method === 'GET') return await handlePlace(req, res);
+    if (path === '/api/spot' && req.method === 'GET') return await handleSpot(req, res);
     if (path === '/api/places' && req.method === 'GET') return await handlePlaces(req, res);
     if (path === '/api/suggest' && req.method === 'GET') return await handleSuggest(req, res);
     if (path === '/api/placephoto' && req.method === 'GET') return await handlePlacePhoto(req, res);

@@ -321,7 +321,7 @@ html body .plShot{position:relative;flex:none;width:112px;height:148px;padding:0
 .plSaid{border-top:1px solid var(--hair)!important}
 html body .overlay .plPeople .av{border-radius:50%;overflow:hidden;font-size:16px}
 html body .overlay .plActs .pill.primary{background:#223153!important;border-color:#223153!important;color:#fff!important;font-weight:600}
-html body .overlay .placesSheet .search{min-height:0!important;height:50px!important;padding-block:0!important;border-radius:16px!important}
+html body .overlay .placesSheet .search,html body .overlay .whereSheet .search{min-height:0!important;height:50px!important;padding-block:0!important;border-radius:16px!important}
 .plSec{padding:18px 0 2px}
 html body .plSec h3{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.012em;color:#1d1d1f}
 .plSec h3 span{margin-left:4px;font-weight:400;color:var(--quiet)}
@@ -330,7 +330,7 @@ html body .plAll{min-height:48px;width:100%;padding:0;border:0;border-top:1px so
 html body .plActs .pill{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;font-size:16px}
 html body .plAsk{display:block;width:100%;min-height:46px;border:0;background:none;font:inherit;font-size:15px;font-weight:500;color:#223153;cursor:pointer}
 html body .overlay .placesSheet{height:86vh}
-.placesSheet .search{margin:10px 0 6px}
+.placesSheet .search,.whereSheet .search{margin:10px 0 6px}
 .plList{padding-bottom:24px}
 .plCity+.plCity{border-top:1px solid var(--hair)!important}
 .plCity .memberStack{flex:none}
@@ -374,3 +374,59 @@ html body .app .chatPage .chatRail{flex-wrap:nowrap;justify-content:flex-start!i
 html body .app .chatPage .chatRail .chatCard{flex:none;scroll-snap-align:start}
 html body .app .chatPage .msgBody:has(.chatCard:nth-child(3)){max-width:100%}
 html body .app .friendWhere .fwText strong{white-space:normal;text-wrap:balance}
+
+/* The city, on its streets: the sheet stays as it is, behind it the map instead of the blurred world. */
+html body .overlay.cityOv{--sheet:56dvh;background:#f6f6f8!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body .overlay.cityOv.up{--sheet:86dvh}
+@supports (height:round(1px,1px)){html body .overlay.cityOv{--sheet:round(56dvh,2px)}html body .overlay.cityOv.up{--sheet:round(86dvh,2px)}} /* whole pixels: a sharp edge while the list scrolls */
+/* .995 on purpose: under a fully opaque rounded scroller Chrome believes the map above it is covered, and leaves it blank. */
+html body .overlay.cityOv>.placeSheet{background:rgba(255,255,255,.995)!important;position:absolute!important;left:0;right:0;bottom:0;z-index:2;width:min(100%,640px);margin:0 auto!important;height:var(--sheet)!important;max-height:none!important;transition:height .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px -18px rgba(23,36,61,.35)!important}
+.cityMap{position:absolute;inset:0;z-index:0;isolation:isolate;overflow:hidden;background:#f6f6f8}
+.cmCanvas{position:absolute!important;inset:0}
+.cmCanvas .maplibregl-canvas-container,.cmCanvas canvas{position:absolute;left:0;top:0}
+.cmCanvas .maplibregl-canvas-container{width:100%;height:100%;touch-action:none;cursor:grab}
+.cmCanvas canvas{outline:none}
+.cmCanvas .maplibregl-control-container{display:none}
+.cmPins{position:absolute;inset:0;pointer-events:none}
+html body .cmPin{position:absolute;left:-17px;top:-17px;width:34px;height:34px;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto;cursor:pointer;z-index:1}
+.cmPin::after{content:"";position:absolute;inset:-6px}
+.cmPin.on{z-index:3}
+.cmDot{position:absolute;inset:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#223153;color:#fff;border:2px solid #fff;box-shadow:0 3px 10px -3px rgba(23,36,61,.5);font-size:13px;font-weight:600;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.cmPin.face .cmDot{background:#dbe0ea;color:#223153}
+.cmDot img{width:100%;height:100%;object-fit:cover}
+.cmPin.many .cmDot{background:#fff;color:#223153;border-color:#223153}
+.cmPin.on .cmDot{transform:scale(1.22)}
+html body .cmPin:focus-visible{outline:none}
+.cmPin:focus-visible .cmDot{outline:3px solid #a1adc6;outline-offset:2px}
+.cmTried{position:absolute;left:25px;top:-3px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#223153;color:#fff;border:1.5px solid #fff}
+.cmName{position:absolute;top:43px;left:17px;transform:translateX(-50%);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600;color:#1d1d1f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+.cmMe{position:absolute;left:0;top:0;width:0;height:0}
+.cmMe i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#3d6df0;border:3px solid #fff;box-shadow:0 0 0 8px rgba(61,109,240,.16),0 2px 6px rgba(23,36,61,.35)}
+html body .overlay.cityOv .cmNear{left:auto;right:14px;top:calc(env(safe-area-inset-top) + 14px);bottom:auto;z-index:1;background:#fff;color:#223153;box-shadow:0 0 0 1px rgba(29,29,31,.06),0 8px 20px -12px rgba(0,0,0,.35)}
+html body .overlay.cityOv .cmNear.on{background:#223153;color:#fff}
+html body .cmCredit{position:absolute;left:12px;bottom:calc(var(--sheet) + 7px);z-index:1;margin:0;font-size:10px;line-height:1;color:#77777e;text-shadow:0 0 2px #fff,0 0 2px #fff;transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+html body .cmCredit a{color:inherit;text-decoration:none}
+/* The place you chose: where it is, how to get there. */
+.plWhere{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;margin:-6px 0 6px;padding-left:60px}
+@media (max-width:340px){.plWhere{gap:0 13px}html body .plWhere a,html body .plWhere button{font-size:14px}}
+.plWhere span{flex-basis:100%;font-size:14px;line-height:1.35;color:#6e6e73}
+html body .plWhere a,html body .plWhere button{display:inline-flex;align-items:center;min-height:40px;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-size:15px;font-weight:600;color:#223153;text-decoration:none;cursor:pointer}
+html body .plWhere button.quiet{font-weight:400;color:#77777e}
+.plWhere+.plRow{border-top:1px solid var(--hair)}
+.plFar{font-weight:600;color:#223153}
+/* The name of the city and its × stay in sight while the list scrolls. */
+html body .overlay.cityOv>.placeSheet{padding-top:0!important}
+html body .overlay.cityOv .placeSheet .sheetGrab{margin:12px 0 0}
+html body .overlay.cityOv .placeSheet .sheetHead{position:sticky;top:-3px;z-index:3;margin:-3px -20px 0;padding:13px 20px 8px;background:linear-gradient(to bottom,#fff calc(100% - 8px),rgba(255,255,255,0));box-shadow:0 -10px 0 #fff!important}
+html body .overlay.cityOv .plRow{scroll-margin-top:50px}
+html body .overlay .plLost{margin-top:8px;color:#6e6e73!important;font-weight:400!important}
+html body .fmFind{flex:none;display:flex;align-items:center;margin:0 16px 10px;border-top:1px solid var(--hair)}
+html body .app .fmFind .fmPlaces,html body .fmap .fmFind .fmPlaces{flex:1;min-width:0;margin:0;border-top:0!important}
+html body .fmap .fmNear{flex:none;width:44px;height:44px;margin-right:-8px;padding:0;border:0;background:none;box-shadow:none;display:grid;place-items:center;color:#223153;cursor:pointer}
+html body .fmap .fmNear:disabled{opacity:.4}
+@media (min-width:760px){html body .fmap .fmFind{width:min(560px,calc(100% - 32px));margin-inline:auto}html body .fmap .fmFind .fmPlaces{width:auto}}
+/* On a tablet or a computer the sheet stands on the left, the streets keep the rest. */
+@media (min-width:760px){html body .overlay.cityOv>.placeSheet{left:16px;right:auto;top:16px;bottom:16px;width:420px;height:auto!important;border-radius:24px!important;box-shadow:0 18px 44px -26px rgba(23,36,61,.5)!important}html body .overlay.cityOv .sheetGrab{visibility:hidden}html body .cmCredit{left:452px;bottom:14px}}
+@media (prefers-reduced-motion:reduce){html body .overlay.cityOv>.placeSheet,html body .cmCredit,.cmDot{transition:none}}
+/* A discovery made of words only: «Provata» sits under them, never on them. */
+html body .app .discMedia:has(.noteTile) .triedBadge{top:auto;bottom:10px}

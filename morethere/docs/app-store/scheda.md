@@ -46,7 +46,7 @@ RITROVA TUTTO
 Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine.
 
 I TUOI AMICI SULLA MAPPA
-Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Quando arrivi, aggiungi le tue foto: chi ti è amico segue il viaggio da lì. Solo la città, mai la posizione esatta.
+Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Quando arrivi, aggiungi le tue foto: chi ti è amico segue il viaggio da lì. Entra nella città e trovi sulle strade i posti tuoi e dei tuoi amici, ordinati da quello più vicino. I tuoi amici vedono solo la città, mai la posizione esatta.
 
 CONSIGLI DA CHI CONOSCI
 Manda una scoperta con un messaggio, chiacchiera in chat con foto e vocali, chiedi un parere a chi c'è già stato.
@@ -83,7 +83,7 @@ Rispondi **Sì, raccogliamo dati**. Per tutti: scopo **Funzionalità dell'app**,
 
 - Informazioni di contatto: **Indirizzo email**, **Nome**, **Numero di telefono** (solo come impronta, se l'utente sceglie di farsi trovare)
 - Contenuti utente: **Foto o video**, **Dati audio** (vocali), **Email o messaggi di testo** (chat), **Altri contenuti utente** (link, note)
-- Posizione: **Posizione approssimativa**
+- Posizione: **Posizione approssimativa** (quella esatta di «Vicino a me» non lascia il telefono: per Apple un dato usato solo sul dispositivo non è «raccolto»)
 - Identificatori: **ID utente**
 
 ## Classificazione per età

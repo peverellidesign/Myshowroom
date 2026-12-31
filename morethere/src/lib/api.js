@@ -35,11 +35,11 @@ const ERRORS = {
 };
 
 // iPhone app: the system's own location request, once, instead of the browser's second question.
-async function nativePosition() {
+async function nativePosition(exact = false) {
   const Geolocation = registerPlugin('Geolocation');
-  const perm = await Geolocation.requestPermissions({ permissions: ['coarseLocation'] }).catch(() => null);
+  const perm = await Geolocation.requestPermissions({ permissions: [exact ? 'location' : 'coarseLocation'] }).catch(() => null);
   if (perm && perm.location === 'denied' && perm.coarseLocation !== 'granted') throw new Error('geo_denied');
-  return Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 })
+  return Geolocation.getCurrentPosition(exact ? { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 } : { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 })
     .catch(e => { throw new Error(/denied|permission|OS-PLUG-GLOC-0003/i.test(`${e?.code} ${e?.message}`) ? 'geo_denied' : 'geo_unavailable'); });
 }
 
@@ -138,6 +138,7 @@ const toItem = (row, collectionsById) => ({
   wish: !!row.wish,
   done_at: row.done_at || null,
   done_note: row.done_note || '',
+  spot: row.spot_lat != null && row.spot_lng != null ? { lat: row.spot_lat, lng: row.spot_lng, address: row.spot_address || '' } : null,
   created: Date.parse(row.created_at),
   position: row.position ?? -Date.parse(row.created_at),
 });
@@ -152,15 +153,17 @@ let orderSupported = true; // items.position arrives with the eighth migration
 let wishSupported = true; // "Lo vorrei in regalo" arrives with the gift-ideas migration
 let doneSupported = true; // «Provata» arrives with the items_done migration
 let saidSupported = true; // its few words arrive with items_done_note
-const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '') + (saidSupported ? ', done_note' : '');
+let spotSupported = true; // where a place is arrives with items_spot
+const itemCols = () => BASE_COLS + (photosSupported ? ', image_path' : '') + (datesSupported ? ', memory_date' : '') + (orderSupported ? ', position' : '') + (wishSupported ? ', wish' : '') + (doneSupported ? ', done_at' : '') + (saidSupported ? ', done_note' : '') + (spotSupported ? ', spot_lat, spot_lng, spot_address' : '');
 const missingColumn = (error, col) => error && error.code === '42703' && (error.message || '').includes(col);
 async function selectItems(build) {
   let res = await build(itemCols());
-  for (let k = 0; k < 6 && res.error?.code === '42703'; k++) {
+  for (let k = 0; k < 7 && res.error?.code === '42703'; k++) {
     if (missingColumn(res.error, 'image_path')) photosSupported = false;
     else if (missingColumn(res.error, 'memory_date')) datesSupported = false;
     else if (missingColumn(res.error, 'position')) orderSupported = false;
     else if (missingColumn(res.error, 'wish')) wishSupported = false;
+    else if (missingColumn(res.error, 'spot_')) spotSupported = false;
     else if (missingColumn(res.error, 'done_note')) saidSupported = false;
     else if (missingColumn(res.error, 'done_at')) doneSupported = false;
     else break;
@@ -253,6 +256,14 @@ function remoteApi(user) {
     },
     // Tried, with a few words for who sees this discovery (checked like everything others will read).
     async setTried(id, { at = null, words = '' }) { must(await supabase.from('items').update({ done_at: at, ...(saidSupported ? { done_note: at ? words.trim().slice(0, 140) : '' } : {}) }).eq('id', id)); },
+    // Where the place is (null: forget it). It changes nothing else of the discovery.
+    async setSpot(id, spot) { if (!spotSupported) return; must(await supabase.from('items').update({ spot_lat: spot ? spot.lat : null, spot_lng: spot ? spot.lng : null, spot_address: spot ? String(spot.address || '').slice(0, 160) : '' }).eq('id', id)); },
+    async findSpot(name, city) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(siteUrl(`/api/spot?name=${encodeURIComponent(name)}&city=${encodeURIComponent(city)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      if (!res.ok) throw new Error('spot_unavailable');
+      return res.json();
+    },
     async deleteItem(item) {
       must(await supabase.from('items').delete().eq('id', item.id));
       if (item.image_path) await this.releasePhoto(item.image_path);
@@ -703,11 +714,17 @@ function remoteApi(user) {
       return (await res.json()).photo || null;
     },
     // @ in chat: real places for what you typed.
-    async searchPlaces(q) {
+    async searchPlaces(q, city = '') {
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(siteUrl(`/api/places?q=${encodeURIComponent(q)}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
+      const res = await fetch(siteUrl(`/api/places?q=${encodeURIComponent(q)}${city ? `&city=${encodeURIComponent(city)}` : ''}`), { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } });
       if (!res.ok) return [];
       return (await res.json()).places || [];
+    },
+    // «Vicino a me»: the exact position, for this phone only. It is never sent and never kept.
+    async myPosition() {
+      const pos = Capacitor.isNativePlatform?.() && Capacitor.isPluginAvailable?.('Geolocation') ? await nativePosition(true) : !navigator.geolocation ? null : await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }));
+      if (!pos) throw new Error('geo_unavailable');
+      return { lat: pos.coords.latitude, lng: pos.coords.longitude, rough: (pos.coords.accuracy || 0) > 800 };
     },
     async whereAmI() {
       const pos = Capacitor.isNativePlatform?.() && Capacitor.isPluginAvailable?.('Geolocation') ? await nativePosition() : !navigator.geolocation ? null : await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, e => reject(new Error(e.code === 1 ? 'geo_denied' : 'geo_unavailable')), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));

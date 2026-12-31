@@ -468,3 +468,17 @@ test('users can export all their own data and delete their account', async () =>
   const { data: u } = await admin.auth.admin.getUserById(dave.id);
   assert.equal(u.user, null);
 });
+
+test('Where a place is: written only by its owner, read by who sees the discovery, never half a point, not copied', async () => {
+  const [ada, leo, eve] = [await makeUser('spotada'), await makeUser('spotleo'), await makeUser('spoteve')];
+  ok(await admin.from('connections').insert({ requester_id: ada.id, addressee_id: leo.id, status: 'accepted', responded_at: new Date().toISOString() }).select());
+  const it = ok(await ada.client.from('items').insert({ title: 'Trattoria a Milano', category: 'Luoghi' }).select('id').single());
+  const spot = { spot_lat: 45.4564, spot_lng: 9.2172, spot_address: 'Viale Umbria 80, Milano' };
+  ok(await ada.client.from('items').update(spot).eq('id', it.id).select());
+  const read = u => u.client.from('items').select('spot_lat, spot_lng, spot_address').eq('id', it.id);
+  assert.equal(ok(await read(leo)).length, 0); ok(await ada.client.from('world_shares').insert({ owner_id: ada.id, grantee_id: leo.id, scope: 'all', can_save: true }).select());
+  assert.deepEqual(ok(await read(leo)), [spot]); assert.equal(ok(await read(eve)).length, 0);
+  noEffect(await leo.client.from('items').update({ spot_lat: 1, spot_lng: 1 }).eq('id', it.id).select());
+  for (const bad of [{ spot_lat: 45, spot_lng: null }, { spot_lat: 95, spot_lng: 9 }, { spot_lat: 45, spot_lng: 200 }, { spot_address: 'x'.repeat(161) }]) denied(await ada.client.from('items').update(bad).eq('id', it.id));
+  const copy = ok(await leo.client.rpc('save_shared_item', { p_item: it.id, p_collection: null })); assert.equal(ok(await leo.client.from('items').select('spot_lat').eq('id', copy).single()).spot_lat, null);
+});
