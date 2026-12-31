@@ -15,9 +15,9 @@ html body .app .headTitle h1{font-weight:600;letter-spacing:-.6px}
 /* ── The bars at the top: words on a line, the chosen one in blue ── */
 html body .app nav.circleSeg[role="tablist"]{padding:0!important;margin-left:0!important;margin-right:0!important;border-radius:0!important;min-height:48px;background:none!important}
 html body .app>main .circleSeg::after{inset:auto 0 0 0!important;height:1px;border-radius:0!important;background:var(--hair)!important;box-shadow:none!important}
-html body .app nav.circleSeg .csThumb{top:auto!important;bottom:0!important;left:0!important;height:2px!important;width:calc(100% / 3)!important;border-radius:2px!important;background:#18233c!important;box-shadow:none!important}
+html body .app nav.circleSeg .csThumb{top:auto!important;bottom:0!important;left:0!important;height:2px!important;width:calc(100% / 3)!important;border-radius:2px!important;background:#223153!important;box-shadow:none!important}
 html body .app nav.circleSeg[role="tablist"] button[role="tab"]{min-height:48px!important;font-size:15px!important;font-weight:400!important;color:#6e6e73!important;border-radius:0!important}
-html body .app nav.circleSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#18233c!important;font-weight:600!important}
+html body .app nav.circleSeg[role="tablist"] button[role="tab"][aria-selected="true"]{color:#223153!important;font-weight:600!important}
 html body .app nav.circleSeg .csLabel{font-size:inherit;letter-spacing:-.1px}
 html body .app nav.circleSeg .csN{color:var(--quiet)!important;font-weight:400;opacity:1}
 html body .app nav.circleSeg [aria-selected="true"] .csN{color:#a1adc6!important}
@@ -58,11 +58,11 @@ html body .app .cDash .cdRow{padding-left:0!important}
 /* the head's arrow, without its disc */
 html body .app .cDash .cdToggle .cdMore,html body .app .gSec .gsToggle .gsChev,html body .app .chatBlock .gsToggle .gsChev,html body .app .gsChev{background:none!important;color:#aeaeb2!important;width:28px;margin-right:-5px}
 /* the head's icon, without its disc */
-html body .app .gSec .gsIcon,html body .app .gSec.work .gsIcon{background:none!important;box-shadow:none!important;color:#18233c!important;width:26px!important;height:26px!important;min-width:0!important;border-radius:0!important}
+html body .app .gSec .gsIcon,html body .app .gSec.work .gsIcon{background:none!important;box-shadow:none!important;color:#223153!important;width:26px!important;height:26px!important;min-width:0!important;border-radius:0!important}
 html body .app .cDash .cdRing.calm{background:none!important;box-shadow:none!important;width:26px!important;height:26px!important}
 html body .app .gSec .gsCount,html body .app .gSec.work .gsCount,html body .app .chatBlock .convHead .gsCount{background:none!important;box-shadow:none!important;color:var(--quiet)!important;font-weight:400!important;font-size:14px!important;padding:0!important;min-width:0!important}
 /* rows: the action is a word, not a pill */
-html body .app .cDash .cdAct{background:none!important;box-shadow:none!important;padding:0 2px!important;color:#18233c!important;font-size:15px!important;font-weight:500!important}
+html body .app .cDash .cdAct{background:none!important;box-shadow:none!important;padding:0 2px!important;color:#223153!important;font-size:15px!important;font-weight:500!important}
 html body .app .cDash .cdText strong{font-weight:400!important}
 html body .app .cDash .cdCheck{border-color:#d1d1d6!important;border-width:1.25px!important}
 html body .app .cdBadge{box-shadow:0 0 0 2px #fff!important}
@@ -77,7 +77,7 @@ html body .app .frBox .friendList{box-shadow:none!important;border-radius:0!impo
 html body .app .frBox .friendList>*{padding-left:0!important;padding-right:0!important}
 html body .app .frBox .friendList>*+*{box-shadow:inset 0 1px 0 var(--hair)!important}
 html body .app .frBox .friendSearch{background:#f5f5f7!important;box-shadow:none!important}
-html body .app .frBox .frIcon{width:40px;height:40px;background:none!important;box-shadow:none!important;color:#18233c!important}
+html body .app .frBox .frIcon{width:40px;height:40px;background:none!important;box-shadow:none!important;color:#223153!important}
 html body .app .friendRow .frText strong{font-weight:500!important}
 
 /* Chat list */
@@ -86,7 +86,7 @@ html body .app .chatRow strong{font-weight:500!important}
 /* Profile */
 html body .app .setsToggle{box-shadow:none!important;border:0!important;border-radius:0!important;padding-left:0!important;padding-right:0!important;background:none!important}
 html body .app .setsToggle+.setsToggle{border-top:1px solid var(--hair)!important}
-html body .app .setIco{background:none!important;box-shadow:none!important;color:#18233c!important}
+html body .app .setIco{background:none!important;box-shadow:none!important;color:#223153!important}
 
 /* Buttons with an edge: a lighter one */
 html body .app .pill.outline,html body .app .triedBtn,html body .app .idBioAdd{border-color:#dcdce1!important}
@@ -112,16 +112,16 @@ html body .app .detailPage .actFold{border-top:1px solid var(--hair)!important;b
 html body .app .frBox .friendRow{padding-left:0!important}
 html body .app .friendItem .frChat{background:none!important;margin-right:0}
 html body .app .friendItem+.friendItem::before{display:none}
-html body .app .setsToggle .stIco{background:none!important;color:#18233c!important;width:26px!important;height:26px!important;flex-basis:26px!important}
+html body .app .setsToggle .stIco{background:none!important;color:#223153!important;width:26px!important;height:26px!important;flex-basis:26px!important}
 html body .app .setsToggle .stTxt strong{font-weight:500!important}
 html body .app .idStats button small{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:400!important;color:var(--quiet)!important}
 html body .app .idStats button b{font-size:24px!important;font-weight:500!important;letter-spacing:-.4px}
 html body .app .idStats button::before,html body .app .idStats button::after{display:none!important}
 html body .app .idStats button{border:0!important}
-html body .app .tab.on .tabFace{box-shadow:0 0 0 2px #fff,0 0 0 3.25px #18233c!important}
+html body .app .tab.on .tabFace{box-shadow:0 0 0 2px #fff,0 0 0 3.25px #223153!important}
 /* Every letter face: one flat tone, no stripes */
 html body .app .ini,html body .overlay .ini,html body .app .scThumb,html body .overlay .fCov{background-image:none!important}
-html body .app .ini{background-color:#dbe0ea;color:#131d32;font-weight:500}
+html body .app .ini{background-color:#dbe0ea;color:#1a2845;font-weight:500}
 html body .app .item.disc .preview.linkTile[class*=hue],html body .app .scCover[class*="hue"],html body .app .scThumb[class*="hue"]{background:#f0f2f6!important}
 
 /* Unread: the bold line and the number say it; no ring or wash */
@@ -140,7 +140,7 @@ html body .app .contactAct .caIcon{width:46px;height:46px;border-radius:50%;back
 html body .app .contactAct .caIcon svg{width:20px;height:20px}
 html body .app .contactAct .caLabel,html body .app .contactAct.chat .caLabel{color:#3a3a3c;font-size:13px;font-weight:400}
 html body .app .contactAct.chat{background:none}
-html body .app .contactAct.chat .caIcon{background:#18233c;color:#fff}
+html body .app .contactAct.chat .caIcon{background:#223153;color:#fff}
 
 /* Occasions */
 html body .app .occHero,html body .app .occGroup,html body .app .occList{box-shadow:none!important}
@@ -159,6 +159,129 @@ html body .app .addTile{box-shadow:none!important;border-color:transparent!impor
 html body .app .addTile .atPlus{box-shadow:none!important}
 html body .app .friendItem .friendRow{background:none!important}
 html body .app .fanEmpty{background:none!important;box-shadow:none!important}
-html body .app .occHero [class*=occWhen],html body .app .occHero .occBadge{background:#18233c!important;color:#fff!important}
+html body .app .occHero [class*=occWhen],html body .app .occHero .occBadge{background:#223153!important;color:#fff!important}
 html body .app .chatsPage .chatPane.friends .chatList .chatRow.unread,html body .app .chatsPage .chatPane.friends .chatList .chatRow.unread:hover{background-image:none!important;background-color:transparent!important}
-html body .ini{background-image:none!important;background-color:#dbe0ea;color:#18233c}
+html body .ini{background-image:none!important;background-color:#dbe0ea;color:#223153}
+
+/* ── One accent everywhere: what is chosen or under way is blue, never black ── */
+html body .opt.on .optMark,html body .aiRow.on .optMark,html body .wizBar i.on,html body .doneMark,html body .ptCheck,html body .avCheck{background:#223153!important;border-color:#223153!important}
+html body .wizBar i{height:2px;background:var(--hair)}
+html body .wizCount{color:var(--quiet);letter-spacing:0}
+html body .opts{border-top:1px solid var(--hair)!important}
+html body .opt{border-bottom-color:var(--hair)!important;align-items:center}
+html body .optText strong{font-weight:500}
+html body .pickTile.on .ptArt,html body .pickTile.added .ptArt{outline-color:#223153!important;border-color:#223153!important}
+html body .overlay input:focus,html body .overlay textarea:focus,html body .app input:focus,html body .app textarea:focus{border-color:#a7b2c8!important;box-shadow:none!important;outline-color:transparent}
+html body .overlay :is(input,textarea,button,a):focus-visible,html body .app :is(textarea,button,a):focus-visible{outline:2px solid #a7b2c8;outline-offset:2px}
+
+/* Profile: small quiet numbers beside the photo */
+html body .app .profilePage .igTop .idStats button{padding:6px 0!important}
+html body .app .profilePage .igTop .idStats button b{font-size:17px!important;font-weight:600!important;letter-spacing:-.2px!important;line-height:1.2}
+html body .app .profilePage .igTop .idStats button small{font-size:12px!important;font-weight:400!important;margin:1px 0 0!important}
+
+/* ── Sheets ── */
+html body .overlay .sheet h2{font-weight:600;letter-spacing:-.4px}
+html body .overlay .close{color:#6e6e73}
+html body .overlay .asList,html body .overlay .asGroup{background:none!important}
+/* people, contacts: rows on the page */
+html body .overlay .peopleFound{border:0!important;border-radius:0!important;max-height:none}
+html body .overlay .foundRow{padding:10px 0!important}
+html body .overlay .foundRow+.foundRow{border-top:1px solid var(--hair)!important}
+html body .overlay .peopleSheet .person,html body .app .peopleSheet .person{border:0!important;border-radius:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important;background:none!important}
+html body .peopleSheet .person+.person{border-top:1px solid var(--hair)!important}
+html body .peopleSheet .people{gap:0!important}
+html body .peopleSheet .panel.stepped{border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:18px 0!important;margin-top:8px!important}
+html body .findSheet .hint .textlink,html body .inlineLink{display:inline!important;min-height:0!important;border:0!important;background:none!important;padding:0!important;color:#223153!important;font-weight:500!important;font-size:inherit!important;text-decoration:underline;text-underline-offset:2px}
+/* which collection: the check beside the name, no tinted plate */
+html body .gatherSheet .gsFresh{background:none!important;padding:0!important;margin:0 44px 18px 0!important}
+html body .gatherSheet .gsFresh small{color:var(--quiet);font-weight:400}
+html body .gatherSheet .gsLater{border:0!important;color:#6e6e73!important}
+/* fields breathe */
+html body .whereSheet label{margin-top:18px!important}
+html body .whereSheet .pill.wide{margin-top:14px}
+
+/* Sharing with a friend: a plain list */
+html body .app .shareList{gap:0!important;box-shadow:none!important;border-radius:0!important}
+html body .app .shareRow{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:12px 0!important}
+html body .app .shareRow+.shareRow{border-top:1px solid var(--hair)!important}
+html body .app .shareRow .frText strong{font-weight:500}
+html body .app .shareRow.on .frText small{color:var(--quiet);font-weight:400}
+html body .app .shareRow.addRow .av{background:#f0f2f6;color:#223153}
+
+/* Exchanged discoveries: one main action, the others are words */
+html body .app .note.noteCard,html body .circlePage .note.noteCard.unread{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:18px 0!important;margin:0!important}
+html body .app .note.noteCard+.note.noteCard{border-top:1px solid var(--hair)!important}
+html body .app .noteCard .noteactions{gap:4px 20px}
+html body .app .noteCard .noteactions .textlink{border:0!important;background:none!important;box-shadow:none!important;padding:8px 0!important;min-height:44px;font-size:14px!important;font-weight:500!important;color:#223153!important}
+
+/* Add to a space: three quiet buttons */
+html body .app .addQuick button{border:0!important;background:#f6f7fa!important;box-shadow:none!important;border-radius:16px}
+html body .app .addQuick .aqIco{background:none!important;box-shadow:none!important;color:#223153!important;height:30px}
+
+/* Notifications */
+html body .app .notifPage .nHead h2{font-size:18px;font-weight:600;letter-spacing:-.3px}
+html body .app .nRow{border-radius:0;border-bottom:1px solid var(--hair)!important;padding:14px 0!important;margin:0!important}
+html body .app .nRow:last-child{border-bottom:0!important}
+html body .app .nRow.todo .nWhen{color:var(--quiet);font-weight:400}
+html body .app .nRow .nIcon{box-shadow:none!important}
+
+/* A discovery's page: updates and related, on the page like the rest */
+html body .app .detailPage .related{border-radius:0!important;box-shadow:none!important;border-top:1px solid var(--hair)!important;overflow:visible;background:none!important;padding-top:6px!important}
+html body .app .detailPage .relatedHead{padding-left:0!important;padding-right:0!important;font-size:17px!important}
+html body .app .detailPage .related .relRow,html body .app .detailPage .related>:not(.relatedHead){padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-right:0!important}
+
+/* Choosing discoveries: cancel is a word above, the bar below only organises */
+html body .app .chips.quick .chip.gatherBtn.on{background:none!important;color:#223153!important;border:0!important;box-shadow:none!important;padding:8px 4px!important;font-size:15px!important;font-weight:500!important}
+html body .app .pickBar{box-shadow:0 10px 28px -14px rgba(34,49,83,.55)!important}
+html body .app .pickBar .pbCount{text-align:left;font-weight:500}
+
+/* A friend's page: nothing shared yet is one quiet line */
+html body .app .sharesFirst .quietEmpty{background:none!important;padding:0!important;margin:0!important;color:var(--quiet);box-shadow:none!important;border:0!important}
+html body .app .friendHero+.contactActs,html body .app .contactActs{margin:6px 0 24px}
+html body .app main .sharesFirst{margin-bottom:34px!important}
+html body .app .quietEmpty{background:none!important;padding:0!important;color:var(--quiet)!important;border:0!important;box-shadow:none!important}
+html body .app .idBioAdd{border:0!important;background:none!important;padding:0!important;color:#223153!important;font-weight:500}
+html body .app .fanEmpty small{color:var(--quiet)!important}
+
+/* No stripes left: tiles, covers and stories without a photo are one calm tone */
+html body .ptImg.ptPlain{background:#f0f2f6!important;color:#8a94a8!important}
+html body .pickTile.added .ptImg{outline:0;box-shadow:inset 0 0 0 2px #223153!important}
+html body .stMono,html body .stSlide.ideaArt,html body .stSlide.ideaArt.tint1,html body .stSlide.ideaArt.tint2{background-image:none!important}
+html body .stMono{background-color:#e4e8f0}
+html body .stSlide.ideaArt{background-color:#223153}
+html body .calHub::before,html body .planCard::before,html body .hubBlock h3::before{display:none!important}
+
+/* One thin edge on the field you are writing in */
+html body .app :is(input,textarea,select):is(:focus,:focus-visible,:focus-within),html body .overlay :is(input,textarea,select):is(:focus,:focus-visible){outline:0!important;box-shadow:none!important}
+
+/* The tick on a face stands whole */
+html body .app .shareRow .av{overflow:visible!important}
+html body .avCheck{box-shadow:0 0 0 2px #fff}
+
+/* A sheet opens on its title: the cross sits beside it, not above */
+html body .modal.sheet:is(.gatherSheet,.findSheet){position:relative}
+html body .modal.sheet:is(.gatherSheet,.findSheet)>.close{position:absolute!important;top:14px;right:14px;margin:0!important;z-index:2}
+html body .modal.sheet:is(.gatherSheet,.findSheet) h2{padding-right:44px;margin-top:4px}
+html body .findSheet .findBlock{margin-top:18px}
+
+/* While choosing step by step, the notice appears above and covers nothing */
+html body .app:has(.wizNav) .toast{bottom:auto!important;top:calc(env(safe-area-inset-top) + 64px)!important}
+html body .app .detailPage .noCover{background-image:none!important;background-color:#f0f2f6!important;box-shadow:none!important}
+html body .app .detailPage .noCover *{box-shadow:none}
+html body .ncCover{background-image:none!important}
+
+/* A notice never blocks what is under it, only its own button answers */
+html body .toast{pointer-events:none}
+html body .toast .toastAct{pointer-events:auto}
+
+/* What a friend shares: collections on the page, one after the other */
+html body .app .sharedCol{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
+html body .app .sharedCol>*{padding-left:0!important;padding-right:0!important}
+html body .app .sharedCol .pill{border:0!important;background:none!important;color:#223153!important;padding:0 2px!important;font-weight:500}
+
+/* Reasons: a list, the chosen one has the blue dot */
+html body .reportReasons{gap:0!important}
+html body .reportReason{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:0!important;min-height:50px}
+html body .reportReason+.reportReason{border-top:1px solid var(--hair)!important}
+
+html body .overlay .peopleSheet .panel small .textlink.inlineLink{border:0!important;background:none!important;padding:0!important;min-height:0!important;display:inline!important;color:#223153!important;text-decoration:underline}

@@ -14,7 +14,7 @@ const WD = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
 const short = t => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const days = (a, b) => Math.round((b - a) / DAY);
 // One tint of the app's blue for each person, so their work reads as theirs.
-const TINTS = ['#18233c', '#395184', '#111a2c', '#5b74ab', '#1b2845', '#a0acc5'];
+const TINTS = ['#223153', '#395184', '#17243d', '#5b74ab', '#25375f', '#a0acc5'];
 const NAME_W = 112;
 
 function Ring({ value }) {

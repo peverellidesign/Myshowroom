@@ -44,7 +44,7 @@ function Curve({ rows, unit, label, tip = (r, u) => `${r.count} ${u}`, height = 
     <div className="dbCurveTip" style={{ left: Math.min(Math.max(sx, 58), w - 58) }} aria-live="polite"><b>{tip(rows[sel], unit)}</b><small>{label(rows[sel])}</small></div>
     <svg width={w} height={H} role="slider" tabIndex={0} aria-label={`${unit} per settimana: usa le frecce per scorrere`} aria-valuemin={0} aria-valuemax={rows.length - 1} aria-valuenow={sel} aria-valuetext={`${label(rows[sel])}: ${tip(rows[sel], unit)}`}
       onPointerDown={pick} onPointerMove={pick} onKeyDown={key}>
-      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#18233c" stopOpacity=".22" /><stop offset="1" stopColor="#18233c" stopOpacity="0" /></linearGradient></defs>
+      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#223153" stopOpacity=".22" /><stop offset="1" stopColor="#223153" stopOpacity="0" /></linearGradient></defs>
       {ticks.map(t => <g key={t}><line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className={t ? 'dbGrid' : 'dbBase'} /><text x={L - 8} y={y(t) + 4} className="dbYl">{Number.isInteger(t) ? t : t.toFixed(1)}</text></g>)}
       {xl.map(k => <text key={k} x={x(k)} y={H - 6} className="dbXl" textAnchor={k === 0 ? 'start' : k === rows.length - 1 ? 'end' : 'middle'}>{rows[k].axis}</text>)}
       <path d={area} fill={`url(#${gid})`} className="dbArea" />
