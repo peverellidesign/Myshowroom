@@ -18,6 +18,7 @@ function previewApi() {
       server.middlewares.use('/api/suggest', (req, res) => handleSuggest(req, res));
       server.middlewares.use('/api/place', (req, res) => handlePlace(req, res));
       server.middlewares.use('/api/context', (req, res) => handleContext(req, res));
+      const { handlePush } = await import('./push.mjs'); server.middlewares.use('/api/push', (req, res) => handlePush(req, res));
       const { handleDigest, handleDigestStatus } = await import('./digest.mjs');
       server.middlewares.use('/api/digest', (req, res) => (req.method === 'POST' ? handleDigest(req, res) : handleDigestStatus(req, res)));
       server.middlewares.use('/api/preview-image', (req, res) => handlePreviewImage(req, res));

@@ -607,7 +607,22 @@ function remoteApi(user) {
       const id = must(await supabase.rpc('save_shared_item', { p_item: item.id, p_collection: collectionId || null }));
       const copy = await this.copyPhoto(item.image_path);
       if (copy) await supabase.from('items').update({ image_path: copy }).eq('id', id);
+      if (item.owner_id && item.owner_id !== me) await supabase.from('item_origins').insert({ item_id: id, from_id: item.owner_id }).then(({ error }) => error && console.error(error)); // who it came from: for you only
       return id;
+    },
+    /** { discovery: friend } for what you kept from a friend's collection. */
+    async loadOrigins() { const { data, error } = await supabase.from('item_origins').select('item_id, from_id'); if (error) { console.error(error); return {}; } return Object.fromEntries((data || []).map(r => [r.item_id, r.from_id])); },
+    /** Many discoveries together, from the file of another app or several links in one paste. The same link twice is one. */
+    async bringIn(list, onProgress) {
+      const archive = await this.loadArchive(); const byName = Object.fromEntries(archive.collections.map(c => [c.name.trim().toLowerCase(), c.id])); let pos = archive.collections.length;
+      for (const name of new Set(list.map(i => i.collection).filter(Boolean))) { const key = name.trim().toLowerCase(); if (!byName[key]) byName[key] = (await this.addCollection(name.trim().slice(0, 60), pos++)).id; }
+      const ref = async url => 'b' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url)))].slice(0, 20).map(b => b.toString(16).padStart(2, '0')).join('');
+      let done = 0; const ids = [];
+      for (let k = 0; k < list.length; k += 200) {
+        const rows = await Promise.all(list.slice(k, k + 200).map(async i => ({ client_ref: await ref(i.ref || i.url), title: i.title.slice(0, 300), url: i.url, note: (i.note || '').slice(0, 10000), category: i.category || 'Pagine', collection_id: i.collection_id || (i.collection ? byName[i.collection.trim().toLowerCase()] : null) || null, created_at: new Date(i.at || Date.now()).toISOString() })));
+        const got = must(await supabase.from('items').upsert(rows, { onConflict: 'owner_id,client_ref', ignoreDuplicates: true }).select('id')); ids.push(...got.map(r => r.id)); done += rows.length; onProgress?.(done);
+      }
+      return ids;
     },
 
     // ---- thought of you --------------------------------------------------
@@ -1041,7 +1056,7 @@ function remoteApi(user) {
     async aiExportThoughts() { return must(await supabase.rpc('ai_export_thoughts')); },
 
     // ---- account ----------------------------------------------------------
-    async exportMyData() { const [all, chats, shots, links] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats'), supabase.from('place_photos').select('place, image_path, caption, created_at').eq('user_id', me), supabase.from('place_links').select('city, item_ids, created_at').eq('owner_id', me)]); return { ...must(all), ...must(chats), place_photos: shots.data || [], place_links: links.data || [] }; },
+    async exportMyData() { const [all, chats, shots, links] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats'), supabase.from('place_photos').select('place, image_path, caption, created_at').eq('user_id', me), supabase.from('place_links').select('city, item_ids, created_at').eq('owner_id', me)]); const [rem, org, phones] = await Promise.all([supabase.from('reminders').select('item_id, remind_at, sent_at'), supabase.from('item_origins').select('item_id, from_id, created_at'), supabase.from('push_subscriptions').select('endpoint, mute, created_at')]); return { ...must(all), ...must(chats), place_photos: shots.data || [], place_links: links.data || [], reminders: rem.data || [], item_origins: org.data || [], notification_phones: phones.data || [] }; },
     async deleteAccount() {
       // Photos, voice notes and files first: once the account is gone nobody could remove them.
       for (let last = null; ;) {
@@ -1057,7 +1072,13 @@ function remoteApi(user) {
       must(await supabase.rpc('delete_my_account'));
       await supabase.auth.signOut({ scope: 'local' });
     },
-    async signOut() { await supabase.auth.signOut(); },
+    async signOut() { const { currentSub, turnOff } = await import('./push.js'); if (await currentSub()) await turnOff(this); await supabase.auth.signOut(); },
+    // ---- notifications on this phone, and reminders ----
+    async savePush({ endpoint, p256dh, auth, mute = [] }) { return must(await supabase.rpc('save_push', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_mute: mute })); },
+    async dropPush(endpoint) { return must(await supabase.rpc('drop_push', { p_endpoint: endpoint })); },
+    async loadReminders() { const { data, error } = await supabase.from('reminders').select('item_id, remind_at, sent_at'); if (error) { console.error(error); return []; } return data || []; },
+    async setReminder(itemId, at) { return must(await supabase.rpc('set_reminder', { p_item: itemId, p_at: new Date(at).toISOString() })); },
+    async dropReminder(itemId) { must(await supabase.from('reminders').delete().eq('item_id', itemId).eq('owner_id', me)); return true; },
 
     // ---- synchronisation ----------------------------------------------------
     // Change events are filtered by RLS on the server; on any change we

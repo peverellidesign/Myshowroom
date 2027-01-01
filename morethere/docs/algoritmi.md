@@ -499,3 +499,21 @@ Scenari: `tests/scenarios/spots.scenarios.test.mjs` (P01–P10); server: `tests/
 - **Arrivi** («Sono qui») e hai posti salvati lì: l'avviso li apre con un tocco.
 - **Provi** un posto che ti aveva mandato un amico: «Dillo a…» apre la chat con la frase già scritta. Non parte nulla da solo.
 - **Torni** (`src/lib/trips.js`): quando il viaggio finisce, «Com'è andata a…?» appare una volta tra le notifiche, per 14 giorni, solo se restano posti da segnare. L'elenco dei viaggi sta sul telefono; un viaggio annullato prima di partire non conta.
+
+## Notifiche con l'app chiusa (`push.mjs`, `src/lib/push.js`, `public/sw.js`, migrazione `20270105000000_push.sql`)
+
+- **Chi avvisa**: il database. Un messaggio, una scoperta mandata, una richiesta, un invito o un viaggio salvati fanno partire `private.push()`, che chiede al nostro server di consegnare l'avviso (`pg_net`, in coda: se il server non risponde il messaggio è salvato lo stesso).
+- **Cosa dice**: nome di battesimo e tipo («Ti ha scritto», «Ti ha mandato 3 scoperte», «Ivo va a Lisbona»). Mai il testo. È cifrato per quel telefono (RFC 8291): Google, Apple, Mozilla e Microsoft lo consegnano senza poterlo leggere.
+- **Quando non suona**: app aperta davanti a te; tipo spento in Impostazioni; persona bloccata; cosa fatta da te; stesso viaggio con solo la data cambiata.
+- **Tre scoperte di fila, un avviso solo**: stesso posto sullo schermo (`tag`), il conteggio è delle non lette degli ultimi due minuti.
+- **Indirizzi ammessi**: solo i servizi di notifica veri, controllati sia nel database sia nel server. Un telefono che non esiste più (404/410) viene dimenticato.
+- **iPhone**: funziona con morethere nella schermata Home (iOS 16.4+). Dentro l'app dell'App Store serve la chiave del programma sviluppatori Apple: finché non c'è, la voce non compare.
+
+## Il raccoglitore
+
+- **«Ricordamelo»** (`src/lib/remind.js`, tabella `reminders`): momenti calcolati sull'orologio del telefono, mai passati né a meno di un'ora, mai due nello stesso giorno. Ogni 5 minuti il database manda quelli arrivati, una volta sola; restano in Notifiche finché non tocchi «Fatto».
+- **«Porta qui i tuoi salvati»** (`src/lib/bring.js`): legge sul telefono i file ufficiali di Instagram, TikTok, Google Maps (elenchi CSV e `Saved Places.json`), Pocket, YouTube e i preferiti del browser, anche dentro lo `.zip`, aprendo solo i file dei salvati. Cronologia, «mi piace», ricerche e messaggi non vengono letti. Doppioni e cose già tue restano fuori; ogni gruppo diventa una raccolta, con le date di allora. Le anteprime arrivano poche per volta (20 a visita) o quando apri la scoperta: nessun sito riceve raffiche.
+- **Più link incollati insieme**: una scoperta ciascuno, quelli che hai già restano com'erano.
+- **«da Marco»** (tabella `item_origins` e scoperte ricevute): da chi arriva una scoperta. È privato e si trova anche cercando il nome.
+- **«Può piacere a Marco»** (`mateFor`): l'amico le cui cose condivise con te sono più vicine a questa, con la stessa regola di «Collegati». Mai chi ce l'ha già, chi te l'ha data o a chi l'hai già mandata. Calcolato sul telefono.
+- **Primi passi**: solo per chi parte da zero (meno di tre scoperte). Spariscono quando sono fatti o li nascondi.

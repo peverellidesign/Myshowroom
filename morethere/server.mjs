@@ -10,6 +10,7 @@ import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleTowns, handleSuggest, handlePlacePhoto, handleSpot, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
 import { startNews } from './news.mjs';
 import { placeLinkPage } from './links.mjs';
+import { handlePush } from './push.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
@@ -97,6 +98,7 @@ createServer(async (req, res) => {
     if (path === '/api/context' && req.method === 'GET') return await handleContext(req, res);
     if (path === '/api/digest' && req.method === 'POST') return await handleDigest(req, res);
     if (path === '/api/digest' && req.method === 'GET') return handleDigestStatus(req, res);
+    if (path === '/api/push') return await handlePush(req, res);
     if (path === '/share-target' && req.method === 'POST') { req.resume(); res.writeHead(303, { Location: '/?share=1' }); return res.end(); }
     const file = normalize(join(root, path));
     if (file.startsWith(root) && path !== '/' && (await stat(file).catch(() => null))?.isFile()) {

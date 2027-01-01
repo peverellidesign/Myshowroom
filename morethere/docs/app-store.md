@@ -96,7 +96,7 @@ In App Store Connect, nella versione 1.0:
 - **Linea guida 4.2.** Apple rifiuta le app che sono solo «un sito dentro una cornice». Per questo l'interfaccia
   ora è inclusa nell'app, che usa fotocamera, foto, microfono, posizione, rubrica e foglio di condivisione di iOS.
   Se la revisione lo contestasse ancora, i passi successivi sono l'estensione di condivisione iOS (salvare da
-  Instagram o TikTok con «Condividi») e le notifiche push: oggi nell'app non ci sono.
+  Instagram o TikTok con «Condividi») e le notifiche push: nella versione web ci sono, nell'app dell'App Store serve la chiave del programma sviluppatori.
 - **Connessione.** Senza rete l'app si apre, ma per caricare e salvare i dati serve la connessione.
 - **Segnalazioni.** Nella pagina di supporto è scritto che le segnalazioni ricevono risposta entro 24 ore:
   le email arrivano a matteopeverelli97@gmail.com.

@@ -1,7 +1,7 @@
 // morethere service worker: fast, resilient app shell.
 // Only same-origin static files are cached. Supabase (data, auth, photos) and
 // /api/* are never cached, so private content never sits in this cache.
-const VERSION = 'mt-v10';
+const VERSION = 'mt-v11';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -53,4 +53,24 @@ self.addEventListener('fetch', (e) => {
       return res;
     })));
   }
+});
+
+// Notifications, also with the app closed. They arrive encrypted and only this phone can read them.
+const IOS = /iPhone|iPad|iPod/.test(self.navigator.userAgent) || (self.navigator.maxTouchPoints > 1 && /Mac/.test(self.navigator.platform || ''));
+self.addEventListener('push', (e) => {
+  let n = {}; try { n = e.data ? e.data.json() : {}; } catch { /* empty */ }
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(c => c.visibilityState === 'visible' && c.focused);
+    if (open && !IOS) return; // looking at the app already: it says so by itself
+    await self.registration.showNotification(n.title || 'morethere', { body: n.body || '', tag: n.tag || undefined, renotify: Boolean(n.tag) && /^(chat|space):/.test(n.tag), icon: '/icon-192.png', badge: '/badge-96.png', data: { go: n.go || '' }, silent: open });
+    try { await self.navigator.setAppBadge?.((await self.registration.getNotifications()).length); } catch { /* no badge here */ }
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const go = e.notification.data?.go || '';
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); const c = all.find(x => x.visibilityState === 'visible') || all[0];
+    if (c) { await c.focus().catch(() => {}); c.postMessage({ type: 'mt-go', go }); return; }
+    await self.clients.openWindow(go ? '/?vai=' + encodeURIComponent(go) : '/');
+  })());
 });
