@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleTowns, handleSuggest, handlePlacePhoto, handleSpot, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
 import { startNews } from './news.mjs';
+import { placeLinkPage } from './links.mjs';
 import { handleDigest, handleDigestStatus } from './digest.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
@@ -101,6 +102,12 @@ createServer(async (req, res) => {
     if (file.startsWith(root) && path !== '/' && (await stat(file).catch(() => null))?.isFile()) {
       const cache = path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : path === '/sw.js' ? 'no-cache' : 'public, max-age=300';
       return await send(req, res, file, cache);
+    }
+    // A friend's places in a town: the same app, with the words the chats show under the link.
+    const link = path.match(/^\/p\/([A-Za-z0-9_-]{24,64})\/?$/)?.[1];
+    if (link && (req.method === 'GET' || req.method === 'HEAD')) {
+      const html = Buffer.from(await placeLinkPage(readFileSync(join(root, 'index.html'), 'utf8'), link));
+      res.writeHead(200, { ...headers, 'Content-Type': types['.html'], 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Length': html.length }); return res.end(req.method === 'HEAD' ? undefined : html);
     }
     return await send(req, res, join(root, 'index.html'), 'no-cache');
   } catch {

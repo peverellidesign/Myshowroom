@@ -46,7 +46,7 @@ RITROVA TUTTO
 Una sola barra di ricerca: scrivi qualche parola, in qualunque ordine.
 
 I TUOI AMICI SULLA MAPPA
-Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Quando arrivi, aggiungi le tue foto: chi ti è amico segue il viaggio da lì. Avvicinati, dal mondo fino alla strada: in ogni zona, città o paese trovi i posti tuoi e dei tuoi amici, ordinati da quello più vicino. I tuoi amici vedono solo la città, mai la posizione esatta.
+Di' in che città sei o dove vai. I tuoi amici lo vedono e possono consigliarti un posto; tu ritrovi quelli che avete salvato lì. Quando arrivi, aggiungi le tue foto: chi ti è amico segue il viaggio da lì. Avvicinati, dal mondo fino alla strada: in ogni zona, città o paese trovi i posti tuoi e dei tuoi amici, ordinati da quello più vicino. I tuoi amici vedono solo la città, mai la posizione esatta. Se qualcuno parte per un posto che conosci, mandagli i tuoi indirizzi con un link: li vede anche senza morethere.
 
 CONSIGLI DA CHI CONOSCI
 Manda una scoperta con un messaggio, chiacchiera in chat con foto e vocali, chiedi un parere a chi c'è già stato.
@@ -126,7 +126,8 @@ WHERE TO FIND EACH FEATURE
   group chat, dates, expenses, tasks, decisions.
 - Chat: conversations, groups (pencil icon: new chat, new group, or one message to several friends), and "Mappa", a map from the whole world to the street: from afar the city friends chose to share, closer in the places you and your friends saved; any town can be opened by tapping its name. After "Sono qui" the camera button adds a photo to your story there: only friends see it, while you are there, for 7 days at most.
   Any city can be opened (tap its name or search it): its streets, the places people saved, "Aggiungi un posto", and
-  "Andiamoci insieme", which sends a chat message the user can edit. From it, a shared space is created only after a yes and only
+  the share icon next to the name (a link to the places you choose: the receiver sees only names and addresses, and the
+  sender can turn it off from the same sheet), and "Andiamoci insieme", which sends a chat message the user can edit. From it, a shared space is created only after a yes and only
   when the user taps "Crea".
 - Circle: friends, all the shared spaces and their invitations, birthdays and gifts.
 - Profilo: settings, dashboard, "Esporta i miei dati" and "Elimina il mio account" (in-app deletion).

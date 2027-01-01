@@ -467,6 +467,18 @@ Tre distanze, tre domande, senza cambiare schermata:
 - **Senza rete** il mondo si vede lo stesso; senza WebGL resta il globo semplice (`src/FriendMap.jsx`) con le stesse pagine.
 - **Scenari**: `tests/towns.test.mjs`, `tests/spot.test.mjs`, «Any village on the map» in `tests/e2e.test.mjs`.
 
+### Le dita sulla mappa (`gestures` in `src/WorldMap.jsx`)
+- Un tocco apre, due tocchi avvicinano verso il dito, due dita insieme allontanano, un dito che trascina sposta. Un'icona sotto le dita non blocca mai il gesto: i segnaposti stanno dentro la mappa, e si aprono solo con un tocco singolo e fermo (280 ms di attesa per distinguerlo dal doppio).
+- **Scenario**: «Fingers on the map» in `tests/e2e.test.mjs`, con dita simulate.
+
+### La mappa tra persone (`crossingLine`, `freshIn` in `src/lib/atlas.js`, `src/lib/mapCard.js`, `src/PlacesGuest.jsx`)
+- **Vi incrociate**: quando tu e un amico siete, o sarete, nella stessa città, la sua scheda passa per prima e lo dice («Arriva dove sei tu il 4 gen»); «Scrivi» apre la chat. Si confrontano solo città e giorno che entrambi avete detto agli amici; «negli stessi giorni» vale se partite a 3 giorni di distanza al massimo, perché la data di ritorno non si chiede.
+- **Nuovi dagli amici**: «2 posti nuovi di Marco», con un punto sul segnaposto, finché non apri la città e per tre settimane al massimo. La memoria di cosa hai visto è sul telefono (`mt.map.seen`) e parte dalla prima volta: nulla di vecchio sembra nuovo.
+- **Senza amici** c'è una sola proposta, «Invita».
+- **«Manda Lisbona»** (migrazione `20270104000000_place_links.sql`): un link `/p/…` con i posti scelti. Quello che non sembra un luogo pubblico («cena da Marta») parte non spuntato. Il link legge i posti dal vivo, mostra solo nome, indirizzo, punto e «provato», e si disattiva. Chi li tiene li ritrova in una raccolta con il nome della città, senza doppioni, e parte una richiesta di amicizia: non un'amicizia automatica.
+- **L'immagine della mappa** è disegnata sul telefono con i soli luoghi tuoi: quanti luoghi, quante nazioni, nessun nome di posto e nessun amico.
+- **Scenari**: `tests/social-map.test.mjs`, `tests/place-links.test.mjs` (permessi), «sent with a link» in `tests/e2e.test.mjs`.
+
 ### Il globo
 - **Paesi accesi** (`countryOf`, `src/lib/countries110m.json`, Natural Earth, pubblico dominio): blu pieno dove hai qualcosa tu, più chiaro dove l'hanno solo i tuoi amici. Il calcolo è sul telefono.
 - **Sotto il globo** (`nextMoves` in `src/lib/atlas.js`): prima chi è in viaggio, poi al massimo quattro proposte nate da dati vostri: un sì da trasformare in spazio, un posto che volete entrambi, una città di cui avete parlato, dove hai o hanno più posti. Mai suggerimenti presi da internet.

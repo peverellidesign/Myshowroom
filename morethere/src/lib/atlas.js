@@ -113,20 +113,44 @@ export function spaceIdeas({ atlas = [], collections = [], birthdays = [], space
 export const blankCity = (city, area = '') => ({ city: short(city), area, key: fold(short(city)), spots: [], media: [], trips: [], people: [], last: 0, n: 0 });
 
 /**
+ * You and a friend in the same town: said on that friend's card, in place of where they are. '' when your ways do not
+ * cross. Only what both of you have told your friends: the town, and the day you leave.
+ */
+export function crossingLine(me, w, { day = d => d, now = Date.now() } = {}) {
+  if (!me?.place || !w?.place || fold(short(me.place)) !== fold(short(w.place))) return '';
+  const start = x => (x.mode === 'here' ? now : x.starts_on ? Math.max(now, Date.parse(`${x.starts_on}T00:00:00`)) : null);
+  if (me.mode === 'here' && w.mode === 'here') return 'È dove sei tu, adesso';
+  if (me.mode === 'here') return w.starts_on && start(w) > now ? `Arriva dove sei tu il ${day(w.starts_on)}` : 'Sta arrivando dove sei tu';
+  if (w.mode === 'here') return 'È già dove stai andando tu';
+  const a = start(me), b = start(w); if (a != null && b != null && Math.abs(a - b) <= 3 * 864e5) return 'Negli stessi giorni, nello stesso posto';
+  return `Va dove vai tu${w.starts_on && b > now ? `, dal ${day(w.starts_on)}` : ''}`;
+}
+
+/**
+ * What friends have added in a town since you last looked at it: { n, who: [people] }, or null. `seen`: { base, [town key]: time }.
+ * Three weeks at most: after that it is no longer news.
+ */
+export function freshIn(e, seen = {}, now = Date.now()) {
+  const from = Math.max(seen.base || now, seen[e.key] || 0, now - 21 * 864e5); const l = e.spots.filter(s => !s.mine && s.by.length && s.at > from); if (!l.length) return null;
+  const who = []; l.forEach(s => s.by.forEach(p => { if (!who.some(q => q.id === p.id)) who.push(p); })); return { n: l.length, who };
+}
+
+/**
  * What the map suggests under the globe: crossings between what you kept, what your friends kept and what you said in
  * your chats, each with its reason in words and one thing to do. At most `max`, the closest to becoming real first.
  * A city where a friend is right now already has its own card.
  */
-export function nextMoves(atlas, { spaces = [], first = p => p.first_name || '', now = Date.now(), max = 3 } = {}) {
+export function nextMoves(atlas, { spaces = [], first = p => p.first_name || '', now = Date.now(), max = 3, seen = null } = {}) {
   const has = city => spaces.some(s => fold(s.name || '').includes(fold(city))); const out = [];
   for (const e of atlas) {
     if (e.people.some(p => !p.me)) continue;
-    const me = e.people.find(p => p.me); const mine = e.spots.filter(s => s.mine); const theirs = e.spots.filter(s => !s.mine && s.by.length); const space = has(e.city);
+    const me = e.people.find(p => p.me); const fresh = seen && freshIn(e, seen, now); const mine = e.spots.filter(s => s.mine); const theirs = e.spots.filter(s => !s.mine && s.by.length); const space = has(e.city);
     const both = mine.filter(s => s.by.length).sort((a, b) => b.by.length - a.by.length)[0];
     const talk = e.trips.filter(t => t.withP && now - t.at < 45 * 864e5).sort((a, b) => b.at - a.at)[0];
     const whose = () => { const m = new Map(); theirs.forEach(s => s.by.forEach(p => m.set(p.id, { p, n: (m.get(p.id)?.n || 0) + 1 }))); return [...m.values()].sort((a, b) => b.n - a.n)[0]; };
     const base = { key: e.key, city: e.city, entry: e };
     if (me) { const w = whose(); out.push({ ...base, kind: 'me', pri: 100, act: 'see', line: w ? `${first(w.p)} ha ${w.n === 1 ? 'un posto' : `${w.n} posti`} per te` : mine.length ? (mine.length === 1 ? 'Un posto ti aspetta' : `${mine.length} posti ti aspettano`) : 'Chiedi ai tuoi amici dove andare' }); }
+    else if (fresh) out.push({ ...base, kind: 'new', pri: 90 + Math.min(fresh.n, 9), act: 'see', p: fresh.who[0], line: `${fresh.n === 1 ? 'Un posto nuovo' : `${fresh.n} posti nuovi`} di ${names(fresh.who, first)}` });
     else if (both && !space) out.push({ ...base, kind: 'both', pri: 80 + both.by.length, act: 'go', to: both.by.map(p => p.id), p: both.by[0], line: `«${shortTitle(both.title, e.city)}» piace a te e a ${first(both.by[0])}` });
     else if (talk && !space) out.push({ ...base, kind: 'talk', pri: 70, act: 'go', to: [talk.withP.id], p: talk.withP, line: `Ne avete parlato tu e ${first(talk.withP)}` });
     else if (mine.length >= 3 && !mine.every(s => s.done)) out.push({ ...base, kind: 'mine', pri: 30 + Math.min(mine.length, 15), act: space ? 'see' : 'go', to: companyOf(e).map(p => p.id), line: `${mine.length} posti che vuoi provare` });

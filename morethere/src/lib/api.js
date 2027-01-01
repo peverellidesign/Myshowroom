@@ -16,6 +16,7 @@ const ERRORS = {
   connection_not_found: 'Richiesta non trovata.',
   rate_limited: 'Troppe richieste. Riprova più tardi.',
   invitation_invalid: 'Questo invito non è valido, è scaduto o è già stato usato.',
+  link_invalid: 'Questo link non è più attivo. Chiedine uno nuovo.',
   cannot_accept_own_invitation: 'Non puoi accettare un tuo invito.',
   video_too_big: 'Il video è troppo lungo: al massimo 50 MB.',
   not_connected: 'Potete condividere solo tra persone connesse.',
@@ -261,6 +262,12 @@ function remoteApi(user) {
     async setTried(id, { at = null, words = '' }) { must(await supabase.from('items').update({ done_at: at, ...(saidSupported ? { done_note: at ? words.trim().slice(0, 140) : '' } : {}) }).eq('id', id)); },
     // Where the place is (null: forget it). It changes nothing else of the discovery.
     async setSpot(id, spot) { if (!spotSupported) return; must(await supabase.from('items').update({ spot_lat: spot ? spot.lat : null, spot_lng: spot ? spot.lng : null, spot_address: spot ? String(spot.address || '').slice(0, 160) : '' }).eq('id', id)); },
+    // Your places in a town, sent with a link (supabase/migrations/20270104000000_place_links.sql).
+    async placeLinks() { const { data, error } = await supabase.from('place_links').select('city, token, item_ids'); if (error) { if (/place_links/.test(error.message)) return null; throw error; } return data; },
+    async sharePlaces(city, ids) { return must(await supabase.rpc('share_places', { p_city: city, p_items: ids })); },
+    async stopPlaceLink(city) { must(await supabase.from('place_links').delete().eq('city', city).eq('owner_id', me)); return true; },
+    async viewPlaceLink(token) { return must(await supabase.rpc('view_place_link', { p_token: token })); },
+    async meetFromPlaceLink(token) { return must(await supabase.rpc('meet_from_place_link', { p_token: token })); },
     async setTown(id, town) { if (!townSupported || !town) return; must(await supabase.from('items').update({ spot_town: String(town).slice(0, 120) }).eq('id', id)); },
     async findSpot(name, city) {
       const { data } = await supabase.auth.getSession();
@@ -1034,7 +1041,7 @@ function remoteApi(user) {
     async aiExportThoughts() { return must(await supabase.rpc('ai_export_thoughts')); },
 
     // ---- account ----------------------------------------------------------
-    async exportMyData() { const [all, chats, shots] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats'), supabase.from('place_photos').select('place, image_path, caption, created_at').eq('user_id', me)]); return { ...must(all), ...must(chats), place_photos: shots.data || [] }; },
+    async exportMyData() { const [all, chats, shots, links] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_chats'), supabase.from('place_photos').select('place, image_path, caption, created_at').eq('user_id', me), supabase.from('place_links').select('city, item_ids, created_at').eq('owner_id', me)]); return { ...must(all), ...must(chats), place_photos: shots.data || [], place_links: links.data || [] }; },
     async deleteAccount() {
       // Photos, voice notes and files first: once the account is gone nobody could remove them.
       for (let last = null; ;) {

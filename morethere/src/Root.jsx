@@ -5,6 +5,8 @@ import { isObjectionable } from './lib/moderation.js';
 import App from './App.jsx';
 import SpaceGuest from './SpaceGuest.jsx';
 import { captureSpaceLink, readSpaceLink, goIntoSpace, clearSpaceLink } from './lib/spaceLink.js';
+import PlacesGuest from './PlacesGuest.jsx';
+import { capturePlaceLink, readPlaceLink, holdPlaceLink, keepPlaceLink, clearPlaceLink } from './lib/placeLink.js';
 import { supabase, isConfigured, emailLink } from './lib/supabase.js';
 import { createRemoteApi } from './lib/api.js';
 import { createLocalApi } from './lib/local.js';
@@ -33,7 +35,7 @@ function captureInvite() {
 }
 
 // Where links in emails bring people back, carrying the invite if there is one.
-const returnUrl = () => { const t = keep.get(); const s = readSpaceLink(); return publicOrigin() + '/' + (s?.going ? '?space=' + s.token : t ? '?invite=' + t : ''); };
+const returnUrl = () => { const t = keep.get(); const s = readSpaceLink(), l = readPlaceLink(); return publicOrigin() + '/' + (s?.going ? '?space=' + s.token : l?.going ? '?posti=' + l.token : t ? '?invite=' + t : ''); };
 
 // Something shared to morethere: from the Android share sheet (?share=1&title&text&url[&media])
 // or from an iPhone Shortcut / any link (?add=<link or text>). Kept until signed in.
@@ -69,8 +71,8 @@ const authError = (e) => AUTH_ERRORS.find(([re]) => re.test(e?.message || ''))?.
 
 const LINK_ERROR = 'Il link non è più valido: è scaduto o è già stato usato. Chiedine uno nuovo qui sotto.';
 
-function AuthScreen({ hasInvite, space, onBack, recovery, linkError, onRecovered }) {
-  const [mode, setMode] = useState(recovery ? 'recover' : linkError ? 'reset' : space?.start || (hasInvite || space ? 'signup' : 'signin'));
+function AuthScreen({ hasInvite, space, places, onBack, recovery, linkError, onRecovered }) {
+  const [mode, setMode] = useState(recovery ? 'recover' : linkError ? 'reset' : (space || places)?.start || (hasInvite || space || places ? 'signup' : 'signin'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
@@ -157,7 +159,7 @@ function AuthScreen({ hasInvite, space, onBack, recovery, linkError, onRecovered
       <main>
         <div className="eyebrow">Ultimo passo</div>
         <h1>Controlla la tua email.</h1>
-        <p className="muted">Ti abbiamo scritto a <strong>{email.trim()}</strong>. Apri il link nell'email per attivare l'account{space ? ' ed entrare nello spazio' : hasInvite ? ' e accettare l\'invito' : ''}.</p>
+        <p className="muted">Ti abbiamo scritto a <strong>{email.trim()}</strong>. Apri il link nell'email per attivare l'account{space ? ' ed entrare nello spazio' : places ? ' e ritrovare i posti sulla tua mappa' : hasInvite ? ' e accettare l\'invito' : ''}.</p>
         <div className="panel">
           <MailCheck size={28} />
           <small>Non la trovi? Guarda nello spam o nelle promozioni. Il link funziona anche se lo apri da un altro telefono o computer.</small>
@@ -173,10 +175,11 @@ function AuthScreen({ hasInvite, space, onBack, recovery, linkError, onRecovered
     </div>
   );
 
-  const heading = { signin: 'Accedi a morethere.', signup: space ? (space.name ? `Entra in «${space.name}».` : 'Entra nello spazio.') : hasInvite ? 'Ti stanno aspettando.' : 'Crea il tuo account.', reset: 'Reimposta la password.', recover: 'Scegli una nuova password.' }[mode];
+  const heading = { signin: 'Accedi a morethere.', signup: space ? (space.name ? `Entra in «${space.name}».` : 'Entra nello spazio.') : places ? (places.city ? `${places.city}, sulla tua mappa.` : 'Sulla tua mappa.') : hasInvite ? 'Ti stanno aspettando.' : 'Crea il tuo account.', reset: 'Reimposta la password.', recover: 'Scegli una nuova password.' }[mode];
   const intro = mode === 'reset' ? 'Scrivi l\'email del tuo account: ti mandiamo un link per scegliere una nuova password.'
     : mode === 'recover' ? 'Almeno 8 caratteri. Dopo entri subito.'
     : space ? (mode === 'signup' ? 'Crea il tuo account, ci vuole un minuto: poi vedi tutto e aggiungi anche tu.' : 'Accedi: ti portiamo subito nello spazio.')
+    : places ? (mode === 'signup' ? 'Crea il tuo account, ci vuole un minuto: i posti ti aspettano lì.' : 'Accedi: li trovi subito sulla tua mappa.')
     : hasInvite ? (mode === 'signup' ? 'Qualcuno ti ha invitato nel suo Circle. Crea il tuo account: ci vuole un minuto.' : 'Qualcuno ti ha invitato nel suo Circle. Accedi per accettare.')
     : 'Un luogo per raccogliere ciò che conta e condividerlo con le persone di cui ti fidi.';
 
@@ -233,6 +236,9 @@ export default function Root() {
   const [spaceSeen, setSpaceSeen] = useState(null); // its name, for the sign-up page
   const [openSpace, setOpenSpace] = useState(null); // the space to open inside the app
   const leaveLink = () => { clearSpaceLink(); setSpaceLink(null); };
+  // The same for a friend's places in a town.
+  const [placeLink, setPlaceLink] = useState(() => capturePlaceLink()); const [placesSeen, setPlacesSeen] = useState(null);
+  const leavePlaces = () => { clearPlaceLink(); setPlaceLink(null); };
   const clearIncoming = () => { try { sessionStorage.removeItem('mt_share'); } catch { /* ignore */ } setIncoming(null); };
   const [session, setSession] = useState(undefined);
   const [recovery, setRecovery] = useState(emailLink.recovery);
@@ -267,6 +273,9 @@ export default function Root() {
   if (session === undefined) return <div className="boot" aria-label="morethere"><div><img src="/icon.svg" alt="" width="72" height="72" />morethere</div></div>;
   if (spaceLink && !recovery && !linkError && (session || !spaceLink.going)) return <SpaceGuest key={spaceLink.token + (userId || '')} token={spaceLink.token} signedIn={Boolean(session)} going={spaceLink.going}
     onEnter={(s, start = 'signup') => { setSpaceSeen({ ...s, start }); setSpaceLink(goIntoSpace(spaceLink.token)); window.scrollTo(0, 0); }} onOpen={id => { leaveLink(); setOpenSpace(id); }} onClose={leaveLink} />;
-  if (!session || recovery) return <AuthScreen space={spaceLink ? spaceSeen || {} : null} onBack={spaceLink ? () => { const token = spaceLink.token; clearSpaceLink(); sessionStorage.setItem('mt_space', token); setSpaceLink({ token, going: false }); } : null} hasInvite={Boolean(invite)} recovery={recovery} linkError={linkError} onRecovered={() => setRecovery(false)} />;
-  return <App key={userId} api={api} pendingInvite={invite} onInviteHandled={clearInvite} pendingSpace={openSpace} onSpaceHandled={() => setOpenSpace(null)} pendingShare={incoming} onShareHandled={clearIncoming} />;
+  if (placeLink && !spaceLink && !recovery && !linkError && !placeLink.going) return <PlacesGuest key={placeLink.token + (userId || '')} token={placeLink.token} signedIn={Boolean(session)} onClose={leavePlaces}
+    onKeep={(v, start = 'signup') => { setPlacesSeen({ city: v.city, start }); setPlaceLink(keepPlaceLink(placeLink.token)); window.scrollTo(0, 0); }} />;
+  const back = spaceLink ? null : placeLink ? () => setPlaceLink(holdPlaceLink(placeLink.token)) : null;
+  if (!session || recovery) return <AuthScreen places={!spaceLink && placeLink ? placesSeen || {} : null} space={spaceLink ? spaceSeen || {} : null} onBack={spaceLink ? () => { const token = spaceLink.token; clearSpaceLink(); sessionStorage.setItem('mt_space', token); setSpaceLink({ token, going: false }); } : back} hasInvite={Boolean(invite)} recovery={recovery} linkError={linkError} onRecovered={() => setRecovery(false)} />;
+  return <App key={userId} api={api} pendingInvite={invite} onInviteHandled={clearInvite} pendingSpace={openSpace} onSpaceHandled={() => setOpenSpace(null)} pendingPlaces={placeLink?.going ? placeLink.token : null} onPlacesHandled={leavePlaces} pendingShare={incoming} onShareHandled={clearIncoming} />;
 }

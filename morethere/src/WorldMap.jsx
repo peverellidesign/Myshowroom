@@ -2,6 +2,7 @@
 // every town, each one to be touched. From afar the world comes from the phone; closer in the map service sees which
 // piece of the map is asked for, never whose places they are. Drawn with MapLibre.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import maplibregl from 'maplibre-gl/dist/maplibre-gl-csp';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker?url';
 import { geoDistance, geoInterpolate } from 'd3-geo';
@@ -14,6 +15,8 @@ maplibregl.setWorkerUrl(workerUrl);
 const ICON = { eat: UtensilsCrossed, see: Landmark, sleep: Bed };
 const D = 180 / Math.PI;
 const NEAR = 10.5; // from here on, places and not towns
+const STEP = 1.6; // how much closer two taps bring you
+const TWICE = 280; // a second tap within this time is «closer», not a second choice
 const SIZE = { city: 12.2, town: 12.8, village: 13.6, hamlet: 14.2 };
 const PLANE = 'M8 0C8 .7 7.2 1 6.2 1H2.6L-1.6 7H-3.6L-1.2 1H-4.6L-6.2 3H-7.8L-6.8 0L-7.8-3H-6.2L-4.6-1H-1.2L-3.6-7H-1.6L2.6-1H6.2C7.2-1 8-.7 8 0Z';
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -32,6 +35,7 @@ function sunAt(date) { const day = (date - Date.UTC(date.getUTCFullYear(), 0, 0)
 export default function WorldMap({ people, towns, spots, lit, open, sel, near, room, roomAt, left = 0, top = 0, focus, onFocus, storyCount, onStory, onPlace, onTown, onSpot, onView, onTouch, onAway, onFail, drop, onDrop, onAdd, hand }) {
   const box = useRef(null); const map = useRef(null); const els = useRef(new Map()); const ball = useRef(null); const shade = useRef(null); const routes = useRef(new Map());
   const [ready, setReady] = useState(false); const [drawn, setDrawn] = useState({ faces: [], dots: [], pins: [], cities: [], k: 1, z: 1 });
+  const [host, setHost] = useState(null); const pinned = useRef(false); // fingers that went down on a marker
   const held = useRef(false); const tiles = useRef(false); const live = useRef({}); live.current = { people, towns, spots, open, sel, near, roomAt, left, top, focus, drop, onView, onTouch, onAway, onTown, onDrop };
 
   // ---- the camera ----
@@ -69,7 +73,8 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
     if (show && shade.current) { const s = sunAt(new Date()), c = m.getCenter(); const dl = (s.lng - c.lng) / D, a = s.lat / D, o = c.lat / D; const x = Math.cos(a) * Math.sin(dl), y = Math.cos(o) * Math.sin(a) - Math.sin(o) * Math.cos(a) * Math.cos(dl), z = Math.sin(o) * Math.sin(a) + Math.cos(o) * Math.cos(a) * Math.cos(dl);
       const n = Math.hypot(x, y) || 1; const long = (Math.abs(x) + Math.abs(y)) / n; shade.current.style.setProperty('--sun', `${(Math.atan2(x, y) * D).toFixed(1)}deg`); shade.current.style.setProperty('--dusk', `${(50 + (Math.max(-3, Math.min(3, (-0.75 * z) / Math.max(0.15, n))) * 50) / long).toFixed(1)}%`); }
     routes.current.forEach(({ el, pts, a }) => { let d = '', pen = false; for (const c of pts) { if (hid(c)) { pen = false; continue; } const q = m.project([c.lng, c.lat]); d += `${pen ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; pen = true; } el.querySelectorAll('path[data-route]').forEach(x => x.setAttribute('d', d || 'M0 0')); el.style.visibility = d ? '' : 'hidden'; const dot = el.querySelector('circle'); if (dot) { const q = m.project([a.lng, a.lat]); dot.setAttribute('cx', q.x.toFixed(1)); dot.setAttribute('cy', q.y.toFixed(1)); dot.style.visibility = hid(a) ? 'hidden' : ''; } }); };
-  const regroup = () => { const m = map.current; if (!m) return; const L = live.current; const { w, h } = dim(); const z = m.getZoom(); const k = radius() / base();
+  // A marker under a finger is never taken away: the phone would lose that finger, and the gesture with it.
+  const regroup = () => { const m = map.current; if (!m || pinned.current) return; const L = live.current; const { w, h } = dim(); const z = m.getZoom(); const k = radius() / base();
     const big = Math.min(1.2, Math.max(0.85, 0.8 + k * 0.05)); // portraits grow a little as you come closer
     const at = p => { const q = m.project([p.lng, p.lat]); return { x: q.x, y: q.y }; }; const on = q => q.x > -60 && q.y > -60 && q.x < w + 60 && q.y < h + 60;
     // Neighbours share one marker until you come closer. Down on the streets nobody is shown: only the city is known, never a position.
@@ -104,16 +109,36 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
   const townAt = ll => { let best = null, d = Infinity; const own = { city: 7000, town: 2500, village: 600 }; for (const f of map.current.querySourceFeatures('m', { sourceLayer: 'place' })) { if (!(f.properties.class in own)) continue; const t = nameOf(f); const n = metresBetween(ll, t) - own[t.kind]; if (n < d) { d = n; best = t; } } return d < 14000 ? best : null; };
   const touch = ll => { const m = map.current; const at = { lat: ll.lat, lng: ll.lng }; const town = townAt(at); const set = () => live.current.onDrop?.({ ...at, street: streetAt(at), town: townAt(at) || town }); if (m.getZoom() >= 14.5) { set(); const q = m.project([at.lng, at.lat]), f = free(); if (q.y < f.y0 + 120 || q.x < f.x0 + 90 || q.x > f.x1 - 90) go({ ...at, zoom: m.getZoom() }, 420); return undefined; }
     live.current.onDrop?.({ ...at, street: '', town }); go({ ...at, zoom: 15.6 }, 500); m.once('idle', () => { const now = live.current.drop; if (map.current === m && now && now.lat === at.lat && now.lng === at.lng) set(); }); };
-  const tap = e => { const m = map.current; const { x, y } = e.point; const z = m.getZoom(); if (live.current.focus) return onFocus(null);
+  const outside = ({ x, y }) => { const p = map.current.getPadding(), s = dim(); return Math.hypot(x - (s.w + p.left - p.right) / 2, y - (s.h + p.top - p.bottom) / 2) > looks(radius()) * 0.985; };
+  const tap = ({ x, y }) => { const m = map.current; if (!m) return undefined; held.current = true; live.current.onTouch?.(); const ll = m.unproject([x, y]); const z = m.getZoom(); if (live.current.focus) return onFocus(null);
     const near2 = m.queryRenderedFeatures([[x - 16, y - 14], [x + 16, y + 14]], { layers: NAMES.filter(id => m.getLayer(id)) }).map(f => ({ f, d: (() => { const q = m.project(f.geometry.coordinates); return Math.hypot(q.x - x, q.y - y); })() })).sort((a, b) => a.d - b.d)[0];
-    if (near2) return live.current.onTown?.(nameOf(near2.f)); if (z >= (live.current.open ? 11.8 : 12.6)) return touch(e.lngLat);
+    if (near2) return live.current.onTown?.(nameOf(near2.f)); if (z >= (live.current.open ? 11.8 : 12.6)) return touch(ll);
     // Anywhere else you come closer, right there. Outside the globe there is nothing to come closer to.
-    const p = m.getPadding(), s = dim(); if (Math.hypot(x - (s.w + p.left - p.right) / 2, y - (s.h + p.top - p.bottom) / 2) > looks(radius()) * 0.985) return undefined; return go({ lng: e.lngLat.lng, lat: e.lngLat.lat, zoom: Math.min(13, z + (z < 4 ? 2.2 : 1.8)) }, 520); };
+    if (outside({ x, y })) return undefined; return go({ lng: ll.lng, lat: ll.lat, zoom: Math.min(13, z + (z < 4 ? 2.2 : 1.8)) }, 520); };
+  // Closer, or further, keeping what is under your finger where it is.
+  const zoomAt = ({ x, y }, by) => { const m = map.current; if (!m) return; held.current = true; live.current.onTouch?.(); const user = { originalEvent: new Event('zoom') }, duration = still() ? 0 : 320; const c = m.getCenter(), ll = m.unproject([x, y]); const ok = !outside({ x, y });
+    if (m.getZoom() > 11.5) return m.easeTo({ zoom: Math.max(m.getMinZoom(), Math.min(18, m.getZoom() + by)), around: ll, duration }, user);
+    // On the sphere the middle slides towards the finger by as much as the map grows.
+    const q = by > 0 && ok ? geoInterpolate([ll.lng, ll.lat], [c.lng, c.lat])(2 ** -by) : [c.lng, c.lat]; const zoom = Math.max(m.getMinZoom(), zoomFor(radius() * 2 ** by, q[1])); return m.easeTo({ center: q, zoom, duration }, user); };
+  // One tap opens, two taps bring closer, two fingers together take away. Nothing is ever opened by the end of a gesture:
+  // after two fingers, or a drag, the click that some phones send is not a choice.
+  const gestures = el => { let timer = 0, last = null, quiet = 0, f = null; const now = () => performance.now(); const inside = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const down = e => { clearTimeout(timer); if (!f || e.touches.length === e.changedTouches.length) f = { t: now(), most: 0, moved: 0, at: new Map() }; f.most = Math.max(f.most, e.touches.length); for (const t of e.changedTouches) f.at.set(t.identifier, inside(t)); if (e.target.closest?.('.wmAt')) pinned.current = true; };
+    const move = e => { if (f) for (const t of e.changedTouches) { const a = f.at.get(t.identifier), b = inside(t); if (a) f.moved = Math.max(f.moved, Math.hypot(a.x - b.x, a.y - b.y)); } };
+    const up = e => { if (e.touches.length || !f) return; const g = f; f = null; if (pinned.current) { pinned.current = false; regroup(); }
+      if (g.most > 1) { quiet = now() + 450; last = null; if (e.type === 'touchend' && g.most === 2 && g.moved < 12 && now() - g.t < 350) { const [a, b] = [...g.at.values()]; zoomAt({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, -STEP); } } else if (g.moved > 10) { quiet = now() + 350; last = null; } };
+    const click = e => { if (!e.isTrusted || e.detail === 0) return; // the keyboard, a screen reader, or the choice below
+      e.stopPropagation(); e.preventDefault(); if (now() < quiet) return; clearTimeout(timer); const at = inside(e);
+      if (last && now() - last.t < TWICE + 60 && Math.hypot(last.x - at.x, last.y - at.y) < 40) { last = null; zoomAt(at, e.shiftKey ? -STEP : STEP); return; }
+      last = { ...at, t: now() }; const hit = e.target.closest?.('.wmAt button'); hit?.classList.add('hit');
+      timer = setTimeout(() => { if (!map.current) return; if (!hit) return tap(at); hit.classList.remove('hit'); const b = hit.isConnected ? hit : document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.wmAt button'); return b?.click(); }, TWICE); };
+    const on = { touchstart: down, touchmove: move, touchend: up, touchcancel: up }; for (const k in on) el.addEventListener(k, on[k], { capture: true, passive: true }); el.addEventListener('click', click, true);
+    return () => { clearTimeout(timer); for (const k in on) el.removeEventListener(k, on[k], { capture: true }); el.removeEventListener('click', click, true); }; };
 
   useEffect(() => {
     const o = live.current.open; const start = home(); let m; const b = base();
     try { m = new maplibregl.Map({ container: box.current, style: worldStyle(), ...(o?.lat != null ? { center: [o.lng, o.lat], zoom: 9.6 } : { center: [start.lng - 40, 22], zoom: zoomFor(b, 22) }), minZoom: zoomFor(b * 0.9, 60), maxZoom: 18.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, doubleClickZoom: false, fadeDuration: 120 }); } catch { onFail(); return undefined; }
-    m.touchZoomRotate.disableRotation(); m.keyboard.disableRotation(); m.setPadding(pad()); map.current = m;
+    m.touchZoomRotate.disableRotation(); m.keyboard.disableRotation(); m.setPadding(pad()); map.current = m; setHost(m.getCanvasContainer()); const free2 = gestures(box.current);
     let begun = false; const begin = () => { if (begun || map.current !== m) return; begun = true; setReady(true); if (live.current.open?.lat == null) setTimeout(() => { if (map.current === m && !held.current && live.current.open?.lat == null) go(home(), 1400); }, 260); };
     m.on('style.load', () => { import('./lib/globe110m.json').then(j => { const d = j.default || j; if (map.current !== m) return; m.getSource('land')?.setData(fc(d.land.map(x => shape('Polygon', x[2])))); m.getSource('lines')?.setData(fc(d.borders.map(x => shape('LineString', x[2])))); begin(); }).catch(begin);
     });
@@ -131,10 +156,10 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
       if (L.open?.lat != null) { const about = p => { const q = m.project([p.lng, p.lat]); return q.x > f.x0 - w * 0.4 && q.x < f.x1 + w * 0.4 && q.y > f.y0 - h * 0.4 && q.y < f.y1 + h * 0.4; }; if (z < 8.6 || ![L.open, ...L.spots.filter(s => s.key === L.open.key)].some(about)) L.onAway?.(); }
       // Back to the whole world: it comes to rest in the middle of what the sheet leaves free.
       if (radius() < base() * 1.7) { const a = m.getPadding(), c = pad(1); if (Math.abs(a.bottom - c.bottom) + Math.abs(a.top - c.top) + Math.abs(a.left - c.left) > 4) m.easeTo({ padding: c, duration: still() ? 0 : 420 }); } });
-    m.on('movestart', e => { if (e.originalEvent) { held.current = true; live.current.onTouch?.(); } }); m.on('click', e => { held.current = true; live.current.onTouch?.(); tap(e); });
+    m.on('movestart', e => { if (e.originalEvent) { held.current = true; live.current.onTouch?.(); } });
     const ro = new ResizeObserver(() => { m.resize(); m.setMinZoom(zoomFor(base() * 0.9, 60)); regroup(); report(); }); ro.observe(box.current);
     if (import.meta.env.DEV) window.__worldMap = m;
-    return () => { clearInterval(dusk); ro.disconnect(); map.current = null; m.remove(); };
+    return () => { clearInterval(dusk); free2(); ro.disconnect(); map.current = null; m.remove(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (hand) hand.current = { whole: () => { const c = map.current?.getCenter(); if (c) go({ lng: c.lng, lat: Math.max(-20, Math.min(28, c.lat)), r: base() }); }, home: () => go(home()), fly: (p, zoom) => go({ ...p, zoom }),
@@ -179,6 +204,8 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
   return <div className={'worldMap' + (ready ? ' ready' : '') + (drawn.z >= NEAR ? ' streets' : '')}>
     <i className="wmBall" ref={ball} aria-hidden="true" />
     <div className="cmCanvas" ref={box} role="application" aria-label="Mappa del mondo: tocca un nome per aprirlo" />
+    {/* Inside the map and not over it: a finger that goes down on a portrait still moves and zooms the map. */}
+    {host && createPortal(<>
     <i className="wmShade" ref={shade} aria-hidden="true" />
     <svg className="fmSvg wmRoutes" aria-hidden="true">{ready && drawn.z < NEAR && trips.map((t, i) => <g key={t.id} ref={el => { if (el) routes.current.set(t.id, { el, pts: t.pts, a: t.a }); else routes.current.delete(t.id); }} className={'fmTrip' + (t.p.me ? ' mine' : '') + (isOn(t.p.id) ? ' on' : dim2)} style={{ '--i': i }}>
       <path data-route="" className="fmTripGlow" pathLength="1" /><path data-route="" id={t.id} className="fmTripLine" pathLength="1" />{!still() && <path data-route="" className="fmTripFlow" pathLength="1" />}<circle className="fmFrom" r={4.2} />
@@ -187,7 +214,7 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
     <div className={'cmPins fmPins' + (settled ? ' settled' : '')}>
       {near && drawn.z > 6 && <span className="wmAt" ref={hold('near', near)}><span className="cmMe" aria-hidden="true"><i /></span></span>}
       {drawn.cities.map(c => <span key={'c' + c.name} className="wmAt" ref={hold('c' + c.name, c)}><button type="button" className="fmCity" aria-label={`Apri ${c.name}`} onClick={() => onTown({ name: c.name, kind: 'city', lat: c.lat, lng: c.lng })}><i aria-hidden="true" />{c.name}</button></span>)}
-      {drawn.dots.map(d => { const n = d.members.length; const t = towns.find(x => x.key === d.members[0].key) || d.members[0]; return <span key={d.key} className="wmAt" ref={hold(d.key, d)}><button type="button" className={'fmSpot' + (n > 1 ? ' many' : '') + dim2} aria-label={n > 1 ? `${n} luoghi vicini: ${d.members.slice(0, 3).map(p => p.city).join(', ')}` : `${t.city}, ${t.line}`} onClick={() => openDot(d)}><span className="fsFace" aria-hidden="true">{n > 1 ? n : t.img ? <img src={t.img} alt="" /> : t.face || <MapPin size={15} />}</span>{d.named && <span className={`fsName ${d.named}`} aria-hidden="true">{t.city}</span>}</button></span>; })}
+      {drawn.dots.map(d => { const n = d.members.length; const t = towns.find(x => x.key === d.members[0].key) || d.members[0]; return <span key={d.key} className="wmAt" ref={hold(d.key, d)}><button type="button" className={'fmSpot' + (n > 1 ? ' many' : '') + (d.members.some(x => towns.find(y => y.key === x.key)?.fresh) ? ' fresh' : '') + dim2} aria-label={n > 1 ? `${n} luoghi vicini: ${d.members.slice(0, 3).map(p => p.city).join(', ')}` : `${t.city}, ${t.line}`} onClick={() => openDot(d)}><span className="fsFace" aria-hidden="true">{n > 1 ? n : t.img ? <img src={t.img} alt="" /> : t.face || <MapPin size={15} />}</span>{d.named && <span className={`fsName ${d.named}`} aria-hidden="true">{t.city}</span>}</button></span>; })}
       {drawn.pins.map(g => { const l = g.ids.map(id => spots.find(s => s.id === id)).filter(Boolean); if (!l.length) return null; const p = l[0]; const many = l.length > 1; const on = l.some(x => x.id === sel); const Icon = ICON[p.group] || MapPin; const face = !many && p.face;
         return <span key={g.key} className={'wmAt' + (on ? ' up' : '')} ref={hold(g.key, g)}><button type="button" className={'cmPin' + (many ? ' many' : face ? ' face' : '') + (on ? ' on' : '')} aria-pressed={on} aria-label={many ? `${l.length} posti vicini: ${l.slice(0, 3).map(x => x.title).join(', ')}` : p.label} onClick={() => openPin(g)}>
           <span className="cmDot" aria-hidden="true">{many ? l.length : face || <Icon size={16} strokeWidth={2} />}</span>
@@ -203,6 +230,6 @@ export default function WorldMap({ people, towns, spots, lit, open, sel, near, r
           {(on || (g.room && drawn.k > 2.5)) && <span className="fmLabel" aria-hidden="true">{`${p.me ? 'Tu' : p.first} · ${p.fromName && p.mode === 'going' ? `${p.fromName} → ${p.place}` : p.place}`}</span>}
         </button></span>; })}
       {drop && <span className="wmAt up" ref={hold('drop', drop)}><span className="cmDrop"><i aria-hidden="true" /><button type="button" onClick={onAdd} aria-label={`Aggiungi un posto${drop.street ? ` in ${drop.street}` : ' qui'}`}>{drop.street && <span>{drop.street}</span>}<b><Plus size={15} strokeWidth={2.2} aria-hidden="true" />Aggiungi</b></button></span></span>}
-    </div>
+    </div></>, host)}
   </div>;
 }

@@ -19,7 +19,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative, publicOrigin, siteUrl } from './lib/server.js';
 const Dashboard = React.lazy(() => import('./Dashboard.jsx'));
 import { carouselTopics, withTaste, learn, muted, reasonFor, localDay, visibleCards, friendCards, mixCards, resting, latestOnly, storyWords, tidyUpdates, agoLabel, canonicalUrl, isDatedNews } from './lib/foryou.js';
-import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, shortTitle, spotLine, blankCity, nextMoves } from './lib/atlas.js';
+import { buildAtlas, originLine, sectionsOf, missingOf, companyOf, spaceIdeas, shortTitle, spotLine, blankCity, nextMoves, crossingLine, freshIn } from './lib/atlas.js';
 import { inviteText, invitesIn } from './lib/together.js';
 import { citiesLike } from './lib/world.js';
 import { judgeTown, joinTown, splitTown, wellKnown, kmBetween } from './lib/towns.js';
@@ -33,6 +33,7 @@ import { memoriesIn, tidy, captionOf, cityOfPhoto, tripIn } from './lib/chatMemo
 import { videoPoster } from './lib/videoPoster.js';
 import MediaCompose from './MediaCompose.jsx';
 import { spaceLinkUrl } from './lib/spaceLink.js';
+import { placeLinkUrl } from './lib/placeLink.js';
 import { makeSearchIndex, searchItems, collectionHits, markSeen, newCount, latestSeenable, seenKey, scopedKey, readScoped } from './lib/library.js';
 import Gantt from './Gantt.jsx';
 const FriendMap = React.lazy(() => import('./FriendMap.jsx'));
@@ -115,8 +116,10 @@ const askText = (what, text, place) => {
 const FLOWS = ['thought', 'settings', 'export'];
 const MoreForYouIcon = ({ size = 22 }) => <Send size={size} strokeWidth={1.5} />;
 const AskIcon = ({ size = 22 }) => <Lightbulb size={size} strokeWidth={1.5} />;
-const MoreOfUsIcon = ({ size = 22, strokeWidth = 1.6 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} aria-hidden="true"><circle cx="8.9" cy="12" r="6.3" /><circle cx="15.1" cy="12" r="6.3" /></svg>;
-const NewSpaceIcon = ({ size = 22, strokeWidth = 1.6 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden="true"><circle cx="8.2" cy="13.4" r="6" /><path d="M19.9 10.1a6 6 0 1 1-4.7-2.7M19.6 2.4v4.8M17.2 4.8H22" /></svg>;
+// A shared space: what each one brings, around one centre. With a plus, the room left for one more.
+const Petals = ({ size, strokeWidth, children }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.6 10.6H6.9A3.7 3.7 0 1 1 10.6 6.9ZM10.6 13.4v3.7a3.7 3.7 0 1 1-3.7-3.7ZM13.4 13.4h3.7a3.7 3.7 0 1 1-3.7 3.7Z" />{children}</svg>;
+const MoreOfUsIcon = ({ size = 22, strokeWidth = 1.6 }) => <Petals size={size} strokeWidth={strokeWidth}><path d="M13.4 10.6V6.9a3.7 3.7 0 1 1 3.7 3.7Z" /></Petals>;
+const NewSpaceIcon = ({ size = 22, strokeWidth = 1.6 }) => <Petals size={size} strokeWidth={strokeWidth}><path d="M17.1 3.9v6M14.1 6.9h6" /></Petals>;
 import { buildAIContext, fromExportRows, textForLink, encodeForLink } from './lib/ai.js';
 import { friendlyError, photoTakenDate } from './lib/api.js';
 import { readLegacy, clearLegacy } from './lib/local.js';
@@ -286,7 +289,7 @@ function NoteView({ note }) {
   ))}</div>;
 }
 
-export default function App({ api, pendingInvite, onInviteHandled, pendingSpace, onSpaceHandled, pendingShare, onShareHandled }) {
+export default function App({ api, pendingInvite, onInviteHandled, pendingSpace, onSpaceHandled, pendingPlaces, onPlacesHandled, pendingShare, onShareHandled }) {
   // Private things kept on the phone belong to one account: another account on the same phone starts clean.
   // A value saved before under the shared key moves to the first account that reads it.
   const acct = k => scopedKey(k, api.me);
@@ -409,10 +412,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [worldName, setWorldName] = useState('');
   const [spaceMembers, setSpaceMembers] = useState([]); // people for a new shared space
   const [spaceLink, setSpaceLink] = useState(null); const [spaceLinkOpen, setSpaceLinkOpen] = useState(false); // { active, token } of the open space
-  const cameByLink = useRef(Boolean(pendingSpace)); // came for a space: nothing else opens on top of it
+  const cameByLink = useRef(Boolean(pendingSpace || pendingPlaces)); // came for a space: nothing else opens on top of it
   const [spacePickOpen, setSpacePickOpen] = useState(false); const [spacePickQ, setSpacePickQ] = useState('');
   const [showAddPerson, setShowAddPerson] = useState(false);
-  const [inviteLink, setInviteLink] = useState('');
+  const [inviteLink, setInviteLink] = useState(''); const [sendTown, setSendTown] = useState(null); const [mapCard, setMapCard] = useState(null);
   const [worldInvitee, setWorldInvitee] = useState(''); // eslint-disable-line no-unused-vars
   const [spaceTab, setSpaceTab] = useState('items');
   // Guided flows: one question at a time.
@@ -2483,6 +2486,10 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     } catch (x) { setGeoTarget('near'); setGeoHelp(x?.message === 'geo_denied' ? 'denied' : 'unavailable'); } finally { setNearBusy(false); } };
   const settling = useRef(0); // the list moving by itself to the chosen place is not you raising the sheet
   const pickSpot = (id, key = placeOpen) => { setDrop(null); setPlaceSel(id); setSheetUp(false); settling.current = Date.now() + 900; const e = atlas.find(x => x.key === key); const q = e?.spots.find(x => x.id === id); if (q) setPlaceMore(v => (v.includes(q.group) ? v : [...v, q.group])); setTimeout(() => document.getElementById(`pl-${id}`)?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
+  // What friends have added since you last looked at a town: opened, it is no longer new.
+  const [mapSeen, setMapSeen] = useState(() => { let v = {}; try { v = JSON.parse(localStorage.getItem(acct('mt.map.seen')) || '{}'); } catch { /* private mode */ } return v.base ? v : { ...v, base: Date.now() }; });
+  useEffect(() => { if (social) try { localStorage.setItem(acct('mt.map.seen'), JSON.stringify(mapSeen)); } catch { /* private mode */ } }, [mapSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!placeOpen) return; const now = Date.now(); setMapSeen(v => (freshIn(atlas.find(x => x.key === placeOpen) || { spots: [] }, v, now) ? { ...Object.fromEntries(Object.entries(v).filter(([k, t]) => k === 'base' || now - t < 30 * 864e5)), [placeOpen]: now } : v)); }, [placeOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const openPlace = (key, at = null, keepDrop = false) => { setPlaceAt(at); if (!keepDrop) setDrop(null); setPlaceMore([]); setPlaceSel(''); setSheetUp(false); setPlacesOpen(false); setPlaceOpen(key); };
   // Any town of the world has its page, even before anyone has kept something there: by its name, or by the touch on the
   // map, which says exactly which one it is.
@@ -2522,7 +2529,8 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   // Under the globe: who is out, then what your places, your friends' and your chats make possible together.
   const mapMoves = () => { if (!social) return []; const asked = accepted.flatMap(c => (invites.get(c.other.id) || []).filter(v => v.from === api.me && v.state !== 'no').map(v => ({ ...v, p: c.other })));
     const yes = asked.filter(v => v.state === 'yes' && !tripSpace(v.city, v.p.id)).map(v => ({ key: fold(v.city), city: v.city, p: v.p, line: `${firstName(v.p)} ci sta: create lo spazio`, act: 'space', to: [v.p.id] }));
-    const list = [...yes, ...nextMoves(atlas.filter(e => !asked.some(v => fold(v.city) === e.key)), { spaces: activeSpaces, first: firstName })].slice(0, 4);
+    const list = [...yes, ...nextMoves(atlas.filter(e => !asked.some(v => fold(v.city) === e.key)), { spaces: activeSpaces, first: firstName, seen: mapSeen })].slice(0, 4);
+    if (!accepted.length) list.unshift({ key: 'invite', city: 'Con chi viaggi?', line: 'Invita gli amici sulla tua mappa', act: 'invite' });
     return list.map(m => { const e = atlas.find(x => x.key === m.key); return { ...m, act: m.act === 'go' && !accepted.length ? 'see' : m.act, at: atPlace(m.city), img: e ? coverOf(e) : null, face: m.p ? face(m.p) : null }; }); };
   // One city: what you, your friends and your chats know about it, and what to do with it.
   const spotBy = (q, e) => spotLine(q, firstName, listNames) || (q.mem ? (q.mem.inW ? `Dalla chat di «${q.mem.inW.name}»` : `Dalla chat con ${firstName(q.mem.withP)}`) : q.item?.collection && q.item.collection !== 'Idee' && fold(q.item.collection) !== fold(e.city) ? `In «${q.item.collection}»` : '');
@@ -2548,7 +2556,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     // Nothing here yet: what you all have around it, the closest first.
     const nearby = !e.spots.length && point ? around(point, atlas, { townAt: townPoint, spotAt: pointOf, not: e.key }) : [];
     const light = !(space || real || ask?.state === 'yes'); const askAll = accepted.length > 0 && <button type="button" className="plAsk" onClick={() => { leaveMap(); forwardMsg({ body: `${going ? 'Vado' : e.people.some(p => p.me) ? 'Sono' : 'Vorrei andare'} ${atPlace(e.city)}: mi consigli ${missing || (mine ? 'altri posti' : 'qualche posto')}?`, fresh: true, ask: true, first: [...new Set(e.spots.flatMap(q => q.by.map(p => p.id)))] }); }}>{missing ? `Vi manca ${missing}: chiedi agli amici` : 'Chiedi agli amici'}</button>;
-    const head = <div className="sheetHead"><h2>{e.city}{area && <small> {area}</small>}</h2><button className="close" aria-label="Chiudi" autoFocus={!streets} onClick={close}><X /></button></div>;
+    const head = <div className="sheetHead"><h2>{e.city}{area && <small> {area}</small>}</h2>{social && e.spots.some(q => q.mine && q.item) && <button type="button" className="close plSend" aria-label={`Manda i tuoi posti ${atPlace(e.city)}`} title="Manda i tuoi posti" onClick={() => openSend(e)}><Share size={19} /></button>}<button className="close" aria-label="Chiudi" autoFocus={!streets} onClick={close}><X /></button></div>;
     const body = <>
       <p className="plLine">{originLine(e, firstName) || (e.people.length ? 'Ancora nessun posto salvato' : 'Ancora niente qui, né tuo né dei tuoi amici')}</p>
       {whichTown(e)}
@@ -2648,6 +2656,33 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
         <span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : [...t][0]?.toUpperCase()}</span><span className="plText"><strong>{t}</strong>{i.done_at && <small>{i.done_note ? `«${i.done_note}»` : 'Provato'}</small>}</span><span className={'ncCheck' + (on ? ' on' : '')} aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}</div>
       <div className="plActs"><div className="wizSwitches"><Toggle checked={save} onChange={on => setAdviseFor(v => ({ ...v, save: on }))} label={`${firstName(p)} può salvarli`} /></div><button type="button" className="pill primary wide" disabled={!n || busy} onClick={sendAdvice}>{!n ? 'Scegline almeno uno' : n === 1 ? `Manda a ${firstName(p)}` : `Manda ${n} posti a ${firstName(p)}`}</button></div>
     </div></div>; };
+  // Your places in a town for someone who is not here: a link, made of the ones you choose. What does not look like the
+  // name of a public place («cena da Marta») starts unticked.
+  const openSend = e => { const list = e.spots.filter(q => q.mine && q.item).map(q => items.find(i => i.id === q.item.id) || q.item).slice(0, 40); const good = list.filter(i => publicName(i, e.city)).map(i => i.id);
+    setSendTown({ city: e.city, list, ids: good, link: '' }); api.placeLinks().then(rows => { const r = rows?.find(x => x.city === e.city); if (r) setSendTown(v => v && v.city === e.city && { ...v, link: r.token }); }).catch(err => console.error(err)); };
+  const sendTownNow = async () => { const { city, ids } = sendTown; const token = await run(() => api.sharePlaces(city, ids)); if (!token) return; setSendTown(v => v && { ...v, link: token }); const url = placeLinkUrl(token); const text = `I miei posti ${atPlace(city)}`;
+    try { if (navigator.share) { await navigator.share({ title: text, text, url }); setSendTown(null); } else { await navigator.clipboard.writeText(url); toast('Link copiato'); } } catch { /* share sheet dismissed */ } };
+  const sendSheet = () => { const { city, list, ids, link } = sendTown; const close = () => setSendTown(null); const n = ids.length;
+    return <div className="overlay triedOv" role="presentation" onClick={close}><div className="modal sheet tall placeSheet adviseSheet" role="dialog" aria-modal="true" aria-label={`Manda i tuoi posti ${atPlace(city)}`} onClick={x => x.stopPropagation()} onKeyDown={x => { if (x.key === 'Escape') { x.stopPropagation(); close(); } }}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Manda {city}</h2><button type="button" className="close" aria-label="Chiudi" onClick={close}><X /></button></div>
+      <p className="plLine">Chi riceve il link vede questi posti, anche senza morethere. Note e foto restano tue.</p>
+      <div role="group" aria-label="Posti da mandare">{list.map(i => { const on = ids.includes(i.id); const img = photoUrls[i.image_path]; const t = shortTitle(isBlockText(i.title) ? titleFromUrl(i.url) || i.title : i.title, city); return <button key={i.id} type="button" role="checkbox" aria-checked={on} aria-label={t} className="plMain plCity" onClick={() => setSendTown(v => ({ ...v, ids: on ? v.ids.filter(x => x !== i.id) : [...v.ids, i.id] }))}>
+        <span className="plPic" aria-hidden="true">{img ? <img src={img} alt="" loading="lazy" /> : [...t][0]?.toUpperCase()}</span><span className="plText"><strong>{t}</strong>{i.done_at && <small>Provato</small>}</span><span className={'ncCheck' + (on ? ' on' : '')} aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span></button>; })}</div>
+      <div className="plActs">{link && <button type="button" className="plAsk" disabled={busy} onClick={async () => { if (await run(() => api.stopPlaceLink(city), 'Il link non funziona più')) setSendTown(v => v && { ...v, link: '' }); }}>Disattiva il link già mandato</button>}<button type="button" className="pill primary wide" disabled={!n || busy} onClick={sendTownNow}>{!n ? 'Scegline almeno uno' : n === 1 ? 'Manda un posto' : `Manda ${n} posti`}</button></div>
+    </div></div>; };
+  // The picture of your map, for your stories.
+  const openCard = async () => { const mine = atlas.filter(x => x.spots.some(q => q.mine)).map(townPoint).filter(Boolean); if (!mine.length) return; setMapCard({ url: '', file: null });
+    try { const [{ drawMapCard, toFile }, j] = await Promise.all([import('./lib/mapCard.js'), import('./lib/countries110m.json')]); const { canvas, facts } = await drawMapCard({ towns: mine, lands: j.default || j, name: profile?.first_name || '' }); const file = await toFile(canvas); setMapCard(v => v && { url: URL.createObjectURL(file), file, facts }); } catch (err) { console.error(err); setMapCard(null); toast('Non riesco a creare l’immagine. Riprova.'); } };
+  const closeCard = () => { if (mapCard?.url) URL.revokeObjectURL(mapCard.url); setMapCard(null); };
+  const shareCard = async () => { const text = `La mia mappa su morethere: ${publicOrigin()}`; const data = { files: [mapCard.file], text };
+    try { if (navigator.canShare?.(data)) await navigator.share(data); else { const a = document.createElement('a'); a.href = mapCard.url; a.download = mapCard.file.name; a.click(); toast('Immagine salvata'); } } catch { /* share sheet dismissed */ } };
+  // Someone's places, kept from their link: on your map, in the collection of that town, once.
+  const keeping = useRef(false); useEffect(() => { if (!social || !loaded || !pendingPlaces || keeping.current) return; keeping.current = true; const token = pendingPlaces; onPlacesHandled?.(); (async () => {
+    const v = await run(async () => { const l = await api.viewPlaceLink(token); if (!l?.places?.length) throw new Error('link_invalid'); if (l.mine) return { ...l, n: 0 }; const a = await api.loadArchive(); let col = collectionFor(a.collections, l.city); let n = 0; const have = new Set(a.items.map(i => fold(shortTitle(i.title, l.city))));
+      for (const p of l.places) { const name = shortTitle(p.title, l.city); if (have.has(fold(name))) continue; have.add(fold(name)); col ||= await api.addCollection(l.city.slice(0, 60), a.collections.length);
+        const it = await api.addItem({ title: name, url: mapsUrl({ name, address: p.address || l.city }), note: p.address || '', category: 'Luoghi', collection_id: col.id }); if (p.lat != null) await api.setSpot(it.id, { lat: p.lat, lng: p.lng, address: p.address || '' }).catch(err => console.error(err)); if (p.town) await api.setTown(it.id, p.town).catch(err => console.error(err)); n += 1; }
+      if (!l.friends) await api.meetFromPlaceLink(token).catch(err => console.error(err)); return { ...l, n }; });
+    keeping.current = false; if (!v) return; await Promise.all([refreshArchive(), refreshCircle()]).catch(() => {}); openCity(v.city); if (v.n) toast(v.n === 1 ? `Un posto di ${v.owner}, sulla tua mappa` : `${v.n} posti di ${v.owner}, sulla tua mappa`); })(); }, [social, loaded, pendingPlaces]); // eslint-disable-line react-hooks/exhaustive-deps
   // The other side: what a friend sent you together goes into the city's collection together.
   const haveIt = t => { const src = t.item || { title: t.item_title, url: t.item_url }; return items.some(i => (src.url && i.url ? canonicalUrl(i.url) === canonicalUrl(src.url) : fold(i.title) === fold(src.title || ''))); };
   const takeable = ts => { const l = ts.filter(t => t.sender_id !== api.me && t.allow_save && !haveIt(t)); if (l.length < 2) return null;
@@ -2660,16 +2695,16 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
       const mw = whereOf(api.me); const meP = profile ? { ...profile, id: api.me } : { id: api.me };
       const me = mw ? { ...pick(meP, mw), id: 'me' } : null;
       const where = { onWhere: () => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); } };
-      if (!flatMap && social) { const e = placeOpen ? entryOf(placeOpen) : null; const point = e && townPoint(e); const at = x => { const c = placeLL(x.place); const f = x.from ? placeLL(x.from) : null; return { ...x, lat: c?.lat, lng: c?.lng, from: f, fromName: x.from }; }; const here = fold(String(mw?.place || '').split(',')[0]);
+      if (!flatMap && social) { const e = placeOpen ? entryOf(placeOpen) : null; const point = e && townPoint(e); const at = x => { const c = placeLL(x.place); const f = x.from ? placeLL(x.from) : null; return { ...x, cross: x.id !== 'me' && mw ? crossingLine(mw, whereOf(x.id), { day: shortDay }) : '', lat: c?.lat, lng: c?.lng, from: f, fromName: x.from }; }; const here = fold(String(mw?.place || '').split(',')[0]);
         const kept = q => q.mine || !q.item; const shown = atlas.filter(x => x.n).map(x => ({ x, c: townPoint(x) })).filter(o => o.c);
-        const towns = shown.map(({ x, c }) => ({ key: x.key, city: x.city, lat: c.lat, lng: c.lng, mine: x.spots.some(kept) || x.media.length > 0 || x.trips.length > 0, line: originLine(x, firstName), img: coverOf(x), face: x.spots.every(q => !q.mine) && !x.media.length && !x.trips.length && x.spots[0]?.by[0] ? face(x.spots[0].by[0]) : null, dot: x.key !== here }));
+        const towns = shown.map(({ x, c }) => ({ key: x.key, city: x.city, lat: c.lat, lng: c.lng, mine: x.spots.some(kept) || x.media.length > 0 || x.trips.length > 0, line: originLine(x, firstName), img: coverOf(x), face: x.spots.every(q => !q.mine) && !x.media.length && !x.trips.length && x.spots[0]?.by[0] ? face(x.spots[0].by[0]) : null, dot: x.key !== here, fresh: !!freshIn(x, mapSeen) }));
         const spots = shown.flatMap(({ x }) => x.spots.map(q => { const c = pointOf(q); if (!c) return null; const line = spotBy(q, x); const title = shortTitle(q.title, x.city); return { id: q.id, key: x.key, lat: c.lat, lng: c.lng, title, label: `${title}${line ? `, ${line}` : ''}`, group: q.group, tried: q.done || q.tried.length > 0, face: !q.mine && q.by[0] ? face(q.by[0]) : null }; })).filter(Boolean);
         const parts = e ? placeParts(e, true) : null; const openTown = e ? { key: e.key, city: e.city, kind: e.kind || townsOf[e.key]?.kind || (LL.get(e.city) && !e.area ? 'city' : ''), lat: point?.lat, lng: point?.lng } : null;
-        return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><MapPage inline={inline} people={people.map(at)} me={me && at(me)} moves={mapMoves()} towns={towns} spots={spots} open={openTown} sel={placeSel} near={near} nearBusy={nearBusy} drop={drop} count={atlas.length} zone={zoneView} townHead={parts?.head} townBody={parts?.body} raised={sheetUp} onRaise={setSheetUp} quiet={settling}
-          storyCount={x => storyFor(x.id, x.place).list.length} onStory={openStory} onAdvise={x => adviseTo(x.p, whereOf(x.id)?.place || x.place)} onChat={x => { setMapOpen(false); openChat(x.p); }} onMove={m => (m.act === 'go' ? goTogether(m.city, m.to) : m.act === 'space' ? fromYes(m.city, m.p) : openPlace(m.key))}
+        return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><MapPage inline={inline} people={people.map(at).sort((a, b) => !!b.cross - !!a.cross)} me={me && at(me)} moves={mapMoves()} towns={towns} spots={spots} open={openTown} sel={placeSel} near={near} nearBusy={nearBusy} drop={drop} count={atlas.length} zone={zoneView} townHead={parts?.head} townBody={parts?.body} raised={sheetUp} onRaise={setSheetUp} quiet={settling}
+          storyCount={x => storyFor(x.id, x.place).list.length} onStory={openStory} onAdvise={x => adviseTo(x.p, whereOf(x.id)?.place || x.place)} onChat={x => { setMapOpen(false); openChat(x.p); }} onMove={m => (m.act === 'invite' ? copyInvite() : m.act === 'go' ? goTogether(m.city, m.to) : m.act === 'space' ? fromYes(m.city, m.p) : openPlace(m.key))} onCard={shown.some(({ x }) => x.spots.some(q => q.mine)) ? openCard : undefined}
           onPlace={k => openPlace(k)} onTown={townTap} onSpot={id => { const x = atlas.find(o => o.key === placeOpen && o.spots.some(q => q.id === id)) || atlas.find(o => o.spots.some(q => q.id === id)); if (!x) return; if (x.key !== placeOpen) openPlace(x.key); setTimeout(() => pickSpot(id, x.key), x.key === placeOpen ? 0 : 30); }} onAway={() => { soloCity.current = false; closePlace(); }}
           onDrop={dropAt} onAdd={() => { const x = placeOpen ? entryOf(placeOpen) : null; if (x) setPlaceAdd({ city: x.city, town: townTag(x), q: '', hits: null, at: drop }); }} {...where} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onNear={api.myPosition ? x => goNear(x || null) : undefined} onClose={leaveMap} onFail={() => setFlatMap(true)} /></React.Suspense>; }
-      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, mine: e.spots.some(q => q.mine) || e.media.length > 0 || e.trips.length > 0, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} onNear={social && api.myPosition ? () => goNear() : undefined} nearBusy={nearBusy} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onCity={cityPage} moves={mapMoves()} onMoveCard={m => (m.act === 'go' ? goTogether(m.city, m.to) : m.act === 'space' ? fromYes(m.city, m.p) : openPlace(m.key))} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
+      return <React.Suspense fallback={<div className="mapWait" aria-label="Carico la mappa" />}><FriendMap inline={inline} places={atlas.filter(e => e.n && e.key !== fold(String(mw?.place || '').split(',')[0])).map(e => ({ city: e.city, key: e.key, n: e.n, mine: e.spots.some(q => q.mine) || e.media.length > 0 || e.trips.length > 0, line: originLine(e, firstName), img: coverOf(e), face: e.spots.every(q => !q.mine) && !e.media.length && !e.trips.length && e.spots[0]?.by[0] ? face(e.spots[0].by[0]) : null }))} total={atlas.length} onNear={social && api.myPosition ? () => goNear() : undefined} nearBusy={nearBusy} goTo={placeOpen} onSearch={() => { setPlacesQ(''); setPlacesOpen(true); }} onPlace={x => openPlace(x.key)} onCity={cityPage} moves={mapMoves()} onMoveCard={m => (m.act === 'invite' ? copyInvite() : m.act === 'go' ? goTogether(m.city, m.to) : m.act === 'space' ? fromYes(m.city, m.p) : openPlace(m.key))} onPhoto={mw?.mode === 'here' ? () => shotInput.current?.click() : undefined} onExpand={() => setMapOpen(true)} storyCount={x => (x.id === 'me' ? Math.max(1, storyFor(x.id, x.place).list.length) : storyFor(x.id, x.place).list.length)} onStory={openStory} people={people} me={me} onWhere={() => { setMapOpen(false); setGoingMode(mw?.mode || 'here'); setGoingPlace(mw?.place || ''); setGoingDate(mw?.mode === 'going' ? mw.starts_on || '' : ''); setGoingFrom(mw?.mode === 'going' ? mw.from_place || '' : mw?.place || ''); setGoingOpen(true); }} coordsOf={pl => (api.coordsOf ? api.coordsOf(pl) : Promise.resolve(null))} onClose={() => setMapOpen(false)}
         onOpen={x => { setMapOpen(false); openChat(x.p); }}
         onAdvise={x => adviseTo(x.p, whereOf(x.id)?.place || x.place)} /></React.Suspense>; };
   const blank = (Ic, title, text, action) => <div className="spacesEmpty blankPage"><Ic size={34} strokeWidth={1.3} aria-hidden="true" /><strong>{title}</strong><small>{text}</small>{action}</div>;
@@ -4003,6 +4038,11 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     {placeAdd && addSheet()}
     {triedFor && triedSheet()}
     {adviseFor && adviseSheet()}
+    {sendTown && sendSheet()}
+    {mapCard && <div className="overlay" role="presentation" onClick={closeCard}><div className="modal sheet cardSheet" role="dialog" aria-modal="true" aria-label="La tua mappa, da condividere" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeCard(); } }}>
+      <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>La tua mappa</h2><button type="button" className="close" aria-label="Chiudi" autoFocus onClick={closeCard}><X /></button></div>
+      <div className="cardPic">{mapCard.url && <img src={mapCard.url} alt={`La tua mappa: ${mapCard.facts.towns} luoghi, ${mapCard.facts.lands.length} nazioni`} />}</div>
+      <button type="button" className="pill primary wide" disabled={!mapCard.file} onClick={shareCard}><Share size={18} aria-hidden="true" /> Condividi</button></div></div>}
     {whereIs && whereSheet()}
     {story && storyView()}
     {mapShown && <input ref={shotInput} type="file" accept="image/*" hidden aria-label="Foto per la tua storia" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setStory(null); setShotDraft({ file: f, url: URL.createObjectURL(f), caption: '' }); }} />}
