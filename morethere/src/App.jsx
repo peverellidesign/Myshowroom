@@ -4119,9 +4119,9 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
     {placeAdd && addSheet()}
     {triedFor && triedSheet()}
     {adviseFor && adviseSheet()}
-    <input ref={bringFile} type="file" multiple hidden aria-hidden="true" accept=".zip,.json,.html,.htm,.csv,.txt,application/zip,application/json,text/html,text/csv,text/plain" onChange={readBring} />
     {bring && (() => { const busyNow = ['reading', 'saving'].includes(bring.step); const close = () => !busyNow && setBring(null); const n = bring.plan ? bring.plan.folders.filter(f => !bring.off.includes(f.name)).reduce((s, f) => s + f.list.length, 0) : 0;
       return <div className="overlay" role="presentation" onClick={close}><div className="modal sheet bringSheet" role="dialog" aria-modal="true" aria-label="Porta qui i tuoi salvati" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+        <input ref={bringFile} type="file" multiple hidden aria-hidden="true" accept=".zip,.json,.html,.htm,.csv,.txt,application/zip,application/json,text/html,text/csv,text/plain" onChange={readBring} />
         <div className="sheetGrab" aria-hidden="true" /><div className="sheetHead"><h2>Porta qui i tuoi salvati</h2><button type="button" className="close" aria-label="Chiudi" autoFocus disabled={busyNow} onClick={close}><X /></button></div>
         {busyNow ? <p className="bringWait" role="status"><RefreshCw size={17} className="spinning" aria-hidden="true" /> {bring.step === 'reading' ? 'Leggo il file…' : `${bring.n} di ${bring.of}`}</p>
           : bring.step === 'choose' ? <><p className="muted">Scegli cosa portare. Ogni gruppo diventa una raccolta, visibile solo a te.{bring.plan.already > 0 && ` ${bring.plan.already === 1 ? 'Una la hai' : `${bring.plan.already} le hai`} già.`}</p>
