@@ -1,5 +1,7 @@
 import { themesTouched } from './interests.js';
 import { canonicalUrl } from './foryou.js';
+import { regionsIn } from './italia.js';
+import { CITIES, TOWNS } from './worldCities.js';
 // "Perché ti interessa", argued from what morethere knows about you — no AI.
 //
 // Runs on the device, on your own data: what you save and when, how you file
@@ -181,34 +183,44 @@ export function explainWhy({ item, points = [], kind = '', base = '', fallback =
   return { text: why, reasons: chosen, topic, previous, since, count: followed, related, interest: interestLabel, duplicate };
 }
 
-/**
- * Your other discoveries about the same thing, best first: shared names (people,
- * brands, places) weigh most, then shared topic words. Copies of the same link,
- * and loose matches, are left out.
- */
 // Only what the discovery says: morethere's own lines ("Perché ti interessa: …",
 // "Contesto: …", "— autore su Facebook") are the same on many items and would
 // make unrelated things look alike.
 export const ownWords = note => String(note || '').split('\n').filter(l => !/^(Perché ti interessa:|Contesto:|— )/.test(l.trim())).join('\n');
 
+// Where a thing is, is not what it is about: two pieces of news from Como are not the same subject.
+const WHERE = new Set([...CITIES, ...TOWNS].flatMap(c => fold(Array.isArray(c) ? c[0] : c.name || c).split(/[^a-z]+/)).filter(w => w.length > 2).concat(
+  'italia italy francia spagna germania svizzera austria inghilterra scozia irlanda olanda belgio portogallo grecia turchia russia ucraina polonia ungheria croazia slovenia albania serbia romania svezia norvegia danimarca finlandia islanda europa america africa asia oceania cina giappone india corea iran iraq israele palestina gaza libano siria egitto marocco tunisia libia arabia qatar emirati brasile argentina messico canada australia stati uniti usa regno unito medio oriente nord sud ovest centro lago monte mare valle provincia regione comune citta'.split(' ')));
+const ORDINARY = new Set('notizie notizia ultima ultime news video foto live diretta guida mostra museo ristorante ristoranti hotel villa casa festival premio serie coppa mondo mondiale olimpiadi natale capodanno befana epifania pasqua ferragosto gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre lunedi martedi mercoledi giovedi venerdi sabato domenica san santa santo sant papa soccorso alpino soccorsi vigili fuoco guardia finanza croce rossa ospedale asl azienda gruppo camera senato parlamento consiglio lega partito commissione unione banca borsa autostrada aeroporto stazione parco teatro chiesa duomo scuola universita club circolo fondazione associazione oggi ieri domani giorno anno anni ecco perche quando come dove nuovo nuova grande madre bambino presidente governo ministro sindaco tribunale cassazione procura polizia carabinieri instagram facebook tiktok youtube'.split(' '));
+// The names that say what a title is about: a person, a brand. A capital at the start of a sentence proves nothing.
+function subjectsIn(title) {
+  const names = namesIn(title); const sure = new Set();
+  for (const m of String(title || '').matchAll(/(^|[.!?:«"“]\s*)?(\p{Lu}[\p{L}\p{N}'’.-]{2,})/gu)) { const w = fold(m[2]).replace(/[’'.-]+$/, ''); if (m[1] === undefined && names.has(w)) sure.add(w); }
+  const keep = w => !WHERE.has(w) && !ORDINARY.has(w) && !regionsIn(w).size;
+  return { all: new Set([...names].filter(keep)), sure: new Set([...sure].filter(keep)) };
+}
+/**
+ * Your other discoveries on the same subject, best first. The same person or brand in both titles, or the same story
+ * (most of their own words in common). A town, a month or an ordinary word in common is not a link.
+ * Copies of the same link are left out.
+ */
 export function relatedItems(item, items, max = 3) {
   const norm = u => (u ? canonicalUrl(u).toLowerCase() : '');
-  const text = `${item.title} ${ownWords(item.note)}`;
-  const names = new Set([...namesIn(text)].map(stem));
-  const terms = termsIn(text);
+  const own = t => new Set([...termsIn(t)].filter(w => !WHERE.has(w) && !ORDINARY.has(w) && !regionsIn(w).size));
+  const text = `${item.title} ${ownWords(item.note)}`; const mine = subjectsIn(item.title); const terms = own(item.title); const themes = themesTouched(text); const full = new Set(fullNamesIn(item.title));
   const seen = new Set([norm(item.url) || item.id]);
-  const mine = themesTouched(text);
   return items
     .filter(o => o.id !== item.id)
     .map(o => {
-      const theirs = termsIn(`${o.title} ${ownWords(o.note)}`);
-      const shared = [...theirs].filter(t => terms.has(t));
-      const score = shared.filter(t => names.has(t)).length * 2 + shared.filter(t => !names.has(t)).length;
-      // Same name, different worlds (Como the town, Como the club): needs much more in common.
-      const sameTheme = themesTouched(`${o.title} ${ownWords(o.note)}`).some(t => mine.includes(t));
-      return { o, score: sameTheme ? score : score - 3 };
+      const theirs = subjectsIn(o.title); const shared = [...theirs.all].filter(w => mine.all.has(w) && (theirs.sure.has(w) || mine.sure.has(w)));
+      const said = own(o.title); let n = 0; for (const w of said) if (terms.has(w)) n++;
+      const story = n >= 3 && n / Math.min(said.size, terms.size) >= 0.5;
+      const whole = fullNamesIn(o.title).some(f => full.has(f) && f.split(' ').some(w => mine.all.has(w)));
+      // Same name, different worlds (Ferrari the car, Ferrari the wine): the full name, or a theme in common.
+      const near = whole || (shared.length > 0 && themesTouched(`${o.title} ${ownWords(o.note)}`).some(t => themes.includes(t)));
+      return { o, score: story || near || shared.length > 1 ? shared.length * 2 + n + (whole ? 2 : 0) : 0 };
     })
-    .filter(x => x.score >= 2)
+    .filter(x => x.score > 0)
     .sort((a, b) => b.score - a.score || b.o.created - a.o.created)
     .filter(x => { const k = norm(x.o.url) || x.o.id; if (seen.has(k)) return false; seen.add(k); return true; })
     .slice(0, max)

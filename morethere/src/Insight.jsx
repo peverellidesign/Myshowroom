@@ -1,119 +1,142 @@
-// What a discovery looks like next to the rest of your memory, drawn instead of told. One language, the dot: one discovery,
-// one year, one day, one per cent. What to draw is decided in lib/insight.js, from what is already on the phone.
+// What can be measured on a discovery, drawn instead of told. One language, the dot: one minute, one day, one per cent.
+// What to draw is decided in lib/insight.js, on this one discovery: nothing is likened to your other saves.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { geoOrthographic, geoDistance } from 'd3-geo';
+import { geoOrthographic, geoDistance, geoInterpolate } from 'd3-geo';
 import { ChevronRight } from 'lucide-react';
-import { insightOf, seats, citiesOf } from './lib/insight.js';
+import { insightOf, seats, awayOf } from './lib/insight.js';
+import { paletteOf, nearestOf, colourLine } from './lib/colors.js';
 import { landDots } from './lib/landDots.js';
-import { smooth } from './lib/curve.js';
 
 const S = 280, H = S / 2, R = 118; // every drawing lives in the same circle
 const BLUE = '#223153', MID = '#a1adc6', PALE = '#dfe3eb';
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const day = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 const disc = (x, y, r) => `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
 const shortly = (t, n = 58) => (t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t);
+const fullDay = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** In view once: the drawing comes alive when you get to it, not before. */
 function useSeen() { const ref = useRef(null); const [seen, setSeen] = useState(false);
-  useEffect(() => { const el = ref.current; if (!el || seen) return; if (!('IntersectionObserver' in window)) { setSeen(true); return; } const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.35 }); io.observe(el); return () => io.disconnect(); }, [seen]);
+  useEffect(() => { const el = ref.current; if (!el || seen) return undefined; if (!('IntersectionObserver' in window)) { setSeen(true); return undefined; } const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.35 }); io.observe(el); return () => io.disconnect(); }, [seen]);
   return [ref, seen]; }
 
-/** A discovery as a round picture on the drawing, or its initial. */
-const Bubble = ({ x, y, img, letter, big, small, k = 0 }) => <span className={'insBub' + (big ? ' big' : '') + (small ? ' small' : '')} style={{ '--k': k, left: `${((x + H) / S) * 100}%`, top: `${((y + H) / S) * 100}%` }} aria-hidden="true">{img ? <img src={img} alt="" decoding="async" /> : <b>{letter}</b>}</span>;
-const Caption = ({ strong, small, go, label, huge }) => { const body = <><span><strong className={huge ? 'huge' : undefined}>{strong}</strong>{small && <small>{small}</small>}</span>{go && <ChevronRight size={17} aria-hidden="true" />}</>; return <figcaption className="insCap" aria-live="polite">{go ? <button type="button" aria-label={label} onClick={go}>{body}</button> : <div>{body}</div>}</figcaption>; };
+/** The discovery as a round picture on the drawing, or its initial. */
+const Bubble = ({ x, y, img, letter }) => <span className="insBub" style={{ left: `${((x + H) / S) * 100}%`, top: `${((y + H) / S) * 100}%` }} aria-hidden="true">{img ? <img src={img} alt="" decoding="async" /> : <b>{letter}</b>}</span>;
+const Caption = ({ strong, small, go, label, huge = true }) => { const body = <><span><strong className={huge ? 'huge' : undefined}>{strong}</strong>{small && <small>{small}</small>}</span>{go && <ChevronRight size={17} aria-hidden="true" />}</>; return <figcaption className="insCap" aria-live="polite">{go ? <button type="button" aria-label={label} onClick={go}>{body}</button> : <div>{body}</div>}</figcaption>; };
 const Now = React.createContext(true);
 const Panel = ({ title, children }) => <figure className={'insP' + (React.useContext(Now) ? ' now' : '')}><h3>{title}</h3>{children}</figure>;
 
-/** Your whole memory: the oldest discovery in the centre, the latest on the rim. This one with its picture, the near ones lit
- *  and joined by a thread, first to last: each subject draws a constellation of its own. Touch one to see which it is. */
-function Memory({ data, img, letter, onOpen }) {
-  const [ref, seen] = useSeen(); const [sel, setSel] = useState(null); const { list, total, n, group } = data;
-  const g = useMemo(() => { const s = seats(list.length, R); const pts = list.map((x, k) => ({ ...x, x: s.at[k][0], y: s.at[k][1] })); const me = pts.find(p => p.me); const rings = Array.from({ length: 8 }, () => '');
-    pts.forEach((p, k) => { if (!p.on) rings[Math.min(7, Math.floor((k / pts.length) * 8))] += disc(p.x, p.y, s.dot); });
-    const lit = pts.filter(p => p.on && !p.me); const line = pts.filter(p => p.on); const mid = line.indexOf(me); const from = Math.max(0, Math.min(mid - 7, line.length - 14));
-    // The ones with a picture show it, as long as no two touch.
-    const faces = []; for (const p of [...lit].filter(x => img(x.item)).sort((a, b) => Math.abs(line.indexOf(a) - mid) - Math.abs(line.indexOf(b) - mid))) if (faces.length < 7 && Math.hypot(p.x - me.x, p.y - me.y) > 44 && faces.every(q => Math.hypot(p.x - q.x, p.y - q.y) > 36)) faces.push(p);
-    return { dot: s.dot, me, rings, lit, faces, first: line[0], thread: line.slice(from, from + 14) }; }, [list, img]); // eslint-disable-line react-hooks/exhaustive-deps
-  const on = g.lit.find(p => p.item.id === sel) || null; const i = on ? g.lit.indexOf(on) : -1;
-  const pick = e => { const b = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - b.left) / b.width) * S - H, y = ((e.clientY - b.top) / b.height) * S - H; let best = null, d = 26; for (const p of g.lit) { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = p; } } setSel(best && best.item.id !== sel ? best.item.id : null); };
-  const key = e => { const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (step && g.lit.length) { e.preventDefault(); setSel(g.lit[(i + step + g.lit.length) % g.lit.length].item.id); } else if (e.key === 'Enter' && on) onOpen(on.item); else if (e.key === 'Escape' && on) { e.stopPropagation(); setSel(null); } };
-  return <Panel title="Nella tua memoria"><div ref={ref} className={'insDraw' + (seen ? ' in' : '') + (on ? ' picking' : '')}>
-    <svg viewBox={`${-H} ${-H} ${S} ${S}`} role={g.lit.length ? 'slider' : 'img'} tabIndex={g.lit.length ? 0 : undefined} aria-label={`Le tue ${total} scoperte, ${n} vicine a questa${g.lit.length ? ': usa le frecce per vederle' : ''}`} aria-valuemin={g.lit.length ? 0 : undefined} aria-valuemax={g.lit.length || undefined} aria-valuenow={g.lit.length ? i + 1 : undefined} aria-valuetext={g.lit.length ? (on ? on.item.title : 'Questa scoperta') : undefined} onClick={pick} onKeyDown={key}>
-      {g.rings.map((d, k) => d && <path key={k} d={d} className="insFar" style={{ '--k': k, fill: `hsl(${219 - k} ${18 + k}% ${91 - k * 1.6}%)` }} />)}
-      {g.thread.length > 1 && <path className="insThread" pathLength="1" d={g.thread.map((p, k, v) => (k ? `Q${((p.x + v[k - 1].x) * 0.2).toFixed(1)},${((p.y + v[k - 1].y) * 0.2).toFixed(1)} ` : 'M') + `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')} />}
-      {g.lit.map((p, k) => <circle key={p.item.id} cx={p.x} cy={p.y} r={Math.min(8, Math.max(g.dot * 1.15, 3.4))} className="insLit" style={{ '--k': Math.min(k, 14) }} />)}
-    </svg>
-    {g.faces.filter(p => p !== on).map((p, k) => <Bubble key={p.item.id} x={p.x} y={p.y} img={img(p.item)} letter={letter(p.item)} k={k} small />)}
-    {g.me && <Bubble x={g.me.x} y={g.me.y} img={img(g.me.item)} letter={letter(g.me.item)} big={!on} />}
-    {on && <Bubble key={on.item.id} x={on.x} y={on.y} img={img(on.item)} letter={letter(on.item)} big />}
-  </div>
-  {on ? <Caption strong={shortly(on.item.title)} small={`Salvata il ${day(on.item.created)}`} label={`Apri ${on.item.title}`} go={() => onOpen(on.item)} />
-    : n ? <Caption strong={!group ? 'Il suo filo' : group.kind === 'place' ? `Il filo di ${group.label}` : `Il filo di «${group.label}»`} small={`${n + 1 === total ? `Tutte le tue ${total}` : `${n + 1} delle tue ${total}`} scoperte, dal ${day(g.first.item.created)}`} />
-      : <Caption strong={`Una delle tue ${total} scoperte`} small={`Salvata il ${day(g.me.item.created)}: le più vecchie sono al centro`} />}</Panel>;
+/** The minutes it takes, on a dial of sixty rays: each lit ray is a minute. Beyond the hour, each ring is an hour. */
+function Dial({ data }) {
+  const [ref, seen] = useSeen(); const { minutes: m } = data; const hours = Math.ceil(m / 60);
+  const g = useMemo(() => { const N = 6, r0 = 52, step = (R - r0) / (N - 1); const on = [], off = ['', '', '', '', '', ''];
+    for (let k = 0; k < 60; k++) { const a = (k / 60) * 2 * Math.PI - Math.PI / 2; let d = ''; for (let j = 0; j < N; j++) { const lit = m <= 60 ? k < m : j < hours && k + 60 * j < m; const dot = disc((r0 + j * step) * Math.cos(a), (r0 + j * step) * Math.sin(a), 1.5 + j * 0.36); if (lit) d += dot; else off[j] += dot; } if (d) on.push({ k, d }); }
+    return { on, off }; }, [m, hours]);
+  return <Panel title="Quanto ci vuole"><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="img" aria-label={`${data.strong}. ${data.small}`}>
+    {g.off.map((d, k) => d && <path key={k} d={d} fill={PALE} className="insRing" style={{ '--k': k }} />)}{g.on.map(({ k, d }) => <path key={k} d={d} fill={BLUE} className="insRay" style={{ '--k': k }} />)}
+  </svg></div><Caption strong={data.strong} small={hours > 1 ? `${data.small}: ogni giro è un’ora` : data.small} /></Panel>;
+}
+
+/** The days from the one it came out to today. Touch the blue ones to know what happened. */
+function Calendar({ data, onNews }) {
+  const [ref, seen] = useSeen(); const [sel, setSel] = useState(-1); const { cols, rows, cells } = data; const marks = cells.filter(c => c.mark); useEffect(() => setSel(-1), [data]);
+  const years = cols === 12; const gap = Math.min((2 * R - (years ? 34 : 0)) / (cols - 1), (2 * R - 22) / Math.max(1, rows - 1), 38); const r = Math.min(gap * 0.3, 10); const at = k => [((k % cols) - (cols - 1) / 2) * gap + (years ? 20 : 0), (Math.floor(k / cols) - (rows - 1) / 2) * gap + (years ? 0 : 11)];
+  const y0 = new Date(data.from).getFullYear(); const every = Math.ceil(rows / (236 / 15)); const heads = years ? Array.from({ length: rows }, (_, k) => (k % every ? null : { x: -H + 1, y: at(k * cols)[1], t: y0 + k })) : [...'LMMGVSD'].map((t, k) => ({ x: at(k)[0], y: at(0)[1] - Math.max(22, r + 14), t, mid: true }));
+  const dots = useMemo(() => { const lines = Array.from({ length: rows }, () => ['', '']); for (const c of cells) { const [x, y] = at(c.k); if (!c.mark || c.mark === 'today') lines[Math.floor(c.k / cols)][c.in ? 1 : 0] += disc(x, y, c.in ? r : r * 0.42); } return lines; }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const c = marks[sel]; const pick = e => { const b = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - b.left) / b.width) * S - H, y = ((e.clientY - b.top) / b.height) * S - H; let best = -1, d = 26; marks.forEach((m, k) => { const [a, q] = at(m.k); const v = Math.hypot(a - x, q - y); if (v < d) { d = v; best = k; } }); setSel(best === sel ? -1 : best); };
+  const key = e => { const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (step) { e.preventDefault(); setSel(k => (k + step + marks.length + (k < 0 && step < 0 ? 1 : 0)) % marks.length); } else if (e.key === 'Escape' && c) { e.stopPropagation(); setSel(-1); } };
+  const said = { out: data.kind === 'memory' ? 'Il giorno del ricordo' : 'Il giorno in cui è uscita', saved: 'Il giorno in cui l’hai salvata', news: 'Una novità', today: 'Oggi' };
+  return <Panel title={data.kind === 'memory' ? 'Quanto tempo è passato' : 'Quanto è recente'}><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="slider" tabIndex={0} aria-label={`${data.strong}. ${data.small}. Usa le frecce per i giorni importanti`} aria-valuemin={0} aria-valuemax={marks.length} aria-valuenow={sel + 1} aria-valuetext={c ? `${said[c.mark]}, ${fullDay(c.t)}` : data.strong} onClick={pick} onKeyDown={key}>
+    {heads.map((h, k) => h && <text key={k} x={h.x} y={h.y + 4} textAnchor={h.mid ? 'middle' : 'start'} className="insAx">{h.t}</text>)}{dots.map(([a, b], k) => <g key={k} className="insRow" style={{ '--k': k }}>{a && <path d={a} fill="#eceef3" />}{b && <path d={b} fill="#cfd6e4" />}</g>)}
+    {marks.map((m, k) => { const [x, y] = at(m.k); return <g key={m.k} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}><g className="insMark" style={{ '--k': k }}>{m.mark === 'today' ? <circle r={r - 1} fill="#fff" stroke={BLUE} strokeWidth="2" /> : <circle r={m.mark === 'out' ? r * 1.35 : r} fill={BLUE} />}{k === sel && <circle r={r * 1.35 + 5} fill="none" stroke={MID} strokeWidth="1.5" />}</g></g>; })}
+  </svg></div>{c ? <Caption huge={false} strong={c.update ? shortly(c.update.title) : said[c.mark]} small={`${fullDay(c.t)[0].toUpperCase()}${fullDay(c.t).slice(1)}`} label="Vai agli aggiornamenti" go={c.update && onNews} /> : <Caption strong={data.strong} small={data.small} label="Vai agli aggiornamenti" go={data.news > 0 && onNews ? onNews : undefined} />}</Panel>;
+}
+
+/** Near you: a compass with you in the middle, the discovery where it lies. */
+function Compass({ data, place, img, letter, onPlace }) {
+  const [ref, seen] = useSeen(); const d = Math.max(34, Math.min(R - 18, (data.m / 1000 / data.range) * R)); const x = d * Math.sin(data.turn), y = -d * Math.cos(data.turn);
+  const rings = useMemo(() => [1, 2, 3, 4].map(k => { const q = (R * k) / 4, n = Math.round((2 * Math.PI * q) / 8.6); let s = ''; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI; s += disc(q * Math.cos(a), q * Math.sin(a), 1.25); } return s; }), []);
+  const steps = Math.max(2, Math.floor((d - 30) / 7)); const way = Array.from({ length: steps }, (_, k) => { const t = (14 + k * 7) / d; return [x * t, y * t]; });
+  return <Panel title="Quanto è lontana"><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="img" aria-label={`${data.strong}. ${data.small}`}>
+    {rings.map((p, k) => <path key={k} d={p} fill={k === 3 ? MID : '#cfd6e4'} className="insRing" style={{ '--k': k * 2 }} />)}<text y={-R - 9} textAnchor="middle" className="insAx">N</text><text x={R * 0.72} y={R * 0.72 + 20} className="insAx">{data.range < 1 ? `${data.range * 1000} m` : `${data.range} km`}</text>
+    {way.map(([a, b], k) => <circle key={k} cx={a} cy={b} r="2" fill={BLUE} className="insStep" style={{ '--k': k }} />)}<circle r="13" className="insHalo" /><circle r="6" fill={BLUE} stroke="#fff" strokeWidth="2.5" />
+  </svg><Bubble x={x} y={y} img={img} letter={letter} /></div><Caption strong={data.strong} small={data.small} label={`Apri ${place} sulla mappa`} go={onPlace} /></Panel>;
+}
+
+/** Far away: the globe turns, and a line of dots goes from you to it. Without knowing where you are, it asks. */
+function World({ place, at, from, data, img, letter, onPlace, onLocate }) {
+  const [ref, seen] = useSeen(); const canvas = useRef(null); const turned = useRef(''); const [spot, setSpot] = useState(null);
+  const lat0 = from?.lat, lng0 = from?.lng;
+  useEffect(() => { const el = canvas.current; if (!el || !seen) return undefined; const px = Math.min(3, window.devicePixelRatio || 1) * 1.15; el.width = el.height = S * px; const c = el.getContext('2d'); const dots = landDots(); const to = [at.lng, at.lat]; const me = data ? [lng0, lat0] : null;
+    const gone = me ? geoDistance(me, to) : 0; const path = me ? geoInterpolate(me, to) : null; const mid = me && gone < 2.5 ? path(0.5) : to; const Z = me ? R * Math.max(1, Math.min(2.4, 92 / (gone * R))) : R * 1.25; const n = Math.max(6, Math.round((gone * Z) / 7));
+    const draw = (lng, k) => { const eye = [lng, mid[1]]; const p = geoOrthographic().scale(Z).translate([H, H]).rotate([-lng, -mid[1]]); c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, S, S);
+      const sea = c.createRadialGradient(H - 30, H - 36, 20, H, H, R); sea.addColorStop(0, '#f9fafc'); sea.addColorStop(1, '#eef1f6'); c.fillStyle = sea; c.beginPath(); c.arc(H, H, R + 5, 0, 7); c.fill();
+      const big = Math.sqrt(Z / R), top = Z > R ? Math.asin(Math.min(1, (R + 4) / Z)) : 1.5; c.fillStyle = '#9aa7c0'; for (const d of dots) { const far = geoDistance(d, eye); if (far > top) continue; const [x, y] = p(d); const deep = Math.cos(far); c.globalAlpha = 0.25 + 0.75 * deep; c.beginPath(); c.arc(x, y, (0.7 + 0.95 * deep) * big, 0, 7); c.fill(); }
+      c.globalAlpha = 1; if (!me || k <= 0) return; const dot = (q, r, ring) => { if (geoDistance(q, eye) > 1.5) return; const [x, y] = p(q); // the way rises a little above the ground
+        const t = ring ? 0 : q.t; const lift = 1 + Math.sin(Math.PI * t) * Math.min(0.16, gone * 0.12); const X = H + (x - H) * lift, Y = H + (y - H) * lift; if (ring) { c.fillStyle = '#fff'; c.beginPath(); c.arc(X, Y, r + 2, 0, 7); c.fill(); } c.fillStyle = BLUE; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); };
+      for (let j = 1; j < n && j / n <= k; j++) dot(Object.assign(path(j / n), { t: j / n }), 1.9); dot(me, 5.5, true); };
+    const land = () => { const q = geoOrthographic().scale(Z).translate([0, 0]).rotate([-mid[0], -mid[1]])(to); setSpot({ x: q[0], y: q[1] }); };
+    // It turns once for a place: a list that arrives later only redraws it where it is.
+    const here = `${to}|${me || ''}`; if (still() || turned.current === here) { draw(mid[0], 1); land(); return undefined; } setSpot(null); let raf; const t0 = performance.now(); const long = me ? 2300 : 1500;
+    const turn = t => { const k = Math.min(1, (t - t0) / 1400), w = me ? Math.max(0, Math.min(1, (t - t0 - 1000) / 1200)) : 0; draw(mid[0] - 110 * (1 - k) ** 4, w); if (t - t0 > long - 350 && turned.current !== here) { turned.current = here; land(); } if (t - t0 < long) raf = requestAnimationFrame(turn); }; raf = requestAnimationFrame(turn); return () => cancelAnimationFrame(raf);
+  }, [seen, at.lat, at.lng, lat0, lng0, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Panel title={data ? 'Quanto è lontana' : 'Dov’è'}><div ref={ref} className={'insDraw insGlobe' + (spot ? ' in' : '')}><canvas ref={canvas} aria-hidden="true" />{spot && <Bubble x={spot.x} y={spot.y} img={img} letter={letter} />}</div>
+    {data ? <Caption strong={data.strong} small={data.small} label={`Apri ${place} sulla mappa`} go={onPlace} /> : <Caption huge={false} strong={place} small="Quanto dista da te?" label={`Quanto dista ${place} da te? Usa la posizione`} go={onLocate} />}</Panel>;
+}
+
+/** The picture remade with dots in its own colours. Choose a colour: its dots stay, and you can copy it. */
+function Colours({ src, onCopy }) {
+  const [ref, seen] = useSeen(); const canvas = useRef(null); const [data, setData] = useState(null); const [sel, setSel] = useState(-1); const grown = useRef(false);
+  useEffect(() => { let off = false; setData(null); setSel(-1); grown.current = false; (async () => {
+    const r = await fetch(src).catch(() => fetch(src, { cache: 'reload' })); if (!r.ok) return; const pic = await createImageBitmap(await r.blob()); const n = 96, side = Math.min(pic.width, pic.height); const c = Object.assign(document.createElement('canvas'), { width: n, height: n }); const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, n, n); pic.close?.(); const d = x.getImageData(0, 0, n, n).data; const px = []; for (let k = 0; k < n * n; k += 5) px.push([d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]);
+    const palette = paletteOf(px); const s = seats(560, R + 2); const mean = (a, b) => { const t = [0, 0, 0]; let q = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = Math.round(a) + i, v = Math.round(b) + j; if (u < 0 || v < 0 || u >= n || v >= n) continue; const k = (v * n + u) * 4; t[0] += d[k]; t[1] += d[k + 1]; t[2] += d[k + 2]; q++; } return t.map(v => v / q); };
+    const dots = s.at.map(([a, b]) => { const rgb = mean((a / (2 * (R + 8)) + 0.5) * n, (b / (2 * (R + 8)) + 0.5) * n); return { x: a + H, y: b + H, rgb, of: nearestOf(rgb, palette) }; }); if (!off && palette.length) setData({ palette, dots });
+  })().catch(() => { /* a picture that cannot be read has no drawing */ }); return () => { off = true; }; }, [src]);
+  useEffect(() => { const el = canvas.current; if (!el || !data || !seen) return undefined; const px = Math.min(3, window.devicePixelRatio || 1) * 1.15; el.width = el.height = S * px; const c = el.getContext('2d'); const r = 4.1;
+    const draw = k => { c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, S, S); data.dots.forEach((d, i) => { const g = Math.max(0, Math.min(1, k * 2.2 - (i / data.dots.length) * 1.2)); if (!g) return; c.globalAlpha = sel >= 0 && d.of !== sel ? 0.1 : 1; c.fillStyle = `rgb(${d.rgb.map(Math.round).join(',')})`; c.beginPath(); c.arc(d.x, d.y, r * (1 - (1 - g) ** 3), 0, 7); c.fill(); }); c.globalAlpha = 1; };
+    if (still() || grown.current) { draw(1); return undefined; } let raf; const t0 = performance.now(); const go = t => { const k = Math.min(1, (t - t0) / 1300); draw(k); if (k < 1) raf = requestAnimationFrame(go); else grown.current = true; }; raf = requestAnimationFrame(go); return () => cancelAnimationFrame(raf); }, [data, seen, sel]);
+  const c = data?.palette[sel];
+  return <Panel title="I suoi colori"><div ref={ref} className="insDraw insTint"><canvas ref={canvas} role="img" aria-label={data ? `I colori della foto: ${data.palette.map(p => p.name.toLowerCase()).join(', ')}` : 'I colori della foto'} /></div>
+    <div className="insPals" role="radiogroup" aria-label="Colori della foto">{data?.palette.map((p, k) => <button key={p.hex} type="button" role="radio" aria-checked={k === sel} aria-label={p.name} className={k === sel ? 'on' : ''} onClick={() => setSel(k === sel ? -1 : k)}><i style={{ background: p.hex }} /></button>)}</div>
+    {c ? <Caption huge={false} strong={c.name} small={`${c.hex}, tocca per copiarlo`} label={`Copia ${c.name}, ${c.hex}`} go={() => onCopy(c.hex)} /> : <Caption huge={false} strong={data ? colourLine(data.palette) : ''} small={data ? 'Tocca un colore per vedere dov’è' : ''} />}</Panel>;
 }
 
 /** The article's own number, in dots. */
-function Figure({ data }) {
+function Figure({ data, title = data.kind === 'days' ? 'Quanto manca' : 'In numeri' }) {
   const [ref, seen] = useSeen(); const { kind, total, on = 0, marks } = data;
-  const g = useMemo(() => { const s = seats(total, R); const lit = new Set(marks || []); const is = k => (marks ? lit.has(k) : kind === 'more' ? k >= on : k < on); const rings = Array.from({ length: 8 }, () => ['', '']);
+  const g = useMemo(() => { const s = seats(total, R, 24); const lit = new Set(marks || []); const is = k => (marks ? lit.has(k) : kind === 'more' ? k >= on : k < on); const rings = Array.from({ length: 8 }, () => ['', '']);
     s.at.forEach(([x, y], k) => { const a = is(k); rings[Math.min(7, Math.floor((k / total) * 8))][a ? 1 : 0] += disc(x, y, s.dot * (marks && a ? 1.9 : 1)); }); return rings; }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Panel title="In numeri"><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="img" aria-label={`${data.strong}. ${data.small}`}>
+  return <Panel title={title}><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="img" aria-label={`${data.strong}. ${data.small}`}>
     {g.map(([a, b], k) => <g key={k} className="insRing" style={{ '--k': k }}>{a && <path d={a} fill={kind === 'years' || kind === 'days' ? MID : PALE} />}{b && <path d={b} fill={BLUE} />}</g>)}</svg></div>
   <Caption huge strong={data.strong} small={data.unit ? `${data.small}: ogni punto è ${data.unit}` : data.small} /></Panel>;
 }
 
-/** The globe turns until the place is in front of you; the other dots are your cities. */
-function World({ place, at, cities, point, img, letter, onPlace }) {
-  const [ref, seen] = useSeen(); const canvas = useRef(null); const turned = useRef(''); const [done, setDone] = useState(false);
-  const others = useMemo(() => [...cities].filter(([c]) => c !== place).map(([c, n]) => ({ c, n, at: point(c) })).filter(x => x.at), [cities, place]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const el = canvas.current; if (!el || !seen) return; const px = Math.min(3, window.devicePixelRatio || 1) * 1.15; el.width = el.height = S * px; const c = el.getContext('2d'); const dots = landDots();
-    const draw = lng => { const eye = [lng, at.lat]; const p = geoOrthographic().scale(R).translate([H, H]).rotate([-lng, -at.lat]); c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, S, S);
-      const sea = c.createRadialGradient(H - 30, H - 36, 20, H, H, R); sea.addColorStop(0, '#f9fafc'); sea.addColorStop(1, '#eef1f6'); c.fillStyle = sea; c.beginPath(); c.arc(H, H, R + 5, 0, 7); c.fill();
-      c.fillStyle = '#9aa7c0'; for (const d of dots) { const far = geoDistance(d, eye); if (far > 1.5) continue; const [x, y] = p(d); const deep = Math.cos(far); c.globalAlpha = 0.25 + 0.75 * deep; c.beginPath(); c.arc(x, y, 0.7 + 0.95 * deep, 0, 7); c.fill(); }
-      c.globalAlpha = 1; for (const o of others) { const q = [o.at.lng, o.at.lat]; if (geoDistance(q, eye) > 1.45) continue; const [x, y] = p(q); const r = Math.min(5.5, 2.6 + Math.sqrt(o.n) * 0.7); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r + 1.4, 0, 7); c.fill(); c.fillStyle = BLUE; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } };
-    // It turns once for a place: a list that arrives later only redraws it where it is.
-    const here = `${at.lat},${at.lng}`; if (still() || turned.current === here) { draw(at.lng); setDone(true); return; } let raf; const t0 = performance.now(); const turn = t => { const k = Math.min(1, (t - t0) / 1700); draw(at.lng - 110 * (1 - k) ** 4); if (k > 0.62) { turned.current = here; setDone(true); } if (k < 1) raf = requestAnimationFrame(turn); }; raf = requestAnimationFrame(turn); return () => cancelAnimationFrame(raf);
-  }, [seen, at.lat, at.lng, others]);
-  const here = cities.get(place) || 0;
-  return <Panel title="Nel mondo"><div ref={ref} className={'insDraw insGlobe' + (done ? ' in' : '')}><canvas ref={canvas} aria-hidden="true" />{done && <Bubble x={0} y={0} img={img} letter={letter} big />}</div>
-    <Caption strong={place} small={others.length > 1 && here ? `Una delle tue ${others.length + 1} città` : 'Aprila sulla mappa'} label={`Apri ${place} sulla mappa`} go={onPlace && (() => onPlace(place))} /></Panel>;
-}
-
-/** How what is near this one has grown, one dot each time; this one where it stands. */
-function Time({ data, onOpen }) {
-  const [ref, seen] = useSeen(); const { rows, now } = data; const mine = rows.findIndex(r => r.me); const [sel, setSel] = useState(mine); useEffect(() => setSel(mine), [mine, rows]);
-  const L = -H + 8, W = S - 16, T = -104, B = 92; const t0 = rows[0].t, x = t => L + ((t - t0) / Math.max(1, now - t0)) * W, y = n => B - (n / rows.length) * (B - T);
-  const pts = rows.map(r => [x(r.t), y(r.n)]); const steps = []; for (const p of pts) { if (steps.length && p[0] - steps.at(-1)[0] < 0.6) steps[steps.length - 1] = p; else steps.push(p); } const end = x(now); if (end - steps.at(-1)[0] > 0.6) steps.push([end, steps.at(-1)[1]]);
-  const line = smooth(steps); const r = rows[sel] || rows[mine]; const [sx, sy] = pts[sel] || pts[mine]; const months = Math.max(1, Math.round((now - t0) / (30.4 * 864e5)));
-  const pick = e => { const b = e.currentTarget.getBoundingClientRect(); const q = ((e.clientX - b.left) / b.width) * S - H; setSel(pts.reduce((best, p, k) => (Math.abs(p[0] - q) < Math.abs(pts[best][0] - q) ? k : best), 0)); };
-  const key = e => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { e.preventDefault(); setSel(Math.max(0, Math.min(rows.length - 1, sel + step))); } };
-  return <Panel title="Nel tempo"><div ref={ref} className={'insDraw insTime' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="slider" tabIndex={0} aria-label="Quando le hai salvate: usa le frecce per scorrere" aria-valuemin={1} aria-valuemax={rows.length} aria-valuenow={r.n} aria-valuetext={`${r.item.title}, ${day(r.t)}`} onClick={pick} onKeyDown={key}>
-    <defs><linearGradient id="insUnder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={BLUE} stopOpacity=".16" /><stop offset="1" stopColor={BLUE} stopOpacity="0" /></linearGradient></defs>
-    <path d={`${line}L${steps.at(-1)[0]},${B}L${steps[0][0]},${B}Z`} fill="url(#insUnder)" className="insArea" /><line x1={L} x2={L + W} y1={B} y2={B} stroke="#ececef" /><path d={line} pathLength="1" className="insLine" />
-    {rows.length <= 40 && pts.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r="2.6" className="insTick" />)}<line x1={sx} x2={sx} y1={sy} y2={B} stroke={MID} strokeDasharray="1 4" strokeLinecap="round" /><circle cx={sx} cy={sy} r="13" className="insHalo" /><circle cx={sx} cy={sy} r="6.5" fill={BLUE} stroke="#fff" strokeWidth="2.5" />
-    <text x={L} y={B + 20} className="insAx">{day(t0)}</text><text x={L + W} y={B + 20} textAnchor="end" className="insAx">oggi</text></svg></div>
-  {r.me ? <Caption strong={`È la ${r.n}ª di ${rows.length}`} small={months > 1 ? `In ${months} mesi${data.group ? `, ${data.group.kind === 'place' ? `per ${data.group.label}` : `in «${data.group.label}»`}` : ''}` : 'In un mese'} /> : <Caption strong={shortly(r.item.title)} small={`La ${r.n}ª, ${day(r.t)}`} label={`Apri ${r.item.title}`} go={() => onOpen(r.item)} />}</Panel>;
-}
-
-/** You and your friends, a dot for each discovery near this one. */
+/** Who of your friends knows this town, a dot for each place of theirs: the one to ask. */
 function Circle({ data, face, first, onFriend }) {
-  const [ref, seen] = useSeen(); const cols = [{ you: true, n: data.you }, ...data.friends]; const [sel, setSel] = useState(1); const top = Math.max(...cols.map(c => c.n)); const each = Math.ceil(top / 12); const room = 168, d = Math.min(15, room / Math.ceil(top / each) - 3); const c = cols[sel] || cols[1]; const near = data.group?.kind === 'place' ? `a ${data.group.label}` : 'su questo';
+  const [ref, seen] = useSeen(); const cols = [{ you: true, n: data.you }, ...data.friends]; const [sel, setSel] = useState(1); const top = Math.max(...cols.map(c => c.n)); const each = Math.ceil(top / 12); const room = 168, d = Math.min(15, room / Math.ceil(top / each) - 3); const c = cols[sel] || cols[1]; const near = `a ${data.place}`;
   return <Panel title="Tra i tuoi amici"><div ref={ref} className={'insDraw insCols' + (seen ? ' in' : '')} role="radiogroup" aria-label="Chi ne sa di più">{cols.map((x, k) => <button key={x.you ? 'me' : x.p.id} type="button" role="radio" aria-checked={k === sel} className={'insCol' + (k === sel ? ' on' : '')} aria-label={`${x.you ? 'Tu' : first(x.p)}: ${x.n}`} onClick={() => setSel(k)}>
     <span className="insStack">{Array.from({ length: Math.ceil(x.n / each) }, (_, j) => <i key={j} style={{ width: d, height: d, '--k': j + k }} />)}</span><span className="av">{x.you ? face(null) : face(x.p)}</span><small>{x.you ? 'Tu' : first(x.p)}</small></button>)}</div>
-  {c.you ? <Caption strong={`Tu ne hai ${c.n}`} small={`Con questa, ${near}`} /> : <Caption strong={c.n === 1 ? `${first(c.p)} ne ha una ${near}` : `${first(c.p)} ne ha ${c.n} ${near}`} small={c.n > data.you ? 'Più di te: chiedi un consiglio' : 'Tra quelle che ti fa vedere'} label={`Apri il profilo di ${first(c.p)}`} go={() => onFriend(c.p)} />}</Panel>;
+  {c.you ? <Caption huge={false} strong={`Tu ne hai ${c.n}`} small={`Scoperte tue ${near}`} /> : <Caption huge={false} strong={c.n === 1 ? `${first(c.p)} ne ha una ${near}` : `${first(c.p)} ne ha ${c.n} ${near}`} small={c.n > data.you ? 'Più di te: chiedi un consiglio' : 'Tra quelle che ti fa vedere'} label={`Apri il profilo di ${first(c.p)}`} go={() => onFriend(c.p)} />}</Panel>;
 }
 
-/** The drawings of a discovery, side by side. With nothing certain to show, nothing. */
-export default function Insight({ item, items, friends, known, point, img, letter, face, first, onOpen, onPlace, onFriend }) {
-  const data = useMemo(() => insightOf(item, { items, friends, known }), [item.id, item.title, item.note, item.collection, items, friends]); // eslint-disable-line react-hooks/exhaustive-deps
-  const at = data.place ? point(data.place) : null; const cities = useMemo(() => (data.place ? citiesOf(items, known) : new Map()), [items, data.place]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rail = useRef(null); const [page, setPage] = useState(0);
-  const panels = [data.memory && <Memory key="m" data={data.memory} img={img} letter={letter} onOpen={onOpen} />, data.figure && <Figure key="f" data={data.figure} />, at && <World key="w" place={data.place} at={at} cities={cities} point={point} img={img(item)} letter={letter(item)} onPlace={onPlace} />,
-    data.time && <Time key="t" data={data.time} onOpen={onOpen} />, data.circle && <Circle key="c" data={data.circle} face={face} first={first} onFriend={onFriend} />].filter(Boolean);
+/**
+ * The drawings of a discovery, side by side, the most useful for its kind first. With nothing certain to show, nothing.
+ * `loadFacts(url)` answers at once from the phone, or asks our server to read the page: the drawings wait for it a moment.
+ */
+export default function Insight({ item, items, friends, known, updates, loadFacts, here, point, img, letter, face, first, onPlace, onFriend, onLocate, onCopy, onNews }) {
+  const [facts, setFacts] = useState({ of: '', value: null }); const of = `${item.id}|${item.url || ''}`;
+  useEffect(() => { let off = false; const done = value => { if (!off) { off = true; setFacts({ of, value }); } }; if (!item.url) { done(null); return undefined; } const t = setTimeout(() => done(null), 2500); Promise.resolve(loadFacts(item)).then(done, () => done(null)); return () => { off = true; clearTimeout(t); }; }, [of]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = facts.of === of; const fresh = updates?.length || 0;
+  const data = useMemo(() => insightOf(item, { items, friends, known, facts: ready ? facts.value : null, updates }), [of, item.title, item.note, item.collection, item.memory_date, item.image_path, items, friends, facts, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const town = data.place ? point(data.place) : null; const at = item.spot || town; const label = data.place || item.town?.split(',')[0] || ''; const exact = !!item.spot && !!here?.exact; const away = at && here ? awayOf(here, at, { label: here.label, exact }) : null; const photo = img(item);
+  const openTown = onPlace && data.place ? () => onPlace(data.place) : undefined; const rail = useRef(null); const [page, setPage] = useState(0); const [fits, setFits] = useState(false); const own = !item.url;
+  const panels = [data.price && <Figure key="p" data={data.price} title="Quanto costa adesso" />, own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.takes && <Dial key="t" data={data.takes} />, data.age && <Calendar key="a" data={data.age} onNews={onNews} />,
+    away?.near && <Compass key="w" data={away} place={label} img={photo} letter={letter(item)} onPlace={openTown} />, at && label && !away?.near && (away || !here) && <World key="w" place={label} at={at} from={away ? here : null} data={away} img={photo} letter={letter(item)} onPlace={openTown} onLocate={onLocate} />,
+    data.figure && <Figure key="f" data={data.figure} />, !own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.circle && <Circle key="o" data={data.circle} face={face} first={first} onFriend={onFriend} />].filter(Boolean);
   useEffect(() => { rail.current?.scrollTo({ left: 0 }); setPage(0); }, [item.id]);
-  if (!panels.length) return null;
+  useEffect(() => { const el = rail.current; if (!el) return undefined; const see = () => setFits(el.scrollWidth <= el.clientWidth + 4); see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see); }, [panels.length, ready]);
+  if (!ready || !panels.length) return null;
   const slide = () => { const el = rail.current; if (!el) return; const w = el.firstElementChild?.getBoundingClientRect().width || 1; setPage(el.scrollLeft + el.clientWidth > el.scrollWidth - 4 ? panels.length - 1 : Math.round(el.scrollLeft / w)); };
   return <section className={'ins' + (panels.length === 1 ? ' one' : '')} aria-label="Uno sguardo su questa scoperta"><div className="insRail" ref={rail} onScroll={slide}>{panels.map((p, k) => <Now.Provider key={p.key} value={k === page}>{p}</Now.Provider>)}</div>
-    {panels.length > 1 && <div className="insPages" aria-hidden="true">{panels.map((p, k) => <i key={p.key} className={k === page ? 'on' : ''} />)}</div>}</section>;
+    {panels.length > 1 && !fits && <div className="insPages" aria-hidden="true">{panels.map((p, k) => <i key={p.key} className={k === page ? 'on' : ''} />)}</div>}</section>;
 }

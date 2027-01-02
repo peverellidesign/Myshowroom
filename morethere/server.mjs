@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
+import { handleFacts } from './facts.mjs';
 import { handlePreview, handlePreviewImage, handleWhere, handleContext, handlePlace, handlePlaces, handleTowns, handleSuggest, handlePlacePhoto, handleSpot, handleForYou, handleUpdates, BOT_UA } from './preview.mjs';
 import { startNews } from './news.mjs';
 import { placeLinkPage } from './links.mjs';
@@ -95,6 +96,7 @@ createServer(async (req, res) => {
     if (path === '/api/placephoto' && req.method === 'GET') return await handlePlacePhoto(req, res);
     if (path === '/api/foryou' && req.method === 'GET') return await handleForYou(req, res);
     if (path === '/api/updates' && req.method === 'GET') return await handleUpdates(req, res);
+    if (path === '/api/facts' && req.method === 'GET') return await handleFacts(req, res);
     if (path === '/api/context' && req.method === 'GET') return await handleContext(req, res);
     if (path === '/api/digest' && req.method === 'POST') return await handleDigest(req, res);
     if (path === '/api/digest' && req.method === 'GET') return handleDigestStatus(req, res);

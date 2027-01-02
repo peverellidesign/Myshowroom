@@ -379,6 +379,14 @@ function remoteApi(user) {
       const res = await fetch(siteUrl(`/api/updates?${q}`), { headers: { Authorization: `Bearer ${token}` } });
       return res.ok ? res.json() : null;
     },
+    // What the page of a saved link states of itself: how long it is, when it came out, what it costs. Read by our server, with the site's rules.
+    async pageFacts(url) {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token || !/^https?:\/\//i.test(url)) return null;
+      const res = await fetch(siteUrl(`/api/facts?url=${encodeURIComponent(url)}`), { headers: { Authorization: `Bearer ${token}` } });
+      return res.ok ? res.json() : null;
+    },
     async linkPreview(url) {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;

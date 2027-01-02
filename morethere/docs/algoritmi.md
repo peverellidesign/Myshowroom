@@ -77,21 +77,23 @@ Quando non c’è niente in sospeso il riquadro «Da fare» **resta**, dice a co
 
 ## 2. I disegni della scoperta — `src/lib/insight.js`, `src/Insight.jsx`
 
-**Scopo:** far vedere, invece di scriverlo, che posto ha una scoperta nella memoria della persona. Un solo linguaggio, il punto: una scoperta, un anno, un giorno, l'1%. Tutto sul telefono, senza AI e senza internet. Quando non c'è niente di certo da disegnare, il pannello non c'è.
+**Scopo:** dire qualcosa di utile **su quella scoperta**, e farlo vedere invece di scriverlo. Un solo linguaggio, il punto: un minuto, un giorno, l'1%. Senza AI. Nessuna somiglianza con le altre scoperte: ogni pannello è una misura, e senza un dato certo il pannello non c'è.
 
-| Pannello | Cosa mostra | Quando c'è |
+| Pannello | Cosa mostra | Da dove viene |
 |---|---|---|
-| Nella tua memoria | ogni tua scoperta è un punto, disposte come i semi del girasole (angolo aureo), la più vecchia al centro; questa con la sua foto, quelle vicine accese e unite da un filo in ordine di tempo (al massimo 14 alla volta); si toccano per vederle e aprirle | da 6 scoperte |
-| In numeri | la cifra che l'articolo dà: una parte («37% degli italiani», «3 su 10»), una crescita o un calo («+30%», «da 12 a 18 milioni»), un voto, i giorni che mancano, gli anni («dal 1962») | solo con una lettura certa |
-| Nel mondo | il globo a puntini (1.880 punti di terra, `landDots.js`) gira fino al posto; gli altri punti sono le tue città | se la scoperta è di un luogo |
-| Nel tempo | la curva di quante ne hai salvate di vicine, con questa al suo punto | da 4, in almeno 14 giorni |
-| Tra i tuoi amici | una colonna di punti per te e per ogni amico (al massimo 5) | se un amico ne condivide almeno una |
+| Quanto costa adesso | 100 punti: il prezzo di oggi rispetto a quello salvato | `Prezzo:` nei punti e il prezzo dichiarato dalla pagina; stessa valuta, mai se è meno di un quarto o più del quadruplo |
+| Quanto ci vuole | un quadrante di 60 raggi, uno al minuto; oltre l'ora ogni giro è un'ora | parole dell'articolo (200 al minuto), durata del video, tempo della ricetta, dichiarati dalla pagina |
+| Quanto è recente | un calendario, una riga a settimana o una all'anno: il giorno in cui è uscita, quello in cui l'hai salvata, le novità, oggi. Toccando un giorno dice cos'è | la data della pagina; per TikTok, Instagram e X si ricava dal link, sul telefono; per le foto, la data del ricordo |
+| Quanto è lontana | sotto i 750 km una bussola con te al centro, oltre il globo con il percorso a puntini | il posto preciso se lo hai indicato, altrimenti la città; da dove hai detto di essere, oppure dalla posizione letta solo quando tocchi «Quanto dista da te?» |
+| In numeri | la cifra che l'articolo dà: una parte («37% degli italiani»), una crescita o un calo, un voto, i giorni che mancano, gli anni («dal 1962») | i punti di «In breve», solo con una lettura certa |
+| I suoi colori | la foto ridisegnata con 560 punti nei suoi colori; fino a 5 tinte con nome e codice da copiare | i pixel della foto, sul telefono (`colors.js`); solo per le tue foto, le cose da comprare, design, moda e arte |
+| Tra i tuoi amici | quante scoperte ha ogni amico in quella città | solo un conteggio sulla stessa città |
 
-**Cosa vuol dire «vicina»** (`groupOf`), dal più sicuro: stesso luogo; stessa raccolta scelta da te (mai «Idee», «Da vedere», «Varie»); stesso tema, solo se chiaro (almeno due parole, e più di ogni altro tema). Il gruppo vale da 3 scoperte in su. Si aggiungono sempre quelle sullo stesso soggetto (`relatedItems`).
+**Cosa dichiara una pagina** (`facts.mjs`, `GET /api/facts?url=`): si legge solo ciò che il sito scrive per i motori di ricerca (JSON-LD, meta) e, se l'articolo è aperto a tutti, il numero di parole. Articoli a pagamento: niente lunghezza. Più prodotti nella pagina: niente prezzo. Solo per chi ha l'accesso, 60 richieste ogni 10 minuti; rispetta `robots.txt`, una pagina al secondo per sito, risultato tenuto un giorno (6 ore se il sito rifiuta, senza ritentare). Le pagine dei social non si aprono mai. Il telefono ricorda la risposta: un giorno se c'è un prezzo, 90 giorni negli altri casi. I disegni aspettano la risposta al massimo 2,5 secondi.
 
-**Cosa non si disegna:** sconti, tassi, interessi, IVA, voti detti a parole, fasce di prezzo, orari, periodi («dal 3 al 20 marzo»), importi senza confronto, numeri scritti da te nelle note. Si legge una frase alla volta, così una parola non cambia il senso del numero di un'altra.
+**Cosa non si disegna:** sconti, tassi, interessi, IVA, voti detti a parole, fasce di prezzo, orari, periodi («dal 3 al 20 marzo»), importi senza confronto, numeri scritti da te nelle note. «Il 15% dei clienti perde il bagaglio» è una parte, non un calo.
 
-Prove: `tests/insight.test.mjs`.
+Prove: `tests/facts.test.mjs`, `tests/insight.test.mjs`.
 
 ---
 
@@ -141,10 +143,11 @@ Le due frasi con il punteggio più alto vengono mostrate. Le frasi generiche («
 - **La fonte** (Instagram, TikTok, foto tua…) serve per i filtri.
 
 ### d) Collegati (`relatedItems`)
-Sono le altre tue scoperte sullo stesso soggetto:
-- prima quelle che condividono gli stessi nomi propri;
-- nessuna copia identica;
-- non conta un nome uguale in un contesto diverso.
+Sono le altre tue scoperte **sullo stesso soggetto**, e solo quelle. Serve una di queste condizioni:
+- la stessa persona o lo stesso marchio in tutti e due i titoli, con nome e cognome, oppure con un tema in comune, oppure con almeno due nomi in comune;
+- la stessa storia: almeno 3 parole proprie uguali e almeno metà del titolo in comune.
+
+Non bastano mai da soli: una città, una regione, un Paese, un mese, una festa, parole comuni («mostra», «ristorante»), la stessa raccolta. Su 420 titoli veri di oggi i collegamenti passano da 161 (in gran parte sbagliati) a 28. Nessuna copia dello stesso link.
 
 ---
 

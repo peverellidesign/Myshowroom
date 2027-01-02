@@ -912,22 +912,27 @@ async function robotsOf(origin) {
 }
 const DAY_MS = 24 * 3600_000;
 async function politeTurn(host) { const at = Math.max(Date.now(), (siteTurn.get(host) || 0) + 1000); siteTurn.set(host, at); if (siteTurn.size > 2000) siteTurn.clear(); const wait = at - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
+/** A page read with the site's own rules: robots.txt first, one page a second per site. Throws «robots» when it says no. */
+export async function politeHtml(raw) {
+  let url = new URL(raw); let html = '';
+  for (let n = 0; n <= 3 && !html; n++) {
+    checkUrl(url);
+    const rules = await robotsOf(url.origin); if (rules === null || !robotsAllow(rules, url.pathname + url.search)) throw new Error('robots');
+    await politeTurn(url.hostname);
+    const r = await fetchOnce(url);
+    if (r.redirect) { url = r.redirect; continue; }
+    const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
+    try { html = new TextDecoder(charset).decode(r.body); } catch { html = new TextDecoder('utf-8').decode(r.body); }
+  }
+  return { html, url };
+}
 /** The card of an article anyone can open: { title, url, source, at }, or null. */
 export async function openArticle(c) {
   const door = hostOf(c.url);
   const hit = opened.get(c.url); if (hit && hit.exp > Date.now()) return hit.value;
   let value = null, sure = true, refused = false;
   try {
-    let url = new URL(c.url); let html = '';
-    for (let n = 0; n <= 3 && !html; n++) {
-      checkUrl(url);
-      const rules = await robotsOf(url.origin); if (rules === null || !robotsAllow(rules, url.pathname + url.search)) throw new Error('robots');
-      await politeTurn(url.hostname);
-      const r = await fetchOnce(url);
-      if (r.redirect) { url = r.redirect; continue; }
-      const charset = r.type.match(/charset=([\w-]+)/i)?.[1] || 'utf-8';
-      try { html = new TextDecoder(charset).decode(r.body); } catch { html = new TextDecoder('utf-8').decode(r.body); }
-    }
+    const { html, url } = await politeHtml(c.url);
     const page = html && url.pathname.length >= 6 && url.protocol === 'https:' ? readable(html, { title: c.title, meta }) : { ok: false };
     if (page.ok) {
       // The day the article came out: what the page says; else the day in its link.

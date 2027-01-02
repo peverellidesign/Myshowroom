@@ -13,6 +13,7 @@
 
 import { pageHtml, htmlText, metaContent, decodeEntities, userFromRequest, publicCoverage } from './preview.mjs';
 import { isBlockText, titleFromUrl } from './src/lib/text.js';
+import { rememberFacts } from './facts.mjs';
 
 // ---- 1. structured data -------------------------------------------------------
 const asArray = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
@@ -429,6 +430,7 @@ export async function handleDigest(req, res) {
       const d = publicDigest({ title: isBlockText(body.title) ? '' : String(body.title || ''), url, cov: await publicCoverage(url).catch(() => null), interests });
       return d ? json(res, 200, d) : json(res, 422, { error: 'no_digest' });
     }
+    rememberFacts(url, page.html);
     const d = makeDigest({ html: page.html, title: String(body.title || '').slice(0, 300), description: String(body.description || '').slice(0, 3000), interests, url });
     return d ? json(res, 200, d) : json(res, 422, { error: 'no_digest' });
   } catch {

@@ -1,18 +1,18 @@
-// What a discovery looks like next to everything else you keep: the drawings on its page (Insight.jsx). One language,
-// the dot: one discovery, one year, one day, one per cent. Only real data, read on the phone: nothing is estimated, nothing
-// is asked to the internet, and when there is nothing certain to draw, nothing is drawn. Fixed rules, no AI.
+// What can be measured on a discovery, for the drawings on its page (Insight.jsx): how long it takes, whether it is still
+// fresh, how far it is, whether it costs the same, its colours, the article's own figure. One language, the dot: one minute,
+// one day, one per cent. Only real data, on this one discovery: nothing is estimated, nothing is likened to your other saves,
+// and when there is nothing certain to draw, nothing is drawn. Fixed rules, no AI.
 import { fold } from './text.js';
-import { relatedItems, ownWords } from './why.js';
-import { clearTheme, themesTouched, THEMES } from './interests.js';
+import { ownWords } from './why.js';
+import { clearTheme, themesTouched } from './interests.js';
 import { cityOfItem } from './atlas.js';
 import { placeOf } from './crossings.js';
+import { metresBetween } from './spots.js';
 
 const DAY = 864e5;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-const at = i => (typeof i.created === 'number' ? i.created : Date.parse(i.created_at || i.created || '') || 0);
 const textOf = i => `${i.title || ''} ${ownWords(i.note)}`;
-// Collections that say nothing on what is inside them.
-const LOOSE = /^(idee|inbox|da vedere|varie|vari|salvati|preferiti|note|link|altro|misto|generale)$/i;
+const pointsOf = i => String(i.note || '').split('\n').filter(l => l.trim().startsWith('• ')).map(l => l.trim().slice(2));
 
 /** `n` seats laid like the seeds of a sunflower, from the centre outwards, in a disc of radius `r`. */
 export function seats(n, r, gap = 34) {
@@ -23,16 +23,79 @@ export function seats(n, r, gap = 34) {
 /** Where a discovery is, when its words say it. «La Roma vince» is a team, not a city. */
 export const whereIs = (item, known = []) => cityOfItem(item, known) || (themesTouched(textOf(item)).includes('sport') ? '' : placeOf({ title: item.title }, known));
 
-/** What it shares with others, the surest first: a place, the collection you chose for it, a clear theme. */
-export function groupOf(item, items, known = []) {
-  const others = items.filter(i => i.id !== item.id); const place = cityOfItem(item, known); const key = fold(place); const theme = clearTheme(textOf(item));
-  const ways = [
-    place && { kind: 'place', label: place, has: i => fold(`${i.title} ${i.collection || ''} ${i.town || ''}`).includes(key) && cityOfItem(i, known) === place },
-    item.collection && !LOOSE.test(item.collection.trim()) && { kind: 'collection', label: item.collection, has: i => i.collection === item.collection },
-    theme && { kind: 'theme', label: THEMES.find(t => t.id === theme).label, has: i => clearTheme(textOf(i)) === theme },
-  ].filter(Boolean);
-  for (const w of ways) if (others.filter(w.has).length >= 2) return w;
-  return null;
+// ---- how long it takes -------------------------------------------------------------------------------------------
+
+const ASK = { read: 'Per leggerla', watch: 'Per guardarla', cook: 'Per prepararla' };
+const spell = m => { const h = Math.floor(m / 60), r = m % 60; return m < 60 ? (m === 1 ? '1 minuto' : `${m} minuti`) : `${h === 1 ? '1 ora' : `${h} ore`}${r ? ` e ${r}` : ''}`; };
+/** { minutes, strong, small }: the article's length, the video's, the recipe's. Or null. */
+export function takesOf(item, facts = null) {
+  let { kind, minutes, seconds, words } = facts || {};
+  if (!minutes) for (const p of pointsOf(item)) { const m = p.match(/^(Tempo|Durata): (?:(\d+) h)? ?(?:(\d+) min)?$/); if (m && (m[2] || m[3])) { kind = m[1] === 'Tempo' ? 'cook' : 'watch'; minutes = Number(m[2] || 0) * 60 + Number(m[3] || 0); } }
+  if (!ASK[kind] || !(minutes > 0) || minutes > 300) return null;
+  return { kind, minutes, strong: seconds ? `${seconds} secondi` : spell(minutes), small: words ? `${ASK[kind]}: sono ${words.toLocaleString('it-IT')} parole` : ASK[kind] };
+}
+
+// ---- how fresh it is ---------------------------------------------------------------------------------------------
+
+/** TikTok, Instagram and X write the moment of publication inside the post's own number. */
+export function postedAt(url, now = Date.now()) {
+  const u = String(url || ''); let t = 0;
+  try {
+    const tt = u.match(/tiktok\.com\/.*?\/(?:video|photo)\/(\d{17,20})/i); if (tt) t = Number(BigInt(tt[1]) >> 32n) * 1000;
+    const ig = u.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]{11})(?:[/?#]|$)/i); if (ig) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; let n = 0n; for (const c of ig[1]) n = n * 64n + BigInt(A.indexOf(c)); t = Number((n >> 23n) + 1314220021721n); }
+    const x = u.match(/(?:twitter|x)\.com\/\w+\/status\/(\d{17,20})/i); if (x) t = Number((BigInt(x[1]) >> 22n) + 1288834974657n);
+  } catch { t = 0; }
+  return t > Date.UTC(2011, 7, 1) && t <= now + 36e5 ? t : 0;
+}
+const midnight = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
+const daysFrom = (a, b) => Math.round((midnight(b) - midnight(a)) / DAY);
+const dayOf = (t, now) => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', ...(now - t > 300 * DAY ? { year: 'numeric' } : {}) }).replace(/^1 /, '1º ');
+const on = s => (/^(8|11) /.test(s) ? `l’${s}` : `il ${s}`), ofDay = s => (/^(8|11) /.test(s) ? `dell’${s}` : `del ${s}`);
+export function agoOf(days, from, now) {
+  if (days <= 0) return 'Oggi'; if (days === 1) return 'Ieri'; if (days < 60) return `${days} giorni fa`;
+  const a = new Date(from), b = new Date(now); let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) m--;
+  if (m < 24) return m === 12 ? 'Un anno fa' : `${m} mesi fa`; const y = Math.floor(m / 12); return `${y} anni fa`;
+}
+/**
+ * The calendar from the day it came out to today: a dot a day (a row a week), then a dot a month (a row a year).
+ * { cols, rows, cells: [{ k, in, mark }], strong, small }; marks: out, saved, news, today. Or null when nobody knows the day.
+ */
+export function ageOf(item, { facts = null, updates = [], now = Date.now() } = {}) {
+  const memory = !item.url && item.memory_date ? Date.parse(`${item.memory_date}T12:00:00`) : 0; const out = memory || facts?.published || postedAt(item.url, now); if (!out || out > now + DAY) return null;
+  const made = Date.parse(item.created_at || '') || Number(item.created) || 0; const days = Math.max(0, daysFrom(out, now)); const saved = !memory && made ? Math.max(0, daysFrom(out, made)) : -1; if (days > 365 * 20) return null;
+  const late = updates.filter(u => u.at > out + 36e5 && u.at <= now + 36e5); const marks = [{ t: out, mark: 'out' }, ...(saved > 0 ? [{ t: made, mark: 'saved' }] : []), ...late.map(u => ({ t: u.at, mark: 'news', update: u })), ...(days ? [{ t: now, mark: 'today' }] : [])];
+  const small = days <= 119; const a = new Date(out), b = new Date(now); const first = small ? (a.getDay() + 6) % 7 : a.getMonth(); const cols = small ? 7 : 12; const span = small ? days : (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+  const seat = t => first + (small ? daysFrom(out, t) : (new Date(t).getFullYear() - a.getFullYear()) * 12 + new Date(t).getMonth() - a.getMonth()); const rows = Math.ceil((first + span + 1) / cols); const cells = Array.from({ length: rows * cols }, (_, k) => ({ k, in: k >= first && k <= first + span, mark: '' }));
+  for (const m of marks) { const c = cells[seat(m.t)]; if (c && c.mark !== 'out') Object.assign(c, { mark: m.mark, t: m.t, update: m.update }); }
+  const when = on(dayOf(out, now)); const news = late.length; const after = saved < 0 ? '' : saved === 0 ? ', salvata lo stesso giorno' : saved === 1 ? ', salvata il giorno dopo' : `, salvata ${saved < 60 ? `${saved} giorni` : agoOf(saved, out, made).replace(' fa', '').toLowerCase()} dopo`;
+  return { kind: memory ? 'memory' : 'out', unit: small ? 'un giorno' : 'un mese', cols, rows, cells, days, news, strong: agoOf(days, out, now), small: memory ? `Il ricordo è ${ofDay(dayOf(out, now))}` : news ? `Uscita ${when}, con ${news === 1 ? 'una novità' : `${news} novità`} da allora` : `Uscita ${when}${after}`, from: out };
+}
+
+// ---- how far it is -----------------------------------------------------------------------------------------------
+
+const WINDS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
+const RINGS = [0.5, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 400, 600, 900];
+/** From you to it, as the crow flies: { m, turn (radians from north), near, range (km), strong, small }. */
+export function awayOf(from, to, { label = '', exact = false } = {}) {
+  if (!from || !to || [from.lat, from.lng, to.lat, to.lng].some(v => !Number.isFinite(v))) return null;
+  const m = metresBetween(from, to); const km = m / 1000; if (!exact && km < 3) return null; // the town you are in
+  const r = Math.PI / 180, dl = (to.lng - from.lng) * r; const turn = Math.atan2(Math.sin(dl) * Math.cos(to.lat * r), Math.cos(from.lat * r) * Math.sin(to.lat * r) - Math.sin(from.lat * r) * Math.cos(to.lat * r) * Math.cos(dl));
+  const near = km < 750; const range = RINGS.find(x => x >= km * 1.2) || 900; const wind = WINDS[Math.round(((turn / (2 * Math.PI)) * 8 + 8)) % 8];
+  const strong = km < 1 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : km < 10 ? `${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${Math.round(km).toLocaleString('it-IT')} km`;
+  const walk = exact && km <= 3 ? Math.max(1, Math.round((m * 1.3) / 80)) : 0;
+  return { m, turn, near, range, strong, small: walk ? `Circa ${walk === 1 ? 'un minuto' : `${walk} minuti`} a piedi, verso ${wind}` : `In linea d’aria da ${label || 'dove sei'}, verso ${wind}` };
+}
+
+// ---- what it costs now -------------------------------------------------------------------------------------------
+
+const readMoney = s => { const m = String(s || '').match(/^([\d.,]+)\s*(€|[A-Z]{3})$/); if (!m) return null; const dec = m[1].match(/[.,](\d{1,2})$/); const n = Number(dec ? `${m[1].slice(0, -dec[0].length).replace(/[.,]/g, '')}.${dec[1]}` : m[1].replace(/[.,]/g, '')); return n > 0 ? { n, cur: m[2] === '€' ? 'EUR' : m[2] } : null; };
+const showMoney = (n, cur) => n.toLocaleString('it-IT', { style: 'currency', currency: cur, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+/** The price in your note against the one on the page today: a hundred dots then, those of now lit. Or null. */
+export function priceOf(item, facts = null) {
+  const then = readMoney(pointsOf(item).map(p => p.match(/^Prezzo: (.+)$/)?.[1]).find(Boolean)); if (!then || !facts?.price || facts.currency !== then.cur) return null;
+  const pct = Math.round((facts.price / then.n) * 100); if (pct > 400 || pct < 10) return null; // another thing is on that page now
+  const strong = showMoney(facts.price, then.cur), d = facts.price - then.n; if (Math.abs(d) < 0.005) return { kind: 'same', total: 100, on: 100, strong, small: 'Il prezzo non è cambiato' };
+  const diff = showMoney(Math.abs(d), then.cur); return { ...grown(d > 0 ? Math.max(101, pct) : Math.min(99, pct), strong, `${diff} in ${d > 0 ? 'più' : 'meno'}: prima era ${showMoney(then.n, then.cur)}`) };
 }
 
 // ---- a figure the article itself gives --------------------------------------------------------------------------
@@ -64,10 +127,11 @@ export function figureOf(item, now = Date.now()) {
     const m = c.match(/\b(passa\w*|sal(?:e|gono|ito|ita|iti)|cresc\w*|aument\w*|scend\w*|sces[aoie]|cal(?:a|ano|ato|ata|ati))\b.{0,24}?\bda(?:l|ll[’'])?\s?(\d[\d.,]*)\s?(%)?.{0,14}?\sa(?:l|ll[’'])?\s?(\d[\d.,]*)\s?(%|milioni|miliardi|mila|euro|€)?/i);
     if (m) { const a = num(m[2]), b = num(m[4]); if (a > 0 && b > 0 && a !== b && b / a <= 5) return grown(Math.round((b / a) * 100), `Da ${m[2]}${m[3] || (m[5] === '%' ? '%' : '')} a ${m[4]}${m[5] ? (m[5] === '%' ? '%' : ` ${m[5]}`) : ''}`, clip(c)); } }
 
-  for (const c of clauses) { if (NOT_A_PART.test(c)) continue; const m = c.match(/([+−–-])?\s?(\d{1,3}(?:[.,]\d+)?)\s?%(?:\s+(di|del|dei|degli|delle|della|dello|dell[’'])\s*(\p{L}[^()]*))?/iu); if (!m || (c.match(/%/g) || []).length > 1) continue;
-    const v = num(m[2]); const up = m[1] === '+' || (!m[1] && GROW.test(c)), down = (!!m[1] && m[1] !== '+') || (!m[1] && FALL.test(c)); if (!v || (up && down)) continue;
+  for (const c of clauses) { if (NOT_A_PART.test(c)) continue; const m = c.match(/([+−–-])?\s?(\d{1,3}(?:[.,]\d+)?)\s?%(?:\s+(?:(di|del|dei|degli|delle|della|dello)\s+|(dell[’'])\s*)(\p{L}[^()]*))?/iu); if (!m || (c.match(/%/g) || []).length > 1) continue;
+    const v = num(m[2]); const verb = m[5] ? c.slice(0, m.index) : c; // «il 15% dei clienti perde il bagaglio» is a share, not a fall
+    const up = m[1] === '+' || (!m[1] && GROW.test(verb)), down = (!!m[1] && m[1] !== '+') || (!m[1] && FALL.test(verb)); if (!v || (up && down)) continue;
     if (up && v <= 400) return grown(Math.round(100 + v), `+${it(v)}%`, clip(c)); if (down && v < 100) return grown(Math.round(100 - v), `−${it(v)}%`, clip(c));
-    if (m[3] && v <= 100) return { kind: 'share', total: 100, on: Math.max(1, Math.round(v)), strong: `${it(v)}%`, small: clip(`${m[3]}${/[’']$/.test(m[3]) ? '' : ' '}${m[4]}`) }; }
+    if (m[5] && v <= 100) return { kind: 'share', total: 100, on: Math.max(1, Math.round(v)), strong: `${it(v)}%`, small: clip(m[3] ? `${m[3]} ${m[5]}` : `${m[4]}${m[5]}`) }; }
 
   for (const c of clauses) { const m = c.match(/(?:^|[^\d.,])(\d{1,2})\s+(?:\p{L}+\s+){0,2}?su\s+(10|100|[2-9]|[12]\d)(?![\d.,]|\s*(?:stelle|euro|€|metri|m\b|cm|km))/u); const a = m && Number(m[1]), b = m && Number(m[2]);
     if (m && a >= 1 && a < b && !/\b(vot\w*|valutazion\w*|stelle|punteggi\w*)\b/i.test(c)) return { kind: 'share', total: b, on: a, strong: `${a} su ${b}`, small: clip(c) }; }
@@ -83,24 +147,17 @@ function grown(now, strong, small) { return now > 100 ? { kind: 'more', total: n
 
 // ---- all of it -----------------------------------------------------------------------------------------------------
 
-/**
- * @param item  the open discovery; items: all of yours; friends: [{ p, items }] with what each one shows you
- * @returns { memory, time, circle, figure, place }, each null when there is nothing certain to draw
- */
-export function insightOf(item, { items = [], friends = [], known = [], now = Date.now() } = {}) {
-  const mine = items.some(i => i.id === item.id) ? items : [...items, item]; const all = [...mine].sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : 1));
-  const group = groupOf(item, all, known); const near = relatedItems(item, all, Infinity); const close = new Set(near.map(i => i.id));
-  const lit = new Set([item.id, ...close, ...(group ? all.filter(group.has).map(i => i.id) : [])]); const rows = all.filter(i => lit.has(i.id));
-  // From six discoveries on there is a shape. With thousands, the latest ones and the ones that matter here.
-  const shown = all.length > 1200 ? all.filter((i, k) => lit.has(i.id) || k >= all.length - 1200) : all;
-  const memory = all.length >= 6 ? { total: all.length, n: lit.size - 1, group, list: shown.map(i => ({ item: i, on: lit.has(i.id), close: close.has(i.id), me: i.id === item.id })) } : null;
-  const dated = rows.filter(at); const spread = dated.length ? at(dated.at(-1)) - at(dated[0]) : 0;
-  const time = dated.length >= 4 && spread >= 14 * DAY && at(item) ? { rows: dated.map((i, k) => ({ item: i, t: at(i), n: k + 1, me: i.id === item.id })), now: Math.max(now, at(dated.at(-1))), group } : null;
-  const there = friends.map(({ p, items: theirs = [] }) => { const ids = new Set(relatedItems(item, theirs, Infinity).map(i => i.id)); if (group && group.kind !== 'collection') theirs.filter(group.has).forEach(i => ids.add(i.id)); return { p, n: ids.size }; }).filter(f => f.n).sort((a, b) => b.n - a.n).slice(0, 5);
-  const circle = there.length ? { you: lit.size, friends: there, group } : null;
-  return { memory, time, circle, figure: figureOf(item, now), place: whereIs(item, known) };
-}
+/** Colours matter in a photo of yours, in a thing to buy, in design, fashion and art: not in the news. */
+export const wantsColours = item => !!item.image_path && ((!item.url && item.category === 'Foto') || ['design', 'moda', 'arte'].includes(clearTheme(textOf(item))) || pointsOf(item).some(p => /^(Prezzo|Marca): /.test(p)));
 
-/** Your cities, with how many discoveries each: the dots on the globe. Worked out once for a list. */
-const cache = new WeakMap();
-export function citiesOf(items, known = []) { if (!cache.has(items)) { const m = new Map(); for (const i of items) { const c = cityOfItem(i, known); if (c) m.set(c, (m.get(c) || 0) + 1); } cache.set(items, m); } return cache.get(items); }
+/**
+ * @param item  the open discovery; facts: what its page states (api.pageFacts); updates: the news that followed [{ at, title, url }]
+ * @param friends [{ p, items }] with what each one shows you: counted only for a town, which is a fact and not a likeness
+ * @returns { takes, age, price, figure, place, colours, circle }, each null when there is nothing certain to draw
+ */
+export function insightOf(item, { items = [], friends = [], known = [], facts = null, updates = [], now = Date.now() } = {}) {
+  const place = whereIs(item, known); const key = fold(place); const here = i => fold(`${i.title} ${i.collection || ''} ${i.town || ''}`).includes(key) && cityOfItem(i, known) === place;
+  const there = place && cityOfItem(item, known) === place ? friends.map(({ p, items: theirs = [] }) => ({ p, n: theirs.filter(here).length })).filter(f => f.n).sort((a, b) => b.n - a.n).slice(0, 5) : [];
+  const circle = there.length ? { place, you: new Set([item.id, ...items.filter(here).map(i => i.id)]).size, friends: there } : null;
+  return { takes: takesOf(item, facts), age: ageOf(item, { facts, updates, now }), price: priceOf(item, facts), figure: figureOf(item, now), place, colours: wantsColours(item), circle };
+}
