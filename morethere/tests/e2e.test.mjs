@@ -207,7 +207,7 @@ test('link preview: real page title and cover image, stored as a private photo',
   await page.locator('.keyPoints li', { hasText: 'Cucina: Lombarda' }).waitFor({ timeout: 15000 });
   await page.locator('.keyPoints li', { hasText: 'Indirizzo: Via Solferino 12, Milano' }).waitFor();
   await page.locator('.keyPoints li', { hasText: 'Dal 1962 la Trattoria da Mario serve a Milano' }).waitFor();
-  const numbers = page.locator('.ins .insP', { hasText: 'In numeri' }); await numbers.getByText('1962', { exact: true }).waitFor(); assert.match(await numbers.innerText(), /\d+ anni fa: ogni punto è un anno/);
+  const numbers = page.locator('.ins .insP', { hasText: 'Segnati questo' }); await numbers.getByText('1962', { exact: true }).waitFor(); assert.match(await numbers.innerText(), /\d+ anni fa: ogni punto è un anno/);
   assert.equal(await page.getByText('Perché ti interessa').count(), 0);
   await close(page);
   // A second link about the same place.

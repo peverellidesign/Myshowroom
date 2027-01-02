@@ -1651,7 +1651,7 @@ export default function App({ api, pendingInvite, onInviteHandled, pendingSpace,
   const [posNow, setPosNow] = useState(null); const farHere = (() => { if (posNow) return posNow; const w = whereOf(api.me); const town = w && (w.mode === 'here' ? w.place : w.from_place); const c = town && placeLL(town); return c ? { lat: c.lat, lng: c.lng, label: String(town).split(',')[0], exact: false } : null; })();
   const findMe = async () => { try { const me = await api.myPosition(); setPosNow({ lat: me.lat, lng: me.lng, label: '', exact: !me.rough }); } catch (e) { setGeoTarget('far'); setGeoHelp(e?.message === 'geo_denied' ? 'denied' : 'unavailable'); } };
   // What the page of a discovery states (length, day, price): asked once and kept on this phone; a price is asked again the next day.
-  // The days you opened each discovery, for «Quanto resta in mente»: on this phone only, one a day at most.
+  // The days you opened each discovery, for «Ci rivediamo?»: on this phone only, one a day at most.
   const [memLog, setMemLog] = useState(() => { try { return JSON.parse(readAcct('mt.memory', '{}')) || {}; } catch { return {}; } });
   const markMet = (id, grade) => setMemLog(l => { const n = addMark(l, id, grade); if (n !== l) try { localStorage.setItem(acct('mt.memory'), JSON.stringify(n)); } catch { /* full or private */ } return n; });
   useEffect(() => { if (screen !== 'detail' || !selected?.id || edit) return undefined; const id = selected.id; const h = setTimeout(() => markMet(id, 'o'), 4000); return () => clearTimeout(h); }, [screen, selected?.id, !!edit]); // eslint-disable-line react-hooks/exhaustive-deps

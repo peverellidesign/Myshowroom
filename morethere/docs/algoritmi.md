@@ -81,13 +81,13 @@ Quando non c’è niente in sospeso il riquadro «Da fare» **resta**, dice a co
 
 | Pannello | Cosa mostra | Da dove viene |
 |---|---|---|
-| Quanto costa adesso | 100 punti: il prezzo di oggi rispetto a quello salvato | `Prezzo:` nei punti e il prezzo dichiarato dalla pagina; stessa valuta, mai se è meno di un quarto o più del quadruplo |
-| Quanto ci vuole | un quadrante di 60 raggi, uno al minuto; oltre l'ora ogni giro è un'ora | parole dell'articolo (200 al minuto), durata del video, tempo della ricetta, dichiarati dalla pagina |
-| Quanto è recente | un calendario, una riga a settimana o una all'anno: il giorno in cui è uscita, quello in cui l'hai salvata, le novità, oggi. Toccando un giorno dice cos'è | la data della pagina; per TikTok, Instagram e X si ricava dal link, sul telefono; per le foto, la data del ricordo |
-| Quanto è lontana | sotto i 750 km una bussola con te al centro, oltre il globo con il percorso a puntini | il posto preciso se lo hai indicato, altrimenti la città; da dove hai detto di essere, oppure dalla posizione letta solo quando tocchi «Quanto dista da te?» |
-| In numeri | la cifra che l'articolo dà: una parte («37% degli italiani»), una crescita o un calo, un voto, i giorni che mancano, gli anni («dal 1962») | i punti di «In breve», solo con una lettura certa |
-| I suoi colori | la foto ridisegnata con 560 punti nei suoi colori; fino a 5 tinte con nome e codice da copiare | i pixel della foto, sul telefono (`colors.js`); solo per le tue foto, le cose da comprare, design, moda e arte |
-| Tra i tuoi amici | quante scoperte ha ogni amico in quella città | solo un conteggio sulla stessa città |
+| Prezzo giù, su o fermo | 100 punti: il prezzo di oggi rispetto a quello salvato | `Prezzo:` nei punti e il prezzo dichiarato dalla pagina; stessa valuta, mai se è meno di un quarto o più del quadruplo |
+| Hai un attimo? / Prenditi il tempo (oltre 15 minuti) | un quadrante di 60 raggi, uno al minuto; oltre l'ora ogni giro è un'ora | parole dell'articolo (200 al minuto), durata del video, tempo della ricetta, dichiarati dalla pagina |
+| Tutto è iniziato (per un ricordo: È successo, Sembra ieri) | un calendario, una riga a settimana o una all'anno: il giorno in cui è uscita, quello in cui l'hai salvata, le novità, oggi. Toccando un giorno dice cos'è | la data della pagina; per TikTok, Instagram e X si ricava dal link, sul telefono; per le foto, la data del ricordo |
+| Da qui a lì | sotto i 750 km una bussola con te al centro, oltre il globo con il percorso a puntini | il posto preciso se lo hai indicato, altrimenti la città; da dove hai detto di essere, oppure dalla posizione letta solo quando tocchi «Quanto dista da te?» |
+| Segnati questo / Conto alla rovescia | la cifra che l'articolo dà: una parte («37% degli italiani»), una crescita o un calo, un voto, i giorni che mancano, gli anni («dal 1962») | i punti di «In breve», solo con una lettura certa |
+| Rubale i colori | la foto ridisegnata con 560 punti nei suoi colori; fino a 5 tinte con nome e codice da copiare | i pixel della foto, sul telefono (`colors.js`); solo per le tue foto, le cose da comprare, design, moda e arte |
+| Chi la sa lunga | quante scoperte ha ogni amico in quella città | solo un conteggio sulla stessa città |
 
 **Cosa dichiara una pagina** (`facts.mjs`, `GET /api/facts?url=`): si legge solo ciò che il sito scrive per i motori di ricerca (JSON-LD, meta) e, se l'articolo è aperto a tutti, il numero di parole. Articoli a pagamento: niente lunghezza. Più prodotti nella pagina: niente prezzo. Solo per chi ha l'accesso, 60 richieste ogni 10 minuti; rispetta `robots.txt`, una pagina al secondo per sito, risultato tenuto un giorno (6 ore se il sito rifiuta, senza ritentare). Le pagine dei social non si aprono mai. Il telefono ricorda la risposta: un giorno se c'è un prezzo, 90 giorni negli altri casi. I disegni aspettano la risposta al massimo 2,5 secondi.
 
@@ -97,13 +97,13 @@ Prove: `tests/facts.test.mjs`, `tests/insight.test.mjs`.
 
 ---
 
-### La memoria: da cosa la ricordi, quanto resta in mente (`src/lib/memory.js`, `src/Drawing.jsx`, `src/Memory.jsx`)
+### La memoria: «Ti dice qualcosa?» e «Ci rivediamo?» (`src/lib/memory.js`, `src/Drawing.jsx`, `src/Memory.jsx`)
 
 I primi due disegni di ogni scoperta aiutano a ricordarla; seguono al massimo tre misure utili (cinque in tutto, perché la mente ne tiene insieme da 3 a 5: [Cowan 2001](https://pubmed.ncbi.nlm.nih.gov/11515286/)). Tutto si calcola sul telefono.
 
-**Da cosa la ricordi.** La foto al centro, intorno gli indizi che hai: immagine, dove, quando, chi, parole tue, cosa ne pensi. Un indizio pieno c'è davvero; uno vuoto dice cosa aggiungere, e con un tocco lo aggiungi. «Dove» si chiede solo per i luoghi. Toccando un indizio si accendono tutti gli altri: nella memoria basta un pezzo per richiamare l'insieme ([Horner e altri 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4506995)). Perché questi sei: le immagini ([Standing 1973](https://pmc.ncbi.nlm.nih.gov/articles/PMC3398125/)), le parole prodotte da te ([Bertsch e altri 2007](https://pubmed.ncbi.nlm.nih.gov/17645161/), 86 studi), l'emozione ([McGaugh 2004](https://pubmed.ncbi.nlm.nih.gov/15217324/)), il contesto di tempo e persone ([Howard e Kahana 2002](https://people.bu.edu/marc777/docs/HowardKahana02-JMP.pdf)).
+**Ti dice qualcosa?** La foto al centro, intorno gli indizi che hai: immagine, dove, quando, chi, parole tue, cosa ne pensi. Un indizio pieno c'è davvero; uno vuoto dice cosa aggiungere, e con un tocco lo aggiungi. «Dove» si chiede solo per i luoghi. Toccando un indizio si accendono tutti gli altri: nella memoria basta un pezzo per richiamare l'insieme ([Horner e altri 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4506995)). Perché questi sei: le immagini ([Standing 1973](https://pmc.ncbi.nlm.nih.gov/articles/PMC3398125/)), le parole prodotte da te ([Bertsch e altri 2007](https://pubmed.ncbi.nlm.nih.gov/17645161/), 86 studi), l'emozione ([McGaugh 2004](https://pubmed.ncbi.nlm.nih.gov/15217324/)), il contesto di tempo e persone ([Howard e Kahana 2002](https://people.bu.edu/marc777/docs/HowardKahana02-JMP.pdf)).
 
-**Quanto resta in mente** (stima). La curva dell'oblio ([Ebbinghaus, replicato da Murre e Dros 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928)) con il modello aperto FSRS e i suoi parametri pubblicati: dopo `t` giorni resta `(1 + 19/81 · t/S)^-0,5`, con `S = 3,17` giorni al primo incontro. Ogni ritorno allunga `S`, tanto di più quanto la scoperta era vicina a sbiadire.
+**Ci rivediamo?** (stima). La curva dell'oblio ([Ebbinghaus, replicato da Murre e Dros 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928)) con il modello aperto FSRS e i suoi parametri pubblicati: dopo `t` giorni resta `(1 + 19/81 · t/S)^-0,5`, con `S = 3,17` giorni al primo incontro. Ogni ritorno allunga `S`, tanto di più quanto la scoperta era vicina a sbiadire.
 
 | Evento | Effetto su `S` |
 |---|---|
@@ -113,9 +113,11 @@ I primi due disegni di ogni scoperta aiutano a ricordarla; seguono al massimo tr
 
 Il giorno proposto è quello che lascia di più per dopo: troppo presto aggiunge poco, troppo tardi è già persa. Confronto con [Cepeda e altri 2008](https://pubmed.ncbi.nlm.nih.gov/19076480/), oltre 1.350 persone: per ricordare a 7, 35, 70 e 350 giorni il modello propone 5, 9, 12 e 22 giorni; loro hanno misurato 1, 11, 21 e 21. Toccando la data si crea il promemoria di sempre.
 
-**Cosa ti resta in mente** (Dashboard, da 6 scoperte in su). Tutte le scoperte in un fiore: al centro quelle ancora vive (almeno 70%), verso il bordo quelle che sbiadiscono.
+**Ancora accese** (Dashboard, da 6 scoperte in su). Tutte le scoperte in un fiore: al centro quelle ancora vive (almeno 70%), verso il bordo quelle che sbiadiscono.
 
 **Te la ricordi?** Quattro scoperte vicine a sbiadire, al massimo due per raccolta, mai salvate da meno di due giorni. Il titolo è coperto, la foto è fatta di pochi punti; ogni indizio la rende più chiara. Cercare nella memoria fissa più che rileggere ([Rowland 2014](https://pubmed.ncbi.nlm.nih.gov/25150680/)).
+
+**I titoli.** Da app, non da manuale: due o tre parole che si leggono insieme al numero sotto («Tutto è iniziato / 11 giorni fa», «Da qui a lì / 612 km»). Devono stare bene anche sotto una notizia triste: niente battute sul contenuto. Niente parole come «mente», «curva», «indice».
 
 **Limiti.** È una stima valida in media, non una misura di chi la guarda: lo schermo scrive sempre «stima» e l'app non promette effetti sulla salute o sulla memoria. I parametri vengono da schede di studio, non da scoperte salvate. Non si usa lo studio dei sommozzatori ([Godden e Baddeley 1975](https://pmc.ncbi.nlm.nih.gov/articles/PMC8568063)), che non è stato replicato. I giorni in cui apri le scoperte stanno solo sul telefono (`mt.memory`, per account; 24 giorni per scoperta, 1.500 scoperte): cambiando telefono si riparte dal giorno in cui hai salvato.
 

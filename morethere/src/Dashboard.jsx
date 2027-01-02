@@ -104,26 +104,26 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
 
     <div className="dbRange" role="radiogroup" aria-label="Periodo dei grafici">{RANGES.map(([l, v]) => <button key={v} type="button" role="radio" aria-checked={n === v} className={n === v ? 'on' : ''} onClick={() => setN(v)}>{l}</button>)}</div>
 
-    <section className="dbCard" aria-label="Le tue scoperte nel tempo"><div className="dbHead"><h3>Nel tempo</h3><small>{paceLabel(weeks)}</small></div>
+    <section className="dbCard" aria-label="Le tue scoperte nel tempo"><div className="dbHead"><h3>Quanto scopri</h3><small>{paceLabel(weeks)}</small></div>
       <Curve key={'w' + n} rows={weeks} unit="scoperte" label={r => r.label} tip={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'}`} />
       <Table caption="Scoperte per settimana" rows={weeks} head={['Settimana', 'Scoperte']} /></section>
 
-    <section className="dbCard" aria-label="La tua memoria cresce"><div className="dbHead"><h3>La tua memoria cresce</h3><small>{grown.length && grown[0].count < grown.at(-1).count ? `+${grown.at(-1).count - grown[0].count} in ${RANGES.find(r => r[1] === n)[0]}` : 'scoperte in tutto'}</small></div>
+    <section className="dbCard" aria-label="La tua memoria cresce"><div className="dbHead"><h3>Tutto questo è tuo</h3><small>{grown.length && grown[0].count < grown.at(-1).count ? `+${grown.at(-1).count - grown[0].count} in ${RANGES.find(r => r[1] === n)[0]}` : 'scoperte in tutto'}</small></div>
       <Curve key={'g' + n} rows={grown} unit="scoperte in tutto" label={r => (r.start + 7 * 864e5 > Date.now() ? 'Fino a oggi' : `Fino al ${fmtDay(r.start + 6 * 864e5)}`)} tip={r => `${r.count} in tutto`} />
       <Table caption="Scoperte in tutto, settimana per settimana" rows={grown} head={['Settimana', 'In tutto']} /></section>
 
-    {talk.some(r => r.count) && <section className="dbCard" aria-label="Le tue chat nel tempo"><div className="dbHead"><h3>Le tue chat</h3><small>messaggi a settimana</small></div>
+    {talk.some(r => r.count) && <section className="dbCard" aria-label="Le tue chat nel tempo"><div className="dbHead"><h3>Quanto vi scrivete</h3><small>messaggi a settimana</small></div>
       <Curve key={'t' + n} rows={talk} unit="messaggi" label={r => r.label} tip={r => `${r.count} ${r.count === 1 ? 'messaggio' : 'messaggi'}`} />
       <Table caption="Messaggi per settimana" rows={talk} head={['Settimana', 'Messaggi']} /></section>}
 
-    {cols.length > 0 && <section className="dbCard" aria-label="Le raccolte che riempi di più"><div className="dbHead"><h3>Cosa salvi di più</h3><small>le raccolte più piene</small></div>
+    {cols.length > 0 && <section className="dbCard" aria-label="Le raccolte che riempi di più"><div className="dbHead"><h3>I tuoi pallini</h3><small>le raccolte più piene</small></div>
       <VBars rows={cols} unit="scoperte" caption="Le raccolte più piene" sub={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'} · ${Math.round((r.count / items.length) * 100)}% di tutto`} />
 </section>}
 
-    {sources.length > 0 && <section className="dbCard" aria-label="Le tue fonti"><div className="dbHead"><h3>Le tue fonti</h3><small>da dove prendi le tue scoperte</small></div>
+    {sources.length > 0 && <section className="dbCard" aria-label="Le tue fonti"><div className="dbHead"><h3>Dove peschi</h3><small>da dove prendi le tue scoperte</small></div>
       <VBars rows={sources} unit="scoperte" caption="Le tue fonti" sub={r => `${r.count} ${r.count === 1 ? 'scoperta' : 'scoperte'} · ${Math.round((r.count / items.length) * 100)}% delle tue scoperte`} /></section>}
 
-    {want.total > 0 && <section className="dbCard" aria-label="I tuoi desideri"><div className="dbHead"><h3>I tuoi desideri</h3><small>{want.total} {want.total === 1 ? 'cosa' : 'cose'}{want.wishes ? ` · ${want.wishes} in lista` : ''}</small></div>
+    {want.total > 0 && <section className="dbCard" aria-label="I tuoi desideri"><div className="dbHead"><h3>Cosa ti fa gola</h3><small>{want.total} {want.total === 1 ? 'cosa' : 'cose'}{want.wishes ? ` · ${want.wishes} in lista` : ''}</small></div>
       {want.priced > 0 && <p className="dbWishValue"><strong>{euro(want.value)}</strong><span>il valore di {want.priced === 1 ? 'quella con il prezzo' : `${want.priced} con il prezzo`}</span></p>}
       <VBars rows={want.cats} unit="cose" caption="Cosa vorresti, per tipo" sub={r => (r.other ? r.rest.map(x => `${x.label} ${x.count}`).join(' · ') : `${r.count} · ${r.examples.map(t => `«${t.length > 34 ? t.slice(0, 32) + '…' : t}»`).join(', ')}`)} />
       {want.shops.length > 1 && <><div className="dbSubHead">Dove guardi</div><VBars rows={want.shops} unit="cose" caption="Dove guardi" sub={r => `${r.count} ${r.count === 1 ? 'cosa' : 'cose'} da ${r.label}`} /></>}
@@ -132,10 +132,10 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
     {people.length > 0 && <section className="dbCard" aria-label="Con chi ti scambi di più"><div className="dbHead"><h3>Con chi ti intendi</h3><small>messaggi e scoperte scambiate</small></div>
       <VBars rows={people} caption="Con chi ti intendi" sub={r => [r.messages && `${r.messages} messaggi`, r.shared && `${r.shared} scoperte scambiate`].filter(Boolean).join(' · ')} /></section>}
 
-    {places.length > 0 && <section className="dbCard" aria-label="Le tue mete"><div className="dbHead"><h3>Le tue mete</h3><small>le città delle tue scoperte</small></div>
+    {places.length > 0 && <section className="dbCard" aria-label="Le tue mete"><div className="dbHead"><h3>Prossima fermata</h3><small>le città delle tue scoperte</small></div>
       <VBars rows={places} caption="Le tue mete" sub={r => (r.count ? `${r.count} scoperte` : 'ancora nessuna scoperta qui')} /></section>}
 
-    {money.length > 0 && <section className="dbCard" aria-label="Spese nei tuoi spazi"><div className="dbHead"><h3>Spese nei tuoi spazi</h3><small><i className="dbKeyMine" aria-hidden="true" /> la parte pagata da te</small></div>
+    {money.length > 0 && <section className="dbCard" aria-label="Spese nei tuoi spazi"><div className="dbHead"><h3>Spese insieme</h3><small><i className="dbKeyMine" aria-hidden="true" /> la parte pagata da te</small></div>
       <VBars rows={money} caption="Spese nei tuoi spazi" format={euro} sub={r => `Totale ${euro(r.count)} · pagato da te ${euro(r.mine)}`} />
       <Table caption="Spese per spazio" rows={money} head={['Spazio', 'Totale (pagato da te)']} cell={r => `${euro(r.count)} (${euro(r.mine)})`} /></section>}
 

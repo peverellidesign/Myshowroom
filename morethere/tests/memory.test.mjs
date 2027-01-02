@@ -32,8 +32,8 @@ test('the life of a discovery: saved today, opened today, opened long ago', () =
 });
 
 test('what the screen says: a day, and what it is worth; never more than an estimate', () => {
-  const f = fadingOf(it({ created: NOW - 36e5 }), [], NOW); assert.equal(f.best, 11); const c = f.pick(f.best); assert.deepEqual([c.strong, c.small], ['13 gennaio', 'Se la rivedi quel giorno, resta fino ad aprile']); assert.equal(f.pick(2).small, 'Un po’ presto: è ancora fresca'); assert.match(f.pick(40).small, /^Un po’ tardi: ne resterà circa il \d\d%$/); assert.ok(f.value(30, c) > f.base(30)); assert.equal(f.value(5, c), f.base(5)); assert.ok(f.span >= 44 && f.span <= 420);
-  for (const a of [0, 1, 3, 30, 300, 3000]) { const q = fadingOf(it({ created: NOW - a * D }), [], NOW); assert.ok(q.best >= 1 && q.best < q.span, String(a)); assert.match(q.pick(q.best).small, /^Se la rivedi quel giorno, resta (fino|per)/); }
+  const f = fadingOf(it({ created: NOW - 36e5 }), [], NOW); assert.equal(f.best, 11); const c = f.pick(f.best); assert.deepEqual([c.strong, c.small], ['13 gennaio', 'Riaprila quel giorno: ti resta fino ad aprile']); assert.equal(f.pick(2).small, 'Un po’ presto: è ancora fresca'); assert.match(f.pick(40).small, /^Un po’ tardi: ne resterà circa il \d\d%$/); assert.ok(f.value(30, c) > f.base(30)); assert.equal(f.value(5, c), f.base(5)); assert.ok(f.span >= 44 && f.span <= 420);
+  for (const a of [0, 1, 3, 30, 300, 3000]) { const q = fadingOf(it({ created: NOW - a * D }), [], NOW); assert.ok(q.best >= 1 && q.best < q.span, String(a)); assert.match(q.pick(q.best).small, /^Riaprila quel giorno: ti resta (fino|per)/); }
 });
 
 test('the cues: what is there, and what is missing with what it would add', () => {

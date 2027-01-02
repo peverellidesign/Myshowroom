@@ -46,7 +46,7 @@ const until = (t, now) => (t - now > 400 * DAY ? 'per più di un anno' : t - now
 export function fadingOf(item, marks, now = Date.now()) {
   const trace = traceOf(item, marks, now, true); const best = bestDay(trace.S); const span = Math.min(420, Math.max(45, best * 4)); const age = (now - trace.start) / DAY;
   const pick = d => { const R = recall(d, trace.S), S = seen(trace.S, R); const t = now + d * DAY; 
-    return { d, t, S, strong: day(t, now), small: d < best * 0.5 ? 'Un po’ presto: è ancora fresca' : d > best * 2 && R < 0.6 ? `Un po’ tardi: ne resterà circa il ${Math.round(R * 20) * 5}%` : `Se la rivedi quel giorno, resta ${until(t + holds(S) * DAY, now)}` }; };
+    return { d, t, S, strong: day(t, now), small: d < best * 0.5 ? 'Un po’ presto: è ancora fresca' : d > best * 2 && R < 0.6 ? `Un po’ tardi: ne resterà circa il ${Math.round(R * 20) * 5}%` : `Riaprila quel giorno: ti resta ${until(t + holds(S) * DAY, now)}` }; };
   const value = (d, chosen) => (chosen && d >= chosen.d ? recall(d - chosen.d, chosen.S) : recall(d, trace.S)); return { ...trace, best, span, age, pick, value, base: d => recall(d, trace.S) };
 }
 
