@@ -97,6 +97,28 @@ Prove: `tests/facts.test.mjs`, `tests/insight.test.mjs`.
 
 ---
 
+### La memoria: da cosa la ricordi, quanto resta in mente (`src/lib/memory.js`, `src/Drawing.jsx`, `src/Memory.jsx`)
+
+I primi due disegni di ogni scoperta aiutano a ricordarla; seguono al massimo tre misure utili (cinque in tutto, perché la mente ne tiene insieme da 3 a 5: [Cowan 2001](https://pubmed.ncbi.nlm.nih.gov/11515286/)). Tutto si calcola sul telefono.
+
+**Da cosa la ricordi.** La foto al centro, intorno gli indizi che hai: immagine, dove, quando, chi, parole tue, cosa ne pensi. Un indizio pieno c'è davvero; uno vuoto dice cosa aggiungere, e con un tocco lo aggiungi. «Dove» si chiede solo per i luoghi. Toccando un indizio si accendono tutti gli altri: nella memoria basta un pezzo per richiamare l'insieme ([Horner e altri 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4506995)). Perché questi sei: le immagini ([Standing 1973](https://pmc.ncbi.nlm.nih.gov/articles/PMC3398125/)), le parole prodotte da te ([Bertsch e altri 2007](https://pubmed.ncbi.nlm.nih.gov/17645161/), 86 studi), l'emozione ([McGaugh 2004](https://pubmed.ncbi.nlm.nih.gov/15217324/)), il contesto di tempo e persone ([Howard e Kahana 2002](https://people.bu.edu/marc777/docs/HowardKahana02-JMP.pdf)).
+
+**Quanto resta in mente** (stima). La curva dell'oblio ([Ebbinghaus, replicato da Murre e Dros 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928)) con il modello aperto FSRS e i suoi parametri pubblicati: dopo `t` giorni resta `(1 + 19/81 · t/S)^-0,5`, con `S = 3,17` giorni al primo incontro. Ogni ritorno allunga `S`, tanto di più quanto la scoperta era vicina a sbiadire.
+
+| Evento | Effetto su `S` |
+|---|---|
+| Apri la scheda (almeno 4 secondi, una volta al giorno) | valore atteso tra ricordata e dimenticata: una sola occhiata vale meno di un ricordo |
+| «La ricordavo» | si allunga |
+| «Mi era sfuggita» | riparte da poco |
+
+Il giorno proposto è quello che lascia di più per dopo: troppo presto aggiunge poco, troppo tardi è già persa. Confronto con [Cepeda e altri 2008](https://pubmed.ncbi.nlm.nih.gov/19076480/), oltre 1.350 persone: per ricordare a 7, 35, 70 e 350 giorni il modello propone 5, 9, 12 e 22 giorni; loro hanno misurato 1, 11, 21 e 21. Toccando la data si crea il promemoria di sempre.
+
+**Cosa ti resta in mente** (Dashboard, da 6 scoperte in su). Tutte le scoperte in un fiore: al centro quelle ancora vive (almeno 70%), verso il bordo quelle che sbiadiscono.
+
+**Te la ricordi?** Quattro scoperte vicine a sbiadire, al massimo due per raccolta, mai salvate da meno di due giorni. Il titolo è coperto, la foto è fatta di pochi punti; ogni indizio la rende più chiara. Cercare nella memoria fissa più che rileggere ([Rowland 2014](https://pubmed.ncbi.nlm.nih.gov/25150680/)).
+
+**Limiti.** È una stima valida in media, non una misura di chi la guarda: lo schermo scrive sempre «stima» e l'app non promette effetti sulla salute o sulla memoria. I parametri vengono da schede di studio, non da scoperte salvate. Non si usa lo studio dei sommozzatori ([Godden e Baddeley 1975](https://pmc.ncbi.nlm.nih.gov/articles/PMC8568063)), che non è stato replicato. I giorni in cui apri le scoperte stanno solo sul telefono (`mt.memory`, per account; 24 giorni per scoperta, 1.500 scoperte): cambiando telefono si riparte dal giorno in cui hai salvato.
+
 ## 2 bis. «Perché ti interessa» (non più mostrato) — `src/lib/why.js`, `src/lib/judge.js`, `src/lib/interests.js`
 
 > Dal 2 gennaio 2027 l'app non scrive e non mostra più questa frase: al suo posto ci sono i disegni qui sopra. La riga nelle note vecchie viene nascosta, e tolta quando modifichi la nota o rifai «In breve». L'app non chiede più a Wikipedia il campo di un argomento (`/api/context`). Restano in uso `relatedItems` (Collegati) e i temi.

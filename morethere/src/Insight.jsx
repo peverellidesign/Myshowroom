@@ -2,28 +2,46 @@
 // What to draw is decided in lib/insight.js, on this one discovery: nothing is likened to your other saves.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { geoOrthographic, geoDistance, geoInterpolate } from 'd3-geo';
-import { ChevronRight } from 'lucide-react';
+import { Clock3, Image as ImageIcon, MapPin, PenLine, Smile, UserRound } from 'lucide-react';
 import { insightOf, seats, awayOf } from './lib/insight.js';
 import { paletteOf, nearestOf, colourLine } from './lib/colors.js';
 import { landDots } from './lib/landDots.js';
+import { S, H, R, BLUE, MID, PALE, still, disc, shortly, useSeen, Caption, Now, Panel, readPhoto } from './Drawing.jsx';
 
-const S = 280, H = S / 2, R = 118; // every drawing lives in the same circle
-const BLUE = '#223153', MID = '#a1adc6', PALE = '#dfe3eb';
-const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const disc = (x, y, r) => `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
-const shortly = (t, n = 58) => (t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t);
 const fullDay = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-
-/** In view once: the drawing comes alive when you get to it, not before. */
-function useSeen() { const ref = useRef(null); const [seen, setSeen] = useState(false);
-  useEffect(() => { const el = ref.current; if (!el || seen) return undefined; if (!('IntersectionObserver' in window)) { setSeen(true); return undefined; } const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.35 }); io.observe(el); return () => io.disconnect(); }, [seen]);
-  return [ref, seen]; }
 
 /** The discovery as a round picture on the drawing, or its initial. */
 const Bubble = ({ x, y, img, letter }) => <span className="insBub" style={{ left: `${((x + H) / S) * 100}%`, top: `${((y + H) / S) * 100}%` }} aria-hidden="true">{img ? <img src={img} alt="" decoding="async" /> : <b>{letter}</b>}</span>;
-const Caption = ({ strong, small, go, label, huge = true }) => { const body = <><span><strong className={huge ? 'huge' : undefined}>{strong}</strong>{small && <small>{small}</small>}</span>{go && <ChevronRight size={17} aria-hidden="true" />}</>; return <figcaption className="insCap" aria-live="polite">{go ? <button type="button" aria-label={label} onClick={go}>{body}</button> : <div>{body}</div>}</figcaption>; };
-const Now = React.createContext(true);
-const Panel = ({ title, children }) => <figure className={'insP' + (React.useContext(Now) ? ' now' : '')}><h3>{title}</h3>{children}</figure>;
+
+const ICONS = { image: ImageIcon, place: MapPin, when: Clock3, who: UserRound, words: PenLine, feel: Smile };
+/** What brings it back: each thing you know about it is a way in. Touch one and the whole lights up; a pale one is a way still missing. */
+function Cues({ list, img, letter, face, who, feel, onCue }) {
+  const [ref, seen] = useSeen(); const [sel, setSel] = useState(''); const [beat, setBeat] = useState(0); const n = list.length, on = list.filter(c => c.on).length; const at = list.map((_, k) => { const a = (k / n) * 2 * Math.PI - Math.PI / 2; return [Math.cos(a), Math.sin(a)]; }); const c = list.find(x => x.k === sel);
+  const touch = x => { setSel(sel === x.k ? '' : x.k); if (x.on && sel !== x.k) setBeat(b => b + 1); };
+  return <Panel title="Da cosa la ricordi"><div ref={ref} className={'insDraw insCues' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} aria-hidden="true">
+    {list.map((x, k) => <g key={x.k + (c?.on ? beat : '')} className={c?.on && x.on ? 'beat' : undefined}>{[0, 1, 2, 3, 4].map(j => { const r = 53 + j * 6.2; return <circle key={j} cx={at[k][0] * r} cy={at[k][1] * r} r={1.7 + j * 0.16} fill={x.on ? BLUE : PALE} className="insStep" style={{ '--k': k * 2 + j, '--b': x.k === sel ? 4 - j : 8 + j }} />; })}</g>)}
+  </svg><span className="insCore" aria-hidden="true">{img ? <img src={img} alt="" decoding="async" /> : <b>{letter}</b>}</span>
+    {list.map((x, k) => { const Ic = ICONS[x.k]; return <button key={x.k} type="button" className={'insCue' + (x.on ? ' on' : '') + (x.k === sel ? ' sel' : '')} style={{ left: `${((at[k][0] * 104 + H) / S) * 100}%`, top: `${((at[k][1] * 104 + H) / S) * 100}%`, '--k': k }} aria-pressed={x.k === sel} aria-label={x.on ? `${x.small}: ${x.strong}` : x.strong} onClick={() => touch(x)}>{x.on && x.k === 'who' && who ? face(who) : x.on && x.k === 'feel' && feel ? <span aria-hidden="true">{feel.emoji}</span> : <Ic size={19} strokeWidth={1.9} aria-hidden="true" />}</button>; })}
+  </div>{c ? <Caption huge={false} strong={c.strong} small={c.small} label={c.strong} go={c.on ? undefined : () => onCue(c.k)} /> : <Caption strong={on === 1 ? '1 indizio' : `${on} indizi`} small={on === n ? 'Li ha tutti: ne basta uno per ritrovarla' : `Ne basta uno per ritrovarla. ${n - on === 1 ? 'Te ne manca 1' : `Te ne mancano ${n - on}`}`} />}</Panel>;
+}
+
+/** How it fades, and what seeing it again would change: move along the days to come. */
+function Fading({ data, reminder, onRemind, onChange }) {
+  const [ref, seen] = useSeen(); const [day, setDay] = useState(0); useEffect(() => setDay(0), [data.start, reminder]); const top = -66, tall = 142, wide = 2 * R; const x0 = data.age < 2 ? -R : -R + wide * 0.34; const per = (R - x0) / data.span; // pixels a day
+  const set = reminder ? Math.max(1, Math.round((reminder - Date.now()) / 864e5)) : 0; const most = Math.round(data.span); const c = data.pick(Math.min(day || set || data.best, most)); const y = v => top + (1 - v) * tall; const px = x0 + c.d * per;
+  const past = useMemo(() => (x0 === -R ? [] : Array.from({ length: Math.floor((x0 + R) / 5.4) }, (_, k) => { const t = (k * 5.4) / (x0 + R); return [-R + k * 5.4, y(data.at(data.start + t * data.age * 864e5))]; })), [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const next = Array.from({ length: Math.floor((R - x0) / 5.4) + 1 }, (_, k) => { const d = (k * 5.4) / per; return [x0 + k * 5.4, y(data.base(d)), d >= c.d ? y(data.value(d, c)) : null]; });
+  const rise = (x, from) => Array.from({ length: Math.max(0, Math.floor((y(from) - top) / 5.4)) }, (_, k) => [x, y(from) - k * 5.4]); const under = []; for (let a = -R; a <= R + 1; a += 10.8) { const d = (a - x0) / per; const h = a < x0 ? y(data.at(data.start + ((a + R) / (x0 + R)) * data.age * 864e5)) : y(data.value(Math.max(0, d), c)); for (let b = top + tall; b > h + 7; b -= 10.8) under.push([a, b]); }
+  const move = e => { const b = ref.current.getBoundingClientRect(); setDay(Math.max(1, Math.min(most, Math.round(((((e.clientX - b.left) / b.width) * S - H) - x0) / per)))); };
+  const key = e => { const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (step) { e.preventDefault(); setDay(Math.max(1, Math.min(most, c.d + step))); } else if (e.key === 'Escape' && day) { e.stopPropagation(); setDay(0); } };
+  const ago = data.age < 45 ? `${Math.round(data.age)} giorni fa` : data.age < 365 ? `${Math.round(data.age / 30.4)} mesi fa` : data.age < 730 ? 'un anno fa' : `${Math.floor(data.age / 365.25)} anni fa`; const ahead = data.span < 60 ? `fra ${most} giorni` : data.span < 330 ? `fra ${Math.round(data.span / 30.4)} mesi` : 'fra un anno'; const fixed = !!set && !day; const low = top + tall + 22;
+  const dots = (list, r, fill, from = 0) => list.map(([a, b], k) => <circle key={k} cx={a.toFixed(1)} cy={b.toFixed(1)} r={r} fill={fill} className="insDot" style={{ '--k': from + k }} />);
+  return <Panel title="Quanto resta in mente" note="stima"><div ref={ref} className={'insDraw insFade' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="slider" tabIndex={0} aria-label="Quando rivederla. Usa le frecce per scegliere il giorno" aria-valuemin={1} aria-valuemax={most} aria-valuenow={c.d} aria-valuetext={`${c.strong}. ${c.small}`} onClick={move} onKeyDown={key}>
+    <path d={under.map(([a, b]) => disc(a, b, 1.3)).join('')} fill="#e3e7ee" className="insUnder" />{dots(past, 2.1, MID)}{past.length > 0 && dots(rise(x0, data.before), 1.7, BLUE, past.length)}{dots(next.map(n => [n[0], n[1]]), 1.8, '#c3cbdb', past.length)}{dots(rise(px, data.base(c.d)), 1.7, BLUE, 30)}{dots(next.filter(n => n[2] !== null).map(n => [n[0], n[2]]), 2.5, BLUE, 34)}
+    <circle cx={x0} cy={top} r="5.5" fill={BLUE} stroke="#fff" strokeWidth="2.5" className="insDot" style={{ '--k': past.length }} /><g className="insPin" style={{ transform: `translate(${px.toFixed(1)}px, ${top}px)` }}><circle r="9" fill={fixed ? BLUE : '#fff'} stroke={BLUE} strokeWidth="2.5" /></g>
+    {past.length > 0 && <text x={-R - 2} y={low} className="insAx">{ago}</text>}<text x={x0 + (past.length ? 0 : -2)} y={low} textAnchor={past.length ? 'middle' : 'start'} className="insAx on">oggi</text><text x={R + 2} y={low} textAnchor="end" className="insAx">{ahead}</text>
+  </svg><span className="insGrip" aria-hidden="true" style={{ left: `${((px + H) / S) * 100}%`, top: `${((top + H) / S) * 100}%` }} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); }} onPointerMove={e => e.buttons && move(e)} /></div><Caption strong={c.strong} small={fixed ? 'Te la ricordo io quel giorno' : c.small} bell go={fixed ? onChange : onRemind && (() => onRemind(c.t))} label={fixed ? 'Cambia il promemoria' : `Ricordamela il ${c.strong}`} /></Panel>;
+}
 
 /** The minutes it takes, on a dial of sixty rays: each lit ray is a minute. Beyond the hour, each ring is an hour. */
 function Dial({ data }) {
@@ -87,10 +105,7 @@ function World({ place, at, from, data, img, letter, onPlace, onLocate }) {
 function Colours({ src, onCopy }) {
   const [ref, seen] = useSeen(); const canvas = useRef(null); const [data, setData] = useState(null); const [sel, setSel] = useState(-1); const grown = useRef(false);
   useEffect(() => { let off = false; setData(null); setSel(-1); grown.current = false; (async () => {
-    const r = await fetch(src).catch(() => fetch(src, { cache: 'reload' })); if (!r.ok) return; const pic = await createImageBitmap(await r.blob()); const n = 96, side = Math.min(pic.width, pic.height); const c = Object.assign(document.createElement('canvas'), { width: n, height: n }); const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, n, n); pic.close?.(); const d = x.getImageData(0, 0, n, n).data; const px = []; for (let k = 0; k < n * n; k += 5) px.push([d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]);
-    const palette = paletteOf(px); const s = seats(560, R + 2); const mean = (a, b) => { const t = [0, 0, 0]; let q = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = Math.round(a) + i, v = Math.round(b) + j; if (u < 0 || v < 0 || u >= n || v >= n) continue; const k = (v * n + u) * 4; t[0] += d[k]; t[1] += d[k + 1]; t[2] += d[k + 2]; q++; } return t.map(v => v / q); };
-    const dots = s.at.map(([a, b]) => { const rgb = mean((a / (2 * (R + 8)) + 0.5) * n, (b / (2 * (R + 8)) + 0.5) * n); return { x: a + H, y: b + H, rgb, of: nearestOf(rgb, palette) }; }); if (!off && palette.length) setData({ palette, dots });
+    const pic = await readPhoto(src); if (!pic) return; const palette = paletteOf(pic.px); const dots = seats(560, R + 2).at.map(([a, b]) => { const rgb = pic.at(a, b); return { x: a + H, y: b + H, rgb, of: nearestOf(rgb, palette) }; }); if (!off && palette.length) setData({ palette, dots });
   })().catch(() => { /* a picture that cannot be read has no drawing */ }); return () => { off = true; }; }, [src]);
   useEffect(() => { const el = canvas.current; if (!el || !data || !seen) return undefined; const px = Math.min(3, window.devicePixelRatio || 1) * 1.15; el.width = el.height = S * px; const c = el.getContext('2d'); const r = 4.1;
     const draw = k => { c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, S, S); data.dots.forEach((d, i) => { const g = Math.max(0, Math.min(1, k * 2.2 - (i / data.dots.length) * 1.2)); if (!g) return; c.globalAlpha = sel >= 0 && d.of !== sel ? 0.1 : 1; c.fillStyle = `rgb(${d.rgb.map(Math.round).join(',')})`; c.beginPath(); c.arc(d.x, d.y, r * (1 - (1 - g) ** 3), 0, 7); c.fill(); }); c.globalAlpha = 1; };
@@ -120,22 +135,24 @@ function Circle({ data, face, first, onFriend }) {
 }
 
 /**
- * The drawings of a discovery, side by side, the most useful for its kind first. With nothing certain to show, nothing.
+ * The drawings of a discovery, side by side: first what helps to remember it, then what is useful to know of it. Five at most,
+ * because that is as much as the mind holds at once. A measure with nothing certain behind it is not drawn.
  * `loadFacts(url)` answers at once from the phone, or asks our server to read the page: the drawings wait for it a moment.
  */
-export default function Insight({ item, items, friends, known, updates, loadFacts, here, point, img, letter, face, first, onPlace, onFriend, onLocate, onCopy, onNews }) {
+export default function Insight({ item, items, friends, known, updates, loadFacts, here, point, img, letter, face, first, cues, who, feel, onCue, fading, reminder, onRemind, onReminder, onPlace, onFriend, onLocate, onCopy, onNews }) {
   const [facts, setFacts] = useState({ of: '', value: null }); const of = `${item.id}|${item.url || ''}`;
   useEffect(() => { let off = false; const done = value => { if (!off) { off = true; setFacts({ of, value }); } }; if (!item.url) { done(null); return undefined; } const t = setTimeout(() => done(null), 2500); Promise.resolve(loadFacts(item)).then(done, () => done(null)); return () => { off = true; clearTimeout(t); }; }, [of]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = facts.of === of; const fresh = updates?.length || 0;
   const data = useMemo(() => insightOf(item, { items, friends, known, facts: ready ? facts.value : null, updates }), [of, item.title, item.note, item.collection, item.memory_date, item.image_path, items, friends, facts, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   const town = data.place ? point(data.place) : null; const at = item.spot || town; const label = data.place || item.town?.split(',')[0] || ''; const exact = !!item.spot && !!here?.exact; const away = at && here ? awayOf(here, at, { label: here.label, exact }) : null; const photo = img(item);
   const openTown = onPlace && data.place ? () => onPlace(data.place) : undefined; const rail = useRef(null); const [page, setPage] = useState(0); const [fits, setFits] = useState(false); const own = !item.url;
-  const panels = [data.price && <Figure key="p" data={data.price} title="Quanto costa adesso" />, own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.takes && <Dial key="t" data={data.takes} />, data.age && <Calendar key="a" data={data.age} onNews={onNews} />,
+  const facts3 = !ready ? [] : [data.price && <Figure key="p" data={data.price} title="Quanto costa adesso" />, own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.takes && <Dial key="t" data={data.takes} />, data.age && <Calendar key="a" data={data.age} onNews={onNews} />,
     away?.near && <Compass key="w" data={away} place={label} img={photo} letter={letter(item)} onPlace={openTown} />, at && label && !away?.near && (away || !here) && <World key="w" place={label} at={at} from={away ? here : null} data={away} img={photo} letter={letter(item)} onPlace={openTown} onLocate={onLocate} />,
-    data.figure && <Figure key="f" data={data.figure} />, !own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.circle && <Circle key="o" data={data.circle} face={face} first={first} onFriend={onFriend} />].filter(Boolean);
+    data.figure && <Figure key="f" data={data.figure} />, !own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.circle && <Circle key="o" data={data.circle} face={face} first={first} onFriend={onFriend} />].filter(Boolean).slice(0, 3);
+  const panels = [cues && <Cues key="i" list={cues} img={photo} letter={letter(item)} face={face} who={who} feel={feel} onCue={onCue} />, fading && <Fading key="m" data={fading} reminder={reminder} onRemind={onRemind} onChange={onReminder} />, ...facts3].filter(Boolean);
   useEffect(() => { rail.current?.scrollTo({ left: 0 }); setPage(0); }, [item.id]);
   useEffect(() => { const el = rail.current; if (!el) return undefined; const see = () => setFits(el.scrollWidth <= el.clientWidth + 4); see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see); }, [panels.length, ready]);
-  if (!ready || !panels.length) return null;
+  if (!panels.length) return null;
   const slide = () => { const el = rail.current; if (!el) return; const w = el.firstElementChild?.getBoundingClientRect().width || 1; setPage(el.scrollLeft + el.clientWidth > el.scrollWidth - 4 ? panels.length - 1 : Math.round(el.scrollLeft / w)); };
   return <section className={'ins' + (panels.length === 1 ? ' one' : '')} aria-label="Uno sguardo su questa scoperta"><div className="insRail" ref={rail} onScroll={slide}>{panels.map((p, k) => <Now.Provider key={p.key} value={k === page}>{p}</Now.Provider>)}</div>
     {panels.length > 1 && !fits && <div className="insPages" aria-hidden="true">{panels.map((p, k) => <i key={p.key} className={k === page ? 'on' : ''} />)}</div>}</section>;

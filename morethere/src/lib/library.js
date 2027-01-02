@@ -86,6 +86,8 @@ export function newCount(notifs, seen, { now = Date.now() } = {}) {
 // ---- Per-account storage ---------------------------------------------------------------------
 /** A key that belongs to one account. */
 export const scopedKey = (k, me) => `${k}:${me || 'anon'}`;
+/** With the account gone, what this phone kept for it goes too. The list first: removing one may reorder the others. */
+export function forgetAccount(storage, me) { if (!me) return; Array.from({ length: storage.length }, (_, k) => storage.key(k)).filter(key => key?.includes(me)).forEach(key => storage.removeItem(key)); }
 /**
  * Reads an account's value; a value saved before under the shared key moves to the first signed-in account
  * that reads it (and is removed from the shared key, so a second account never sees it).

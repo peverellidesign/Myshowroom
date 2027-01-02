@@ -730,6 +730,26 @@ html body .app .insP h3{margin:0;font-size:17px;font-weight:600;letter-spacing:-
 .in .insBub{animation:insPop .55s cubic-bezier(.3,1.45,.5,1) 1s forwards}
 .insGlobe.in .insBub{animation-delay:0s}
 .insHalo{fill:#223153;opacity:.1}
+html body .app .insP h3 small{margin-left:8px;font-size:13px;font-weight:400;letter-spacing:0;color:#8e8e93}
+.insCore{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;overflow:hidden;background:#223153;color:#fff;display:grid;place-items:center;transform:scale(0);pointer-events:none}
+.insCore img{width:100%;height:100%;object-fit:cover;display:block}.insCore b{font-size:28px;font-weight:600}
+.in .insCore{animation:insPop .6s cubic-bezier(.3,1.35,.5,1) .1s forwards}
+html body .app .insCue{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px #dbe0ea;color:#a1adc6;display:grid;place-items:center;overflow:visible;font-size:20px;line-height:1;cursor:pointer;transform:scale(0);transition:box-shadow .2s}
+html body .app .insCue svg{width:19px;height:19px}
+html body .app .insCue.on{background:#223153;box-shadow:none;color:#fff}
+html body .app .insCue.on:has(span){background:#eff1f5;color:#223153;font-weight:600}
+html body .app .insCue img{width:44px;height:44px;border-radius:50%;object-fit:cover;display:block}
+html body .app .insCue.sel{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px #223153}
+html body .app .insCue.sel:not(.on){box-shadow:inset 0 0 0 1.5px #223153;color:#223153}
+.in .insCue{animation:insPop .5s cubic-bezier(.3,1.4,.5,1) calc(620ms + var(--k)*80ms) forwards}
+.in .beat .insStep{transform:none;opacity:1;animation:insBeat .5s ease calc(var(--b)*42ms) 1}
+@keyframes insBeat{40%{transform:scale(2.1)}}
+.insFade svg{touch-action:pan-y}html body .app .insFade svg:focus-visible{border-radius:12px}
+.insFade{-webkit-user-select:none;user-select:none}.insFade svg{cursor:pointer}.insGrip{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;cursor:ew-resize;touch-action:none}
+.insDot,.insUnder,.insPin{opacity:0}
+.in .insDot{animation:insShow .25s ease calc(var(--k)*22ms) forwards}.in .insUnder{animation:insShow .9s ease .2s forwards}.in .insPin{animation:insShow .35s ease .75s forwards}
+.insAx.on{fill:#223153;font-weight:600}
+@keyframes insShow{to{opacity:1}}
 .insAx{font-size:11.5px;fill:#8e8e93}
 .insPals{display:flex;justify-content:center;gap:4px;min-height:44px;margin:2px 0 -2px}
 html body .app .insPals button{width:44px;height:44px;padding:0;border:0;background:none;box-shadow:none;display:grid;place-items:center;cursor:pointer}
@@ -757,7 +777,18 @@ html body .app .insCap strong{font-size:17px;font-weight:600;line-height:1.3;let
 .insPages{display:flex;justify-content:center;gap:7px;margin-top:10px}
 .insPages i{width:6px;height:6px;border-radius:50%;background:#dbe0ea;transition:background .2s,transform .2s}
 .insPages i.on{background:#223153;transform:scale(1.15)}
+/* ── What stays in mind, all together, and the small test ── */
+.memGarden .insDraw{max-width:300px}.memGarden .insCap{min-height:60px}
+html body .app .memGo{margin:8px 0 2px}
+html body .app .memSheet .sheetHead{margin-bottom:2px}
+.memStep{display:flex;justify-content:center;gap:7px;margin:2px 0 18px}.memStep i{width:6px;height:6px;border-radius:50%;background:#dbe0ea;transition:background .2s}.memStep i.on{background:#223153}
+.memPic{position:relative;width:216px;height:216px;margin:0 auto 20px}.memPic canvas,.memPic img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}.memPic img{animation:insShow .6s ease both}
+html body .app .memTitle{margin:0;min-height:54px;font-size:20px;font-weight:600;line-height:1.35;letter-spacing:-.3px;text-align:center;color:#1d1d1f;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px 8px}
+.memTitle i{display:inline-flex;align-items:center;font-style:normal}.memTitle i::after{content:'';width:calc(var(--n)*8px);height:6px;margin-left:3px;background:radial-gradient(circle,#a1adc6 2.4px,transparent 2.9px) 0 0/8px 6px repeat-x}
+html body .app .memHint{margin:8px 0 22px;min-height:40px;text-align:center;font-size:14.5px;line-height:1.4;color:#6e6e73}
+.memActs{display:grid;grid-template-columns:1fr 1fr;gap:10px}html body .app .memActs .pill{width:100%;margin:0}
+.memEnd{padding:26px 0 24px;text-align:center}.memEnd strong{display:block;font-size:44px;font-weight:600;letter-spacing:-1.6px;line-height:1.1;color:#223153}.memEnd p{margin:6px 0 0;font-size:15px;color:#6e6e73}
 @media (max-width:699px){.insP{opacity:.32;transition:opacity .3s}.insP.now{opacity:1}}
 @media (min-width:700px){.insRail{margin:0;padding:0;scroll-padding:0}html body .app .insP{flex-basis:50%;max-width:none}}
 @keyframes insBloom{to{transform:none;opacity:1}}@keyframes insPop{to{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.in .insRing,.in .insRow,.in .insRay,.in .insMark,.in .insStep,.in .insBub,.in .insStack i{animation-duration:1ms;animation-delay:0s}}
+@media (prefers-reduced-motion:reduce){.in .insRing,.in .insRow,.in .insRay,.in .insMark,.in .insStep,.in .insBub,.in .insStack i,.in .insCore,.in .insCue,.in .insDot,.in .insUnder,.in .insPin,.in .beat .insStep{animation-duration:1ms;animation-delay:0s}}

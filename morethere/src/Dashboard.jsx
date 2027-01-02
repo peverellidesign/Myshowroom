@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { savesByWeek, countByWeek, growth, rhythm, topCollections, topSources, closest, destinations, spending, paceLabel, wishes } from './lib/stats.js';
 import { smooth } from './lib/curve.js';
+import MemoryGarden from './Memory.jsx';
 
 const fmtDay = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 const euro = v => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 });
@@ -84,7 +85,7 @@ function VBars({ rows, unit = '', format = v => v, sub, caption }) {
 const Table = ({ caption, rows, head = ['', 'Numero'], cell = r => r.count }) => <table className="srOnly"><caption>{caption}</caption><thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r, k) => <tr key={k}><th scope="row">{r.label}</th><td>{cell(r)}</td></tr>)}</tbody></table>;
 
 const RANGES = [['3 mesi', 13], ['6 mesi', 26], ['1 anno', 52]];
-export default function Dashboard({ me, items, collections, friends, spaces, messages, thoughts, going, expenses }) {
+export default function Dashboard({ me, items, collections, friends, spaces, messages, thoughts, going, expenses, memory }) {
   const [n, setN] = useState(13);
   const dress = w => ({ ...w, label: `Settimana del ${fmtDay(w.start)}`, axis: fmtDay(w.start) });
   const weeks = savesByWeek(items, { n }).map(dress);
@@ -99,6 +100,7 @@ export default function Dashboard({ me, items, collections, friends, spaces, mes
   const money = spending(expenses, { me, spaces });
   const busiest = days.reduce((a, b) => (b.count > a.count ? b : a), days[0]);
   return <div className="dash">
+    {memory && <MemoryGarden items={items} {...memory} />}
 
     <div className="dbRange" role="radiogroup" aria-label="Periodo dei grafici">{RANGES.map(([l, v]) => <button key={v} type="button" role="radio" aria-checked={n === v} className={n === v ? 'on' : ''} onClick={() => setN(v)}>{l}</button>)}</div>
 
