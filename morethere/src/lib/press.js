@@ -41,7 +41,8 @@ function pen(w, h, fine = 1) {
   const names = (list, x, y, size) => { const k = size / 280; for (const [i, n] of clusters(list).entries()) { const cx = x + (n.x + 140) * k, cy = y + (n.y - 7 + 140) * k; c.fillStyle = i ? PALE : BLUE; for (const [a, b] of seats(n.n, n.gap * Math.sqrt(n.n), n.gap).at) { c.beginPath(); c.arc(cx + a * k, cy + b * k, n.gap * 0.4 * k, 0, 7); c.fill(); } say(n.label, cx, cy + (n.r + 11) * k, Math.max(15, 11.5 * k), { bold: !i, color: i ? SOFT : BLUE, align: 'center' }); } };
   return { canvas, width: w, height: h, c, words, links, wrap, say, para, rule, dots, code, names, link: (x, y, w2, h2, url) => links.push({ x, y, w: w2, h: h2, url }) };
 }
-const picture = async (c, src, x, y, w, h, r) => { const b = await createImageBitmap(await (await fetch(src)).blob()); const s = Math.max(w / b.width, h / b.height); c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip(); c.drawImage(b, x + (w - b.width * s) / 2, y + (h - b.height * s) / 2, b.width * s, b.height * s); c.restore(); b.close?.(); };
+// As an image, not as a download: the page's security rules allow it also for a file still on the phone.
+const picture = async (c, src, x, y, w, h, r) => { const b = Object.assign(new Image(), { crossOrigin: 'anonymous', src }); await b.decode(); const s = Math.max(w / b.width, h / b.height); c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip(); c.drawImage(b, x + (w - b.width * s) / 2, y + (h - b.height * s) / 2, b.width * s, b.height * s); c.restore(); };
 /** A point of the page has a dot; your own words have a line beside them. */
 const mark = (c, x, y, tall, r = 6) => { c.fillStyle = BLUE; if (tall) return c.fillRect(x + 4, y, 4, tall); c.beginPath(); c.arc(x + 7, y + 20, r, 0, 7); return c.fill(); };
 const short = url => { try { const u = new URL(url); return `${u.hostname.replace(/^www\./, '')}${u.pathname === '/' ? '' : u.pathname}`.replace(/\/$/, ''); } catch { return url; } };
