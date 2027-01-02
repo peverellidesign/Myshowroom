@@ -48,6 +48,8 @@
 	<string>Per scattare una foto o girare un video da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per scegliere una foto o un video da salvare tra le tue scoperte, mandare in chat o aggiungere alla tua storia.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Per salvare tra le tue foto un’immagine creata con morethere, solo quando scegli «Salva immagine».</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Per registrare un messaggio vocale o l'audio di un video da mandare in chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

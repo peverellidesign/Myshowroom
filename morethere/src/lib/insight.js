@@ -1,12 +1,13 @@
 // What can be measured on a discovery, for the drawings on its page (Insight.jsx): how long it takes, whether it is still
 // fresh, how far it is, whether it costs the same, its colours, the article's own figure. One language, the dot: one minute,
-// one day, one per cent. Only real data, on this one discovery: nothing is estimated, nothing is likened to your other saves,
+// one day, one per cent. Only real data, on this one discovery: nothing is estimated, nothing is likened to your other saves
+// (only counted: the first of its city),
 // and when there is nothing certain to draw, nothing is drawn. Fixed rules, no AI.
 import { fold } from './text.js';
 import { ownWords } from './why.js';
 import { clearTheme, themesTouched } from './interests.js';
 import { cityOfItem } from './atlas.js';
-import { placeOf } from './crossings.js';
+import { placeOf, groupOfPlace, atPlace } from './crossings.js';
 import { metresBetween } from './spots.js';
 
 const DAY = 864e5;
@@ -145,6 +146,37 @@ export function figureOf(item, now = Date.now()) {
 // A hundred dots before; after, those that came or went, out on the rim.
 function grown(now, strong, small) { return now > 100 ? { kind: 'more', total: now, on: 100, strong, small } : { kind: 'less', total: 100, on: now, strong, small }; }
 
+// ---- what it is about, its light, how new it is ------------------------------------------------------------------
+
+/** The page's own names and things with how often they return, the one it is about first: [{ w, n, s }]. Or null. */
+export const topicsFor = facts => { const t = (facts?.topics || []).filter(x => x?.w && x.n > 1).slice(0, 5); return t.length >= 3 ? t : null; };
+/** Where each name of a page goes: a cluster with a dot a mention, side by side without touching, in a square of `size`. */
+export function clusters(list, size = 280) {
+  const half = size / 2; let gap = Math.min(11, Math.sqrt(15500 / list.reduce((n, x) => n + x.n + 5, 0))); let best = null; // together they fill the square, whatever the length of the page
+  const over = (p, q) => Math.min(p.hw + q.hw - Math.abs(p.x - q.x), p.hh + q.hh - Math.abs(p.y - q.y));
+  for (let tries = 0; tries < 14; tries++, gap *= 0.93) { // too tight: a little smaller, and again
+    const l = list.map((x, k) => { const label = x.w.length > 17 ? `${x.w.slice(0, 16).trim()}…` : x.w; const r = gap * Math.sqrt(x.n) + gap * 0.4; const a = k * 2.2 - 0.5; return { ...x, label, gap, r, hw: Math.max(r, label.length * 3.3) + 5, hh: r + 12, x: k ? Math.cos(a) * 70 : 0, y: k ? Math.sin(a) * 70 : 0 }; });
+    for (let t = 0; t < 400; t++) {
+      if (t < 320) for (const n of l) { n.x *= 0.985; n.y *= 0.985; }
+      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const p = l[i], q = l[j]; const ox = p.hw + q.hw - Math.abs(p.x - q.x), oy = p.hh + q.hh - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue; const m = p.n / (p.n + q.n); // the smaller one gives way
+        if (ox < oy * 1.15) { const s = (q.x >= p.x ? 1 : -1) * ox * 0.5; p.x -= s * (1 - m); q.x += s * m; } else { const s = (q.y >= p.y ? 1 : -1) * oy * 0.5; p.y -= s * (1 - m); q.y += s * m; } }
+      for (const n of l) { n.x = Math.max(n.hw - half, Math.min(half - n.hw, n.x)); n.y = Math.max(n.hh - half, Math.min(half - n.hh, n.y)); } }
+    const worst = Math.max(...l.flatMap((p, i) => l.slice(i + 1).map(q => over(p, q)))); if (!best || worst < best.worst) best = { worst, l }; if (worst < 4) break; }
+  return best.l;
+}
+/** The light matters where you go to look: a view, a beach, a square. Not at a table, unless it is out in the open, nor in the news about a town. */
+export const wantsLight = item => { const g = groupOfPlace(item); if (g === 'see') return true; if (g) return /terrazz|rooftop|belvedere|panoram|vista|spiaggi|giardin|sul lago|sul mare/.test(fold(`${item.title} ${ownWords(item.note)}`)); return item.category === 'Luoghi' || (!!item.spot && !item.url); };
+/** The first of its city, or of its source, among many: { strong, small, n, after }. `after` is how many of the same came later. Or null. */
+export function firstOf(item, items, { place = '', known = [] } = {}) {
+  const n = items.length; if (n < 20 || !Number.isFinite(item.created)) return null; const first = same => { const l = items.filter(i => i.id !== item.id && same(i)); return l.every(i => i.created > item.created) ? l.length : -1; };
+  const line = a => (a === 1 ? 'Poi ne è arrivata un’altra' : a ? `Poi ne sono arrivate altre ${a}` : `Su ${n} che hai salvato`);
+  if (place) { const a = first(i => cityOfItem(i, known) === place); if (a >= 0) return { strong: `La prima ${atPlace(place)}`, small: line(a), n, after: a }; }
+  const host = h => { try { return new URL(h?.url || '').hostname.replace(/^(www|m|web|amp)\./, ''); } catch { return ''; } }; const own = item.url && host(item); const seen = new Map(); for (const i of items) { const h = host(i); if (h) seen.set(h, (seen.get(h) || 0) + 1); }
+  // A new source says something only to those who come back to the same ones.
+  seen.delete(own); if (own && seen.size && [...seen.values()].filter(v => v === 1).length <= seen.size * 0.4) { const a = first(i => host(i) === own); if (a >= 0) return { strong: `La prima da ${own}`, small: line(a), n, after: a }; }
+  return null;
+}
+
 // ---- all of it -----------------------------------------------------------------------------------------------------
 
 /** Colours matter in a photo of yours, in a thing to buy, in design, fashion and art: not in the news. */
@@ -153,11 +185,11 @@ export const wantsColours = item => !!item.image_path && ((!item.url && item.cat
 /**
  * @param item  the open discovery; facts: what its page states (api.pageFacts); updates: the news that followed [{ at, title, url }]
  * @param friends [{ p, items }] with what each one shows you: counted only for a town, which is a fact and not a likeness
- * @returns { takes, age, price, figure, place, colours, circle }, each null when there is nothing certain to draw
+ * @returns { topics, light, first, takes, age, price, figure, place, colours, circle }, each null when there is nothing certain to draw
  */
 export function insightOf(item, { items = [], friends = [], known = [], facts = null, updates = [], now = Date.now() } = {}) {
   const place = whereIs(item, known); const key = fold(place); const here = i => fold(`${i.title} ${i.collection || ''} ${i.town || ''}`).includes(key) && cityOfItem(i, known) === place;
   const there = place && cityOfItem(item, known) === place ? friends.map(({ p, items: theirs = [] }) => ({ p, n: theirs.filter(here).length })).filter(f => f.n).sort((a, b) => b.n - a.n).slice(0, 5) : [];
   const circle = there.length ? { place, you: new Set([item.id, ...items.filter(here).map(i => i.id)]).size, friends: there } : null;
-  return { takes: takesOf(item, facts), age: ageOf(item, { facts, updates, now }), price: priceOf(item, facts), figure: figureOf(item, now), place, colours: wantsColours(item), circle };
+  return { topics: topicsFor(facts), light: !!place && wantsLight(item), first: firstOf(item, items, { place: cityOfItem(item, known), known }), takes: takesOf(item, facts), age: ageOf(item, { facts, updates, now }), price: priceOf(item, facts), figure: figureOf(item, now), place, colours: wantsColours(item), circle };
 }

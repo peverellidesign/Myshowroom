@@ -47,3 +47,42 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// The page of the app, with the one thing of our own it can do: print.
+class MainViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PaperPlugin())
+    }
+}
+
+/// «Stampa» in «Falla girare»: the PDF made on the phone goes to the system's print panel (AirPrint). A web page inside an app cannot print by itself.
+@objc(PaperPlugin)
+public class PaperPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "PaperPlugin"
+    public let jsName = "Paper"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)]
+
+    @objc func print(_ call: CAPPluginCall) {
+        guard let text = call.getString("data"), let pdf = Data(base64Encoded: text), UIPrintInteractionController.canPrint(pdf) else {
+            call.reject("not_printable")
+            return
+        }
+        let name = call.getString("name") ?? "morethere"
+        DispatchQueue.main.async {
+            let info = UIPrintInfo(dictionary: nil)
+            info.outputType = .general
+            info.jobName = name
+            let panel = UIPrintInteractionController.shared
+            panel.printInfo = info
+            panel.printingItem = pdf
+            let done: UIPrintInteractionController.CompletionHandler = { _, completed, error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve(["printed": completed]) }
+            }
+            if UIDevice.current.userInterfaceIdiom == .pad, let view = self.bridge?.viewController?.view {
+                panel.present(from: CGRect(x: view.bounds.midX, y: view.bounds.maxY - 120, width: 1, height: 1), in: view, animated: true, completionHandler: done)
+            } else {
+                panel.present(animated: true, completionHandler: done)
+            }
+        }
+    }
+}

@@ -71,7 +71,7 @@ test('colours: for your photos, things to buy, design, fashion and art; never fo
 test('the whole page: nothing is likened to your other saves; friends are counted only for a town', () => {
   assert.equal(whereIs(mk('La Roma vince il derby in Serie A')), '', 'a team is not a city'); assert.equal(whereIs(mk('Le botteghe di Como riaprono')), 'Como');
   const items = [mk('Taberna das Flores, Lisbona', { category: 'Luoghi' }), mk('Pastéis de Belém a Lisbona', { category: 'Luoghi' }), mk('Lampada di Gae Aulenti', { collection: 'Design' }), mk('Sedia di Gae Aulenti', { collection: 'Design' })]; const friends = [{ p: { id: 'm' }, items: [mk('Time Out Market, Lisbona', { category: 'Luoghi' }), mk('Uno skate')] }, { p: { id: 'z' }, items: [mk('La lampada di Gae Aulenti')] }];
-  const r = insightOf(items[0], { items, friends, now: NOW }); assert.deepEqual([r.place, r.circle.place, r.circle.you, r.circle.friends.map(f => [f.p.id, f.n])], ['Lisbona', 'Lisbona', 2, [['m', 1]]]); assert.equal(insightOf(items[2], { items, friends, now: NOW }).circle, null); assert.deepEqual(Object.keys(r).sort(), ['age', 'circle', 'colours', 'figure', 'place', 'price', 'takes']);
+  const r = insightOf(items[0], { items, friends, now: NOW }); assert.deepEqual([r.place, r.circle.place, r.circle.you, r.circle.friends.map(f => [f.p.id, f.n])], ['Lisbona', 'Lisbona', 2, [['m', 1]]]); assert.equal(insightOf(items[2], { items, friends, now: NOW }).circle, null); assert.deepEqual(Object.keys(r).sort(), ['age', 'circle', 'colours', 'figure', 'first', 'light', 'place', 'price', 'takes', 'topics']);
 });
 
 test('«Collegati»: the same person, brand or story; never just a town, a month or an ordinary word', () => {

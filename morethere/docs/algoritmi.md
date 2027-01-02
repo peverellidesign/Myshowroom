@@ -88,30 +88,37 @@ Quando non c’è niente in sospeso il riquadro «Da fare» **resta**, dice a co
 | Segnati questo / Conto alla rovescia | la cifra che l'articolo dà: una parte («37% degli italiani»), una crescita o un calo, un voto, i giorni che mancano, gli anni («dal 1962») | i punti di «In breve», solo con una lettura certa |
 | Rubale i colori | la foto ridisegnata con 560 punti nei suoi colori; fino a 5 tinte con nome e codice da copiare | i pixel della foto, sul telefono (`colors.js`); solo per le tue foto, le cose da comprare, design, moda e arte |
 | Chi la sa lunga | quante scoperte ha ogni amico in quella città | solo un conteggio sulla stessa città |
+| Di cosa parla davvero | i nomi e le cose che la pagina cita di più, un punto per ogni volta; toccandone uno, la frase che lo presenta | le parole dell'articolo, solo se è aperto a tutti e lungo almeno 1.500 caratteri (`topics.mjs`) |
+| La luce lì | il sole di oggi in quel posto, dall'alba al tramonto, con l'ora dorata in blu; dopo il tramonto, domani | solo astronomia, sul telefono (`src/lib/sun.js`); l'ora è quella del posto |
+| Fuori dal solito | tutte le tue scoperte e questa in disparte: la prima di quella città, o di quella fonte | un conteggio sulle tue scoperte, da 20 in su |
 
 **Cosa dichiara una pagina** (`facts.mjs`, `GET /api/facts?url=`): si legge solo ciò che il sito scrive per i motori di ricerca (JSON-LD, meta) e, se l'articolo è aperto a tutti, il numero di parole. Articoli a pagamento: niente lunghezza. Più prodotti nella pagina: niente prezzo. Solo per chi ha l'accesso, 60 richieste ogni 10 minuti; rispetta `robots.txt`, una pagina al secondo per sito, risultato tenuto un giorno (6 ore se il sito rifiuta, senza ritentare). Le pagine dei social non si aprono mai. Il telefono ricorda la risposta: un giorno se c'è un prezzo, 90 giorni negli altri casi. I disegni aspettano la risposta al massimo 2,5 secondi.
 
+**Di cosa parla davvero.** Un nome è ciò che tiene la maiuscola in mezzo alla frase («Chiara Baglione»; «Baglione» da solo conta come lei); una cosa è una parola che torna almeno 3 volte e quasi sempre dopo un articolo. Parole vuote («anni», «volta», «persone»), mesi, verbi e il nome del giornale non contano. La frase scelta è quella che presenta («la torre Velasca, un grattacielo di…», «è stato un architetto»), altrimenti la prima; mai la stessa due volte, al massimo 125 caratteri. Con meno di tre nomi il disegno non c'è. Perché i nomi e non i temi: «villa» farebbe di Gio Ponti un viaggio, e un tema uguale per cento articoli non dice niente di questo.
+
+**La luce lì.** Alba e tramonto con il bordo del sole a −0,833°, luce dorata da 6° in giù; errore entro 3 minuti (confronto con orari pubblicati per Lisbona, New York, Tokyo, Sydney e Honolulu). Dove il sole non sorge o non tramonta il disegno non c'è. Solo per i posti dove si va a guardare: panorami, spiagge, piazze; a tavola solo se c'è una terrazza o simili; mai per una notizia su una città. Il fuso si legge da una tabella libera (CC0) sul telefono.
+
+**Fuori dal solito.** La fonte conta solo per chi torna spesso alle stesse: se quasi ogni sito compare una volta sola, essere la prima non dice nulla.
+
 **Cosa non si disegna:** sconti, tassi, interessi, IVA, voti detti a parole, fasce di prezzo, orari, periodi («dal 3 al 20 marzo»), importi senza confronto, numeri scritti da te nelle note. «Il 15% dei clienti perde il bagaglio» è una parte, non un calo.
 
-Prove: `tests/facts.test.mjs`, `tests/insight.test.mjs`.
+Prove: `tests/facts.test.mjs`, `tests/insight.test.mjs`, `tests/topics.test.mjs`, `tests/sun.test.mjs`.
 
 ---
 
-### La memoria: «Ti dice qualcosa?» e «Ci rivediamo?» (`src/lib/memory.js`, `src/Drawing.jsx`, `src/Memory.jsx`)
+### La memoria: «Ti dice qualcosa?», «Ancora accese» e «Te la ricordi?» (`src/lib/memory.js`, `src/Drawing.jsx`, `src/Memory.jsx`)
 
-I primi due disegni di ogni scoperta aiutano a ricordarla; seguono al massimo tre misure utili (cinque in tutto, perché la mente ne tiene insieme da 3 a 5: [Cowan 2001](https://pubmed.ncbi.nlm.nih.gov/11515286/)). Tutto si calcola sul telefono.
+Il primo disegno di ogni scoperta aiuta a ricordarla, il secondo dice di chi e di cosa parla; seguono al massimo tre misure utili (cinque in tutto, perché la mente ne tiene insieme da 3 a 5: [Cowan 2001](https://pubmed.ncbi.nlm.nih.gov/11515286/)). Tutto si calcola sul telefono.
 
 **Ti dice qualcosa?** La foto al centro, intorno gli indizi che hai: immagine, dove, quando, chi, parole tue, cosa ne pensi. Un indizio pieno c'è davvero; uno vuoto dice cosa aggiungere, e con un tocco lo aggiungi. «Dove» si chiede solo per i luoghi. Toccando un indizio si accendono tutti gli altri: nella memoria basta un pezzo per richiamare l'insieme ([Horner e altri 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4506995)). Perché questi sei: le immagini ([Standing 1973](https://pmc.ncbi.nlm.nih.gov/articles/PMC3398125/)), le parole prodotte da te ([Bertsch e altri 2007](https://pubmed.ncbi.nlm.nih.gov/17645161/), 86 studi), l'emozione ([McGaugh 2004](https://pubmed.ncbi.nlm.nih.gov/15217324/)), il contesto di tempo e persone ([Howard e Kahana 2002](https://people.bu.edu/marc777/docs/HowardKahana02-JMP.pdf)).
 
-**Ci rivediamo?** (stima). La curva dell'oblio ([Ebbinghaus, replicato da Murre e Dros 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928)) con il modello aperto FSRS e i suoi parametri pubblicati: dopo `t` giorni resta `(1 + 19/81 · t/S)^-0,5`, con `S = 3,17` giorni al primo incontro. Ogni ritorno allunga `S`, tanto di più quanto la scoperta era vicina a sbiadire.
+**Quanto è ancora accesa** (stima, solo nella Dashboard: sulla singola scoperta «Ci rivediamo?» è stato tolto, perché la curva era la stessa per tutto ciò che salvi lo stesso giorno e il promemoria c'è già). La curva dell'oblio ([Ebbinghaus, replicato da Murre e Dros 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928)) con il modello aperto FSRS e i suoi parametri pubblicati: dopo `t` giorni resta `(1 + 19/81 · t/S)^-0,5`, con `S = 3,17` giorni al primo incontro. Ogni ritorno allunga `S`, tanto di più quanto la scoperta era vicina a sbiadire.
 
 | Evento | Effetto su `S` |
 |---|---|
 | Apri la scheda (almeno 4 secondi, una volta al giorno) | valore atteso tra ricordata e dimenticata: una sola occhiata vale meno di un ricordo |
 | «La ricordavo» | si allunga |
 | «Mi era sfuggita» | riparte da poco |
-
-Il giorno proposto è quello che lascia di più per dopo: troppo presto aggiunge poco, troppo tardi è già persa. Confronto con [Cepeda e altri 2008](https://pubmed.ncbi.nlm.nih.gov/19076480/), oltre 1.350 persone: per ricordare a 7, 35, 70 e 350 giorni il modello propone 5, 9, 12 e 22 giorni; loro hanno misurato 1, 11, 21 e 21. Toccando la data si crea il promemoria di sempre.
 
 **Ancora accese** (Dashboard, da 6 scoperte in su). Tutte le scoperte in un fiore: al centro quelle ancora vive (almeno 70%), verso il bordo quelle che sbiadiscono.
 
@@ -172,6 +179,24 @@ Sono le altre tue scoperte **sullo stesso soggetto**, e solo quelle. Serve una d
 - la stessa storia: almeno 3 parole proprie uguali e almeno metà del titolo in comune.
 
 Non bastano mai da soli: una città, una regione, un Paese, un mese, una festa, parole comuni («mostra», «ristorante»), la stessa raccolta. Su 420 titoli veri di oggi i collegamenti passano da 161 (in gran parte sbagliati) a 28. Nessuna copia dello stesso link.
+
+---
+
+### Falla girare: la scoperta fuori da morethere (`src/PassOn.jsx`, `src/lib/press.js`, `src/lib/pdf.js`)
+
+L'icona in alto a destra di ogni scoperta apre un solo pannello, tre forme, un pulsante.
+
+| Forma | Cosa esce | Cosa puoi farci |
+|---|---|---|
+| Immagine | 1080 × 1350 con il logo, il titolo, la fonte, fino a 3 punti di «In breve» e il codice da inquadrare | AirDrop, WhatsApp e le altre app; «Copia» per incollarla in una presentazione o in una mail |
+| Foglio | un A4 a 240 punti per pollice: punti, disegno dei nomi, spazio per gli appunti, link | PDF da mandare, «Stampa» |
+| Link | l'indirizzo della pagina, da solo: con AirDrop si apre subito | «Copia la citazione»: titolo, fonte, data, link e giorno di consultazione |
+
+**Rassegna in PDF** (menu di una raccolta): copertina con indice e numeri di pagina, poi le scoperte, fino a 120. Usa solo ciò che il telefono sa già: nessuna pagina viene aperta.
+
+Regole fisse: fonte e link ci sono sempre; le tue note solo se accendi «Con la mia nota»; una foto entra solo se è tua, mai quella presa da un sito; tutto si disegna sul telefono e non passa da noi. Il PDF ha le parole sotto l'immagine, per cercare e copiare, e i link che si aprono. Le pagine si chiudono una alla volta, perché un telefono non regge molte tele grandi insieme. Nell'app per iPhone «Stampa» apre il pannello di sistema (AirPrint) con un piccolo componente nostro in `AppDelegate.swift`; aggiunta alla schermata Home, passa dal foglio di condivisione, che ha la voce «Stampa».
+
+Prove: `tests/press.test.mjs`, `tests/collector.test.mjs`.
 
 ---
 

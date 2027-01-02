@@ -41,14 +41,6 @@ export function traceOf(item, marks = [], now = Date.now(), open = false) {
 }
 
 const day = (t, now) => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', ...(Math.abs(t - now) > 300 * DAY ? { year: 'numeric' } : {}) }).replace(/^1 /, '1º ');
-const until = (t, now) => (t - now > 400 * DAY ? 'per più di un anno' : t - now > 320 * DAY ? 'per circa un anno' : t - now > 50 * DAY ? `fino ${/^[ao]/.test(new Date(t).toLocaleDateString('it-IT', { month: 'long' })) ? 'ad' : 'a'} ${new Date(t).toLocaleDateString('it-IT', { month: 'long' })}` : `fino ${/^(8|11) /.test(day(t, now)) ? 'all’' : 'al '}${day(t, now)}`);
-/** What to show of the fading: the best day to see it again, how far to look, and what each choice is worth. */
-export function fadingOf(item, marks, now = Date.now()) {
-  const trace = traceOf(item, marks, now, true); const best = bestDay(trace.S); const span = Math.min(420, Math.max(45, best * 4)); const age = (now - trace.start) / DAY;
-  const pick = d => { const R = recall(d, trace.S), S = seen(trace.S, R); const t = now + d * DAY; 
-    return { d, t, S, strong: day(t, now), small: d < best * 0.5 ? 'Un po’ presto: è ancora fresca' : d > best * 2 && R < 0.6 ? `Un po’ tardi: ne resterà circa il ${Math.round(R * 20) * 5}%` : `Riaprila quel giorno: ti resta ${until(t + holds(S) * DAY, now)}` }; };
-  const value = (d, chosen) => (chosen && d >= chosen.d ? recall(d - chosen.d, chosen.S) : recall(d, trace.S)); return { ...trace, best, span, age, pick, value, base: d => recall(d, trace.S) };
-}
 
 // ---- Cues: one of them is enough to bring back the whole (pattern completion, Horner et al. 2015). ----
 const PART = h => (h < 5 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 23 ? 'sera' : 'notte'); const upper = s => s.charAt(0).toUpperCase() + s.slice(1); const clip = (s, n = 70) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t; };

@@ -1,7 +1,7 @@
 // What stays in mind: the curve against what was measured on people, the cues, the days kept on the phone, the small test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recall, stronger, again, seen, holds, bestDay, dayNo, marksOf, addMark, traceOf, fadingOf, cuesOf, momentOf, yourWords, garden, fourOf } from '../src/lib/memory.js';
+import { recall, stronger, again, seen, holds, bestDay, dayNo, marksOf, addMark, traceOf, cuesOf, momentOf, yourWords, garden, fourOf } from '../src/lib/memory.js';
 import { forgetAccount } from '../src/lib/library.js';
 
 const D = 864e5, NOW = new Date(2027, 0, 2, 12).getTime(); const it = (o = {}) => ({ id: 'a', title: 'Una cosa', url: 'https://e.it/1', note: '', category: 'Pagine', created: NOW - 40 * D, ...o });
@@ -29,11 +29,6 @@ test('one mark a day, an answer over a look, no more than 24 days and 1,500 disc
 test('the life of a discovery: saved today, opened today, opened long ago', () => {
   const fresh = traceOf(it({ created: NOW - 36e5 }), [], NOW, true); assert.deepEqual([fresh.turns.length, Math.round(fresh.left * 100)], [0, 100]); const old = traceOf(it(), [], NOW); assert.ok(old.left > 0.45 && old.left < 0.55, String(old.left)); const today = traceOf(it(), [], NOW, true); assert.equal(today.left, 1); assert.equal(today.before, old.left); assert.equal(today.turns.length, 1);
   const both = traceOf(it(), marksOf(addMark({}, 'a', 'o', NOW), 'a'), NOW, true); assert.equal(both.turns.length, 1, 'the mark of today and the page open now are one'); assert.ok(Math.abs(both.before - old.left) < 0.01); const twice = traceOf(it(), [[dayNo(NOW - 20 * D), 'o']], NOW); assert.ok(twice.left > old.left); assert.ok(twice.at(NOW - 21 * D) < twice.at(NOW - 19 * D), 'the curve goes back up'); assert.equal(twice.at(NOW - 90 * D), 0);
-});
-
-test('what the screen says: a day, and what it is worth; never more than an estimate', () => {
-  const f = fadingOf(it({ created: NOW - 36e5 }), [], NOW); assert.equal(f.best, 11); const c = f.pick(f.best); assert.deepEqual([c.strong, c.small], ['13 gennaio', 'Riaprila quel giorno: ti resta fino ad aprile']); assert.equal(f.pick(2).small, 'Un po’ presto: è ancora fresca'); assert.match(f.pick(40).small, /^Un po’ tardi: ne resterà circa il \d\d%$/); assert.ok(f.value(30, c) > f.base(30)); assert.equal(f.value(5, c), f.base(5)); assert.ok(f.span >= 44 && f.span <= 420);
-  for (const a of [0, 1, 3, 30, 300, 3000]) { const q = fadingOf(it({ created: NOW - a * D }), [], NOW); assert.ok(q.best >= 1 && q.best < q.span, String(a)); assert.match(q.pick(q.best).small, /^Riaprila quel giorno: ti resta (fino|per)/); }
 });
 
 test('the cues: what is there, and what is missing with what it would add', () => {

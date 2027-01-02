@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { geoOrthographic, geoDistance, geoInterpolate } from 'd3-geo';
 import { Clock3, Image as ImageIcon, MapPin, PenLine, Smile, UserRound } from 'lucide-react';
-import { insightOf, seats, awayOf } from './lib/insight.js';
+import { insightOf, seats, awayOf, clusters } from './lib/insight.js';
+import { lightOf, lightSaid, heightOf, hourThere } from './lib/sun.js';
+import { atPlace } from './lib/crossings.js';
 import { paletteOf, nearestOf, colourLine } from './lib/colors.js';
 import { landDots } from './lib/landDots.js';
 import { S, H, R, BLUE, MID, PALE, still, disc, shortly, useSeen, Caption, Now, Panel, readPhoto } from './Drawing.jsx';
@@ -25,22 +27,35 @@ function Cues({ list, img, letter, face, who, feel, onCue }) {
   </div>{c ? <Caption huge={false} strong={c.strong} small={c.small} label={c.strong} go={c.on ? undefined : () => onCue(c.k)} /> : <Caption strong={on === 1 ? '1 indizio' : `${on} indizi`} small={on === n ? 'Li ha tutti: ne basta uno per ritrovarla' : `Ne basta uno per ritrovarla. ${n - on === 1 ? 'Te ne manca 1' : `Te ne mancano ${n - on}`}`} />}</Panel>;
 }
 
-/** How it fades, and what seeing it again would change: move along the days to come. */
-function Fading({ data, reminder, onRemind, onChange }) {
-  const [ref, seen] = useSeen(); const [day, setDay] = useState(0); useEffect(() => setDay(0), [data.start, reminder]); const top = -66, tall = 142, wide = 2 * R; const x0 = data.age < 2 ? -R : -R + wide * 0.34; const per = (R - x0) / data.span; // pixels a day
-  const set = reminder ? Math.max(1, Math.round((reminder - Date.now()) / 864e5)) : 0; const most = Math.round(data.span); const c = data.pick(Math.min(day || set || data.best, most)); const y = v => top + (1 - v) * tall; const px = x0 + c.d * per;
-  const past = useMemo(() => (x0 === -R ? [] : Array.from({ length: Math.floor((x0 + R) / 5.4) }, (_, k) => { const t = (k * 5.4) / (x0 + R); return [-R + k * 5.4, y(data.at(data.start + t * data.age * 864e5))]; })), [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const next = Array.from({ length: Math.floor((R - x0) / 5.4) + 1 }, (_, k) => { const d = (k * 5.4) / per; return [x0 + k * 5.4, y(data.base(d)), d >= c.d ? y(data.value(d, c)) : null]; });
-  const rise = (x, from) => Array.from({ length: Math.max(0, Math.floor((y(from) - top) / 5.4)) }, (_, k) => [x, y(from) - k * 5.4]); const under = []; for (let a = -R; a <= R + 1; a += 10.8) { const d = (a - x0) / per; const h = a < x0 ? y(data.at(data.start + ((a + R) / (x0 + R)) * data.age * 864e5)) : y(data.value(Math.max(0, d), c)); for (let b = top + tall; b > h + 7; b -= 10.8) under.push([a, b]); }
-  const move = e => { const b = ref.current.getBoundingClientRect(); setDay(Math.max(1, Math.min(most, Math.round(((((e.clientX - b.left) / b.width) * S - H) - x0) / per)))); };
-  const key = e => { const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (step) { e.preventDefault(); setDay(Math.max(1, Math.min(most, c.d + step))); } else if (e.key === 'Escape' && day) { e.stopPropagation(); setDay(0); } };
-  const ago = data.age < 45 ? `${Math.round(data.age)} giorni fa` : data.age < 365 ? `${Math.round(data.age / 30.4)} mesi fa` : data.age < 730 ? 'un anno fa' : `${Math.floor(data.age / 365.25)} anni fa`; const ahead = data.span < 60 ? `fra ${most} giorni` : data.span < 330 ? `fra ${Math.round(data.span / 30.4)} mesi` : 'fra un anno'; const fixed = !!set && !day; const low = top + tall + 22;
-  const dots = (list, r, fill, from = 0) => list.map(([a, b], k) => <circle key={k} cx={a.toFixed(1)} cy={b.toFixed(1)} r={r} fill={fill} className="insDot" style={{ '--k': from + k }} />);
-  return <Panel title="Ci rivediamo?" note="stima"><div ref={ref} className={'insDraw insFade' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="slider" tabIndex={0} aria-label="Quando rivederla. Usa le frecce per scegliere il giorno" aria-valuemin={1} aria-valuemax={most} aria-valuenow={c.d} aria-valuetext={`${c.strong}. ${c.small}`} onClick={move} onKeyDown={key}>
-    <path d={under.map(([a, b]) => disc(a, b, 1.3)).join('')} fill="#e3e7ee" className="insUnder" />{dots(past, 2.1, MID)}{past.length > 0 && dots(rise(x0, data.before), 1.7, BLUE, past.length)}{dots(next.map(n => [n[0], n[1]]), 1.8, '#c3cbdb', past.length)}{dots(rise(px, data.base(c.d)), 1.7, BLUE, 30)}{dots(next.filter(n => n[2] !== null).map(n => [n[0], n[2]]), 2.5, BLUE, 34)}
-    <circle cx={x0} cy={top} r="5.5" fill={BLUE} stroke="#fff" strokeWidth="2.5" className="insDot" style={{ '--k': past.length }} /><g className="insPin" style={{ transform: `translate(${px.toFixed(1)}px, ${top}px)` }}><circle r="9" fill={fixed ? BLUE : '#fff'} stroke={BLUE} strokeWidth="2.5" /></g>
-    {past.length > 0 && <text x={-R - 2} y={low} className="insAx">{ago}</text>}<text x={x0 + (past.length ? 0 : -2)} y={low} textAnchor={past.length ? 'middle' : 'start'} className="insAx on">oggi</text><text x={R + 2} y={low} textAnchor="end" className="insAx">{ahead}</text>
-  </svg><span className="insGrip" aria-hidden="true" style={{ left: `${((px + H) / S) * 100}%`, top: `${((top + H) / S) * 100}%` }} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); }} onPointerMove={e => e.buttons && move(e)} /></div><Caption strong={c.strong} small={fixed ? 'Ci penso io a ricordartela' : c.small} bell go={fixed ? onChange : onRemind && (() => onRemind(c.t))} label={fixed ? 'Cambia il promemoria' : `Ricordamela il ${c.strong}`} /></Panel>;
+/** What the page is really about: a dot each time it names someone or something, gathered by name. Touch one to know what it is. */
+function Topics({ list }) {
+  const [ref, seen] = useSeen(); const [sel, setSel] = useState(0); useEffect(() => setSel(0), [list]); const c = list[sel] || list[0];
+  const nodes = useMemo(() => clusters(list), [list]);
+  return <Panel title="Di cosa parla davvero"><div ref={ref} className={'insDraw insTopics' + (seen ? ' in' : '')} role="radiogroup" aria-label="Di cosa parla davvero"><svg viewBox={`${-H} ${-H} ${S} ${S}`} aria-hidden="true">{nodes.map((n, k) => <g key={n.w} className={'insTopic' + (k === sel ? ' on' : '')} transform={`translate(${n.x.toFixed(1)} ${(n.y - 7).toFixed(1)})`}>{seats(n.n, n.gap * Math.sqrt(n.n), n.gap).at.map(([x, y], j) => <circle key={j} cx={x.toFixed(1)} cy={y.toFixed(1)} r={(n.gap * 0.4).toFixed(2)} className="insDot" style={{ '--k': k * 4 + Math.min(j, 26) }} />)}<text y={n.r + 11} textAnchor="middle" className="insAx">{n.label}</text></g>)}</svg>
+    {nodes.map((n, k) => <button key={n.w} type="button" role="radio" aria-checked={k === sel} aria-label={`${n.w}: ${n.n} volte`} className="insHit" style={{ left: `${((n.x - n.hw + H) / S) * 100}%`, top: `${((n.y - n.hh + H) / S) * 100}%`, width: `${((2 * n.hw) / S) * 100}%`, height: `${((2 * n.hh) / S) * 100}%` }} onClick={() => setSel(k)} />)}</div>
+  <Caption huge={false} strong={`${c.w[0].toUpperCase()}${c.w.slice(1)}, ${c.n} volte`} small={c.s} /></Panel>;
+}
+
+/** The light of a place today: the sun from when it rises to when it sets, the golden hour in blue. Slide along it. */
+function Light({ at, place }) {
+  const [ref, seen] = useSeen(); const [zone, setZone] = useState(''); const [t, setT] = useState(0); const l = useMemo(() => lightOf(at), [at.lat, at.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let off = false; setT(0); import('@photostructure/tz-lookup').then(m => { if (!off) setZone((m.default || m)(at.lat, at.lng)); }).catch(() => {}); return () => { off = true; }; }, [at.lat, at.lng]);
+  if (!l || !zone) return <Panel title="La luce lì"><div ref={ref} className="insDraw insSlide" />{null}</Panel>;
+  const all = l.gold <= l.rise + 6e4; const c = t || l.gold; const top = Math.max(8, heightOf(l.noon, at)); const y0 = 52, tall = Math.min(150, 70 + top * 1.3); const xy = m => [-R + (2 * R * (m - l.rise)) / (l.set - l.rise), y0 - (Math.max(0, heightOf(m, at) + 0.833) / (top + 0.833)) * tall]; const N = 46;
+  const arc = Array.from({ length: N + 1 }, (_, k) => { const m = l.rise + ((l.set - l.rise) * k) / N; return [...xy(m), m >= l.gold - 1e5 || m <= l.dawn + 1e5]; }); const sea = []; for (let r = 0; r < 5; r++) for (let x = -R; x <= R + 1; x += 10.73) sea.push([x, y0 + 14 + r * 10.5]); const [x, y] = xy(c);
+  const go = m => setT(Math.max(l.rise, Math.min(l.set, Math.round(m / 3e5) * 3e5))); const move = e => { const b = ref.current.getBoundingClientRect(); go(l.rise + ((((e.clientX - b.left) / b.width) * S - H + R) / (2 * R)) * (l.set - l.rise)); };
+  const key = e => { const step = { ArrowRight: 9e5, ArrowUp: 9e5, ArrowLeft: -9e5, ArrowDown: -9e5 }[e.key]; if (step) { e.preventDefault(); go(c + step); } else if (e.key === 'Escape' && t) { e.stopPropagation(); setT(0); } }; const said = all && !t ? 'Qui la luce è dorata tutto il giorno' : lightSaid(c, l, at);
+  return <Panel title="La luce lì" note={`${place ? `${atPlace(place)}, ` : ''}${l.tomorrow ? 'domani' : 'oggi'}`}><div ref={ref} className={'insDraw insSlide' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="slider" tabIndex={0} aria-label="La luce durante il giorno. Usa le frecce per cambiare ora" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((c - l.rise) / (l.set - l.rise)) * 100)} aria-valuetext={`${hourThere(c, zone)}. ${said}`} onClick={move} onKeyDown={key}>
+    <path d={sea.map(([a, b]) => disc(a, b, 1.3)).join('')} fill="#e3e7ee" className="insUnder" />{arc.map(([a, b, gold], k) => <circle key={k} cx={a.toFixed(1)} cy={b.toFixed(1)} r={gold ? 3.9 : 2.3} fill={gold ? BLUE : MID} className="insDot" style={{ '--k': k }} />)}
+    <g className="insPin" style={{ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }}><circle r="10" fill="#fff" stroke={BLUE} strokeWidth="2.5" /></g><text x={-R - 2} y={y0 + 76} className="insAx">{hourThere(l.rise, zone)}</text><text x={R + 2} y={y0 + 76} textAnchor="end" className="insAx">{hourThere(l.set, zone)}</text>
+  </svg><span className="insGrip" aria-hidden="true" style={{ left: `${((x + H) / S) * 100}%`, top: `${((y + H) / S) * 100}%` }} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); }} onPointerMove={e => e.buttons && move(e)} /></div><Caption strong={all && !t ? 'Sempre' : hourThere(c, zone)} small={said} /></Panel>;
+}
+
+/** Everything you saved, and this one that set out on its own; the ones that followed it are blue. */
+function First({ data }) {
+  const [ref, seen] = useSeen(); const each = Math.ceil(data.n / 400); const s = useMemo(() => seats(Math.ceil((data.n - 1) / each), 88, 15), [data.n, each]); const after = Math.ceil(data.after / each);
+  return <Panel title="Fuori dal solito"><div ref={ref} className={'insDraw' + (seen ? ' in' : '')}><svg viewBox={`${-H} ${-H} ${S} ${S}`} role="img" aria-label={`${data.strong}. ${data.small}`}>{s.at.map(([x, y], k) => <circle key={k} cx={(x - 30).toFixed(1)} cy={(y + 24).toFixed(1)} r={s.dot.toFixed(1)} fill={k >= s.at.length - after ? BLUE : '#cdd4e2'} className="insDot" style={{ '--k': Math.round((k / s.at.length) * 24) }} />)}
+    {[0, 1, 2, 3].map(k => <circle key={k} cx={38 + k * 10.4} cy={-44 - k * 10.4} r="1.6" fill={BLUE} className="insDot" style={{ '--k': 26 + k * 3 }} />)}<circle cx="92" cy="-98" r="13" fill={BLUE} className="insDot" style={{ '--k': 40 }} /></svg></div><Caption huge={data.strong.length < 15} strong={data.strong} small={data.small} /></Panel>;
 }
 
 /** The minutes it takes, on a dial of sixty rays: each lit ray is a minute. Beyond the hour, each ring is an hour. */
@@ -139,17 +154,17 @@ function Circle({ data, face, first, onFriend }) {
  * because that is as much as the mind holds at once. A measure with nothing certain behind it is not drawn.
  * `loadFacts(url)` answers at once from the phone, or asks our server to read the page: the drawings wait for it a moment.
  */
-export default function Insight({ item, items, friends, known, updates, loadFacts, here, point, img, letter, face, first, cues, who, feel, onCue, fading, reminder, onRemind, onReminder, onPlace, onFriend, onLocate, onCopy, onNews }) {
+export default function Insight({ item, items, friends, known, updates, loadFacts, here, point, img, letter, face, first, cues, who, feel, onCue, onPlace, onFriend, onLocate, onCopy, onNews }) {
   const [facts, setFacts] = useState({ of: '', value: null }); const of = `${item.id}|${item.url || ''}`;
   useEffect(() => { let off = false; const done = value => { if (!off) { off = true; setFacts({ of, value }); } }; if (!item.url) { done(null); return undefined; } const t = setTimeout(() => done(null), 2500); Promise.resolve(loadFacts(item)).then(done, () => done(null)); return () => { off = true; clearTimeout(t); }; }, [of]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = facts.of === of; const fresh = updates?.length || 0;
   const data = useMemo(() => insightOf(item, { items, friends, known, facts: ready ? facts.value : null, updates }), [of, item.title, item.note, item.collection, item.memory_date, item.image_path, items, friends, facts, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   const town = data.place ? point(data.place) : null; const at = item.spot || town; const label = data.place || item.town?.split(',')[0] || ''; const exact = !!item.spot && !!here?.exact; const away = at && here ? awayOf(here, at, { label: here.label, exact }) : null; const photo = img(item);
   const openTown = onPlace && data.place ? () => onPlace(data.place) : undefined; const rail = useRef(null); const [page, setPage] = useState(0); const [fits, setFits] = useState(false); const own = !item.url;
-  const facts3 = !ready ? [] : [data.price && <Figure key="p" data={data.price} title={data.price.kind === 'same' ? 'Prezzo fermo' : data.price.kind === 'less' ? 'Prezzo giù' : 'Prezzo su'} />, own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.takes && <Dial key="t" data={data.takes} />, data.age && <Calendar key="a" data={data.age} onNews={onNews} />,
+  const rest = !ready ? [] : [data.price && <Figure key="p" data={data.price} title={data.price.kind === 'same' ? 'Prezzo fermo' : data.price.kind === 'less' ? 'Prezzo giù' : 'Prezzo su'} />, own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.light && at && <Light key="l" at={at} place={label} />, data.takes && <Dial key="t" data={data.takes} />, data.age && <Calendar key="a" data={data.age} onNews={onNews} />,
     away?.near && <Compass key="w" data={away} place={label} img={photo} letter={letter(item)} onPlace={openTown} />, at && label && !away?.near && (away || !here) && <World key="w" place={label} at={at} from={away ? here : null} data={away} img={photo} letter={letter(item)} onPlace={openTown} onLocate={onLocate} />,
-    data.figure && <Figure key="f" data={data.figure} />, !own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />, data.circle && <Circle key="o" data={data.circle} face={face} first={first} onFriend={onFriend} />].filter(Boolean).slice(0, 3);
-  const panels = [cues && <Cues key="i" list={cues} img={photo} letter={letter(item)} face={face} who={who} feel={feel} onCue={onCue} />, fading && <Fading key="m" data={fading} reminder={reminder} onRemind={onRemind} onChange={onReminder} />, ...facts3].filter(Boolean);
+    data.figure && <Figure key="f" data={data.figure} />, data.circle && <Circle key="o" data={data.circle} face={face} first={first} onFriend={onFriend} />, data.first && <First key="n" data={data.first} />, !own && data.colours && photo && <Colours key="c" src={photo} onCopy={onCopy} />].filter(Boolean).slice(0, 3);
+  const panels = [cues && <Cues key="i" list={cues} img={photo} letter={letter(item)} face={face} who={who} feel={feel} onCue={onCue} />, ready && data.topics && <Topics key="m" list={data.topics} />, ...rest].filter(Boolean);
   useEffect(() => { rail.current?.scrollTo({ left: 0 }); setPage(0); }, [item.id]);
   useEffect(() => { const el = rail.current; if (!el) return undefined; const see = () => setFits(el.scrollWidth <= el.clientWidth + 4); see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see); }, [panels.length, ready]);
   if (!panels.length) return null;

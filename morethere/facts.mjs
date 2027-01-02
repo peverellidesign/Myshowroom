@@ -1,11 +1,12 @@
 // What can be measured on a page you saved: how long it takes, when it came out, what it costs now.
-// GET /api/facts?url=… -> { minutes?, words?, kind?, published?, price?, currency? }. Only what the page states or what can be
+// GET /api/facts?url=… -> { minutes?, words?, kind?, published?, price?, currency?, topics? }. Only what the page states or what can be
 // counted on it: nothing is estimated from elsewhere. The page is opened with the site's own rules (robots.txt, one a second),
 // at most once a day for everybody; the page you have just saved is already here. Social networks are never opened for this.
 import { politeHtml, metaContent, decodeEntities, userFromRequest } from './preview.mjs';
 import { jsonLd, articleBody } from './digest.mjs';
 import { dayInUrl, newsIndex } from './news.mjs';
 import { isBlockText } from './src/lib/text.js';
+import { topicsOf, proseOf } from './topics.mjs';
 
 const DAY = 864e5; const WORDS_A_MINUTE = 200; // an adult reading Italian on a screen, rounded
 const list = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
@@ -35,8 +36,11 @@ export function factsOf(html, { url = '', now = Date.now() } = {}) {
   else if (article || /article/i.test(og) || metaContent(html, ['article:published_time'])) {
     // The publisher's own count, the text it publishes for search engines, or the paragraphs anyone can read; a locked article is never measured by its first lines.
     const closed = /isAccessibleForFree["']?\s*:\s*["']?false/i.test(html) || /(locked|metered|premium|paid|subscriber)/i.test(metaContent(html, ['article:content_tier', 'content_tier']));
-    const body = closed ? '' : articleBody(html); const said = [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(m => decodeEntities(m[1].replace(/<[^>]+>/g, ' '))).join(' ');
+    const plain = t => decodeEntities(String(t || '').replace(/<(style|script|sup)\b[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ' ')); const body = closed ? '' : articleBody(html); const lines = [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(m => plain(m[1])); const said = lines.join(' ');
     const words = [amountOf(article?.wordCount), count(decodeEntities(String(article?.articleBody || '').replace(/<[^>]+>/g, ' '))), count(said) >= 200 ? count(said) : 0].find(n => n >= 120 && n <= 40000); // under 200 counted words it may be just the opening
+    // Who and what it is about, from the same paragraphs; where the page has none, from the text it publishes for search engines.
+    const prose = closed ? '' : [proseOf(lines), proseOf(String(article?.articleBody || '').split(/\n+/).map(plain))].sort((a, b) => b.length - a.length)[0];
+    const topics = topicsOf(prose, { title: metaContent(html, ['og:title']) || article?.headline || '', site: `${metaContent(html, ['og:site_name'])} ${url ? new URL(url).hostname.replace(/^www\./, '') : ''}` }); if (topics.length) out.topics = topics;
     if (words) { out.kind = 'read'; out.words = words; out.minutes = Math.max(1, Math.round(words / WORDS_A_MINUTE)); }
   } else { const day = url && moment(linkDay(url), now); return day ? { ...out, published: day } : out; }
 
