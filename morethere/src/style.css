@@ -696,8 +696,6 @@ html,body{height:100%;overflow:hidden}
 .keyPoints ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 .keyPoints li{position:relative;padding-left:18px;font-size:16px;line-height:1.5;color:var(--ink)}
 .keyPoints li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--ink)}
-.whyCard{background:var(--sand-2);border-radius:16px;padding:16px 16px 14px}
-.whyCard p{margin:0;font-size:15.5px;line-height:1.55;color:var(--ink)}
 .noteSource{margin:-6px 0 0;font-size:12.5px;color:var(--muted)}
 
 /* ---- Shared collections on a friend's page ---- */
@@ -5024,7 +5022,6 @@ html body .detailPage .keyPoints li::before{content:"";position:absolute;left:2p
 .kpSource{display:flex;align-items:center;gap:6px;margin:14px 0 0!important;padding-top:12px;border-top:1px solid #f0f0f2;font-size:12.5px;line-height:1.35;color:#8e8e93}
 .kpSource svg{flex:0 0 13px}
 html body .detailPage .noteSource{font-size:12.5px;color:#8e8e93}
-html body .detailPage .whyCard{margin:0 0 16px;border-radius:22px}
 html body .detailPage .notebody{margin:0 0 16px;font-size:15.5px;line-height:1.5}
 .kpSource{align-items:flex-start}
 .kpSource svg{margin-top:2px}

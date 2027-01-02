@@ -706,3 +706,60 @@ html body .app .fsHead .close{position:static;margin:0 -10px 0 0;padding:10px;co
 .bringFrom svg{color:#a1a1a6;transition:transform .2s ease}.bringFrom svg.up{transform:rotate(180deg)}
 .bringFrom .geoSteps{margin:10px 0 14px}
 .bringWait{display:flex;align-items:center;gap:10px;min-height:120px;justify-content:center;color:#6e6e73;font-variant-numeric:tabular-nums}
+
+/* ── The drawings on a discovery's page: one circle, one kind of dot, no boxes ── */
+html body .app .detailPage .ins{margin:30px 0 26px;padding-top:24px;border-top:1px solid var(--hair)}
+.insRail{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -20px;padding:0 20px;scroll-padding:0 20px;overscroll-behavior-x:contain}
+.insRail::-webkit-scrollbar{display:none}
+html body .app .insP{flex:0 0 88%;max-width:360px;margin:0;padding:0 18px 0 0;scroll-snap-align:start;display:flex;flex-direction:column;box-sizing:border-box}
+html body .app .ins.one .insP{flex-basis:100%;max-width:none;padding-right:0}
+html body .app .insP h3{margin:0;font-size:17px;font-weight:600;letter-spacing:-.2px;color:#1d1d1f}
+.insDraw{position:relative;width:100%;max-width:320px;aspect-ratio:1;margin:6px auto 4px}
+.insDraw svg,.insDraw canvas{display:block;width:100%;height:100%;overflow:visible;outline:none;-webkit-tap-highlight-color:transparent}
+.insDraw svg[role="slider"]{cursor:pointer}
+.insDraw svg:focus-visible{outline:2px solid #a1adc6;outline-offset:2px;border-radius:50%}
+.insFar,.insRing{transform:scale(.55);opacity:0;transform-origin:0 0}
+.insLit{fill:#223153;transform:scale(0);transform-box:fill-box;transform-origin:center}
+.insThread{fill:none;stroke:#223153;stroke-opacity:.42;stroke-width:1.1;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.in .insFar,.in .insRing{animation:insBloom .8s cubic-bezier(.2,.9,.25,1) calc(var(--k)*55ms) forwards}
+.in .insLit{animation:insPop .5s cubic-bezier(.3,1.5,.5,1) calc(520ms + var(--k)*35ms) forwards}
+.in .insThread{animation:insDraw 1.7s cubic-bezier(.45,0,.2,1) .75s forwards}
+.insDraw.picking .insFar{opacity:.55!important;transition:opacity .25s}
+.insBub{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;overflow:hidden;background:#223153;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #223153;transform:scale(0);pointer-events:none;transition:width .25s,height .25s,margin .25s}
+.insBub.small{width:28px;height:28px;margin:-14px 0 0 -14px;box-shadow:0 0 0 2px #fff}
+.in .insBub.small{animation-delay:calc(1s + var(--k)*120ms)}
+.insBub.big{width:48px;height:48px;margin:-24px 0 0 -24px}
+.insBub img{width:100%;height:100%;object-fit:cover;display:block}
+.insBub b{font-size:17px;font-weight:600;line-height:1}
+.in .insBub{animation:insPop .55s cubic-bezier(.3,1.45,.5,1) .75s forwards}
+.picking .insBub.big,.insGlobe.in .insBub{animation-delay:0s}
+.insArea{opacity:0}.insLine{fill:none;stroke:#223153;stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.in .insLine{animation:insDraw 1.3s cubic-bezier(.4,0,.2,1) forwards}.in .insArea{animation:insFade .8s ease .7s forwards}
+.insTick{fill:#fff;stroke:#223153;stroke-width:1.4}.insHalo{fill:#223153;opacity:.1}
+.insAx{font-size:11.5px;fill:#8e8e93}
+.insCols{display:flex;align-items:flex-end;justify-content:center;gap:10px;box-sizing:border-box;padding:16px 0 10px}
+html body .app .insCol{flex:0 1 58px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:0;padding:0;border:0;background:none;box-shadow:none;color:#6e6e73;cursor:pointer;font:inherit}
+.insStack{display:flex;flex-direction:column-reverse;align-items:center;gap:3px;margin-bottom:12px}
+.insStack i{border-radius:50%;background:#cdd2de;transform:scale(0);transition:background .2s}
+.insCol.on .insStack i{background:#223153}
+.in .insStack i{animation:insPop .4s cubic-bezier(.3,1.5,.5,1) calc(var(--k)*45ms) forwards}
+html body .app .insCol .av{width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#dbe0ea;color:#223153;font-size:15px;font-weight:600;box-shadow:none}
+html body .app .insCol.on .av{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #223153}
+html body .app .insCol .av img{width:100%;height:100%;object-fit:cover}
+.insCol small{margin-top:8px;font-size:12.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.insCol.on small{color:#223153;font-weight:600}
+.insCap{margin:6px 0 0;min-height:52px}
+html body .app .insCap>*{width:100%;display:flex;align-items:center;gap:10px;padding:4px 0;border:0;background:none;box-shadow:none;text-align:left;font:inherit;color:#1d1d1f;min-height:44px}
+html body .app .insCap button{cursor:pointer}
+.insCap span{flex:1 1 auto;min-width:0;display:grid;gap:3px}
+html body .app .insCap strong.huge{font-size:34px;letter-spacing:-1.2px;line-height:1.05;color:#223153}
+html body .app .insCap strong{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.15px}
+.insCap small{font-size:13.5px;line-height:1.35;color:#6e6e73}
+.insCap svg{flex:0 0 17px;color:#c7c7cc}
+.insPages{display:flex;justify-content:center;gap:7px;margin-top:10px}
+.insPages i{width:6px;height:6px;border-radius:50%;background:#dbe0ea;transition:background .2s,transform .2s}
+.insPages i.on{background:#223153;transform:scale(1.15)}
+@media (max-width:699px){.insP{opacity:.32;transition:opacity .3s}.insP.now{opacity:1}}
+@media (min-width:700px){.insRail{margin:0;padding:0;scroll-padding:0}html body .app .insP{flex-basis:50%;max-width:none}}
+@keyframes insBloom{to{transform:none;opacity:1}}@keyframes insPop{to{transform:scale(1)}}@keyframes insDraw{to{stroke-dashoffset:0}}@keyframes insFade{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.in .insFar,.in .insRing,.in .insLit,.in .insThread,.in .insBub,.in .insLine,.in .insArea,.in .insStack i{animation-duration:1ms;animation-delay:0s}}

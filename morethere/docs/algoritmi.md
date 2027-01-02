@@ -75,7 +75,29 @@ Quando non c’è niente in sospeso il riquadro «Da fare» **resta**, dice a co
 
 ---
 
-## 2. «Perché ti interessa» — `src/lib/why.js`, `src/lib/judge.js`, `src/lib/interests.js`
+## 2. I disegni della scoperta — `src/lib/insight.js`, `src/Insight.jsx`
+
+**Scopo:** far vedere, invece di scriverlo, che posto ha una scoperta nella memoria della persona. Un solo linguaggio, il punto: una scoperta, un anno, un giorno, l'1%. Tutto sul telefono, senza AI e senza internet. Quando non c'è niente di certo da disegnare, il pannello non c'è.
+
+| Pannello | Cosa mostra | Quando c'è |
+|---|---|---|
+| Nella tua memoria | ogni tua scoperta è un punto, disposte come i semi del girasole (angolo aureo), la più vecchia al centro; questa con la sua foto, quelle vicine accese e unite da un filo in ordine di tempo (al massimo 14 alla volta); si toccano per vederle e aprirle | da 6 scoperte |
+| In numeri | la cifra che l'articolo dà: una parte («37% degli italiani», «3 su 10»), una crescita o un calo («+30%», «da 12 a 18 milioni»), un voto, i giorni che mancano, gli anni («dal 1962») | solo con una lettura certa |
+| Nel mondo | il globo a puntini (1.880 punti di terra, `landDots.js`) gira fino al posto; gli altri punti sono le tue città | se la scoperta è di un luogo |
+| Nel tempo | la curva di quante ne hai salvate di vicine, con questa al suo punto | da 4, in almeno 14 giorni |
+| Tra i tuoi amici | una colonna di punti per te e per ogni amico (al massimo 5) | se un amico ne condivide almeno una |
+
+**Cosa vuol dire «vicina»** (`groupOf`), dal più sicuro: stesso luogo; stessa raccolta scelta da te (mai «Idee», «Da vedere», «Varie»); stesso tema, solo se chiaro (almeno due parole, e più di ogni altro tema). Il gruppo vale da 3 scoperte in su. Si aggiungono sempre quelle sullo stesso soggetto (`relatedItems`).
+
+**Cosa non si disegna:** sconti, tassi, interessi, IVA, voti detti a parole, fasce di prezzo, orari, periodi («dal 3 al 20 marzo»), importi senza confronto, numeri scritti da te nelle note. Si legge una frase alla volta, così una parola non cambia il senso del numero di un'altra.
+
+Prove: `tests/insight.test.mjs`.
+
+---
+
+## 2 bis. «Perché ti interessa» (non più mostrato) — `src/lib/why.js`, `src/lib/judge.js`, `src/lib/interests.js`
+
+> Dal 2 gennaio 2027 l'app non scrive e non mostra più questa frase: al suo posto ci sono i disegni qui sopra. La riga nelle note vecchie viene nascosta, e tolta quando modifichi la nota o rifai «In breve». L'app non chiede più a Wikipedia il campo di un argomento (`/api/context`). Restano in uso `relatedItems` (Collegati) e i temi.
 
 **Scopo:** sotto ogni scoperta, una spiegazione concreta del suo valore per l'utente.
 

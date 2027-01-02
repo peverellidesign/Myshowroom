@@ -37,6 +37,11 @@ export function themeOf(text, opts = {}) {
   const best = scores(text, opts).sort((a, b) => b.s - a.s)[0];
   return best && best.s >= 1 ? best.th : null;
 }
+/** The one theme a text is about, only when it is clear: two words of it at least, and more than of any other. */
+export function clearTheme(text, opts = {}) {
+  const [a, b] = scores(text, opts).sort((x, y) => y.s - x.s);
+  return a.s >= 2 && a.s > b.s ? a.th.id : '';
+}
 /** Every theme a text clearly touches: its main one, plus any with two or more hits
  *  (news on Nvidia's results is technology and economy at once). */
 export function themesOf(text, opts = {}) {

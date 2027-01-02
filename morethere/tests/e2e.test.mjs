@@ -203,15 +203,14 @@ test('link preview: real page title and cover image, stored as a private photo',
   await shot(page, '03a-link-preview');
   // "In breve": the note becomes key facts and why it matters, worked out without AI.
   await card.locator('.itemtitle').click();
-  // Laid out as a list ("In breve") and a card ("Perché ti interessa").
+  // Laid out as a list ("In breve"); what it means to you is drawn, never written.
   await page.locator('.keyPoints li', { hasText: 'Cucina: Lombarda' }).waitFor({ timeout: 15000 });
   await page.locator('.keyPoints li', { hasText: 'Indirizzo: Via Solferino 12, Milano' }).waitFor();
   await page.locator('.keyPoints li', { hasText: 'Dal 1962 la Trattoria da Mario serve a Milano' }).waitFor();
-  await page.locator('.whyCard', { hasText: 'Un indirizzo di cucina lombarda a Milano.' }).waitFor();
-  // Only concrete reasons: no "you like food", no stock ending.
-  assert.ok(!/avvicinando|Segui spesso|Salvi spesso|da provare/.test(await page.locator('.whyCard').innerText()));
+  const numbers = page.locator('.ins .insP', { hasText: 'In numeri' }); await numbers.getByText('1962', { exact: true }).waitFor(); assert.match(await numbers.innerText(), /\d+ anni fa: ogni punto è un anno/);
+  assert.equal(await page.getByText('Perché ti interessa').count(), 0);
   await close(page);
-  // A second link about the same place gets its own judgment too.
+  // A second link about the same place.
   await page.getByPlaceholder('Cerca o incolla un link…').fill(`${pageUrl}-bis`);
   await page.getByPlaceholder('Cerca o incolla un link…').press('Enter');
   await leaveInIdee(page);
@@ -219,10 +218,10 @@ test('link preview: real page title and cover image, stored as a private photo',
   let again;
   for (let k = 0; k < 90 && !again; k++) {
     const { data } = await admin.from('items').select('id, note').like('url', '%trattoria-bis%');
-    again = data?.find(r => /Perché ti interessa: .*Un indirizzo di cucina lombarda a Milano\./.test(r.note) && !/avvicinando/.test(r.note));
+    again = data?.find(r => /• Cucina: Lombarda/.test(r.note));
     if (!again) await page.waitForTimeout(500);
   }
-  assert.ok(again, 'the second link has its judgment');
+  assert.ok(again && !/Perché ti interessa/.test(again.note), 'its key points, and no sentence on you');
   // "Collegati": the other discovery about the same place, one tap away.
   await page.reload();
   await page.locator('.item', { hasText: 'Trattoria da Mario' }).first().locator('.itemtitle').click();
